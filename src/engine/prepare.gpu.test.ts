@@ -23,6 +23,12 @@ const SCENES = ['', 'maze', 'rival-networks', 'slime-everywhere', 'crown', 'thre
 /** Steps after the start: more than the 32 steps between two sorts of the agents and some growth and shrink rounds. */
 const STEPS = 40;
 
+/**
+ * A fresh device builds every pass of a scene. On SwiftShader in CI that is the whole time of a test: on WebGPU the
+ * start scene took 112 s and the crown more than 120 s (2026-12-20), so the limit is 300 s.
+ */
+const LIMIT = 300_000;
+
 const engines: Engine[] = [];
 afterEach(() => {
   for (const e of engines.splice(0)) e.destroy();
@@ -70,6 +76,6 @@ describe.each(Object.entries(BACKENDS))('%s: the passes before the first step', 
       expect(engine.sim.step, kind).toBeGreaterThanOrEqual(STEPS);
       expect(builds(), kind).toEqual([]);
     },
-    120_000,
+    LIMIT,
   );
 });

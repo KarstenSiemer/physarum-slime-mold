@@ -66,3 +66,6 @@ Measured as above, 6 first starts and 3 second starts each, medians (range):
 - To watch: a new pass needs its set in `stepSets()` of both backends, or the test above fails for a scene that runs
   it. The e2e tests on SwiftShader now build the passes of the scene at the start in parallel, also in a test that
   runs no step.
+- The test `src/engine/prepare.gpu.test.ts` builds every pass of six scenes on a fresh device. On SwiftShader in CI
+  this costs about 6.5 min on WebGPU and 3.3 min on WebGL2 (2026-12-20): the start scene took 112 s and the crown more
+  than 120 s on WebGPU. Its limit per test is 300 s.
