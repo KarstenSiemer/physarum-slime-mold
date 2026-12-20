@@ -83,6 +83,14 @@ blending at 0.5 GB. WebGL2 without float blending gets the same grids as WebGPU.
 nothing else: the grid comes from the lattice (`gridOf()` in `src/engine/sizing.ts`), and `Engine.fit()` reads the
 resolution only when the lattice does not fit.
 
+Such a grid is a grid shaped like the screen for the startup check: `deviceAdjusted()` in `src/ui/state.svelte.ts` drops
+the lattice from the scene's base, so the rule of ADR 0026 for a scene's own lattice does not spare it. The check lowers
+a grid below 75 % of the steps it asks for, at most twice and not below 512 cells (`src/ui/tune.ts`), and each lowering
+starts the run again. The 512 of before was never lowered. An estimate, not measured: a grid of 768 × 480 cells takes
+22 to 33 ms per step on a GPU 4 times slower than the M3 Pro, 30 to 45 steps per second of the 90 the check asks for. So
+a weak device with a hint of 2 GB will probably end on 512 cells after one or two restarts. ADR 0106, decision 4, keeps
+the resolution of 1024: the scenes on a grid shaped like the screen at 1024 or 1536 cells pass the same check.
+
 **Step 6: the bytes of the other scenes.** The digests of every scene after 500 steps on both backends, with the
 state of the flow, on `main` and on the branch: 66 of 68 runs are equal. The two others are Three strains on WebGPU
 and on WebGL2, whose lattice changed.

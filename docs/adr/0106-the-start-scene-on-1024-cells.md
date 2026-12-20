@@ -44,14 +44,38 @@
    The scene asks for a resolution of 1024, so that grid has up to 1024 cells on the long side; before, it had the 512
    of `jones()`. The resolution counts nowhere else: on a lattice the grid comes from the lattice (`gridOf()` in
    `src/engine/sizing.ts`), and `Engine.fit()` reads it only when the lattice does not fit. A device with a hint of 2 GB
-   then gets 768 or 1024 cells on the long side, one with 1 GB 512 (768 on a phone upright), one with 0.5 GB 256 or 512
-   (`research/start-scene/fit.ts`). A second lattice for such a device is an open point of the owner (`TODO.md`).
-   Decided by an agent under the owner's delegation, after a review of 2026-12-20.
+   then gets 768 or 1024 cells on the long side (512 on WebGL2 on a square canvas), one with 1 GB 512 (768 on a phone
+   upright), one with 0.5 GB 256 or 512 (`research/start-scene/fit.ts`). A second lattice for such a device is an open
+   point of the owner (`TODO.md`). Decided by an agent under the owner's delegation, after a review of 2026-12-20.
+
+   The startup check then treats that grid as a grid shaped like the screen. `deviceAdjusted()` in
+   `src/ui/state.svelte.ts` sets the scene's base to no lattice and the new resolution, so `autoTune()` no longer sees
+   the scene's own lattice, and the rule of ADR 0026 that spares it does not hold. The check lowers a grid that runs
+   fewer than 75 % of the steps it asks for: one step of resolution at a time, at most twice in a session, never below
+   512 cells (`MIN_SPEED_SHARE`, `MAX_LOWERINGS` and `MIN_GRID` in `src/ui/tune.ts`). Each lowering builds a new grid,
+   starts the run again and shows the notice "Lowered the grid to … cells for smooth playback". The fallback of 512
+   before was `MIN_GRID`, so the check never lowered it.
+
+   An estimate, not measured on such a device: the time of a step grows at least with the cells. On the M3 Pro a step
+   took 2.24 ms on 384 × 384 cells and 23.6 ms on 1,024 × 1,024 (Results). A grid of 768 × 480 cells (16:10) then
+   takes about 5.6 to 8.3 ms on the M3 Pro, and 22 to 33 ms on a GPU 4 times slower: 30 to 45 steps per second, below
+   the 90 that the check asks for (75 % of 120). So on a weak GPU with a hint of 2 GB the check will probably lower
+   the grid once or twice, to 512 cells, in its first 15 s of active time, and the run starts again each time.
+
+   The scene keeps the resolution of 1024 all the same. Five scenes on a grid shaped like the screen already ask for
+   1024 or 1536 cells: Three-strain weave and Two-strain weave the default of 1536, Cyclones, Dunes and Dot grid 1024.
+   They pass the same check, so a lowering on a weak device is the normal path of ADR 0026, not a defect of this
+   scene. Decided by the coordinating agent under the owner's delegation, after a review of 2026-12-21.
+
 5. The texts `watch` and `why` of the scene give the new steps and the new lattice. `watch` names step 9,000: by then
    the agents are near their late level in the median seed, and the largest part of each strain is on all 12 foods in
    every seed.
-6. The e2e tests keep their scenes. Two tests of `tests/e2e/scenes.spec.ts` open the start scene; one of them names
-   the lattice in its notice.
+6. The e2e tests keep their scenes. Five e2e tests build the start scene: the test of its name in
+   `tests/e2e/scenes.spec.ts` on two viewports, two tests there with a slow start of the GPU that then switch to the
+   Maze, and the fresh start in `tests/e2e/app.spec.ts`. All of them set a memory hint of 0.25 GB, a budget of 32 MiB.
+   On every canvas of `fit.ts` the scene then runs on 256 cells on the long side, on 384 or 1,024 cells and at a
+   resolution of 512 or 1024. No e2e test holds the lattice of 1,024 cells. The test of the name checks the notice
+   that names the lattice.
 
 ## Results
 
@@ -96,9 +120,11 @@ WebGPU on an M3 Pro, seeds 1 to 10 on each lattice, medians with the spread (`re
   startup check lowers a grid that runs fewer than 75 % of the steps it asks for (`MIN_SPEED_SHARE` in
   `src/ui/tune.ts`). Only the rule of ADR 0026 keeps it from lowering this scene: it never lowers a scene's own lattice
   and does not count its time. A GPU four times slower than the M3 Pro would run the scene at about 8 steps per second.
-  Not measured on such a device.
-- A device with a memory hint of 2 GB gets a larger dish than before: 454 cells across on 16:10 instead of 363. One with
-  a hint of 1 GB gets a smaller one: 302 cells. One with a hint of 0.5 GB gets 151 cells; before, only WebGL2 with float
+  Not measured on such a device. On a device that cannot hold the lattice the rule does not hold, and the check will
+  probably lower the grid (decision 4).
+- A device with a memory hint of 2 GB starts with a larger dish than before: 454 cells across on 16:10 instead of 363.
+  On a weak GPU the startup check will probably lower it to 512 cells, a dish of 302 cells, and start the run again
+  once or twice (decision 4, an estimate). One with a hint of 1 GB gets a smaller dish: 302 cells. One with a hint of 0.5 GB gets 151 cells; before, only WebGL2 with float
   blending lost the lattice there.
 - Not measured: the e2e tests on SwiftShader in the image of CI, a run without the flow on 1,024 cells, the flux error
   of the flow against the exact solve on 1,024 cells (the method of ADR 0029, decision 6), and a weak device.
