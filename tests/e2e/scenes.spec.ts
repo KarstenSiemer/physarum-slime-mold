@@ -44,7 +44,7 @@ for (const viewport of [
     const label = page.getByRole('button', { name: /^Scene: Three strains/ });
     await expect(label).toBeVisible();
     const notice = page.getByRole('status');
-    await expect(notice).toContainText('This device cannot hold a lattice of 384 × 384 cells', { timeout: 60_000 });
+    await expect(notice).toContainText('This device cannot hold a lattice of 1024 × 1024 cells', { timeout: 60_000 });
     const [l, n, t] = [await box(label), await box(notice), await box(page.getByRole('toolbar'))];
     expect(overlap(l, n)).toBe(false);
     expect(overlap(l, t)).toBe(false);
