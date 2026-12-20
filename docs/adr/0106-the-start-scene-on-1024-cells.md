@@ -36,12 +36,20 @@
    `src/model/presets.ts`). Food ring, Rival networks and Fleeing light keep `L384()` and their bytes.
 2. Nothing else of the scene changes. The foods stay in the frame of the dish, and each strain starts with about 50
    agents, as before. So the dish shows the same layout with a network 2.67 times finer.
-3. The campaign ran first, and the flow thins the meshes as before (Results). Had it not, the scene would have kept its
-   lattice until the owner decided again.
-4. A device that cannot hold the lattice runs the scene on a grid shaped like the screen, of at most 512 cells on the
-   long side (ADR 0026). This record keeps that rule; a second lattice for such a device is an open point of the owner
-   (`TODO.md`).
-5. The texts `watch` and `why` of the scene give the new steps and the new lattice.
+3. The campaign ran first (Results). On 1,024 cells the agents settle at about the same step as on 384 cells, and the
+   tubes in the memory of the flow keep a part of each strain on all 12 foods. Had they not, the scene would have kept
+   its lattice until the owner decided again. No run isolates the flow: there is no run without it on 1,024 cells, and
+   its flux error there is not measured.
+4. A device that cannot hold the lattice runs the scene on the largest grid shaped like the screen that fits (ADR 0026).
+   The scene asks for a resolution of 1024, so that grid has up to 1024 cells on the long side; before, it had the 512
+   of `jones()`. The resolution counts nowhere else: on a lattice the grid comes from the lattice (`gridOf()` in
+   `src/engine/sizing.ts`), and `Engine.fit()` reads it only when the lattice does not fit. A device with a hint of 2 GB
+   then gets 768 or 1024 cells on the long side, one with 1 GB 512 (768 on a phone upright), one with 0.5 GB 256 or 512
+   (`research/start-scene/fit.ts`). A second lattice for such a device is an open point of the owner (`TODO.md`).
+   Decided by an agent under the owner's delegation, after a review of 2026-12-20.
+5. The texts `watch` and `why` of the scene give the new steps and the new lattice. `watch` names step 9,000: by then
+   the agents are near their late level in the median seed, and the largest part of each strain is on all 12 foods in
+   every seed.
 6. The e2e tests keep their scenes. Two tests of `tests/e2e/scenes.spec.ts` open the start scene; one of them names
    the lattice in its notice.
 
@@ -49,23 +57,30 @@
 
 WebGPU on an M3 Pro, seeds 1 to 10 on each lattice, medians with the spread (`research/start-scene/`):
 
-| What                                          | 384 × 384               | 1,024 × 1,024            |
-| --------------------------------------------- | ----------------------- | ------------------------ |
-| The meshes of two strains meet                | 250 (250 to 500)        | 1,000 (750 to 1,250)     |
-| Trail on 99 % of the dish                     | 1,000 (750 to 1,250)    | 2,750 (2,500 to 3,000)   |
-| Thinned: agents within 10 % of the late level | 8,500 (6,500 to 10,000) | 9,000 (8,000 to 10,000)  |
-| Three networks, each on all 12 foods          | -                       | 10,750 (9,000 to 14,500) |
-| Tube cells per cell of the dish, late         | 0.46                    | 0.16                     |
-| A step, `bench.gpu.test.ts`, WebGPU / WebGL2  | 2.24 / 2.95 ms          | 23.6 / 24.7 ms           |
-| Steps per second in the built app             | 116                     | 31 to 33                 |
+| What                                          | 384 × 384               | 1,024 × 1,024           |
+| --------------------------------------------- | ----------------------- | ----------------------- |
+| The meshes of two strains meet                | 250 (250 to 500)        | 1,000 (750 to 1,250)    |
+| Trail on 99 % of the dish                     | 1,000 (750 to 1,250)    | 2,750 (2,500 to 3,000)  |
+| Thinned: agents within 10 % of the late level | 8,500 (6,500 to 10,000) | 9,000 (8,000 to 10,000) |
+| Largest parts on all 12 foods from then on    | 1,000 (750 to 1,250)    | 5,750 (2,500 to 8,500)  |
+| A strain in ≤ 2 parts, samples from 10,000    | 54 %                    | 60 %                    |
+| All three in ≤ 2 parts, samples from 10,000   | 15 %                    | 26 %                    |
+| Tube cells per cell of the dish, late         | 0.46                    | 0.16                    |
+| A step, `bench.gpu.test.ts`, WebGPU / WebGL2  | 2.24 / 2.95 ms          | 23.6 / 24.7 ms          |
+| Steps per second in the built app             | 116                     | 31 to 33                |
 
-- **The flow.** The meshes fill the larger dish 2.75 times later, but the flow thins them in about the same steps.
-  Every seed ends with three networks, each in one or two parts that touch all 12 foods. The late tubes cover a third
-  as much of the dish. Seed 1 keeps its three networks to step 40,000.
+- **The networks.** The meshes fill the larger dish 2.75 times later, but the agents fall to their late level in about
+  the same steps. A part is a set of tube cells of one strain that touch, of 30 cells or more
+  (`research/start-scene/networks.ts`). On 1,024 cells the largest part of each strain touches all 12 foods in every
+  sample from step 8,500 on, in all 10 seeds. Small parts break off and join again: from step 10,000 to 16,000 a strain
+  is in at most 2 parts in 60 % of the samples, all three at once in 26 %, and the most parts of a strain in a seed are
+  4 to 9. At step 16,000 only seeds 3, 4 and 9 have every strain in at most 2 parts. On 384 cells the shares are 54 %
+  and 15 %, and the most parts 5 to 8. Seed 1 ran to step 40,000: the largest parts stay on all foods in every sample,
+  and at step 40,000 its strains are in 12, 5 and 6 parts. The late tubes cover a third as much of the dish.
 - **The backends.** WebGL2 ran seeds 1 to 6 to step 1,500: agents with a mean of 30,811 against 30,789 on WebGPU, and
   spreads that overlap.
 - **The memory.** A browser without a memory hint has 512 MiB: the lattice fits on both backends. A device with a hint
-  of 2 GB or less runs on a grid of 512 cells shaped like the screen (`research/start-scene/fit.ts`).
+  of 2 GB or less runs on a grid shaped like the screen (decision 4, `research/start-scene/fit.ts`).
 - **The bytes.** The digests of every scene after 500 steps on both backends: 66 of 68 runs are equal; the other two
   are Three strains.
 - **The e2e tests.** `tests/e2e/scenes.spec.ts` took 37.5 s before and after on the M3 Pro; the test that opens the
@@ -74,10 +89,16 @@ WebGPU on an M3 Pro, seeds 1 to 10 on each lattice, medians with the spread (`re
 ## Consequences
 
 - The network of the start scene is finer, and its tubes keep their width in cells.
-- A visitor waits longer. On the M3 Pro the dish is full after 84 s instead of 9 s, and the three networks stand after
-  about 290 s instead of about 73 s. The `watch` text gives steps, not seconds.
-- The startup check never lowers a scene's own lattice (ADR 0026). A GPU four times slower than the M3 Pro would run
-  the scene at about 8 steps per second. Not measured on such a device.
-- A device with a memory hint of 2 GB or less gets a smaller dish than before: 302 cells across on 16:10 instead of 363.
-- Not measured: the e2e tests on SwiftShader in the image of CI, the flux error of the flow against the exact solve
-  on 1,024 cells (the method of ADR 0029, decision 6), and a weak device.
+- A visitor waits longer. On the M3 Pro the dish is full after 84 s (step 2,700) instead of 9 s (step 1,000), and the
+  agents are near their late level (thinned, the median seed) after 286 s (step 9,000) instead of about 73 s (step
+  8,500). The `watch` text gives steps, not seconds.
+- The scene asks for 120 steps per second, the default speed. On the M3 Pro it runs 31 to 33, 26 to 28 % of that. The
+  startup check lowers a grid that runs fewer than 75 % of the steps it asks for (`MIN_SPEED_SHARE` in
+  `src/ui/tune.ts`). Only the rule of ADR 0026 keeps it from lowering this scene: it never lowers a scene's own lattice
+  and does not count its time. A GPU four times slower than the M3 Pro would run the scene at about 8 steps per second.
+  Not measured on such a device.
+- A device with a memory hint of 2 GB gets a larger dish than before: 454 cells across on 16:10 instead of 363. One with
+  a hint of 1 GB gets a smaller one: 302 cells. One with a hint of 0.5 GB gets 151 cells; before, only WebGL2 with float
+  blending lost the lattice there.
+- Not measured: the e2e tests on SwiftShader in the image of CI, a run without the flow on 1,024 cells, the flux error
+  of the flow against the exact solve on 1,024 cells (the method of ADR 0029, decision 6), and a weak device.

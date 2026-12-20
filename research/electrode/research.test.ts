@@ -122,15 +122,17 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
   // 216 cases, and no grid changes in them. Since ADR 0087 it holds 31: the Crown of veins adds 108 cases, and no grid
   // changes in them. Since ADR 0088 it holds 33: the two controls of the Y-maze add 216 cases, and no grid changes in
   // them. Since ADR 0106 the start scene runs on 1,024 × 1,024 cells: a hint of 0.5 GB loses that lattice with the 4 B
-  // and without them, so its six cases no longer change.
-  it('changes two grids of 3,672 cases with the 4 B per cell of the outlines of the poles', async () => {
+  // and without them, so those six cases no longer change. A device with a hint of 2 GB or less runs it on a grid shaped
+  // like the screen of up to 1024 cells on the long side, and one such grid changes.
+  it('changes three grids of 3,672 cases with the 4 B per cell of the outlines of the poles', async () => {
     const lines = await fitReport();
     const text = [ADR, './README.md'].map((file) => readFileSync(here(file), 'utf8').replace(/\s+/g, ' '));
-    expect(lines[0]).toBe('3672 cases: 2 with another grid');
-    // The two cases, as the ADR and README.md name them.
+    expect(lines[0]).toBe('3672 cases: 3 with another grid');
+    // The three cases, as README.md names them; the ADR names the first two.
     expect(lines.slice(1)).toEqual([
       'three-strains on WebGL2, a memory hint of 1 GB, a canvas of 390 × 844: 1024 before, 768 now',
       'maze on WebGL2, a memory hint of 0.5 GB, a canvas of 1000 × 1000: 512 before, 256 now',
+      'three-networks on WebGL2, a memory hint of 2 GB, a canvas of 1000 × 1000: 768 before, 512 now',
     ]);
     for (const t of text) {
       expect(t).toContain('2,916 cases');

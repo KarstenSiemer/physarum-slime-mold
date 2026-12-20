@@ -10,8 +10,8 @@ Everything runs on your graphics card, in the browser.
 _Four strains in a dish of 1,024 × 1,024 cells at step 12,000. Each strain grew from a food of its
 own in the middle and flees the trail of the others, so four networks of tubes wind around each
 other between the 16 foods. The grey film below them is the slime that the colonies left behind.
-This is the start scene with a fourth strain and a larger dish, in the app's own view: the Gel
-style, Show slime, and the tubes drawn by their flow._
+This is the start scene with a fourth strain and 16 foods instead of 12, in the app's own view:
+the Gel style, Show slime, and the tubes drawn by their flow._
 
 **Live:** <https://karstensiemer.github.io/physarum-slime-mold/>
 
