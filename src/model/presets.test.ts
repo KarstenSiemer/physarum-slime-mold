@@ -83,9 +83,9 @@ describe('presets', () => {
     expect(defaultSettings().model).toBe('extended');
   });
 
-  it('sit in the five groups, in group order, with the start scene under Start here', () => {
+  it('sit in the seven groups, in group order, with the start scene under Start here', () => {
     const order = GROUPS.map((g) => g.id);
-    expect(order).toEqual(['start', 'experiments', 'jones', 'papers', 'shared']);
+    expect(order).toEqual(['start', 'experiments', 'cities', 'countries', 'jones', 'papers', 'shared']);
     for (const g of order)
       expect(
         PRESETS.some((p) => p.group === g),
@@ -122,6 +122,18 @@ describe('presets', () => {
       'slime-everywhere',
       'crown',
     ]);
+    // ADR 0104: the maps of capitals and of countries, built as the scene Tokyo rail network, on its rules.
+    expect(ids('cities')).toEqual([
+      'city-london',
+      'city-paris',
+      'city-berlin',
+      'city-madrid',
+      'city-rome',
+      'city-moscow',
+      'city-seoul',
+      'city-beijing',
+    ]);
+    expect(ids('countries')).toEqual(['country-japan', 'country-germany', 'country-usa']);
     expect(ids('jones')).toEqual(['network', 'hexagons', 'spots', 'stripes']);
     expect(ids('papers')).toEqual([
       'shortest-path',
@@ -136,7 +148,7 @@ describe('presets', () => {
     expect(ids('shared')).toEqual(['three-strains', 'two-strains', 'cyclones', 'dunes', 'dot-grid']);
     for (const p of PRESETS) {
       const s = p.settings();
-      const organism = p.group === 'start' || p.group === 'experiments';
+      const organism = ['start', 'experiments', 'cities', 'countries'].includes(p.group);
       // One agent per cell, growth and shrinkage, the flow in the tubes and the slime, in the extended model.
       const rules = [s.model, s.collisions, s.growth, s.flow, s.slimeLife > 0];
       if (organism) expect(rules, p.id).toEqual(['extended', true, true, true, true]);
@@ -399,6 +411,17 @@ describe('presets', () => {
       'y-maze-blank',
       'slime-everywhere',
       'crown',
+      'city-london',
+      'city-paris',
+      'city-berlin',
+      'city-madrid',
+      'city-rome',
+      'city-moscow',
+      'city-seoul',
+      'city-beijing',
+      'country-japan',
+      'country-germany',
+      'country-usa',
       ...jones.map((p) => p.id),
       'maze',
       'coarsening',
@@ -582,6 +605,17 @@ describe('presets', () => {
       'y-maze-blank': [129, 90], // and without slime
       'slime-everywhere': [169, 169], // a dish 8.6 cm wide at 0.537 mm per cell (ADR 0066)
       crown: [520, 340], // the box of the crown of the prototype (ADR 0084, ADR 0087)
+      'city-london': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'city-paris': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'city-berlin': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'city-madrid': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'city-rome': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'city-moscow': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'city-seoul': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'city-beijing': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'country-japan': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'country-germany': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'country-usa': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
       network: [200, 200], // Fig. 4, p. 135
       hexagons: [200, 200], // Fig. 5, p. 136
       spots: [200, 200], // Fig. 16 top, p. 144
@@ -754,7 +788,9 @@ describe('presets', () => {
       expect(sentences, `${p.id}: sentences in about`).toBeGreaterThanOrEqual(2);
       expect(sentences, `${p.id}: sentences in about`).toBeLessThanOrEqual(4);
       // What to watch: for the scenes that change over a run, which are all but the patterns and the weaves.
-      expect(p.watch !== undefined, p.id).toBe(['start', 'experiments', 'papers'].includes(p.group));
+      expect(p.watch !== undefined, p.id).toBe(
+        ['start', 'experiments', 'cities', 'countries', 'papers'].includes(p.group),
+      );
       for (const t of [...texts(p), ruleOffNotice(p)]) expect(t, p.id).not.toMatch(/—/);
     }
     expect(RULE_MISSING_NOTICE).not.toMatch(/—/);

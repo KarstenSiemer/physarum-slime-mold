@@ -197,6 +197,13 @@ export interface AppState {
   learn: boolean;
   learnTab: LearnTab;
   hideUi: boolean;
+  /**
+   * The real rail network of the scene is drawn over the simulation (Preset.rails, ui/Rails.svelte). A view option,
+   * as hideUi: no part of the settings, of a scene or of a link.
+   */
+  rails: boolean;
+  /** The opacity of the rail network, 0 to 1. */
+  railsOpacity: number;
   error: string;
   /** Short message shown for a few seconds. */
   notice: string;
@@ -245,6 +252,8 @@ export const app = $state<AppState>({
   learn: false,
   learnTab: 'Physarum',
   hideUi: false,
+  rails: false,
+  railsOpacity: 0.6,
   error: '',
   notice: '',
   maxResolution: 4096,

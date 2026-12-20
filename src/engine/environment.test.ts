@@ -329,10 +329,14 @@ describe('preset shapes in the canonical frame', () => {
 
   // Painted slime coats ground and is no source: the slime of Slime everywhere reaches past the rim, so that it covers
   // every cell of the dish (ADR 0066). A start spot paints nothing, and its radius is not read.
+  // The walls of a map of a city run to the rim, where its coast meets the edge of the map, and a little past it
+  // (ADR 0104): a wall outside the dish paints nothing.
   it('keep every food source and start spot of the dish scenes inside the dish, also on a phone', () => {
     for (const p of PRESETS.filter((x) => x.settings().boundary === 'dish'))
       for (const [name, [w, h]] of Object.entries(grids))
-        for (const e of (p.env ?? []).filter((shape) => shape.kind !== 'slime')) {
+        for (const e of (p.env ?? []).filter(
+          (shape) => shape.kind !== 'slime' && (shape.kind !== 'wall' || !p.rails?.startsWith('city-')),
+        )) {
           const s = strokeOn(fromShape(e, 'dish'), w, h);
           const r = Math.hypot((s?.from[0] ?? 0) - w / 2, (s?.from[1] ?? 0) - h / 2) + (s?.radius ?? 0);
           expect(r, `${p.id} on ${name}`).toBeLessThan(dishRadius(w, h));

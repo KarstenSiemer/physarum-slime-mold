@@ -1,0 +1,8 @@
+{
+  "id": "tokyo",
+  "kind": "tokyo",
+  "rails": {
+    "query": "way[\"railway\"=\"rail\"][!\"service\"](34.780,138.910,36.740,141.030);",
+    "why": "The filter of the contract for the Tokyo scenes: railway=rail without service tracks, no subways, because Fig. 1 of Tero et al. 2010 compares the slime mold with the railway. The box is the map of src/model/tokyo.ts (TOKYO_MAP, x -0.3201 to 0.3201 and y -0.362 to 0.362 units of 285 km from 139.97° E, 35.76° N, equirectangular): 138.960° to 140.980° E and 34.830° to 36.690° N, with 0.05° more on each side. Count of ways on 2026-12-20: 18722. The frame of src/model/tokyo.ts: x = (lon - 139.97) * 90.333 / 285, y = -(lat - 35.76) * 110.95 / 285, then times TOKYO_SCALE 0.965 to the dish. The query keeps lines of private railways and JR alike; usage is not filtered, as the contract asks for the Tokyo scenes. The pipeline keeps the parts inside the dish."
+  }
+}

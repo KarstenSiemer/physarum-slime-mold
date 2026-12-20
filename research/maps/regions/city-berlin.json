@@ -1,0 +1,1673 @@
+{
+  "id": "city-berlin",
+  "name": "Berlin",
+  "kind": "city",
+  "center": [13.408333, 52.518611],
+  "radiusKm": 40,
+  "hub": {
+    "name": "Rotes Rathaus",
+    "lon": 13.408333,
+    "lat": 52.518611,
+    "source": "Wikidata Q155210: P625",
+    "why": "Berlin uses no zero point today: the Prussian zero milestone on the Dönhoffplatz is no longer in use. The Rotes Rathaus is the seat of the Governing Mayor and the Senate, in the old centre of Berlin (Alt-Berlin). The other city scenes start in the centre of the city, not at the main station, so Berlin does too. Berlin Hauptbahnhof (2.5 km to the north-west) stays the hub of the country scene Germany."
+  },
+  "maxPlaces": 60,
+  "spacing": 0.04,
+  "candidates": [
+    {
+      "name": "Potsdam",
+      "lon": 13.067224,
+      "lat": 52.391517,
+      "at": "station Potsdam Hauptbahnhof",
+      "population": 185137,
+      "source": "population: Wikidata Q1711: P1082 (2025); position: OSM node 3421260909 (station Potsdam Hauptbahnhof, 1.18 km from P625 of Q1711)",
+      "wikidata": "Q1711",
+      "osm": "node/3421260909"
+    },
+    {
+      "name": "Neukölln",
+      "lon": 13.434179,
+      "lat": 52.481652,
+      "at": "station Rathaus Neukölln",
+      "population": 167248,
+      "source": "population: Wikidata Q169492: P1082 (2016); position: OSM node 5171026794 (station Rathaus Neukölln, 0.08 km from P625 of Q169492)",
+      "wikidata": "Q169492",
+      "osm": "node/5171026794"
+    },
+    {
+      "name": "Prenzlauer Berg",
+      "lon": 13.412686,
+      "lat": 52.53239,
+      "at": "station Senefelderplatz",
+      "population": 156910,
+      "source": "population: Wikidata Q313186: P1082 (2015); position: OSM node 3916325095 (station Senefelderplatz, 0.45 km from P625 of Q313186)",
+      "wikidata": "Q313186",
+      "osm": "node/3916325095"
+    },
+    {
+      "name": "Kreuzberg",
+      "lon": 13.385951,
+      "lat": 52.486084,
+      "at": "station Platz der Luftbrücke",
+      "population": 153887,
+      "source": "population: Wikidata Q308928: P1082 (2016); position: OSM node 3887567777 (station Platz der Luftbrücke, 0.24 km from P625 of Q308928)",
+      "wikidata": "Q308928",
+      "osm": "node/3887567777"
+    },
+    {
+      "name": "Friedrichshain",
+      "lon": 13.453974,
+      "lat": 52.515818,
+      "at": "station Frankfurter Tor",
+      "population": 125169,
+      "source": "population: Wikidata Q317056: P1082 (2015); position: OSM node 3876349058 (station Frankfurter Tor, 0.01 km from P625 of Q317056)",
+      "wikidata": "Q317056",
+      "osm": "node/3876349058"
+    },
+    {
+      "name": "Charlottenburg",
+      "lon": 13.304516,
+      "lat": 52.505048,
+      "at": "station Charlottenburg",
+      "population": 124555,
+      "source": "population: Wikidata Q162049: P1082 (2015); position: OSM node 3808290434 (station Charlottenburg, 1.33 km from P625 of Q162049)",
+      "wikidata": "Q162049",
+      "osm": "node/3808290434"
+    },
+    {
+      "name": "Schöneberg",
+      "lon": 13.351918,
+      "lat": 52.479349,
+      "at": "station Schöneberg",
+      "population": 118368,
+      "source": "population: Wikidata Q313189: P1082 (2015); position: OSM node 2808272930 (station Schöneberg, 0.44 km from P625 of Q313189)",
+      "wikidata": "Q313189",
+      "osm": "node/2808272930"
+    },
+    {
+      "name": "Marzahn",
+      "lon": 13.541355,
+      "lat": 52.543655,
+      "at": "station Marzahn",
+      "population": 106640,
+      "source": "population: Wikidata Q702521: P1082 (2015); position: OSM node 29858596 (station Marzahn, 1.45 km from P625 of Q702521)",
+      "wikidata": "Q702521",
+      "osm": "node/29858596"
+    },
+    {
+      "name": "Wilmersdorf",
+      "lon": 13.311436,
+      "lat": 52.480295,
+      "at": "station Heidelberger Platz",
+      "population": 102240,
+      "source": "population: Wikidata Q693628: P1082 (2019); position: OSM node 348077013 (station Heidelberger Platz, 0.49 km from P625 of Q693628)",
+      "wikidata": "Q693628",
+      "osm": "node/348077013"
+    },
+    {
+      "name": "Gesundbrunnen",
+      "lon": 13.390217,
+      "lat": 52.548645,
+      "at": "station Berlin Gesundbrunnen",
+      "population": 95132,
+      "source": "population: Wikidata Q644350: P1082 (2024); position: OSM node 459277140 (station Berlin Gesundbrunnen, 0.01 km from P625 of Q644350)",
+      "wikidata": "Q644350",
+      "osm": "node/459277140"
+    },
+    {
+      "name": "Mitte",
+      "lon": 13.411079,
+      "lat": 52.521457,
+      "at": "station Berlin Alexanderplatz",
+      "population": 89757,
+      "source": "population: Wikidata Q2013767: P1082 (2015); position: OSM node 30217208 (station Berlin Alexanderplatz, 0.37 km from P625 of Q2013767)",
+      "wikidata": "Q2013767",
+      "osm": "node/30217208"
+    },
+    {
+      "name": "Wedding",
+      "lon": 13.367,
+      "lat": 52.542787,
+      "at": "station Wedding",
+      "population": 86796,
+      "source": "population: Wikidata Q675187: P1082 (2024); position: OSM node 614445865 (station Wedding, 1.84 km from P625 of Q675187)",
+      "wikidata": "Q675187",
+      "osm": "node/614445865"
+    },
+    {
+      "name": "Lichterfelde",
+      "lon": 13.293586,
+      "lat": 52.443306,
+      "at": "station Lichterfelde West",
+      "population": 85445,
+      "source": "population: Wikidata Q155211: P1082 (2024); position: OSM node 2808666091 (station Lichterfelde West, 0.15 km from P625 of Q155211)",
+      "wikidata": "Q155211",
+      "osm": "node/2808666091"
+    },
+    {
+      "name": "Moabit",
+      "lon": 13.329387,
+      "lat": 52.534408,
+      "at": "station Beusselstraße",
+      "population": 81021,
+      "source": "population: Wikidata Q699800: P1082 (2020); position: OSM node 29070457 (station Beusselstraße, 0.29 km from P625 of Q699800)",
+      "wikidata": "Q699800",
+      "osm": "node/29070457"
+    },
+    {
+      "name": "Reinickendorf",
+      "lon": 13.351243,
+      "lat": 52.577784,
+      "at": "station Alt-Reinickendorf",
+      "population": 80687,
+      "source": "population: Wikidata Q694034: P1082 (2016); position: OSM node 2568010568 (station Alt-Reinickendorf, 1.73 km from P625 of Q694034)",
+      "wikidata": "Q694034",
+      "osm": "node/2568010568"
+    },
+    {
+      "name": "Hellersdorf",
+      "lon": 13.606672,
+      "lat": 52.536688,
+      "at": "station Hellersdorf",
+      "population": 78683,
+      "source": "population: Wikidata Q821089: P1082 (2015); position: OSM node 4788379937 (station Hellersdorf, 0.19 km from P625 of Q821089)",
+      "wikidata": "Q821089",
+      "osm": "node/4788379937"
+    },
+    {
+      "name": "Steglitz",
+      "lon": 13.3225,
+      "lat": 52.455529,
+      "at": "station Rathaus Steglitz",
+      "population": 76247,
+      "source": "population: Wikidata Q700211: P1082 (2024); position: OSM node 30019733 (station Rathaus Steglitz, 1.44 km from P625 of Q700211)",
+      "wikidata": "Q700211",
+      "osm": "node/30019733"
+    },
+    {
+      "name": "Köpenick",
+      "lon": 13.581519,
+      "lat": 52.458577,
+      "at": "station Köpenick",
+      "population": 62569,
+      "source": "population: Wikidata Q521521: P1082; position: OSM node 523045813 (station Köpenick, 1.45 km from P625 of Q521521)",
+      "wikidata": "Q521521",
+      "osm": "node/523045813"
+    },
+    {
+      "name": "Tempelhof",
+      "lon": 13.384446,
+      "lat": 52.47097,
+      "at": "station Tempelhof",
+      "population": 59728,
+      "source": "population: Wikidata Q363830: P1082 (2015); position: OSM node 1871042745 (station Tempelhof, 0.48 km from P625 of Q363830)",
+      "wikidata": "Q363830",
+      "osm": "node/1871042745"
+    },
+    {
+      "name": "Pankow",
+      "lon": 13.41034,
+      "lat": 52.566276,
+      "at": "station Pankow",
+      "population": 57113,
+      "source": "population: Wikidata Q4707648: P1082 (2014); position: OSM node 4949971070 (station Pankow, 0.7 km from P625 of Q4707648)",
+      "wikidata": "Q4707648",
+      "osm": "node/4949971070"
+    },
+    {
+      "name": "Zehlendorf",
+      "lon": 13.258589,
+      "lat": 52.431073,
+      "at": "station Zehlendorf",
+      "population": 54745,
+      "source": "population: Wikidata Q324402: P1082 (2024); position: OSM node 3961281931 (station Zehlendorf, 0.33 km from P625 of Q324402)",
+      "wikidata": "Q324402",
+      "osm": "node/3961281931"
+    },
+    {
+      "name": "Neu-Hohenschönhausen",
+      "lon": 13.512226,
+      "lat": 52.566179,
+      "at": "station Berlin-Hohenschönhausen",
+      "population": 53374,
+      "source": "population: Wikidata Q569866: P1082 (2012); position: OSM node 538255546 (station Berlin-Hohenschönhausen, 0.58 km from P625 of Q569866)",
+      "wikidata": "Q569866",
+      "osm": "node/538255546"
+    },
+    {
+      "name": "Friedrichsfelde",
+      "lon": 13.512839,
+      "lat": 52.506164,
+      "at": "station Friedrichsfelde",
+      "population": 52502,
+      "source": "population: Wikidata Q563588: P1082 (2018); position: OSM node 193661797 (station Friedrichsfelde, 0.43 km from P625 of Q563588)",
+      "wikidata": "Q563588",
+      "osm": "node/193661797"
+    },
+    {
+      "name": "Lichtenrade",
+      "lon": 13.39645,
+      "lat": 52.386939,
+      "at": "station Lichtenrade",
+      "population": 52279,
+      "source": "population: Wikidata Q821101: P1082 (2023); position: OSM node 3858390219 (station Lichtenrade, 1.47 km from P625 of Q821101)",
+      "wikidata": "Q821101",
+      "osm": "node/3858390219"
+    },
+    {
+      "name": "Weißensee",
+      "lon": 13.466667,
+      "lat": 52.55,
+      "at": "place",
+      "population": 51699,
+      "source": "population: Wikidata Q675164: P1082 (2015); position: Wikidata Q675164: P625",
+      "wikidata": "Q675164"
+    },
+    {
+      "name": "Mariendorf",
+      "lon": 13.387514,
+      "lat": 52.439675,
+      "at": "station Alt-Mariendorf",
+      "population": 50956,
+      "source": "population: Wikidata Q602159: P1082 (2015); position: OSM node 3884823930 (station Alt-Mariendorf, 0.17 km from P625 of Q602159)",
+      "wikidata": "Q602159",
+      "osm": "node/3884823930"
+    },
+    {
+      "name": "Oranienburg",
+      "lon": 13.249321,
+      "lat": 52.753906,
+      "at": "station Oranienburg",
+      "population": 49824,
+      "source": "population: Wikidata Q14808: P1082 (2025); position: OSM node 610830383 (station Oranienburg, 0.84 km from P625 of Q14808)",
+      "wikidata": "Q14808",
+      "osm": "node/610830383"
+    },
+    {
+      "name": "Staaken",
+      "lon": 13.141392,
+      "lat": 52.537708,
+      "at": "station Berlin-Staaken",
+      "population": 46607,
+      "source": "population: Wikidata Q641926: P1082 (2019); position: OSM node 9689554626 (station Berlin-Staaken, 0.58 km from P625 of Q641926)",
+      "wikidata": "Q641926",
+      "osm": "node/9689554626"
+    },
+    {
+      "name": "Falkensee",
+      "lon": 13.08948,
+      "lat": 52.559736,
+      "at": "station Falkensee",
+      "population": 46213,
+      "source": "population: Wikidata Q14842: P1082 (2025); position: OSM node 30230059 (station Falkensee, 0.21 km from P625 of Q14842)",
+      "wikidata": "Q14842",
+      "osm": "node/30230059"
+    },
+    {
+      "name": "Bernau bei Berlin",
+      "lon": 13.591942,
+      "lat": 52.675385,
+      "at": "station Bernau (bei Berlin)",
+      "population": 44706,
+      "source": "population: Wikidata Q9300: P1082 (2025); position: OSM node 28830153 (station Bernau (bei Berlin), 1.14 km from P625 of Q9300)",
+      "wikidata": "Q9300",
+      "osm": "node/28830153"
+    },
+    {
+      "name": "Alt-Hohenschönhausen",
+      "lon": 13.5075,
+      "lat": 52.5486,
+      "at": "place",
+      "population": 42609,
+      "source": "population: Wikidata Q675118: P1082 (2012); position: Wikidata Q675118: P625",
+      "wikidata": "Q675118"
+    },
+    {
+      "name": "Lankwitz",
+      "lon": 13.342063,
+      "lat": 52.438785,
+      "at": "station Lankwitz",
+      "population": 41955,
+      "source": "population: Wikidata Q671474: P1082 (2015); position: OSM node 2625828055 (station Lankwitz, 0.81 km from P625 of Q671474)",
+      "wikidata": "Q671474",
+      "osm": "node/2625828055"
+    },
+    {
+      "name": "Rudow",
+      "lon": 13.495398,
+      "lat": 52.41617,
+      "at": "station Rudow",
+      "population": 41618,
+      "source": "population: Wikidata Q614664: P1082 (2015); position: OSM node 3856551771 (station Rudow, 0.32 km from P625 of Q614664)",
+      "wikidata": "Q614664",
+      "osm": "node/3856551771"
+    },
+    {
+      "name": "Britz",
+      "lon": 13.448187,
+      "lat": 52.437792,
+      "at": "station Britz-Süd",
+      "population": 41613,
+      "source": "population: Wikidata Q428846: P1082 (2015); position: OSM node 3856551765 (station Britz-Süd, 1.69 km from P625 of Q428846)",
+      "wikidata": "Q428846",
+      "osm": "node/3856551765"
+    },
+    {
+      "name": "Wilhelmstadt",
+      "lon": 13.1967,
+      "lat": 52.5211,
+      "at": "place",
+      "population": 40536,
+      "source": "population: Wikidata Q563692: P1082 (2019); position: Wikidata Q563692: P625",
+      "wikidata": "Q563692"
+    },
+    {
+      "name": "Westend",
+      "lon": 13.259236,
+      "lat": 52.516215,
+      "at": "station Neu-Westend",
+      "population": 39969,
+      "source": "population: Wikidata Q649947: P1082 (2015); position: OSM node 29123761 (station Neu-Westend, 0.47 km from P625 of Q649947)",
+      "wikidata": "Q649947",
+      "osm": "node/29123761"
+    },
+    {
+      "name": "Königs Wusterhausen",
+      "lon": 13.631528,
+      "lat": 52.296705,
+      "at": "station Königs Wusterhausen",
+      "population": 39590,
+      "source": "population: Wikidata Q16013: P1082 (2025); position: OSM node 3508978355 (station Königs Wusterhausen, 0.71 km from P625 of Q16013)",
+      "wikidata": "Q16013",
+      "osm": "node/3508978355"
+    },
+    {
+      "name": "Spandau",
+      "lon": 13.197453,
+      "lat": 52.534772,
+      "at": "station Spandau",
+      "population": 39560,
+      "source": "population: Wikidata Q569827: P1082 (2019); position: OSM node 4208739688 (station Spandau, 0.52 km from P625 of Q569827)",
+      "wikidata": "Q569827",
+      "osm": "node/4208739688"
+    },
+    {
+      "name": "Buckow",
+      "lon": 13.453338,
+      "lat": 52.429321,
+      "at": "station Johannisthaler Chaussee",
+      "population": 39184,
+      "source": "population: Wikidata Q644410: P1082 (2015); position: OSM node 3856551767 (station Johannisthaler Chaussee, 0.64 km from P625 of Q644410)",
+      "wikidata": "Q644410",
+      "osm": "node/3856551767"
+    },
+    {
+      "name": "Lichtenberg",
+      "lon": 13.49614,
+      "lat": 52.509783,
+      "at": "station Berlin-Lichtenberg",
+      "population": 39121,
+      "source": "population: Wikidata Q9169094: P1082 (2015); position: OSM node 29805967 (station Berlin-Lichtenberg, 1.67 km from P625 of Q9169094)",
+      "wikidata": "Q9169094",
+      "osm": "node/29805967"
+    },
+    {
+      "name": "Falkenhagener Feld",
+      "lon": 13.1778,
+      "lat": 52.5469,
+      "at": "place",
+      "population": 38759,
+      "source": "population: Wikidata Q559222: P1082 (2019); position: Wikidata Q559222: P625",
+      "wikidata": "Q559222"
+    },
+    {
+      "name": "Gropiusstadt",
+      "lon": 13.462698,
+      "lat": 52.424642,
+      "at": "station Lipschitzallee",
+      "population": 36542,
+      "source": "population: Wikidata Q677917: P1082 (2015); position: OSM node 3856551769 (station Lipschitzallee, 0.16 km from P625 of Q677917)",
+      "wikidata": "Q677917",
+      "osm": "node/3856551769"
+    },
+    {
+      "name": "Tegel",
+      "lon": 13.289697,
+      "lat": 52.588191,
+      "at": "station Tegel",
+      "population": 35474,
+      "source": "population: Wikidata Q700055: P1082 (2016); position: OSM node 2568020195 (station Tegel, 0.69 km from P625 of Q700055)",
+      "wikidata": "Q700055",
+      "osm": "node/2568020195"
+    },
+    {
+      "name": "Märkisches Viertel",
+      "lon": 13.358333,
+      "lat": 52.6,
+      "at": "place",
+      "population": 35230,
+      "source": "population: Wikidata Q678200: P1082 (2014); position: Wikidata Q678200: P625",
+      "wikidata": "Q678200"
+    },
+    {
+      "name": "Fennpfuhl",
+      "lon": 13.464889,
+      "lat": 52.523743,
+      "at": "station Storkower Straße",
+      "population": 34074,
+      "source": "population: Wikidata Q566387: P1082 (2019); position: OSM node 21385751 (station Storkower Straße, 0.81 km from P625 of Q566387)",
+      "wikidata": "Q566387",
+      "osm": "node/21385751"
+    },
+    {
+      "name": "Marienfelde",
+      "lon": 13.374684,
+      "lat": 52.424212,
+      "at": "station Marienfelde",
+      "population": 32365,
+      "source": "population: Wikidata Q695777: P1082 (2024); position: OSM node 30739613 (station Marienfelde, 1.0 km from P625 of Q695777)",
+      "wikidata": "Q695777",
+      "osm": "node/30739613"
+    },
+    {
+      "name": "Hakenfelde",
+      "lon": 13.1808,
+      "lat": 52.5778,
+      "at": "place",
+      "population": 31296,
+      "source": "population: Wikidata Q569895: P1082 (2019); position: Wikidata Q569895: P625",
+      "wikidata": "Q569895"
+    },
+    {
+      "name": "Ludwigsfelde",
+      "lon": 13.267456,
+      "lat": 52.298351,
+      "at": "station Ludwigsfelde",
+      "population": 29635,
+      "source": "population: Wikidata Q574170: P1082 (2025); position: OSM node 1852095850 (station Ludwigsfelde, 0.16 km from P625 of Q574170)",
+      "wikidata": "Q574170",
+      "osm": "node/1852095850"
+    },
+    {
+      "name": "Blankenfelde-Mahlow",
+      "lon": 13.416122,
+      "lat": 52.33697,
+      "at": "station Blankenfelde (Teltow-Fläming)",
+      "population": 29280,
+      "source": "population: Wikidata Q574128: P1082 (2025); position: OSM node 3401706881 (station Blankenfelde (Teltow-Fläming), 1.82 km from P625 of Q574128)",
+      "wikidata": "Q574128",
+      "osm": "node/3401706881"
+    },
+    {
+      "name": "Niederschönhausen",
+      "lon": 13.4,
+      "lat": 52.5833,
+      "at": "place",
+      "population": 28313,
+      "source": "population: Wikidata Q512959: P1082 (2012); position: Wikidata Q512959: P625",
+      "wikidata": "Q512959"
+    },
+    {
+      "name": "Karlshorst",
+      "lon": 13.527279,
+      "lat": 52.480467,
+      "at": "station Karlshorst",
+      "population": 27956,
+      "source": "population: Wikidata Q703218: P1082 (2019); position: OSM node 523045806 (station Karlshorst, 0.25 km from P625 of Q703218)",
+      "wikidata": "Q703218",
+      "osm": "node/523045806"
+    },
+    {
+      "name": "Strausberg",
+      "lon": 13.887852,
+      "lat": 52.576682,
+      "at": "station Strausberg Stadt",
+      "population": 27765,
+      "source": "population: Wikidata Q490521: P1082 (2025); position: OSM node 31012646 (station Strausberg Stadt, 0.64 km from P625 of Q490521)",
+      "wikidata": "Q490521",
+      "osm": "node/31012646"
+    },
+    {
+      "name": "Teltow",
+      "lon": 13.276248,
+      "lat": 52.396844,
+      "at": "station Teltow Stadt",
+      "population": 27698,
+      "source": "population: Wikidata Q572512: P1082 (2025); position: OSM node 2514084207 (station Teltow Stadt, 0.71 km from P625 of Q572512)",
+      "wikidata": "Q572512",
+      "osm": "node/2514084207"
+    },
+    {
+      "name": "Mahlsdorf",
+      "lon": 13.610797,
+      "lat": 52.511895,
+      "at": "station Berlin-Mahlsdorf",
+      "population": 27504,
+      "source": "population: Wikidata Q563837: P1082 (2015); position: OSM node 5315601264 (station Berlin-Mahlsdorf, 0.39 km from P625 of Q563837)",
+      "wikidata": "Q563837",
+      "osm": "node/5315601264"
+    },
+    {
+      "name": "Friedenau",
+      "lon": 13.3415,
+      "lat": 52.470716,
+      "at": "station Friedenau",
+      "population": 27499,
+      "source": "population: Wikidata Q692390: P1082 (2015); position: OSM node 3874806029 (station Friedenau, 0.94 km from P625 of Q692390)",
+      "wikidata": "Q692390",
+      "osm": "node/3874806029"
+    },
+    {
+      "name": "Werder (Havel)",
+      "lon": 12.926984,
+      "lat": 52.392875,
+      "at": "station Werder (Havel)",
+      "population": 27064,
+      "source": "population: Wikidata Q525686: P1082 (2025); position: OSM node 30818314 (station Werder (Havel), 1.74 km from P625 of Q525686)",
+      "wikidata": "Q525686",
+      "osm": "node/30818314"
+    },
+    {
+      "name": "Hohen Neuendorf",
+      "lon": 13.287041,
+      "lat": 52.66865,
+      "at": "station Hohen Neuendorf (b Berlin)",
+      "population": 26819,
+      "source": "population: Wikidata Q545340: P1082 (2025); position: OSM node 59282120 (station Hohen Neuendorf (b Berlin), 0.35 km from P625 of Q545340)",
+      "wikidata": "Q545340",
+      "osm": "node/59282120"
+    },
+    {
+      "name": "Hennigsdorf",
+      "lon": 13.205252,
+      "lat": 52.638893,
+      "at": "station Hennigsdorf (bei Berlin)",
+      "population": 26602,
+      "source": "population: Wikidata Q583462: P1082 (2025); position: OSM node 340181309 (station Hennigsdorf (bei Berlin), 0.17 km from P625 of Q583462)",
+      "wikidata": "Q583462",
+      "osm": "node/340181309"
+    },
+    {
+      "name": "Altglienicke",
+      "lon": 13.558255,
+      "lat": 52.406953,
+      "at": "station Altglienicke",
+      "population": 26426,
+      "source": "population: Wikidata Q641472: P1082 (2012); position: OSM node 3508654676 (station Altglienicke, 2.01 km from P625 of Q641472)",
+      "wikidata": "Q641472",
+      "osm": "node/3508654676"
+    },
+    {
+      "name": "Rummelsburg",
+      "lon": 13.478367,
+      "lat": 52.501288,
+      "at": "station Rummelsburg",
+      "population": 25650,
+      "source": "population: Wikidata Q561880: P1082 (2019); position: OSM node 29803428 (station Rummelsburg, 0.97 km from P625 of Q561880)",
+      "wikidata": "Q561880",
+      "osm": "node/29803428"
+    },
+    {
+      "name": "Biesdorf",
+      "lon": 13.555846,
+      "lat": 52.513087,
+      "at": "station Biesdorf",
+      "population": 25622,
+      "source": "population: Wikidata Q666141: P1082 (2015); position: OSM node 3998913024 (station Biesdorf, 0.44 km from P625 of Q666141)",
+      "wikidata": "Q666141",
+      "osm": "node/3998913024"
+    },
+    {
+      "name": "Oberschöneweide",
+      "lon": 13.509251,
+      "lat": 52.454874,
+      "at": "station Berlin-Schöneweide",
+      "population": 25345,
+      "source": "population: Wikidata Q644448: P1082 (2023); position: OSM node 3540720029 (station Berlin-Schöneweide, 0.88 km from P625 of Q644448)",
+      "wikidata": "Q644448",
+      "osm": "node/3540720029"
+    },
+    {
+      "name": "Wittenau",
+      "lon": 13.334259,
+      "lat": 52.597052,
+      "at": "station Wittenau",
+      "population": 25106,
+      "source": "population: Wikidata Q564913: P1082 (2023); position: OSM node 3092585150 (station Wittenau, 0.78 km from P625 of Q564913)",
+      "wikidata": "Q564913",
+      "osm": "node/3092585150"
+    },
+    {
+      "name": "Wandlitz",
+      "lon": 13.466216,
+      "lat": 52.744835,
+      "at": "station Wandlitz",
+      "population": 24633,
+      "source": "population: Wikidata Q525555: P1082 (2025); position: OSM node 30248361 (station Wandlitz, 1.25 km from P625 of Q525555)",
+      "wikidata": "Q525555",
+      "osm": "node/30248361"
+    },
+    {
+      "name": "Zossen",
+      "lon": 13.43871,
+      "lat": 52.218973,
+      "at": "station Zossen",
+      "population": 21558,
+      "source": "population: Wikidata Q226884: P1082 (2025); position: OSM node 286298351 (station Zossen, 0.79 km from P625 of Q226884)",
+      "wikidata": "Q226884",
+      "osm": "node/286298351"
+    },
+    {
+      "name": "Panketal",
+      "lon": 13.55,
+      "lat": 52.633056,
+      "at": "place",
+      "population": 21343,
+      "source": "population: Wikidata Q126189: P1082 (2025); position: Wikidata Q126189: P625",
+      "wikidata": "Q126189"
+    },
+    {
+      "name": "Französisch Buchholz",
+      "lon": 13.443482,
+      "lat": 52.591465,
+      "at": "station Blankenburg",
+      "population": 21281,
+      "source": "population: Wikidata Q675015: P1082 (2019); position: OSM node 2909563126 (station Blankenburg, 1.17 km from P625 of Q675015)",
+      "wikidata": "Q675015",
+      "osm": "node/2909563126"
+    },
+    {
+      "name": "Schmargendorf",
+      "lon": 13.2881,
+      "lat": 52.4772,
+      "at": "place",
+      "population": 21011,
+      "source": "population: Wikidata Q641689: P1082 (2015); position: Wikidata Q641689: P625",
+      "wikidata": "Q641689"
+    },
+    {
+      "name": "Nauen",
+      "lon": 12.885586,
+      "lat": 52.612731,
+      "at": "station Nauen",
+      "population": 19854,
+      "source": "population: Wikidata Q581994: P1082 (2025); position: OSM node 260374327 (station Nauen, 1.43 km from P625 of Q581994)",
+      "wikidata": "Q581994",
+      "osm": "node/260374327"
+    },
+    {
+      "name": "Johannisthal",
+      "lon": 13.523544,
+      "lat": 52.44699,
+      "at": "station Johannisthal",
+      "population": 19853,
+      "source": "population: Wikidata Q655012: P1082 (2019); position: OSM node 3140154697 (station Johannisthal, 1.5 km from P625 of Q655012)",
+      "wikidata": "Q655012",
+      "osm": "node/3140154697"
+    },
+    {
+      "name": "Karow",
+      "lon": 13.469465,
+      "lat": 52.615215,
+      "at": "station Karow",
+      "population": 19679,
+      "source": "population: Wikidata Q700184: P1082 (2019); position: OSM node 28830281 (station Karow, 0.98 km from P625 of Q700184)",
+      "wikidata": "Q700184",
+      "osm": "node/28830281"
+    },
+    {
+      "name": "Schönefeld",
+      "lon": 13.512684,
+      "lat": 52.391434,
+      "at": "station Schönefeld (bei Berlin)",
+      "population": 19351,
+      "source": "population: Wikidata Q521475: P1082 (2025); position: OSM node 13038171956 (station Schönefeld (bei Berlin), 0.84 km from P625 of Q521475)",
+      "wikidata": "Q521475",
+      "osm": "node/13038171956"
+    },
+    {
+      "name": "Neuenhagen bei Berlin",
+      "lon": 13.699984,
+      "lat": 52.520819,
+      "at": "station Neuenhagen",
+      "population": 19295,
+      "source": "population: Wikidata Q582690: P1082 (2025); position: OSM node 6570284077 (station Neuenhagen, 1.78 km from P625 of Q582690)",
+      "wikidata": "Q582690",
+      "osm": "node/6570284077"
+    },
+    {
+      "name": "Kleinmachnow",
+      "lon": 13.220278,
+      "lat": 52.403611,
+      "at": "place",
+      "population": 19174,
+      "source": "population: Wikidata Q104192: P1082 (2025); position: Wikidata Q104192: P625",
+      "wikidata": "Q104192"
+    },
+    {
+      "name": "Charlottenburg-Nord",
+      "lon": 13.293301,
+      "lat": 52.536279,
+      "at": "station Jakob-Kaiser-Platz",
+      "population": 18856,
+      "source": "population: Wikidata Q659451: P1082 (2015); position: OSM node 5176114547 (station Jakob-Kaiser-Platz, 0.29 km from P625 of Q659451)",
+      "wikidata": "Q659451",
+      "osm": "node/5176114547"
+    },
+    {
+      "name": "Friedrichshagen",
+      "lon": 13.623293,
+      "lat": 52.457376,
+      "at": "station Friedrichshagen",
+      "population": 18793,
+      "source": "population: Wikidata Q563528: P1082 (2018); position: OSM node 348348641 (station Friedrichshagen, 0.94 km from P625 of Q563528)",
+      "wikidata": "Q563528",
+      "osm": "node/348348641"
+    },
+    {
+      "name": "Kaulsdorf",
+      "lon": 13.590192,
+      "lat": 52.512135,
+      "at": "station Kaulsdorf",
+      "population": 18656,
+      "source": "population: Wikidata Q665953: P1082 (2015); position: OSM node 3866864060 (station Kaulsdorf, 0.78 km from P625 of Q665953)",
+      "wikidata": "Q665953",
+      "osm": "node/3866864060"
+    },
+    {
+      "name": "Hoppegarten",
+      "lon": 13.674257,
+      "lat": 52.518243,
+      "at": "station Hoppegarten (Mark)",
+      "population": 18085,
+      "source": "population: Wikidata Q375199: P1082 (2025); position: OSM node 3204488807 (station Hoppegarten (Mark), 0.53 km from P625 of Q375199)",
+      "wikidata": "Q375199",
+      "osm": "node/3204488807"
+    },
+    {
+      "name": "Heiligensee",
+      "lon": 13.229194,
+      "lat": 52.624665,
+      "at": "station Heiligensee",
+      "population": 18006,
+      "source": "population: Wikidata Q513099: P1082 (2024); position: OSM node 2634929378 (station Heiligensee, 0.93 km from P625 of Q513099)",
+      "wikidata": "Q513099",
+      "osm": "node/2634929378"
+    },
+    {
+      "name": "Baumschulenweg",
+      "lon": 13.489862,
+      "lat": 52.4674,
+      "at": "station Baumschulenweg",
+      "population": 17186,
+      "source": "population: Wikidata Q644363: P1082 (2012); position: OSM node 3515302610 (station Baumschulenweg, 0.37 km from P625 of Q644363)",
+      "wikidata": "Q644363",
+      "osm": "node/3515302610"
+    },
+    {
+      "name": "Dahlem",
+      "lon": 13.289705,
+      "lat": 52.45741,
+      "at": "station Dahlem-Dorf",
+      "population": 16726,
+      "source": "population: Wikidata Q700541: P1082 (2024); position: OSM node 3846748389 (station Dahlem-Dorf, 0.17 km from P625 of Q700541)",
+      "wikidata": "Q700541",
+      "osm": "node/3846748389"
+    },
+    {
+      "name": "Frohnau",
+      "lon": 13.290221,
+      "lat": 52.632409,
+      "at": "station Frohnau",
+      "population": 16607,
+      "source": "population: Wikidata Q641467: P1082 (2024); position: OSM node 3092283379 (station Frohnau, 0.1 km from P625 of Q641467)",
+      "wikidata": "Q641467",
+      "osm": "node/3092283379"
+    },
+    {
+      "name": "Hermsdorf",
+      "lon": 13.307519,
+      "lat": 52.617454,
+      "at": "station Hermsdorf",
+      "population": 16607,
+      "source": "population: Wikidata Q565018: P1082 (2024); position: OSM node 3092387751 (station Hermsdorf, 0.63 km from P625 of Q565018)",
+      "wikidata": "Q565018",
+      "osm": "node/3092387751"
+    },
+    {
+      "name": "Kladow",
+      "lon": 13.142778,
+      "lat": 52.453056,
+      "at": "place",
+      "population": 16212,
+      "source": "population: Wikidata Q519632: P1082 (2019); position: Wikidata Q519632: P625",
+      "wikidata": "Q519632"
+    },
+    {
+      "name": "Stahnsdorf",
+      "lon": 13.21221,
+      "lat": 52.381339,
+      "at": "place",
+      "population": 16041,
+      "source": "population: Wikidata Q640426: P1082 (2025); position: Wikidata Q640426: P625",
+      "wikidata": "Q640426"
+    },
+    {
+      "name": "Rüdersdorf bei Berlin",
+      "lon": 13.786082,
+      "lat": 52.470422,
+      "at": "place",
+      "population": 15898,
+      "source": "population: Wikidata Q39791: P1082 (2025); position: Wikidata Q39791: P625",
+      "wikidata": "Q39791"
+    },
+    {
+      "name": "Nikolassee",
+      "lon": 13.19316,
+      "lat": 52.432055,
+      "at": "station Nikolassee",
+      "population": 15864,
+      "source": "population: Wikidata Q576653: P1082 (2015); position: OSM node 1132192014 (station Nikolassee, 0.48 km from P625 of Q576653)",
+      "wikidata": "Q576653",
+      "osm": "node/1132192014"
+    },
+    {
+      "name": "Haselhorst",
+      "lon": 13.233094,
+      "lat": 52.538718,
+      "at": "station Haselhorst",
+      "population": 15663,
+      "source": "population: Wikidata Q266024: P1082 (2019); position: OSM node 5220114129 (station Haselhorst, 0.68 km from P625 of Q266024)",
+      "wikidata": "Q266024",
+      "osm": "node/5220114129"
+    },
+    {
+      "name": "Petershagen/Eggersdorf",
+      "lon": 13.789014,
+      "lat": 52.528866,
+      "at": "station Petershagen Nord",
+      "population": 15360,
+      "source": "population: Wikidata Q581905: P1082 (2025); position: OSM node 268428524 (station Petershagen Nord, 2.17 km from P625 of Q581905)",
+      "wikidata": "Q581905",
+      "osm": "node/268428524"
+    },
+    {
+      "name": "Adlershof",
+      "lon": 13.541557,
+      "lat": 52.434735,
+      "at": "station Adlershof",
+      "population": 15294,
+      "source": "population: Wikidata Q599941: P1082 (2012); position: OSM node 3508654674 (station Adlershof, 0.53 km from P625 of Q599941)",
+      "wikidata": "Q599941",
+      "osm": "node/3508654674"
+    },
+    {
+      "name": "Mühlenbecker Land",
+      "lon": 13.380544,
+      "lat": 52.667747,
+      "at": "place",
+      "population": 15090,
+      "source": "population: Wikidata Q581972: P1082 (2025); position: Wikidata Q581972: P625",
+      "wikidata": "Q581972"
+    },
+    {
+      "name": "Fredersdorf-Vogelsdorf",
+      "lon": 13.760446,
+      "lat": 52.526246,
+      "at": "station Fredersdorf (b Berlin)",
+      "population": 14688,
+      "source": "population: Wikidata Q581470: P1082 (2025); position: OSM node 59719386 (station Fredersdorf (b Berlin), 0.42 km from P625 of Q581470)",
+      "wikidata": "Q581470",
+      "osm": "node/59719386"
+    },
+    {
+      "name": "Halensee",
+      "lon": 13.290555,
+      "lat": 52.496025,
+      "at": "station Halensee",
+      "population": 14653,
+      "source": "population: Wikidata Q651009: P1082 (2015); position: OSM node 670704950 (station Halensee, 0.45 km from P625 of Q651009)",
+      "wikidata": "Q651009",
+      "osm": "node/670704950"
+    },
+    {
+      "name": "Ahrensfelde",
+      "lon": 13.565302,
+      "lat": 52.571445,
+      "at": "station Ahrensfelde",
+      "population": 14464,
+      "source": "population: Wikidata Q366076: P1082 (2025); position: OSM node 3936632576 (station Ahrensfelde, 0.86 km from P625 of Q366076)",
+      "wikidata": "Q366076",
+      "osm": "node/3936632576"
+    },
+    {
+      "name": "Tiergarten",
+      "lon": 13.33645,
+      "lat": 52.514375,
+      "at": "station Tiergarten",
+      "population": 13934,
+      "source": "population: Wikidata Q328672: P1082 (2015); position: OSM node 21302157 (station Tiergarten, 2.06 km from P625 of Q328672)",
+      "wikidata": "Q328672",
+      "osm": "node/21302157"
+    },
+    {
+      "name": "Michendorf",
+      "lon": 13.030989,
+      "lat": 52.3166,
+      "at": "station Michendorf",
+      "population": 13769,
+      "source": "population: Wikidata Q612992: P1082 (2025); position: OSM node 3417780794 (station Michendorf, 0.43 km from P625 of Q612992)",
+      "wikidata": "Q612992",
+      "osm": "node/3417780794"
+    },
+    {
+      "name": "Brieselang",
+      "lon": 13.00129,
+      "lat": 52.582576,
+      "at": "station Brieselang",
+      "population": 13192,
+      "source": "population: Wikidata Q582671: P1082 (2025); position: OSM node 1383430678 (station Brieselang, 0.12 km from P625 of Q582671)",
+      "wikidata": "Q582671",
+      "osm": "node/1383430678"
+    },
+    {
+      "name": "Schöneiche bei Berlin",
+      "lon": 13.697164,
+      "lat": 52.47829,
+      "at": "place",
+      "population": 12997,
+      "source": "population: Wikidata Q627767: P1082 (2025); position: Wikidata Q627767: P625",
+      "wikidata": "Q627767"
+    },
+    {
+      "name": "Siemensstadt",
+      "lon": 13.262306,
+      "lat": 52.536995,
+      "at": "station Rohrdamm",
+      "population": 12831,
+      "source": "population: Wikidata Q3510657: P1082 (2019); position: OSM node 5330823481 (station Rohrdamm, 0.4 km from P625 of Q3510657)",
+      "wikidata": "Q3510657",
+      "osm": "node/5330823481"
+    },
+    {
+      "name": "Buch",
+      "lon": 13.491638,
+      "lat": 52.635835,
+      "at": "station Buch",
+      "population": 12674,
+      "source": "population: Wikidata Q670751: P1082 (2012); position: OSM node 4027945653 (station Buch, 0.63 km from P625 of Q670751)",
+      "wikidata": "Q670751",
+      "osm": "node/4027945653"
+    },
+    {
+      "name": "Velten",
+      "lon": 13.172915,
+      "lat": 52.684292,
+      "at": "station Velten (Mark)",
+      "population": 12674,
+      "source": "population: Wikidata Q585613: P1082 (2025); position: OSM node 3664185898 (station Velten (Mark), 0.81 km from P625 of Q585613)",
+      "wikidata": "Q585613",
+      "osm": "node/3664185898"
+    },
+    {
+      "name": "Glienicke/Nordbahn",
+      "lon": 13.319722,
+      "lat": 52.630278,
+      "at": "place",
+      "population": 12161,
+      "source": "population: Wikidata Q585248: P1082 (2025); position: Wikidata Q585248: P625",
+      "wikidata": "Q585248"
+    },
+    {
+      "name": "Oberkrämer",
+      "lon": 13.1,
+      "lat": 52.7,
+      "at": "place",
+      "population": 12112,
+      "source": "population: Wikidata Q583155: P1082 (2025); position: Wikidata Q583155: P625",
+      "wikidata": "Q583155"
+    },
+    {
+      "name": "Rangsdorf",
+      "lon": 13.430593,
+      "lat": 52.294685,
+      "at": "station Rangsdorf",
+      "population": 11768,
+      "source": "population: Wikidata Q625747: P1082 (2025); position: OSM node 475144816 (station Rangsdorf, 1.3 km from P625 of Q625747)",
+      "wikidata": "Q625747",
+      "osm": "node/475144816"
+    },
+    {
+      "name": "Erkner",
+      "lon": 13.752465,
+      "lat": 52.427209,
+      "at": "station Erkner",
+      "population": 11523,
+      "source": "population: Wikidata Q572392: P1082 (2025); position: OSM node 606196399 (station Erkner, 1.18 km from P625 of Q572392)",
+      "wikidata": "Q572392",
+      "osm": "node/606196399"
+    },
+    {
+      "name": "Plänterwald",
+      "lon": 13.47324,
+      "lat": 52.478589,
+      "at": "station Plänterwald",
+      "population": 11365,
+      "source": "population: Wikidata Q560550: P1082 (2019); position: OSM node 3515302616 (station Plänterwald, 0.18 km from P625 of Q560550)",
+      "wikidata": "Q560550",
+      "osm": "node/3515302616"
+    },
+    {
+      "name": "Zeuthen",
+      "lon": 13.627647,
+      "lat": 52.348444,
+      "at": "station Zeuthen",
+      "population": 11330,
+      "source": "population: Wikidata Q180898: P1082 (2025); position: OSM node 3508978359 (station Zeuthen, 0.18 km from P625 of Q180898)",
+      "wikidata": "Q180898",
+      "osm": "node/3508978359"
+    },
+    {
+      "name": "Wustermark",
+      "lon": 12.938537,
+      "lat": 52.551909,
+      "at": "station Wustermark",
+      "population": 11059,
+      "source": "population: Wikidata Q581938: P1082 (2025); position: OSM node 3012589068 (station Wustermark, 0.79 km from P625 of Q581938)",
+      "wikidata": "Q581938",
+      "osm": "node/3012589068"
+    },
+    {
+      "name": "Waidmannslust",
+      "lon": 13.321194,
+      "lat": 52.606272,
+      "at": "station Waidmannslust",
+      "population": 10973,
+      "source": "population: Wikidata Q648245: P1082 (2019); position: OSM node 3092447211 (station Waidmannslust, 0.05 km from P625 of Q648245)",
+      "wikidata": "Q648245",
+      "osm": "node/3092447211"
+    },
+    {
+      "name": "Wildau",
+      "lon": 13.633825,
+      "lat": 52.319412,
+      "at": "station Wildau",
+      "population": 10952,
+      "source": "population: Wikidata Q566233: P1082 (2025); position: OSM node 3541526944 (station Wildau, 0.31 km from P625 of Q566233)",
+      "wikidata": "Q566233",
+      "osm": "node/3541526944"
+    },
+    {
+      "name": "Dallgow-Döberitz",
+      "lon": 13.05891,
+      "lat": 52.543592,
+      "at": "station Dallgow-Döberitz",
+      "population": 10860,
+      "source": "population: Wikidata Q583555: P1082 (2025); position: OSM node 9917526887 (station Dallgow-Döberitz, 1.32 km from P625 of Q583555)",
+      "wikidata": "Q583555",
+      "osm": "node/9917526887"
+    },
+    {
+      "name": "Alt-Treptow",
+      "lon": 13.46183,
+      "lat": 52.493849,
+      "at": "station Treptower Park",
+      "population": 10859,
+      "source": "population: Wikidata Q702517: P1082 (2013); position: OSM node 261941954 (station Treptower Park, 0.95 km from P625 of Q702517)",
+      "wikidata": "Q702517",
+      "osm": "node/261941954"
+    },
+    {
+      "name": "Bohnsdorf",
+      "lon": 13.558255,
+      "lat": 52.406953,
+      "at": "station Altglienicke",
+      "population": 10805,
+      "source": "population: Wikidata Q562450: P1082 (2012); position: OSM node 3508654676 (station Altglienicke, 0.96 km from P625 of Q562450)",
+      "wikidata": "Q562450",
+      "osm": "node/3508654676"
+    },
+    {
+      "name": "Schwielowsee",
+      "lon": 12.980487,
+      "lat": 52.34101,
+      "at": "station Caputh-Schwielowsee",
+      "population": 10741,
+      "source": "population: Wikidata Q625403: P1082 (2025); position: OSM node 6764700151 (station Caputh-Schwielowsee, 1.27 km from P625 of Q625403)",
+      "wikidata": "Q625403",
+      "osm": "node/6764700151"
+    },
+    {
+      "name": "Schlachtensee",
+      "lon": 13.215437,
+      "lat": 52.440088,
+      "at": "station Schlachtensee",
+      "population": 10573,
+      "source": "population: Wikidata Q101069195: P1082 (2021); position: OSM node 1731759740 (station Schlachtensee, 0.21 km from P625 of Q101069195)",
+      "wikidata": "Q101069195",
+      "osm": "node/1731759740"
+    },
+    {
+      "name": "Schönwalde-Glien",
+      "lon": 12.983333,
+      "lat": 52.65,
+      "at": "place",
+      "population": 10468,
+      "source": "population: Wikidata Q581715: P1082 (2025); position: Wikidata Q581715: P625",
+      "wikidata": "Q581715"
+    },
+    {
+      "name": "Niederschöneweide",
+      "lon": 13.509251,
+      "lat": 52.454874,
+      "at": "station Berlin-Schöneweide",
+      "population": 10446,
+      "source": "population: Wikidata Q644062: P1082 (2014); position: OSM node 3540720029 (station Berlin-Schöneweide, 0.29 km from P625 of Q644062)",
+      "wikidata": "Q644062",
+      "osm": "node/3540720029"
+    },
+    {
+      "name": "Grunewald",
+      "lon": 13.26101,
+      "lat": 52.488248,
+      "at": "station Grunewald",
+      "population": 10371,
+      "source": "population: Wikidata Q2874431: P1082 (2015); position: OSM node 27215654 (station Grunewald, 0.64 km from P625 of Q2874431)",
+      "wikidata": "Q2874431",
+      "osm": "node/27215654"
+    },
+    {
+      "name": "Mittenwalde",
+      "lon": 13.549912,
+      "lat": 52.259377,
+      "at": "station Mittenwalde (Ost)",
+      "population": 9977,
+      "source": "population: Wikidata Q574811: P1082 (2025); position: OSM node 697308075 (station Mittenwalde (Ost), 1.39 km from P625 of Q574811)",
+      "wikidata": "Q574811",
+      "osm": "node/697308075"
+    },
+    {
+      "name": "Wannsee",
+      "lon": 13.179808,
+      "lat": 52.421407,
+      "at": "station Wannsee",
+      "population": 9719,
+      "source": "population: Wikidata Q1949: P1082 (2015); position: OSM node 26603219 (station Wannsee, 2.09 km from P625 of Q1949)",
+      "wikidata": "Q1949",
+      "osm": "node/26603219"
+    },
+    {
+      "name": "Schulzendorf",
+      "lon": 13.583056,
+      "lat": 52.366667,
+      "at": "place",
+      "population": 9716,
+      "source": "population: Wikidata Q581119: P1082 (2025); position: Wikidata Q581119: P625",
+      "wikidata": "Q581119"
+    },
+    {
+      "name": "Trebbin",
+      "lon": 13.229908,
+      "lat": 52.217053,
+      "at": "station Trebbin",
+      "population": 9682,
+      "source": "population: Wikidata Q570114: P1082 (2025); position: OSM node 7609525147 (station Trebbin, 1.24 km from P625 of Q570114)",
+      "wikidata": "Q570114",
+      "osm": "node/7609525147"
+    },
+    {
+      "name": "Altlandsberg",
+      "lon": 13.733056,
+      "lat": 52.566667,
+      "at": "place",
+      "population": 9680,
+      "source": "population: Wikidata Q442339: P1082 (2025); position: Wikidata Q442339: P625",
+      "wikidata": "Q442339"
+    },
+    {
+      "name": "Rosenthal",
+      "lon": 13.377222,
+      "lat": 52.599167,
+      "at": "place",
+      "population": 9596,
+      "source": "population: Wikidata Q693521: P1082 (2019); position: Wikidata Q693521: P625",
+      "wikidata": "Q693521"
+    },
+    {
+      "name": "Rahnsdorf",
+      "lon": 13.689978,
+      "lat": 52.451637,
+      "at": "station Rahnsdorf",
+      "population": 9523,
+      "source": "population: Wikidata Q563583: P1082 (2019); position: OSM node 4012502919 (station Rahnsdorf, 2.15 km from P625 of Q563583)",
+      "wikidata": "Q563583",
+      "osm": "node/4012502919"
+    },
+    {
+      "name": "Werneuchen",
+      "lon": 13.737423,
+      "lat": 52.637318,
+      "at": "station Werneuchen",
+      "population": 9430,
+      "source": "population: Wikidata Q502855: P1082 (2025); position: OSM node 3936632941 (station Werneuchen, 0.56 km from P625 of Q502855)",
+      "wikidata": "Q502855",
+      "osm": "node/3936632941"
+    },
+    {
+      "name": "Bestensee",
+      "lon": 13.634939,
+      "lat": 52.242008,
+      "at": "station Bestensee",
+      "population": 9388,
+      "source": "population: Wikidata Q582789: P1082 (2025); position: OSM node 1844476281 (station Bestensee, 0.93 km from P625 of Q582789)",
+      "wikidata": "Q582789",
+      "osm": "node/1844476281"
+    },
+    {
+      "name": "Großbeeren",
+      "lon": 13.284702,
+      "lat": 52.350914,
+      "at": "station Großbeeren",
+      "population": 9305,
+      "source": "population: Wikidata Q628528: P1082 (2025); position: OSM node 3793888458 (station Großbeeren, 1.64 km from P625 of Q628528)",
+      "wikidata": "Q628528",
+      "osm": "node/3793888458"
+    },
+    {
+      "name": "Nuthetal",
+      "lon": 13.098128,
+      "lat": 52.358262,
+      "at": "station Potsdam-Rehbrücke",
+      "population": 9302,
+      "source": "population: Wikidata Q622474: P1082 (2025); position: OSM node 253763451 (station Potsdam-Rehbrücke, 1.15 km from P625 of Q622474)",
+      "wikidata": "Q622474",
+      "osm": "node/253763451"
+    },
+    {
+      "name": "Grünheide (Mark)",
+      "lon": 13.822805,
+      "lat": 52.42552,
+      "at": "place",
+      "population": 8997,
+      "source": "population: Wikidata Q622449: P1082 (2025); position: Wikidata Q622449: P625",
+      "wikidata": "Q622449"
+    },
+    {
+      "name": "Woltersdorf",
+      "lon": 13.754678,
+      "lat": 52.450507,
+      "at": "place",
+      "population": 8353,
+      "source": "population: Wikidata Q628778: P1082 (2025); position: Wikidata Q628778: P625",
+      "wikidata": "Q628778"
+    },
+    {
+      "name": "Wilhelmsruh",
+      "lon": 13.36224,
+      "lat": 52.581694,
+      "at": "station Wilhelmsruh",
+      "population": 8007,
+      "source": "population: Wikidata Q648000: P1082 (2019); position: OSM node 3093801263 (station Wilhelmsruh, 0.73 km from P625 of Q648000)",
+      "wikidata": "Q648000",
+      "osm": "node/3093801263"
+    },
+    {
+      "name": "Birkenwerder",
+      "lon": 13.288693,
+      "lat": 52.68866,
+      "at": "station Birkenwerder",
+      "population": 7958,
+      "source": "population: Wikidata Q587077: P1082 (2025); position: OSM node 30245150 (station Birkenwerder, 0.38 km from P625 of Q587077)",
+      "wikidata": "Q587077",
+      "osm": "node/30245150"
+    },
+    {
+      "name": "Heinersdorf",
+      "lon": 13.429509,
+      "lat": 52.578065,
+      "at": "station Pankow-Heinersdorf",
+      "population": 7869,
+      "source": "population: Wikidata Q693540: P1082 (2019); position: OSM node 1127967053 (station Pankow-Heinersdorf, 1.43 km from P625 of Q693540)",
+      "wikidata": "Q693540",
+      "osm": "node/1127967053"
+    },
+    {
+      "name": "Kremmen",
+      "lon": 13.039967,
+      "lat": 52.753404,
+      "at": "station Kremmen",
+      "population": 7535,
+      "source": "population: Wikidata Q587094: P1082 (2025); position: OSM node 32863636 (station Kremmen, 1.33 km from P625 of Q587094)",
+      "wikidata": "Q587094",
+      "osm": "node/32863636"
+    },
+    {
+      "name": "Heidesee",
+      "lon": 13.8,
+      "lat": 52.283056,
+      "at": "place",
+      "population": 7464,
+      "source": "population: Wikidata Q588575: P1082 (2025); position: Wikidata Q588575: P625",
+      "wikidata": "Q588575"
+    },
+    {
+      "name": "Am Mellensee",
+      "lon": 13.400595,
+      "lat": 52.160495,
+      "at": "place",
+      "population": 7269,
+      "source": "population: Wikidata Q451382: P1082 (2025); position: Wikidata Q451382: P625",
+      "wikidata": "Q451382"
+    },
+    {
+      "name": "Grünau",
+      "lon": 13.573638,
+      "lat": 52.412879,
+      "at": "station Grünau",
+      "population": 6784,
+      "source": "population: Wikidata Q643857: P1082 (2019); position: OSM node 3508654679 (station Grünau, 0.63 km from P625 of Q643857)",
+      "wikidata": "Q643857",
+      "osm": "node/3508654679"
+    },
+    {
+      "name": "Leegebruch",
+      "lon": 13.193641,
+      "lat": 52.725369,
+      "at": "place",
+      "population": 6734,
+      "source": "population: Wikidata Q531735: P1082 (2025); position: Wikidata Q531735: P625",
+      "wikidata": "Q531735"
+    },
+    {
+      "name": "Ketzin/Havel",
+      "lon": 12.847247,
+      "lat": 52.483042,
+      "at": "station Ketzin",
+      "population": 6636,
+      "source": "population: Wikidata Q583450: P1082 (2025); position: OSM node 777389217 (station Ketzin, 0.64 km from P625 of Q583450)",
+      "wikidata": "Q583450",
+      "osm": "node/777389217"
+    },
+    {
+      "name": "Blankenburg",
+      "lon": 13.443482,
+      "lat": 52.591465,
+      "at": "station Blankenburg",
+      "population": 6536,
+      "source": "population: Wikidata Q693582: P1082 (2012); position: OSM node 2909563126 (station Blankenburg, 0.75 km from P625 of Q693582)",
+      "wikidata": "Q693582",
+      "osm": "node/2909563126"
+    },
+    {
+      "name": "Müggelheim",
+      "lon": 13.65,
+      "lat": 52.4,
+      "at": "place",
+      "population": 6463,
+      "source": "population: Wikidata Q644380: P1082 (2012); position: Wikidata Q644380: P625",
+      "wikidata": "Q644380"
+    },
+    {
+      "name": "Borsigwalde",
+      "lon": 13.31662,
+      "lat": 52.577629,
+      "at": "station Eichborndamm",
+      "population": 6432,
+      "source": "population: Wikidata Q795524: P1082; position: OSM node 2568016351 (station Eichborndamm, 0.71 km from P625 of Q795524)",
+      "wikidata": "Q795524",
+      "osm": "node/2568016351"
+    },
+    {
+      "name": "Eichwalde",
+      "lon": 13.615555,
+      "lat": 52.37097,
+      "at": "station Eichwalde",
+      "population": 6380,
+      "source": "population: Wikidata Q583542: P1082 (2025); position: OSM node 3508978357 (station Eichwalde, 0.45 km from P625 of Q583542)",
+      "wikidata": "Q583542",
+      "osm": "node/3508978357"
+    },
+    {
+      "name": "Biesenthal",
+      "lon": 13.674752,
+      "lat": 52.755537,
+      "at": "station Biesenthal",
+      "population": 6370,
+      "source": "population: Wikidata Q541642: P1082 (2025); position: OSM node 7910222200 (station Biesenthal, 3.07 km from P625 of Q541642)",
+      "wikidata": "Q541642",
+      "osm": "node/7910222200"
+    },
+    {
+      "name": "Konradshöhe",
+      "lon": 13.2333,
+      "lat": 52.5833,
+      "at": "place",
+      "population": 6029,
+      "source": "population: Wikidata Q561871: P1082 (2015); position: Wikidata Q561871: P625",
+      "wikidata": "Q561871"
+    },
+    {
+      "name": "Hansaviertel",
+      "lon": 13.33645,
+      "lat": 52.514375,
+      "at": "station Tiergarten",
+      "population": 5689,
+      "source": "population: Wikidata Q427582: P1082 (2015); position: OSM node 21302157 (station Tiergarten, 0.3 km from P625 of Q427582)",
+      "wikidata": "Q427582",
+      "osm": "node/21302157"
+    },
+    {
+      "name": "Rehfelde",
+      "lon": 13.922713,
+      "lat": 52.528472,
+      "at": "station Rehfelde",
+      "population": 5386,
+      "source": "population: Wikidata Q589571: P1082 (2025); position: OSM node 388616054 (station Rehfelde, 1.04 km from P625 of Q589571)",
+      "wikidata": "Q589571",
+      "osm": "node/388616054"
+    },
+    {
+      "name": "Lübars",
+      "lon": 13.3667,
+      "lat": 52.6167,
+      "at": "place",
+      "population": 4969,
+      "source": "population: Wikidata Q563664: P1082 (2014); position: Wikidata Q563664: P625",
+      "wikidata": "Q563664"
+    },
+    {
+      "name": "Seddiner See",
+      "lon": 13.000889,
+      "lat": 52.287167,
+      "at": "place",
+      "population": 4790,
+      "source": "population: Wikidata Q623943: P1082 (2025); position: Wikidata Q623943: P625",
+      "wikidata": "Q623943"
+    },
+    {
+      "name": "Liebenwalde",
+      "lon": 13.39075,
+      "lat": 52.8715,
+      "at": "place",
+      "population": 4419,
+      "source": "population: Wikidata Q583458: P1082 (2025); position: Wikidata Q583458: P625",
+      "wikidata": "Q583458"
+    },
+    {
+      "name": "Schmöckwitz",
+      "lon": 13.6492,
+      "lat": 52.3778,
+      "at": "place",
+      "population": 4218,
+      "source": "population: Wikidata Q563573: P1082 (2016); position: Wikidata Q563573: P625",
+      "wikidata": "Q563573"
+    },
+    {
+      "name": "Gatow",
+      "lon": 13.1817,
+      "lat": 52.4889,
+      "at": "place",
+      "population": 3733,
+      "source": "population: Wikidata Q515832: P1082 (2019); position: Wikidata Q515832: P625",
+      "wikidata": "Q515832"
+    },
+    {
+      "name": "Spreenhagen",
+      "lon": 13.874444,
+      "lat": 52.343611,
+      "at": "place",
+      "population": 3392,
+      "source": "population: Wikidata Q624106: P1082 (2025); position: Wikidata Q624106: P625",
+      "wikidata": "Q624106"
+    },
+    {
+      "name": "Gosen-Neu Zittau",
+      "lon": 13.712778,
+      "lat": 52.393333,
+      "at": "place",
+      "population": 3206,
+      "source": "population: Wikidata Q624117: P1082 (2025); position: Wikidata Q624117: P625",
+      "wikidata": "Q624117"
+    },
+    {
+      "name": "Wartenberg",
+      "lon": 13.503832,
+      "lat": 52.572982,
+      "at": "station Wartenberg",
+      "population": 2548,
+      "source": "population: Wikidata Q1760551: P1082 (2019); position: OSM node 30688292 (station Wartenberg, 1.34 km from P625 of Q1760551)",
+      "wikidata": "Q1760551",
+      "osm": "node/30688292"
+    },
+    {
+      "name": "Rüdnitz",
+      "lon": 13.63592,
+      "lat": 52.717204,
+      "at": "station Rüdnitz",
+      "population": 2154,
+      "source": "population: Wikidata Q569568: P1082 (2025); position: OSM node 8043331909 (station Rüdnitz, 1.3 km from P625 of Q569568)",
+      "wikidata": "Q569568",
+      "osm": "node/8043331909"
+    },
+    {
+      "name": "Blankenfelde",
+      "lon": 13.3903,
+      "lat": 52.6186,
+      "at": "place",
+      "population": 2064,
+      "source": "population: Wikidata Q702621: P1082 (2019); position: Wikidata Q702621: P625",
+      "wikidata": "Q702621"
+    },
+    {
+      "name": "Falkenberg",
+      "lon": 13.5458,
+      "lat": 52.5708,
+      "at": "place",
+      "population": 1870,
+      "source": "population: Wikidata Q674988: P1082 (2019); position: Wikidata Q674988: P625",
+      "wikidata": "Q674988"
+    },
+    {
+      "name": "Marienwerder",
+      "lon": 13.6,
+      "lat": 52.8425,
+      "at": "place",
+      "population": 1620,
+      "source": "population: Wikidata Q543918: P1082 (2025); position: Wikidata Q543918: P625",
+      "wikidata": "Q543918"
+    },
+    {
+      "name": "Melchow",
+      "lon": 13.694171,
+      "lat": 52.774753,
+      "at": "station Melchow",
+      "population": 1131,
+      "source": "population: Wikidata Q560203: P1082 (2025); position: OSM node 5286716182 (station Melchow, 1.77 km from P625 of Q560203)",
+      "wikidata": "Q560203",
+      "osm": "node/5286716182"
+    },
+    {
+      "name": "Stadtrandsiedlung Malchow",
+      "lon": 13.4667,
+      "lat": 52.5722,
+      "at": "place",
+      "population": 1120,
+      "source": "population: Wikidata Q644396: P1082 (2019); position: Wikidata Q644396: P625",
+      "wikidata": "Q644396"
+    },
+    {
+      "name": "Höhenland",
+      "lon": 13.883056,
+      "lat": 52.7,
+      "at": "place",
+      "population": 1049,
+      "source": "population: Wikidata Q583181: P1082 (2025); position: Wikidata Q583181: P625",
+      "wikidata": "Q583181"
+    },
+    {
+      "name": "Sydower Fließ",
+      "lon": 13.716667,
+      "lat": 52.75,
+      "at": "place",
+      "population": 1024,
+      "source": "population: Wikidata Q584044: P1082 (2025); position: Wikidata Q584044: P625",
+      "wikidata": "Q584044"
+    },
+    {
+      "name": "Breydin",
+      "lon": 13.783056,
+      "lat": 52.75,
+      "at": "place",
+      "population": 812,
+      "source": "population: Wikidata Q582302: P1082 (2025); position: Wikidata Q582302: P625",
+      "wikidata": "Q582302"
+    },
+    {
+      "name": "Heckelberg-Brunow",
+      "lon": 13.857778,
+      "lat": 52.735,
+      "at": "place",
+      "population": 715,
+      "source": "population: Wikidata Q202412: P1082 (2025); position: Wikidata Q202412: P625",
+      "wikidata": "Q202412"
+    },
+    {
+      "name": "Beiersdorf-Freudenberg",
+      "lon": 13.801389,
+      "lat": 52.696667,
+      "at": "place",
+      "population": 632,
+      "source": "population: Wikidata Q581980: P1082 (2025); position: Wikidata Q581980: P625",
+      "wikidata": "Q581980"
+    },
+    {
+      "name": "Malchow",
+      "lon": 13.4833,
+      "lat": 52.5792,
+      "at": "place",
+      "population": 508,
+      "source": "population: Wikidata Q563541: P1082 (2012); position: Wikidata Q563541: P625",
+      "wikidata": "Q563541"
+    },
+    {
+      "name": "Garzau-Garzin",
+      "lon": 13.983056,
+      "lat": 52.549722,
+      "at": "place",
+      "population": 505,
+      "source": "population: Wikidata Q585328: P1082 (2025); position: Wikidata Q585328: P625",
+      "wikidata": "Q585328"
+    }
+  ],
+  "walls": {
+    "coast": false,
+    "lakes": [],
+    "corridors": []
+  },
+  "rails": {
+    "query": "way[\"railway\"~\"^(rail|subway|light_rail|monorail)$\"][!\"service\"][\"usage\"!~\"^(industrial|military|test|tourism)$\"](52.154,12.806,52.883,14.01);",
+    "why": "The filter of the contract for a city: rail, subway, light rail and monorail, no service tracks, no industrial, military, test or tourist lines, in the bounding box of the circle (and 0.005° more). Count of ways on 2026-12-20: 6934. The overlay shows the urban rail and the main lines together, as a rider of the city sees them."
+  },
+  "sources": ["Wikidata (CC0)", "© OpenStreetMap contributors (ODbL 1.0)"],
+  "notes": "Centre and hub: the Rotes Rathaus (see hub.why); the circle has its centre there. Radius 40 km: the circle holds the whole S-Bahn network (Potsdam, Oranienburg, Bernau, Strausberg, Erkner, Königs Wusterhausen) and the nearby towns of the regional lines (Nauen, Werder, Zossen). kmPerUnit 84.66: two places lie at least 2.54 km apart, a place lies at least 4.23 km from the hub and at most 37.2 km from the centre. Candidates: the 97 Ortsteile of Berlin and the towns and municipalities (Gemeinden) of Brandenburg inside the circle, from Wikidata, with the latest P1082 (Ortsteile 2012 to 2024, Brandenburg 2025-12-31). The 12 Bezirke are no candidates: each holds several Ortsteile. Position: the station whose name holds the name of the place, within 4 km of its P625; a mainline or S-Bahn station wins over an U-Bahn station by 0.5 km per step, an exact name by 0.5 km more. Without such a station: the station nearest to the P625 within 1.2 km; else the P625 of the place. maxPlaces 60: the rule takes 60 places; 103 would keep the distances. The large Ortsteile next to the hub (Mitte, Prenzlauer Berg, Kreuzberg, Friedrichshain, Gesundbrunnen, Wedding) fall within 4.23 km of the hub and are skipped. Walls: no coast. No lake inside the circle passes 10 km²: the Müggelsee has 7.4 km² (berlin.de), the Schwielowsee 7.84 km² (Wikidata Q318313: P2046), the Langer See 2.66 km² (Q1805169); they are widenings of the Spree, the Havel and the Dahme."
+}

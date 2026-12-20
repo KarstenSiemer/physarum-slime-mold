@@ -1,0 +1,1026 @@
+{
+  "id": "city-rome",
+  "name": "Rome",
+  "kind": "city",
+  "center": [12.4825, 41.89639],
+  "radiusKm": 45,
+  "hub": {
+    "name": "Piazza Venezia",
+    "lon": 12.4825,
+    "lat": 41.89639,
+    "source": "Wikidata Q874832: P625 of piazza Venezia",
+    "why": "The contract names Piazza Venezia as the centre of Rome."
+  },
+  "maxPlaces": 55,
+  "spacing": 0.04,
+  "candidates": [
+    {
+      "name": "Tuscolana (Municipio VII)",
+      "lon": 12.52333,
+      "lat": 41.87944,
+      "at": "station stazione di Roma Tuscolana",
+      "population": 305003,
+      "source": "Wikidata Q2292333: P625 of the station; Q16481966: P1082 of Municipio Roma VII (2019)",
+      "why": "municipio of Rome at the station near its seat: Roma Tuscolana, 0.3 km from the seat of Municipio VII"
+    },
+    {
+      "name": "Torre Angela (Municipio VI)",
+      "lon": 12.62571,
+      "lat": 41.86432,
+      "at": "station Torre Angela",
+      "population": 256878,
+      "source": "Wikidata Q15642535: P625 of the station; Q16481961: P1082 of Municipio Roma VI (2019)",
+      "why": "municipio of Rome at the station near its seat: Torre Angela, 0.8 km from the seat of Municipio VI"
+    },
+    {
+      "name": "Prenestina (Municipio V)",
+      "lon": 12.5457,
+      "lat": 41.8975,
+      "at": "station stazione di Roma Prenestina",
+      "population": 243607,
+      "source": "Wikidata Q3970708: P625 of the station; Q16481953: P1082 of Municipio Roma V (2019)",
+      "why": "municipio of Rome at the station near its seat: Roma Prenestina, 0.8 km from the seat of Municipio V"
+    },
+    {
+      "name": "Ostia (Municipio X)",
+      "lon": 12.2838,
+      "lat": 41.7331,
+      "at": "station stazione di Lido di Ostia Centro",
+      "population": 231220,
+      "source": "Wikidata Q3969960: P625 of the station; Q16481977: P1082 of Municipio Roma X (2019)",
+      "why": "municipio of Rome at the station near its seat: Lido di Ostia Centro, 0.4 km from the seat of Municipio X"
+    },
+    {
+      "name": "Conca d'Oro (Municipio III)",
+      "lon": 12.5274,
+      "lat": 41.9391,
+      "at": "station Conca d'Oro",
+      "population": 205759,
+      "source": "Wikidata Q2991600: P625 of the station; Q16003470: P1082 of Municipio Roma III (2019)",
+      "why": "municipio of Rome at the station near its seat: metro Conca d'Oro, 0.7 km from the seat of Municipio III"
+    },
+    {
+      "name": "Monte Mario (Municipio XIV)",
+      "lon": 12.4218,
+      "lat": 41.9391,
+      "at": "station stazione di Roma Monte Mario",
+      "population": 191851,
+      "source": "Wikidata Q3970703: P625 of the station; Q16482002: P1082 of Municipio Roma XIV (2019)",
+      "why": "municipio of Rome at the station near its seat: Roma Monte Mario, 0.3 km from the seat of Municipio XIV"
+    },
+    {
+      "name": "Laurentina (Municipio IX)",
+      "lon": 12.48111,
+      "lat": 41.82694,
+      "at": "station Laurentina",
+      "population": 183476,
+      "source": "Wikidata Q1218540: P625 of the station; Q16481947: P1082 of Municipio Roma IX (2019)",
+      "why": "municipio of Rome at the station near its seat: metro Laurentina, 1.3 km from the seat of Municipio IX at EUR"
+    },
+    {
+      "name": "Rebibbia (Municipio IV)",
+      "lon": 12.57306,
+      "lat": 41.92583,
+      "at": "station Rebibbia",
+      "population": 174638,
+      "source": "Wikidata Q2521455: P625 of the station; Q16003516: P1082 of Municipio Roma IV (2019)",
+      "why": "municipio of Rome at the station near its seat: metro Rebibbia, the station nearest the seat of Municipio IV"
+    },
+    {
+      "name": "Nomentana (Municipio II)",
+      "lon": 12.5236,
+      "lat": 41.9326,
+      "at": "station stazione di Roma Nomentana",
+      "population": 167649,
+      "source": "Wikidata Q3970705: P625 of the station; Q16494134: P1082 of Municipio Roma II (2019)",
+      "why": "municipio of Rome at the station near its seat: Roma Nomentana, 0.5 km from the seat of Municipio II"
+    },
+    {
+      "name": "Termini (Municipio I)",
+      "lon": 12.50175,
+      "lat": 41.90065,
+      "at": "station stazione di Roma Termini",
+      "population": 167330,
+      "source": "Wikidata Q754485: P625 of the station; Q550592: P1082 of Municipio Roma I (2019)",
+      "why": "municipio of Rome at the station near its seat: Roma Termini, the main station of Municipio I"
+    },
+    {
+      "name": "Due Ponti (Municipio XV)",
+      "lon": 12.4865,
+      "lat": 41.9581,
+      "at": "station stazione di Due Ponti",
+      "population": 160502,
+      "source": "Wikidata Q3969550: P625 of the station; Q16482005: P1082 of Municipio Roma XV (2019)",
+      "why": "municipio of Rome at the station near its seat: Due Ponti, 0.3 km from the seat of Municipio XV"
+    },
+    {
+      "name": "Villa Bonelli (Municipio XI)",
+      "lon": 12.4551,
+      "lat": 41.8479,
+      "at": "station stazione di Villa Bonelli",
+      "population": 154974,
+      "source": "Wikidata Q3971312: P625 of the station; Q16481986: P1082 of Municipio Roma XI (2019)",
+      "why": "municipio of Rome at the station near its seat: Villa Bonelli, the station nearest the seat of Municipio XI"
+    },
+    {
+      "name": "Quattro Venti (Municipio XII)",
+      "lon": 12.4587,
+      "lat": 41.8785,
+      "at": "station stazione di Quattro Venti",
+      "population": 140719,
+      "source": "Wikidata Q3970627: P625 of the station; Q16481992: P1082 of Municipio Roma XII (2019)",
+      "why": "municipio of Rome at the station near its seat: Quattro Venti, 0.8 km from the seat of Municipio XII"
+    },
+    {
+      "name": "Cornelia (Municipio XIII)",
+      "lon": 12.42528,
+      "lat": 41.90222,
+      "at": "station Cornelia",
+      "population": 133388,
+      "source": "Wikidata Q737333: P625 of the station; Q16481997: P1082 of Municipio Roma XIII (2019)",
+      "why": "municipio of Rome at the station near its seat: metro Cornelia, 0.4 km from the seat of Municipio XIII"
+    },
+    {
+      "name": "Marconi (Municipio VIII)",
+      "lon": 12.47556,
+      "lat": 41.84944,
+      "at": "station Marconi",
+      "population": 130089,
+      "source": "Wikidata Q382813: P625 of the station; Q16495467: P1082 of Municipio Roma VIII (2019)",
+      "why": "municipio of Rome at the station near its seat: Marconi, the station nearest the seat of Municipio VIII"
+    },
+    {
+      "name": "Guidonia Montecelio",
+      "lon": 12.72218,
+      "lat": 41.97798,
+      "at": "station Stazione di Guidonia Collefiorito",
+      "population": 89114,
+      "source": "Wikidata Q138918646: P625 of the station; Q242710: P1082 of Guidonia Montecelio (2023)"
+    },
+    {
+      "name": "Fiumicino",
+      "lon": 12.25111,
+      "lat": 41.79417,
+      "at": "station stazione di Fiumicino Aeroporto",
+      "population": 83596,
+      "source": "Wikidata Q3969628: P625 of the station; Q19326: P1082 of Fiumicino (2026)"
+    },
+    {
+      "name": "Torre Angela",
+      "lon": 12.62571,
+      "lat": 41.86432,
+      "at": "station Torre Angela",
+      "population": 78241,
+      "source": "Wikidata Q15642535: P625 of the station; Q3532437: P1082 of Torre Angela (2021)"
+    },
+    {
+      "name": "Aprilia",
+      "lon": 12.6392,
+      "lat": 41.5922,
+      "at": "station stazione di Aprilia",
+      "population": 74820,
+      "source": "Wikidata Q3968884: P625 of the station; Q128052: P1082 of Aprilia (2026)"
+    },
+    {
+      "name": "Pomezia",
+      "lon": 12.50208,
+      "lat": 41.66931,
+      "at": "place",
+      "population": 65232,
+      "source": "Wikidata Q243172: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Tivoli",
+      "lon": 12.80484,
+      "lat": 41.96185,
+      "at": "station stazione di Tivoli",
+      "population": 55369,
+      "source": "Wikidata Q3971121: P625 of the station; Q159605: P1082 of Tivoli (2026)"
+    },
+    {
+      "name": "Velletri",
+      "lon": 12.781,
+      "lat": 41.6822,
+      "at": "station stazione di Velletri",
+      "population": 52995,
+      "source": "Wikidata Q3971256: P625 of the station; Q189236: P1082 of Velletri (2026)"
+    },
+    {
+      "name": "Ardea",
+      "lon": 12.55,
+      "lat": 41.61667,
+      "at": "place",
+      "population": 51596,
+      "source": "Wikidata Q241733: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Marino",
+      "lon": 12.656,
+      "lat": 41.7691,
+      "at": "station stazione di Marino Laziale",
+      "population": 46827,
+      "source": "Wikidata Q3970055: P625 of the station; Q242926: P1082 of Marino (2026)",
+      "why": "station named after it (FL4); added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 points to Boville, an abolished municipality"
+    },
+    {
+      "name": "Borghesiana",
+      "lon": 12.6673,
+      "lat": 41.86475,
+      "at": "station Borghesiana",
+      "population": 46606,
+      "source": "Wikidata Q3642458: P625 of the station; Q2910852: P1082 of Borghesiana (2021)"
+    },
+    {
+      "name": "Castel Giubileo",
+      "lon": 12.51909,
+      "lat": 41.9741,
+      "at": "place",
+      "population": 43723,
+      "source": "Wikidata Q2941355: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Lunghezza",
+      "lon": 12.6675,
+      "lat": 41.9238,
+      "at": "station stazione di Lunghezza",
+      "population": 42229,
+      "source": "Wikidata Q3969993: P625 of the station; Q3267593: P1082 of Lunghezza (2021)"
+    },
+    {
+      "name": "Monterotondo",
+      "lon": 12.5961,
+      "lat": 42.0639,
+      "at": "station stazione di Monterotondo-Mentana",
+      "population": 41223,
+      "source": "Wikidata Q15057779: P625 of the station; Q242998: P1082 of Monterotondo (2026)"
+    },
+    {
+      "name": "Ladispoli",
+      "lon": 12.0815,
+      "lat": 41.9534,
+      "at": "station stazione di Ladispoli-Cerveteri",
+      "population": 41044,
+      "source": "Wikidata Q3969901: P625 of the station; Q242784: P1082 of Ladispoli (2026)"
+    },
+    {
+      "name": "Albano Laziale",
+      "lon": 12.6581,
+      "lat": 41.7264,
+      "at": "station stazione di Albano Laziale",
+      "population": 39661,
+      "source": "Wikidata Q3968844: P625 of the station; Q191115: P1082 of Albano Laziale (2026)"
+    },
+    {
+      "name": "Casalotti",
+      "lon": 12.36863,
+      "lat": 41.91582,
+      "at": "place",
+      "population": 39060,
+      "source": "Wikidata Q2940798: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Ciampino",
+      "lon": 12.59917,
+      "lat": 41.80389,
+      "at": "station stazione di Ciampino",
+      "population": 38994,
+      "source": "Wikidata Q3969417: P625 of the station; Q242513: P1082 of Ciampino (2026)"
+    },
+    {
+      "name": "Cerveteri",
+      "lon": 12.105,
+      "lat": 42.0075,
+      "at": "place",
+      "population": 38226,
+      "source": "Wikidata Q242505: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Acilia Sud",
+      "lon": 12.3425,
+      "lat": 41.77611,
+      "at": "station stazione di Acilia Sud-Dragona",
+      "population": 37668,
+      "source": "Wikidata Q60837128: P625 of the station; Q2823345: P1082 of Acilia Sud (2021)"
+    },
+    {
+      "name": "Cisterna di Latina",
+      "lon": 12.8277,
+      "lat": 41.5866,
+      "at": "station stazione di Cisterna di Latina",
+      "population": 36315,
+      "source": "Wikidata Q3969418: P625 of the station; Q128065: P1082 of Cisterna di Latina (2026)"
+    },
+    {
+      "name": "Torrino",
+      "lon": 12.44459,
+      "lat": 41.81483,
+      "at": "place",
+      "population": 35720,
+      "source": "Wikidata Q3532498: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Casal Morena",
+      "lon": 12.60072,
+      "lat": 41.8131,
+      "at": "place",
+      "population": 34204,
+      "source": "Wikidata Q957522: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Fonte Nuova",
+      "lon": 12.62194,
+      "lat": 42.00167,
+      "at": "place",
+      "population": 32830,
+      "source": "Wikidata Q242637: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Tomba di Nerone",
+      "lon": 12.44,
+      "lat": 41.9703,
+      "at": "place",
+      "population": 32302,
+      "source": "Wikidata Q56256439: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Val Melaina",
+      "lon": 12.522,
+      "lat": 41.9513,
+      "at": "place",
+      "population": 32064,
+      "source": "Wikidata Q3553397: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Castel Fusano",
+      "lon": 12.3531,
+      "lat": 41.73456,
+      "at": "place",
+      "population": 29596,
+      "source": "Wikidata Q956080: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Casal Palocco",
+      "lon": 12.33061,
+      "lat": 41.74929,
+      "at": "place",
+      "population": 28896,
+      "source": "Wikidata Q2940794: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Torrenova",
+      "lon": 12.61684,
+      "lat": 41.86332,
+      "at": "station Torrenova",
+      "population": 28279,
+      "source": "Wikidata Q15642512: P625 of the station; Q3532471: P1082 of Torrenova (2021)"
+    },
+    {
+      "name": "Tor de' Cenci",
+      "lon": 12.4355,
+      "lat": 41.7861,
+      "at": "place",
+      "population": 28184,
+      "source": "Wikidata Q3532189: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Acilia Nord",
+      "lon": 12.36,
+      "lat": 41.7832,
+      "at": "station stazione di Acilia",
+      "population": 26277,
+      "source": "Wikidata Q3968812: P625 of the station; Q2823344: P1082 of Acilia Nord (2021)"
+    },
+    {
+      "name": "Castel di Leva",
+      "lon": 12.5227,
+      "lat": 41.76312,
+      "at": "place",
+      "population": 25290,
+      "source": "Wikidata Q2941366: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Tor Sapienza",
+      "lon": 12.588,
+      "lat": 41.906,
+      "at": "station stazione di Tor Sapienza",
+      "population": 25272,
+      "source": "Wikidata Q3971127: P625 of the station; Q3532188: P1082 of Tor Sapienza (2021)"
+    },
+    {
+      "name": "Fonte Ostiense",
+      "lon": 12.472,
+      "lat": 41.8097,
+      "at": "place",
+      "population": 23118,
+      "source": "Wikidata Q3076371: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Frascati",
+      "lon": 12.678,
+      "lat": 41.8069,
+      "at": "station stazione di Frascati",
+      "population": 22985,
+      "source": "Wikidata Q3969661: P625 of the station; Q190963: P1082 of Frascati (2026)"
+    },
+    {
+      "name": "Torre Gaia",
+      "lon": 12.63555,
+      "lat": 41.86409,
+      "at": "station Torre Gaia",
+      "population": 22888,
+      "source": "Wikidata Q15642542: P625 of the station; Q3532442: P1082 of Torre Gaia (2021)"
+    },
+    {
+      "name": "Mentana",
+      "lon": 12.64445,
+      "lat": 42.03373,
+      "at": "place",
+      "population": 22624,
+      "source": "Wikidata Q242942: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Settecamini",
+      "lon": 12.63,
+      "lat": 41.94,
+      "at": "place",
+      "population": 22547,
+      "source": "Wikidata Q3480691: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Genzano di Roma",
+      "lon": 12.6925,
+      "lat": 41.70222,
+      "at": "place",
+      "population": 22246,
+      "source": "Wikidata Q242683: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Palestrina",
+      "lon": 12.9,
+      "lat": 41.83333,
+      "at": "place",
+      "population": 22158,
+      "source": "Wikidata Q243133: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Torre Maura",
+      "lon": 12.59675,
+      "lat": 41.86678,
+      "at": "station Torre Maura",
+      "population": 22050,
+      "source": "Wikidata Q3995220: P625 of the station; Q3532444: P1082 of Torre Maura (2021)"
+    },
+    {
+      "name": "Grottaferrata",
+      "lon": 12.66667,
+      "lat": 41.8,
+      "at": "place",
+      "population": 20313,
+      "source": "Wikidata Q242703: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Ottavia",
+      "lon": 12.4103,
+      "lat": 41.9604,
+      "at": "station stazione di Ottavia",
+      "population": 19501,
+      "source": "Wikidata Q3970374: P625 of the station; Q3357723: P1082 of Ottavia (2021)"
+    },
+    {
+      "name": "Zagarolo",
+      "lon": 12.827,
+      "lat": 41.8219,
+      "at": "station stazione di Zagarolo",
+      "population": 19056,
+      "source": "Wikidata Q3971376: P625 of the station; Q140255: P1082 of Zagarolo (2026)"
+    },
+    {
+      "name": "Anguillara Sabazia",
+      "lon": 12.2942,
+      "lat": 42.0675,
+      "at": "station stazione di Anguillara",
+      "population": 19023,
+      "source": "Wikidata Q3968876: P625 of the station; Q241693: P1082 of Anguillara Sabazia (2026)"
+    },
+    {
+      "name": "Bracciano",
+      "lon": 12.1731,
+      "lat": 42.1039,
+      "at": "station stazione di Bracciano",
+      "population": 18327,
+      "source": "Wikidata Q3969108: P625 of the station; Q241791: P1082 of Bracciano (2026)"
+    },
+    {
+      "name": "Rocca di Papa",
+      "lon": 12.70687,
+      "lat": 41.76197,
+      "at": "place",
+      "population": 18078,
+      "source": "Wikidata Q243228: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Ariccia",
+      "lon": 12.66667,
+      "lat": 41.71667,
+      "at": "place",
+      "population": 17969,
+      "source": "Wikidata Q241744: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Castel di Guido",
+      "lon": 12.28486,
+      "lat": 41.90196,
+      "at": "place",
+      "population": 17681,
+      "source": "Wikidata Q2941365: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Fiano Romano",
+      "lon": 12.6,
+      "lat": 42.16667,
+      "at": "place",
+      "population": 16974,
+      "source": "Wikidata Q242618: P625 and P1082 (2026)"
+    },
+    {
+      "name": "San Cesareo",
+      "lon": 12.8,
+      "lat": 41.81667,
+      "at": "place",
+      "population": 16506,
+      "source": "Wikidata Q243346: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Casal Boccone",
+      "lon": 12.55557,
+      "lat": 41.96022,
+      "at": "place",
+      "population": 16419,
+      "source": "Wikidata Q2940792: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Valmontone",
+      "lon": 12.9237,
+      "lat": 41.7744,
+      "at": "station stazione di Valmontone",
+      "population": 15664,
+      "source": "Wikidata Q3971239: P625 of the station; Q243514: P1082 of Valmontone (2026)"
+    },
+    {
+      "name": "Civita Castellana",
+      "lon": 12.41346,
+      "lat": 42.29151,
+      "at": "station stazione di Civita Castellana",
+      "population": 14995,
+      "source": "Wikidata Q57470333: P625 of the station; Q160954: P1082 of Civita Castellana (2026)"
+    },
+    {
+      "name": "Labaro",
+      "lon": 12.4944,
+      "lat": 41.9879,
+      "at": "station stazione di Labaro",
+      "population": 14640,
+      "source": "Wikidata Q3969898: P625 of the station; Q3214287: P1082 of Labaro (2021)"
+    },
+    {
+      "name": "Prima Porta",
+      "lon": 12.4946,
+      "lat": 41.99953,
+      "at": "station stazione di Prima Porta",
+      "population": 14482,
+      "source": "Wikidata Q3970611: P625 of the station; Q1760467: P1082 of Prima Porta (2021)"
+    },
+    {
+      "name": "Mezzocammino",
+      "lon": 12.41953,
+      "lat": 41.79518,
+      "at": "place",
+      "population": 14108,
+      "source": "Wikidata Q3307771: P625 and P1082 (2021)"
+    },
+    {
+      "name": "La Storta",
+      "lon": 12.3805,
+      "lat": 42.0028,
+      "at": "station stazione di La Storta",
+      "population": 14025,
+      "source": "Wikidata Q3969895: P625 of the station; Q1131028: P1082 of La Storta (2021)"
+    },
+    {
+      "name": "Fara in Sabina",
+      "lon": 12.6482,
+      "lat": 42.1556,
+      "at": "station stazione di Fara Sabina-Montelibretti",
+      "population": 14003,
+      "source": "Wikidata Q3969583: P625 of the station; Q224131: P1082 of Fara in Sabina (2026)"
+    },
+    {
+      "name": "Formello",
+      "lon": 12.4,
+      "lat": 42.08333,
+      "at": "place",
+      "population": 13970,
+      "source": "Wikidata Q242645: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Artena",
+      "lon": 12.91667,
+      "lat": 41.73333,
+      "at": "place",
+      "population": 13670,
+      "source": "Wikidata Q241770: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Tor Cervara",
+      "lon": 12.588,
+      "lat": 41.9236,
+      "at": "place",
+      "population": 13425,
+      "source": "Wikidata Q3532184: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Lariano",
+      "lon": 12.83333,
+      "lat": 41.73333,
+      "at": "place",
+      "population": 13332,
+      "source": "Wikidata Q242807: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Palombara Sabina",
+      "lon": 12.76667,
+      "lat": 42.06667,
+      "at": "place",
+      "population": 13168,
+      "source": "Wikidata Q243143: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Lanuvio",
+      "lon": 12.6898,
+      "lat": 41.6739,
+      "at": "station stazione di Lanuvio",
+      "population": 12841,
+      "source": "Wikidata Q3969915: P625 of the station; Q242793: P1082 of Lanuvio (2026)"
+    },
+    {
+      "name": "Torre Spaccata",
+      "lon": 12.5988,
+      "lat": 41.8813,
+      "at": "place",
+      "population": 12323,
+      "source": "Wikidata Q734415: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Rocca Priora",
+      "lon": 12.76667,
+      "lat": 41.78333,
+      "at": "place",
+      "population": 12175,
+      "source": "Wikidata Q243210: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Castel di Decima",
+      "lon": 12.47017,
+      "lat": 41.74288,
+      "at": "place",
+      "population": 12108,
+      "source": "Wikidata Q927987: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Monte Compatri",
+      "lon": 12.73722,
+      "lat": 41.80806,
+      "at": "place",
+      "population": 11653,
+      "source": "Wikidata Q242954: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Capena",
+      "lon": 12.54028,
+      "lat": 42.14028,
+      "at": "place",
+      "population": 11167,
+      "source": "Wikidata Q241968: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Campagnano di Roma",
+      "lon": 12.38333,
+      "lat": 42.13333,
+      "at": "place",
+      "population": 11004,
+      "source": "Wikidata Q241911: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Cave",
+      "lon": 12.93333,
+      "lat": 41.81667,
+      "at": "place",
+      "population": 10957,
+      "source": "Wikidata Q177726: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Riano",
+      "lon": 12.49808,
+      "lat": 42.1029,
+      "at": "station stazione di Riano",
+      "population": 10522,
+      "source": "Wikidata Q57471175: P625 of the station; Q243188: P1082 of Riano (2026)"
+    },
+    {
+      "name": "Cori",
+      "lon": 12.91667,
+      "lat": 41.65,
+      "at": "place",
+      "population": 10479,
+      "source": "Wikidata Q128081: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Ostia Antica",
+      "lon": 12.3026,
+      "lat": 41.7568,
+      "at": "station stazione di Ostia Antica",
+      "population": 10477,
+      "source": "Wikidata Q3970367: P625 of the station; Q4994918: P1082 of Ostia Antica (2021)"
+    },
+    {
+      "name": "La Giustiniana",
+      "lon": 12.4035,
+      "lat": 41.9853,
+      "at": "station stazione di La Giustiniana",
+      "population": 10466,
+      "source": "Wikidata Q3969884: P625 of the station; Q3209413: P1082 of La Giustiniana (2021)"
+    },
+    {
+      "name": "Ponte Galeria",
+      "lon": 12.3447,
+      "lat": 41.8182,
+      "at": "station stazione di Ponte Galeria",
+      "population": 10348,
+      "source": "Wikidata Q3970526: P625 of the station; Q3397703: P1082 of Ponte Galeria (2021)"
+    },
+    {
+      "name": "Rignano Flaminio",
+      "lon": 12.47902,
+      "lat": 42.21076,
+      "at": "station stazione di Rignano Flaminio",
+      "population": 10179,
+      "source": "Wikidata Q114167963: P625 of the station; Q243195: P1082 of Rignano Flaminio (2026)"
+    },
+    {
+      "name": "Nepi",
+      "lon": 12.34639,
+      "lat": 42.24361,
+      "at": "place",
+      "population": 9510,
+      "source": "Wikidata Q176155: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Cesano",
+      "lon": 12.3266,
+      "lat": 42.0621,
+      "at": "station stazione di Cesano di Roma",
+      "population": 8879,
+      "source": "Wikidata Q3969387: P625 of the station; Q1056642: P1082 of Cesano (2021)"
+    },
+    {
+      "name": "Morlupo",
+      "lon": 12.49102,
+      "lat": 42.14305,
+      "at": "station stazione di Morlupo-Capena",
+      "population": 8579,
+      "source": "Wikidata Q57471275: P625 of the station; Q243022: P1082 of Morlupo (2026)"
+    },
+    {
+      "name": "Castelnuovo di Porto",
+      "lon": 12.495,
+      "lat": 42.12955,
+      "at": "station stazione di Castelnuovo di Porto",
+      "population": 8573,
+      "source": "Wikidata Q57471219: P625 of the station; Q242126: P1082 of Castelnuovo di Porto (2026)"
+    },
+    {
+      "name": "Castel Gandolfo",
+      "lon": 12.6521,
+      "lat": 41.7469,
+      "at": "station stazione di Castel Gandolfo",
+      "population": 8545,
+      "source": "Wikidata Q3969291: P625 of the station; Q242105: P1082 of Castel Gandolfo (2026)"
+    },
+    {
+      "name": "Monte Porzio Catone",
+      "lon": 12.71667,
+      "lat": 41.81667,
+      "at": "place",
+      "population": 8534,
+      "source": "Wikidata Q242965: P625 and P1082 (2026)"
+    },
+    {
+      "name": "San Vittorino",
+      "lon": 12.78984,
+      "lat": 41.91486,
+      "at": "place",
+      "population": 7966,
+      "source": "Wikidata Q3471650: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Manziana",
+      "lon": 12.13475,
+      "lat": 42.12824,
+      "at": "station stazione di Manziana-Canale Monterano",
+      "population": 7848,
+      "source": "Wikidata Q16609388: P625 of the station; Q242893: P1082 of Manziana (2026)"
+    },
+    {
+      "name": "Capannelle",
+      "lon": 12.5687,
+      "lat": 41.8308,
+      "at": "station stazione di Capannelle",
+      "population": 7765,
+      "source": "Wikidata Q3969212: P625 of the station; Q2937193: P1082 of Capannelle (2021)"
+    },
+    {
+      "name": "Sacrofano",
+      "lon": 12.45,
+      "lat": 42.1,
+      "at": "place",
+      "population": 7470,
+      "source": "Wikidata Q243311: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Marcellina",
+      "lon": 12.7912,
+      "lat": 41.9997,
+      "at": "station stazione di Marcellina-Palombara",
+      "population": 7242,
+      "source": "Wikidata Q3970040: P625 of the station; Q242917: P1082 of Marcellina (2026)"
+    },
+    {
+      "name": "Castel Madama",
+      "lon": 12.86486,
+      "lat": 41.9885,
+      "at": "station stazione di Castel Madama",
+      "population": 7050,
+      "source": "Wikidata Q3969292: P625 of the station; Q242114: P1082 of Castel Madama (2026)"
+    },
+    {
+      "name": "Sutri",
+      "lon": 12.21583,
+      "lat": 42.24778,
+      "at": "place",
+      "population": 6841,
+      "source": "Wikidata Q177741: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Acqua Vergine",
+      "lon": 12.63325,
+      "lat": 41.90106,
+      "at": "place",
+      "population": 6635,
+      "source": "Wikidata Q944361: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Gallicano nel Lazio",
+      "lon": 12.81667,
+      "lat": 41.86667,
+      "at": "place",
+      "population": 6587,
+      "source": "Wikidata Q242661: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Tor San Giovanni",
+      "lon": 12.58,
+      "lat": 41.9706,
+      "at": "place",
+      "population": 6532,
+      "source": "Wikidata Q3532187: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Marcigliana",
+      "lon": 12.54304,
+      "lat": 42.00635,
+      "at": "place",
+      "population": 6507,
+      "source": "Wikidata Q3290000: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Labico",
+      "lon": 12.8898,
+      "lat": 41.7831,
+      "at": "station stazione di Labico",
+      "population": 6428,
+      "source": "Wikidata Q3969900: P625 of the station; Q242779: P1082 of Labico (2026)"
+    },
+    {
+      "name": "Olevano Romano",
+      "lon": 13.03194,
+      "lat": 41.86056,
+      "at": "place",
+      "population": 6277,
+      "source": "Wikidata Q243128: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Poggio Mirteto",
+      "lon": 12.68861,
+      "lat": 42.26722,
+      "at": "place",
+      "population": 6058,
+      "source": "Wikidata Q224316: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Genazzano",
+      "lon": 12.97284,
+      "lat": 41.83332,
+      "at": "place",
+      "population": 5727,
+      "source": "Wikidata Q242675: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Trevignano Romano",
+      "lon": 12.25,
+      "lat": 42.15,
+      "at": "place",
+      "population": 5722,
+      "source": "Wikidata Q243497: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Vallerano",
+      "lon": 12.4614,
+      "lat": 41.7873,
+      "at": "place",
+      "population": 5397,
+      "source": "Wikidata Q584048: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Sant'Angelo Romano",
+      "lon": 12.71667,
+      "lat": 42.03333,
+      "at": "place",
+      "population": 5130,
+      "source": "Wikidata Q243408: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Montelibretti",
+      "lon": 12.73333,
+      "lat": 42.13333,
+      "at": "place",
+      "population": 5122,
+      "source": "Wikidata Q242990: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Monterosi",
+      "lon": 12.30842,
+      "lat": 42.19698,
+      "at": "place",
+      "population": 4796,
+      "source": "Wikidata Q176150: P625 and P1082 (2026)",
+      "why": "no station within 3 km; added by the verifier 2026-12-20"
+    },
+    {
+      "name": "Bassano Romano",
+      "lon": 12.19,
+      "lat": 42.225277777,
+      "at": "place",
+      "population": 4702,
+      "source": "Wikidata Q159520: P625 and P1082 (2026)",
+      "why": "its station lies 3.4 km away and is not in service (Wikidata Q16608802, P5817); added by the verifier 2026-12-20"
+    },
+    {
+      "name": "Colonna",
+      "lon": 12.756,
+      "lat": 41.8386,
+      "at": "station stazione di Colonna Galleria",
+      "population": 4264,
+      "source": "Wikidata Q3969461: P625 of the station; Q242558: P1082 of Colonna (2026)",
+      "why": "station named after it; the old station Colonna (Q17637201) closed in 1984; added by the verifier 2026-12-20"
+    },
+    {
+      "name": "Canale Monterano",
+      "lon": 12.13475,
+      "lat": 42.12824,
+      "at": "station stazione di Manziana-Canale Monterano",
+      "population": 4187,
+      "source": "Wikidata Q16609388: P625 of the station; Q241922: P1082 of Canale Monterano (2026)",
+      "why": "station named after it, 2.9 km away; added by the verifier 2026-12-20"
+    },
+    {
+      "name": "Montopoli di Sabina",
+      "lon": 12.683333333,
+      "lat": 42.25,
+      "at": "place",
+      "population": 4112,
+      "source": "Wikidata Q224259: P625 and P1082 (2026)",
+      "why": "no station within 3 km; added by the verifier 2026-12-20"
+    }
+  ],
+  "walls": {
+    "coast": true,
+    "lakes": ["relation/12674071"],
+    "corridors": []
+  },
+  "rails": {
+    "query": "way[\"railway\"~\"^(rail|subway|light_rail|monorail)$\"][!\"service\"][\"usage\"!~\"^(industrial|military|test|tourism)$\"](41.49,11.93,42.31,13.03);",
+    "why": "The start filter of the contract for a city: rail, subway, light rail and monorail without service tracks, and no industrial, military, test or tourist lines. Trams stay out. The box is the bounding box of the circle."
+  },
+  "sources": ["Wikidata (CC0)", "© OpenStreetMap contributors (ODbL 1.0)"],
+  "notes": "Radius 45 km (41.9 km for places). The circle holds the FL lines out to Fara Sabina, Tivoli, Palestrina and Valmontone, Velletri, Aprilia, Ladispoli and Cerveteri, and Bracciano. Anzio and Nettuno (50 to 51 km) and Civitavecchia stay outside. The Tyrrhenian coast from Ladispoli over Fiumicino and Ostia to Torvaianica lies 20 to 45 km south-west of the hub, inside the dish: walls.coast is true. The sea fills part of the south-west quarter, so it holds fewer places. Lake: Lago di Bracciano (OSM relation 12674071, 57 km2) is a wall. Lago Albano (6 km2), Lago di Martignano and Lago di Nemi are smaller than 10 km2. Candidates: the 15 municipi of Rome (Wikidata P1082, 2019), each at the station nearest the seat of the municipio (the Wikidata point of the municipio lies at its seat; 'why' names the station). The comune of Rome covers 1,287 km2, so the municipi alone leave the ring from 10 to 25 km empty. The zones of the Agro Romano ('zone of Rome' in Wikidata, 2021) are candidates too, as the towns inside the comune. Then the comuni of Italy with at least 4,000 people inside 46 km. Marino (46,827), Monterosi, Bassano Romano, Colonna, Canale Monterano and Montopoli di Sabina were missing and were added by the verifier on 2026-12-20: a filter on P1366 (replaced by) had dropped Marino, whose P1366 points to the abolished municipality Boville. A candidate stands at the station named after it where one lies within 3 km, else at the nearest station within 1 km, else at its own Wikidata point ('at': 'place'). Stations that Wikidata marks as closed, decommissioned or under construction (P5817, P576, P3999) are not used. Hand choices of stations: Frascati at the FL4 station, Fiumicino at Fiumicino Aeroporto (the old town station is closed), Guidonia at Guidonia Collefiorito, Zagarolo at the FL6 station, Anguillara Sabazia at Anguillara, Fara in Sabina at Fara Sabina-Montelibretti, Torre Maura at the metro C station. Tor di Valle (under reconstruction) and Torrino-Mezzocammino (under construction) are not used. Greedy check (kmPerUnit 95.24, least distance 2.86 km, hub zone 4.76 km): 55 places. The municipi I, VII and XII lie in the hub zone; 19 candidates lie too near a place taken before; 8 lie outside 0.44 units; 37 come after the count is full. The last place is Lanuvio (12,841). Rings 0-0.11-0.22-0.33-0.44 hold 13/17/13/12 places. Places near the sea will be moved inland by the pipeline: Ostia (Lido di Ostia Centro is about 0.5 km from the beach), Ladispoli and perhaps Castel Fusano and Fiumicino. Rails: 'out count' gave 2,340 ways in the box on 2026-12-20."
+}

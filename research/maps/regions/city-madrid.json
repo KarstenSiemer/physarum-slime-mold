@@ -1,0 +1,1073 @@
+{
+  "id": "city-madrid",
+  "name": "Madrid",
+  "kind": "city",
+  "center": [-3.703849, 40.416682],
+  "radiusKm": 55,
+  "hub": {
+    "name": "Kilómetro cero, Puerta del Sol",
+    "lon": -3.703849,
+    "lat": 40.416682,
+    "source": "Wikidata Q141125316: P625 of Kilometre Zero in Spain (P276 Puerta del Sol)",
+    "why": "The radial roads of Spain are measured from the plaque of Kilómetro cero at the Puerta del Sol (contract)."
+  },
+  "maxPlaces": 55,
+  "spacing": 0.04,
+  "candidates": [
+    {
+      "name": "Carabanchel",
+      "lon": -3.74465,
+      "lat": 40.3879,
+      "at": "station Carabanchel",
+      "population": 262339,
+      "source": "Wikidata Q2056760: P625 of the station; Q1001991: P1082 of Carabanchel (2023)",
+      "why": "district of Madrid at its main station: metro Carabanchel, the district's namesake station"
+    },
+    {
+      "name": "Fuencarral",
+      "lon": -3.68247,
+      "lat": 40.5015,
+      "at": "station estación de Fuencarral",
+      "population": 248443,
+      "source": "Wikidata Q8779819: P625 of the station; Q656196: P1082 of Fuencarral-El Pardo (2023)",
+      "why": "district of Madrid at its main station: Cercanías Fuencarral, the main rail station of Fuencarral-El Pardo"
+    },
+    {
+      "name": "Aluche",
+      "lon": -3.76051,
+      "lat": 40.3864,
+      "at": "station estación de Aluche",
+      "population": 241672,
+      "source": "Wikidata Q112042065: P625 of the station; Q794954: P1082 of Latina (2023)",
+      "why": "district of Madrid at its main station: Cercanías Aluche, the main rail station of Latina"
+    },
+    {
+      "name": "Puente de Vallecas",
+      "lon": -3.66901,
+      "lat": 40.3982,
+      "at": "station Puente de Vallecas",
+      "population": 241603,
+      "source": "Wikidata Q2479039: P625 of the station; Q2003054: P1082 of Puente de Vallecas (2023)",
+      "why": "district of Madrid at its main station: metro Puente de Vallecas, the district's namesake station"
+    },
+    {
+      "name": "Ciudad Lineal",
+      "lon": -3.63815,
+      "lat": 40.438,
+      "at": "station Ciudad Lineal",
+      "population": 220345,
+      "source": "Wikidata Q2054883: P625 of the station; Q1763694: P1082 of Ciudad Lineal (2023)",
+      "why": "district of Madrid at its main station: metro Ciudad Lineal, the district's namesake station"
+    },
+    {
+      "name": "Hortaleza",
+      "lon": -3.65213,
+      "lat": 40.47473,
+      "at": "station Hortaleza",
+      "population": 198391,
+      "source": "Wikidata Q2056542: P625 of the station; Q1928529: P1082 of Hortaleza (2023)",
+      "why": "district of Madrid at its main station: metro Hortaleza, the district's namesake station"
+    },
+    {
+      "name": "San Blas",
+      "lon": -3.61562,
+      "lat": 40.4281,
+      "at": "station San Blas",
+      "population": 161219,
+      "source": "Wikidata Q2482075: P625 of the station; Q2001937: P1082 of San Blas-Canillejas (2023)",
+      "why": "district of Madrid at its main station: metro San Blas, the district's namesake station"
+    },
+    {
+      "name": "Tetuán",
+      "lon": -3.69843,
+      "lat": 40.46042,
+      "at": "station Tetuán",
+      "population": 160002,
+      "source": "Wikidata Q515413: P625 of the station; Q1773540: P1082 of Tetuán (2023)",
+      "why": "district of Madrid at its main station: metro Tetuán, the district's namesake station"
+    },
+    {
+      "name": "Villaverde",
+      "lon": -3.71139,
+      "lat": 40.34139,
+      "at": "station estación de Villaverde Alto",
+      "population": 159038,
+      "source": "Wikidata Q112043133: P625 of the station; Q919536: P1082 of Villaverde (2023)",
+      "why": "district of Madrid at its main station: Cercanías Villaverde Alto, the main rail station of Villaverde"
+    },
+    {
+      "name": "Arganzuela (Méndez Álvaro)",
+      "lon": -3.67781,
+      "lat": 40.39572,
+      "at": "station estación de Méndez Álvaro",
+      "population": 153304,
+      "source": "Wikidata Q112043069: P625 of the station; Q2000929: P1082 of Arganzuela (2023)",
+      "why": "district of Madrid at its main station: Cercanías Méndez Álvaro, the main rail station of Arganzuela"
+    },
+    {
+      "name": "Salamanca (Goya)",
+      "lon": -3.67556,
+      "lat": 40.42444,
+      "at": "station Goya",
+      "population": 145702,
+      "source": "Wikidata Q955699: P625 of the station; Q1773521: P1082 of Salamanca (2023)",
+      "why": "district of Madrid at its main station: metro Goya, centre of the district Salamanca"
+    },
+    {
+      "name": "Chamartín",
+      "lon": -3.68222,
+      "lat": 40.47222,
+      "at": "station estación de Madrid-Chamartín-Clara Campoamor",
+      "population": 144796,
+      "source": "Wikidata Q23081: P625 of the station; Q1766348: P1082 of Chamartín (2023)",
+      "why": "district of Madrid at its main station: Madrid-Chamartín, the main station of the district"
+    },
+    {
+      "name": "Usera",
+      "lon": -3.70688,
+      "lat": 40.3867,
+      "at": "station Usera",
+      "population": 142746,
+      "source": "Wikidata Q643209: P625 of the station; Q953368: P1082 of Usera (2023)",
+      "why": "district of Madrid at its main station: metro Usera, the district's namesake station"
+    },
+    {
+      "name": "Chamberí (Nuevos Ministerios)",
+      "lon": -3.69181,
+      "lat": 40.44628,
+      "at": "station estación de Nuevos Ministerios",
+      "population": 138204,
+      "source": "Wikidata Q2705508: P625 of the station; Q1763370: P1082 of Chamberí (2023)",
+      "why": "district of Madrid at its main station: Nuevos Ministerios, the main rail node at the edge of Chamberí"
+    },
+    {
+      "name": "Villa de Vallecas",
+      "lon": -3.62467,
+      "lat": 40.38207,
+      "at": "station Vallecas",
+      "population": 125167,
+      "source": "Wikidata Q5548317: P625 of the station; Q1947988: P1082 of Villa de Vallecas (2025)",
+      "why": "district of Madrid at its main station: Cercanías Vallecas, the main rail station of Villa de Vallecas"
+    },
+    {
+      "name": "Moncloa",
+      "lon": -3.71944,
+      "lat": 40.43444,
+      "at": "station Estación de Moncloa",
+      "population": 121757,
+      "source": "Wikidata Q2449141: P625 of the station; Q2017682: P1082 of Moncloa-Aravaca (2023)",
+      "why": "district of Madrid at its main station: Moncloa, the main rail node of Moncloa-Aravaca"
+    },
+    {
+      "name": "Retiro",
+      "lon": -3.68587,
+      "lat": 40.4207,
+      "at": "station Retiro",
+      "population": 117918,
+      "source": "Wikidata Q2056874: P625 of the station; Q2002296: P1082 of Retiro (2023)",
+      "why": "district of Madrid at its main station: metro Retiro, the district's namesake station"
+    },
+    {
+      "name": "Moratalaz (Vinateros)",
+      "lon": -3.65247,
+      "lat": 40.4103,
+      "at": "station Vinateros",
+      "population": 92814,
+      "source": "Wikidata Q2479812: P625 of the station; Q2076109: P1082 of Moratalaz (2023)",
+      "why": "district of Madrid at its main station: metro Vinateros, centre of Moratalaz"
+    },
+    {
+      "name": "Vicálvaro",
+      "lon": -3.59594,
+      "lat": 40.40122,
+      "at": "station Vicálvaro",
+      "population": 83804,
+      "source": "Wikidata Q5847450: P625 of the station; Q589403: P1082 of Vicálvaro (2023)",
+      "why": "district of Madrid at its main station: Cercanías Vicálvaro, the district's namesake station"
+    },
+    {
+      "name": "Barajas",
+      "lon": -3.58296,
+      "lat": 40.4761,
+      "at": "station Barajas",
+      "population": 50539,
+      "source": "Wikidata Q2474414: P625 of the station; Q807230: P1082 of Barajas (2025)",
+      "why": "district of Madrid at its main station: metro Barajas, the old town of the district"
+    },
+    {
+      "name": "Móstoles",
+      "lon": -3.86345,
+      "lat": 40.3285,
+      "at": "station estación de Móstoles",
+      "population": 214817,
+      "source": "Wikidata Q112041078: P625 of the station; Q187826: P1082 of Móstoles (2025)"
+    },
+    {
+      "name": "Alcalá de Henares",
+      "lon": -3.36625,
+      "lat": 40.48894,
+      "at": "station Alcalá de Henares",
+      "population": 203208,
+      "source": "Wikidata Q530417: P625 of the station; Q46940: P1082 of Alcalá de Henares (2025)"
+    },
+    {
+      "name": "Leganés",
+      "lon": -3.77109,
+      "lat": 40.3293,
+      "at": "station estación de Leganés",
+      "population": 195734,
+      "source": "Wikidata Q2778424: P625 of the station; Q77433: P1082 of Leganés (2025)"
+    },
+    {
+      "name": "Getafe",
+      "lon": -3.734,
+      "lat": 40.30994,
+      "at": "station Getafe Central",
+      "population": 193238,
+      "source": "Wikidata Q2485075: P625 of the station; Q8802: P1082 of Getafe (2025)"
+    },
+    {
+      "name": "Fuenlabrada",
+      "lon": -3.79946,
+      "lat": 40.2834,
+      "at": "station Fuenlabrada Central",
+      "population": 190076,
+      "source": "Wikidata Q2486901: P625 of the station; Q54902: P1082 of Fuenlabrada (2025)"
+    },
+    {
+      "name": "Alcorcón",
+      "lon": -3.83172,
+      "lat": 40.35009,
+      "at": "station estación de Alcorcón",
+      "population": 175719,
+      "source": "Wikidata Q112043221: P625 of the station; Q10372: P1082 of Alcorcón (2025)"
+    },
+    {
+      "name": "Torrejón de Ardoz",
+      "lon": -3.47967,
+      "lat": 40.45481,
+      "at": "station Torrejón de Ardoz",
+      "population": 146359,
+      "source": "Wikidata Q509020: P625 of the station; Q489839: P1082 of Torrejón de Ardoz (2026)"
+    },
+    {
+      "name": "Parla",
+      "lon": -3.7692,
+      "lat": 40.2412,
+      "at": "station estación de Parla",
+      "population": 137471,
+      "source": "Wikidata Q5846892: P625 of the station; Q824651: P1082 of Parla (2025)"
+    },
+    {
+      "name": "Alcobendas",
+      "lon": -3.63504,
+      "lat": 40.5467,
+      "at": "station Estación de Alcobendas-San Sebastián de los Reyes",
+      "population": 123342,
+      "source": "Wikidata Q1882520: P625 of the station; Q487679: P1082 of Alcobendas (2025)"
+    },
+    {
+      "name": "Rivas-Vaciamadrid",
+      "lon": -3.52065,
+      "lat": 40.3284,
+      "at": "station Rivas Vaciamadrid",
+      "population": 103148,
+      "source": "Wikidata Q2479389: P625 of the station; Q644481: P1082 of Rivas-Vaciamadrid (2025)"
+    },
+    {
+      "name": "Las Rozas de Madrid",
+      "lon": -3.86811,
+      "lat": 40.49422,
+      "at": "station apeadero de Las Rozas",
+      "population": 99037,
+      "source": "Wikidata Q1975280: P625 of the station; Q592747: P1082 of Las Rozas de Madrid (2025)"
+    },
+    {
+      "name": "San Sebastián de los Reyes",
+      "lon": -3.63504,
+      "lat": 40.5467,
+      "at": "station Estación de Alcobendas-San Sebastián de los Reyes",
+      "population": 96992,
+      "source": "Wikidata Q1882520: P625 of the station; Q484717: P1082 of San Sebastián de los Reyes (2025)"
+    },
+    {
+      "name": "Guadalajara",
+      "lon": -3.18217,
+      "lat": 40.64411,
+      "at": "station Guadalajara",
+      "population": 93723,
+      "source": "Wikidata Q3780222: P625 of the station; Q11953: P1082 of Guadalajara (2026)"
+    },
+    {
+      "name": "Pozuelo de Alarcón",
+      "lon": -3.80017,
+      "lat": 40.44731,
+      "at": "station estación de Pozuelo",
+      "population": 89770,
+      "source": "Wikidata Q5846969: P625 of the station; Q639422: P1082 of Pozuelo de Alarcón (2025)"
+    },
+    {
+      "name": "Valdemoro",
+      "lon": -3.66494,
+      "lat": 40.19603,
+      "at": "station estación de Valdemoro",
+      "population": 85972,
+      "source": "Wikidata Q5847404: P625 of the station; Q840373: P1082 of Valdemoro (2025)"
+    },
+    {
+      "name": "Coslada",
+      "lon": -3.56107,
+      "lat": 40.42376,
+      "at": "station Coslada",
+      "population": 80512,
+      "source": "Wikidata Q2244036: P625 of the station; Q164197: P1082 of Coslada (2025)"
+    },
+    {
+      "name": "Majadahonda",
+      "lon": -3.84625,
+      "lat": 40.47433,
+      "at": "station apeadero de Majadahonda",
+      "population": 73625,
+      "source": "Wikidata Q2263478: P625 of the station; Q427505: P1082 of Majadahonda (2025)"
+    },
+    {
+      "name": "Collado Villalba",
+      "lon": -4.00808,
+      "lat": 40.62647,
+      "at": "station estación de Villalba",
+      "population": 67274,
+      "source": "Wikidata Q931922: P625 of the station; Q735759: P1082 of Collado Villalba (2025)"
+    },
+    {
+      "name": "Boadilla del Monte",
+      "lon": -3.87995,
+      "lat": 40.4072,
+      "at": "station Estación de Boadilla Centro",
+      "population": 66349,
+      "source": "Wikidata Q3696388: P625 of the station; Q1641013: P1082 of Boadilla del Monte (2025)"
+    },
+    {
+      "name": "Aranjuez",
+      "lon": -3.61828,
+      "lat": 40.03487,
+      "at": "station estación de Aranjuez",
+      "population": 63522,
+      "source": "Wikidata Q3394535: P625 of the station; Q486792: P1082 of Aranjuez (2026)"
+    },
+    {
+      "name": "Arganda del Rey",
+      "lon": -3.44742,
+      "lat": 40.3035,
+      "at": "station Arganda del Rey",
+      "population": 61221,
+      "source": "Wikidata Q2055844: P625 of the station; Q497692: P1082 of Arganda del Rey (2026)"
+    },
+    {
+      "name": "Colmenar Viejo",
+      "lon": -3.77667,
+      "lat": 40.64517,
+      "at": "station estación de Colmenar Viejo",
+      "population": 58730,
+      "source": "Wikidata Q5846073: P625 of the station; Q55480: P1082 of Colmenar Viejo (2025)"
+    },
+    {
+      "name": "Pinto",
+      "lon": -3.70367,
+      "lat": 40.2428,
+      "at": "station estación de Pinto",
+      "population": 56651,
+      "source": "Wikidata Q10276290: P625 of the station; Q909718: P1082 of Pinto (2025)"
+    },
+    {
+      "name": "Tres Cantos",
+      "lon": -3.71558,
+      "lat": 40.59858,
+      "at": "station estación de Tres Cantos",
+      "population": 54592,
+      "source": "Wikidata Q5847364: P625 of the station; Q910410: P1082 of Tres Cantos (2025)"
+    },
+    {
+      "name": "San Fernando de Henares",
+      "lon": -3.53403,
+      "lat": 40.44269,
+      "at": "station San Fernando",
+      "population": 39233,
+      "source": "Wikidata Q8841726: P625 of the station; Q842211: P1082 of San Fernando de Henares (2026)"
+    },
+    {
+      "name": "Arroyomolinos",
+      "lon": -3.92,
+      "lat": 40.26917,
+      "at": "place",
+      "population": 38075,
+      "source": "Wikidata Q1778172: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Galapagar",
+      "lon": -3.98225,
+      "lat": 40.60028,
+      "at": "station estación de Galapagar-La Navata",
+      "population": 36758,
+      "source": "Wikidata Q2085120: P625 of the station; Q1615953: P1082 of Galapagar (2025)"
+    },
+    {
+      "name": "Azuqueca de Henares",
+      "lon": -3.26544,
+      "lat": 40.56103,
+      "at": "station Azuqueca",
+      "population": 36449,
+      "source": "Wikidata Q5845757: P625 of the station; Q794315: P1082 of Azuqueca de Henares (2026)"
+    },
+    {
+      "name": "Illescas",
+      "lon": -3.84222,
+      "lat": 40.1209,
+      "at": "station estación de Illescas",
+      "population": 34369,
+      "source": "Wikidata Q5846393: P625 of the station; Q1606474: P1082 of Illescas (2026)"
+    },
+    {
+      "name": "Navalcarnero",
+      "lon": -4.01361,
+      "lat": 40.28472,
+      "at": "place",
+      "population": 33331,
+      "source": "Wikidata Q1623099: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Seseña",
+      "lon": -3.70222,
+      "lat": 40.105,
+      "at": "place",
+      "population": 32154,
+      "source": "Wikidata Q927922: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Villaviciosa de Odón",
+      "lon": -3.90333,
+      "lat": 40.35833,
+      "at": "place",
+      "population": 30127,
+      "source": "Wikidata Q1631897: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Paracuellos de Jarama",
+      "lon": -3.53,
+      "lat": 40.50472,
+      "at": "place",
+      "population": 27650,
+      "source": "Wikidata Q2046249: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Ciempozuelos",
+      "lon": -3.61011,
+      "lat": 40.1591,
+      "at": "station estación de Ciempozuelos",
+      "population": 26350,
+      "source": "Wikidata Q5846048: P625 of the station; Q1751930: P1082 of Ciempozuelos (2025)"
+    },
+    {
+      "name": "Torrelodones",
+      "lon": -3.95656,
+      "lat": 40.57456,
+      "at": "station estación de Torrelodones",
+      "population": 25433,
+      "source": "Wikidata Q4880221: P625 of the station; Q542958: P1082 of Torrelodones (2025)"
+    },
+    {
+      "name": "Mejorada del Campo",
+      "lon": -3.48417,
+      "lat": 40.39667,
+      "at": "place",
+      "population": 25049,
+      "source": "Wikidata Q1984852: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Villanueva de la Cañada",
+      "lon": -4.00496,
+      "lat": 40.44667,
+      "at": "place",
+      "population": 24028,
+      "source": "Wikidata Q973325: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Algete",
+      "lon": -3.50028,
+      "lat": 40.59778,
+      "at": "place",
+      "population": 21144,
+      "source": "Wikidata Q472604: P625 and P1082 (2025)"
+    },
+    {
+      "name": "San Martín de la Vega",
+      "lon": -3.57222,
+      "lat": 40.20944,
+      "at": "place",
+      "population": 21010,
+      "source": "Wikidata Q959612: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Humanes de Madrid",
+      "lon": -3.8286,
+      "lat": 40.2557,
+      "at": "station estación de Humanes",
+      "population": 20500,
+      "source": "Wikidata Q5846387: P625 of the station; Q281632: P1082 of Humanes de Madrid (2025)"
+    },
+    {
+      "name": "San Lorenzo de El Escorial",
+      "lon": -4.13244,
+      "lat": 40.5853,
+      "at": "station estación de El Escorial",
+      "population": 18872,
+      "source": "Wikidata Q11681645: P625 of the station; Q371748: P1082 of San Lorenzo de El Escorial (2025)"
+    },
+    {
+      "name": "Villalbilla",
+      "lon": -3.30113,
+      "lat": 40.43216,
+      "at": "place",
+      "population": 18687,
+      "source": "Wikidata Q1646224: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Villanueva del Pardillo",
+      "lon": -3.96389,
+      "lat": 40.49028,
+      "at": "place",
+      "population": 18466,
+      "source": "Wikidata Q1751916: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Guadarrama",
+      "lon": -4.08889,
+      "lat": 40.67278,
+      "at": "place",
+      "population": 17547,
+      "source": "Wikidata Q517450: P625 and P1082 (2025)"
+    },
+    {
+      "name": "El Escorial",
+      "lon": -4.13244,
+      "lat": 40.5853,
+      "at": "station estación de El Escorial",
+      "population": 17171,
+      "source": "Wikidata Q11681645: P625 of the station; Q985269: P1082 of El Escorial (2025)"
+    },
+    {
+      "name": "Meco",
+      "lon": -3.2986,
+      "lat": 40.5346,
+      "at": "station Meco",
+      "population": 15922,
+      "source": "Wikidata Q5846698: P625 of the station; Q1646210: P1082 of Meco (2025)"
+    },
+    {
+      "name": "Alpedrete",
+      "lon": -4.03511,
+      "lat": 40.65825,
+      "at": "station estación de Alpedrete",
+      "population": 15686,
+      "source": "Wikidata Q5845680: P625 of the station; Q947926: P1082 of Alpedrete (2025)"
+    },
+    {
+      "name": "Alovera",
+      "lon": -3.24806,
+      "lat": 40.59667,
+      "at": "place",
+      "population": 15538,
+      "source": "Wikidata Q368801: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Moralzarzal",
+      "lon": -3.96944,
+      "lat": 40.675,
+      "at": "place",
+      "population": 14772,
+      "source": "Wikidata Q1646201: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Velilla de San Antonio",
+      "lon": -3.48806,
+      "lat": 40.36694,
+      "at": "place",
+      "population": 14468,
+      "source": "Wikidata Q1999742: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Valdemorillo",
+      "lon": -4.06583,
+      "lat": 40.50222,
+      "at": "place",
+      "population": 14420,
+      "source": "Wikidata Q10783: P625 and P1082 (2025)"
+    },
+    {
+      "name": "El Casar",
+      "lon": -3.42639,
+      "lat": 40.70333,
+      "at": "place",
+      "population": 13962,
+      "source": "Wikidata Q1641917: P625 and P1082 (2025)"
+    },
+    {
+      "name": "San Agustín del Guadalix",
+      "lon": -3.615,
+      "lat": 40.67806,
+      "at": "place",
+      "population": 13825,
+      "source": "Wikidata Q985045: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Yuncos",
+      "lon": -3.87222,
+      "lat": 40.08667,
+      "at": "place",
+      "population": 13189,
+      "source": "Wikidata Q963019: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Cabanillas del Campo",
+      "lon": -3.23528,
+      "lat": 40.63833,
+      "at": "place",
+      "population": 11572,
+      "source": "Wikidata Q1641907: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Brunete",
+      "lon": -3.99361,
+      "lat": 40.4,
+      "at": "place",
+      "population": 11287,
+      "source": "Wikidata Q1647090: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Griñón",
+      "lon": -3.8561,
+      "lat": 40.20818,
+      "at": "station estación de Griñón",
+      "population": 10799,
+      "source": "Wikidata Q121841455: P625 of the station; Q1772237: P1082 of Griñón (2025)"
+    },
+    {
+      "name": "Daganzo de Arriba",
+      "lon": -3.45722,
+      "lat": 40.54333,
+      "at": "place",
+      "population": 10764,
+      "source": "Wikidata Q1772173: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Torrejón de la Calzada",
+      "lon": -3.80111,
+      "lat": 40.20139,
+      "at": "place",
+      "population": 10653,
+      "source": "Wikidata Q960213: P625 and P1082 (2025)"
+    },
+    {
+      "name": "El Álamo",
+      "lon": -3.98861,
+      "lat": 40.23167,
+      "at": "place",
+      "population": 10594,
+      "source": "Wikidata Q1984836: P625 and P1082 (2025)"
+    },
+    {
+      "name": "El Molar",
+      "lon": -3.58139,
+      "lat": 40.735,
+      "at": "place",
+      "population": 9999,
+      "source": "Wikidata Q1915119: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Sevilla la Nueva",
+      "lon": -4.02861,
+      "lat": 40.3475,
+      "at": "place",
+      "population": 9802,
+      "source": "Wikidata Q1641045: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Manzanares el Real",
+      "lon": -3.86111,
+      "lat": 40.72722,
+      "at": "place",
+      "population": 9648,
+      "source": "Wikidata Q55483: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Colmenarejo",
+      "lon": -4.01167,
+      "lat": 40.55972,
+      "at": "place",
+      "population": 9640,
+      "source": "Wikidata Q1646220: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Soto del Real",
+      "lon": -3.78333,
+      "lat": 40.75417,
+      "at": "place",
+      "population": 9400,
+      "source": "Wikidata Q53697: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Hoyo de Manzanares",
+      "lon": -3.90913,
+      "lat": 40.62161,
+      "at": "place",
+      "population": 9310,
+      "source": "Wikidata Q664769: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Loeches",
+      "lon": -3.41167,
+      "lat": 40.38472,
+      "at": "place",
+      "population": 9261,
+      "source": "Wikidata Q1646206: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Colmenar de Oreja",
+      "lon": -3.38694,
+      "lat": 40.10917,
+      "at": "place",
+      "population": 9127,
+      "source": "Wikidata Q686674: P625 and P1082 (2025)"
+    },
+    {
+      "name": "El Boalo",
+      "lon": -3.92056,
+      "lat": 40.71889,
+      "at": "place",
+      "population": 8770,
+      "source": "Wikidata Q1772163: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Marchamalo",
+      "lon": -3.20222,
+      "lat": 40.66889,
+      "at": "place",
+      "population": 8714,
+      "source": "Wikidata Q1769777: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Camarma de Esteruelas",
+      "lon": -3.37861,
+      "lat": 40.54889,
+      "at": "place",
+      "population": 8673,
+      "source": "Wikidata Q1648727: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Morata de Tajuña",
+      "lon": -3.43639,
+      "lat": 40.22944,
+      "at": "place",
+      "population": 8397,
+      "source": "Wikidata Q1772158: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Villarejo de Salvanés",
+      "lon": -3.27611,
+      "lat": 40.16889,
+      "at": "place",
+      "population": 8042,
+      "source": "Wikidata Q1641598: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Torres de la Alameda",
+      "lon": -3.36,
+      "lat": 40.40472,
+      "at": "place",
+      "population": 7824,
+      "source": "Wikidata Q1751912: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Cercedilla",
+      "lon": -4.06636,
+      "lat": 40.7375,
+      "at": "station estación de Cercedilla",
+      "population": 7772,
+      "source": "Wikidata Q5846025: P625 of the station; Q1646215: P1082 of Cercedilla (2025)"
+    },
+    {
+      "name": "Collado Mediano",
+      "lon": -4.03589,
+      "lat": 40.69275,
+      "at": "station estación de Collado Mediano",
+      "population": 7722,
+      "source": "Wikidata Q5846071: P625 of the station; Q1751903: P1082 of Collado Mediano (2025)"
+    },
+    {
+      "name": "Cobeña",
+      "lon": -3.50694,
+      "lat": 40.56694,
+      "at": "place",
+      "population": 7670,
+      "source": "Wikidata Q659582: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Nuevo Baztán",
+      "lon": -3.24333,
+      "lat": 40.36472,
+      "at": "place",
+      "population": 7429,
+      "source": "Wikidata Q921352: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Casarrubios del Monte",
+      "lon": -4.03944,
+      "lat": 40.18806,
+      "at": "place",
+      "population": 7424,
+      "source": "Wikidata Q1628648: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Fuente el Saz de Jarama",
+      "lon": -3.51111,
+      "lat": 40.6325,
+      "at": "place",
+      "population": 7413,
+      "source": "Wikidata Q770809: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Miraflores de la Sierra",
+      "lon": -3.76861,
+      "lat": 40.81139,
+      "at": "place",
+      "population": 7350,
+      "source": "Wikidata Q55481: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Cubas de la Sagra",
+      "lon": -3.83917,
+      "lat": 40.19222,
+      "at": "place",
+      "population": 7238,
+      "source": "Wikidata Q1751926: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Guadalix de la Sierra",
+      "lon": -3.695,
+      "lat": 40.785,
+      "at": "place",
+      "population": 6993,
+      "source": "Wikidata Q55482: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Campo Real",
+      "lon": -3.38139,
+      "lat": 40.33819,
+      "at": "place",
+      "population": 6974,
+      "source": "Wikidata Q1999732: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Becerril de la Sierra",
+      "lon": -3.99278,
+      "lat": 40.7075,
+      "at": "place",
+      "population": 6737,
+      "source": "Wikidata Q655675: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Villanueva de la Torre",
+      "lon": -3.3025,
+      "lat": 40.58417,
+      "at": "place",
+      "population": 6666,
+      "source": "Wikidata Q1642060: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Pedrezuela",
+      "lon": -3.60083,
+      "lat": 40.74389,
+      "at": "place",
+      "population": 6606,
+      "source": "Wikidata Q1647820: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Yeles",
+      "lon": -3.80583,
+      "lat": 40.12222,
+      "at": "place",
+      "population": 6514,
+      "source": "Wikidata Q1629195: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Méntrida",
+      "lon": -4.195,
+      "lat": 40.23444,
+      "at": "place",
+      "population": 6495,
+      "source": "Wikidata Q1628797: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Torrejón del Rey",
+      "lon": -3.33556,
+      "lat": 40.64583,
+      "at": "place",
+      "population": 6435,
+      "source": "Wikidata Q748951: P625 and P1082 (2025)"
+    },
+    {
+      "name": "El Viso de San Juan",
+      "lon": -3.91722,
+      "lat": 40.14167,
+      "at": "place",
+      "population": 6380,
+      "source": "Wikidata Q547904: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Ugena",
+      "lon": -3.87694,
+      "lat": 40.15778,
+      "at": "place",
+      "population": 5988,
+      "source": "Wikidata Q1631336: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Esquivias",
+      "lon": -3.76472,
+      "lat": 40.10306,
+      "at": "place",
+      "population": 5833,
+      "source": "Wikidata Q1630025: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Chinchón",
+      "lon": -3.42639,
+      "lat": 40.13944,
+      "at": "place",
+      "population": 5800,
+      "source": "Wikidata Q915395: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Yebes",
+      "lon": -3.10972,
+      "lat": 40.53472,
+      "at": "place",
+      "population": 5759,
+      "source": "Wikidata Q1751978: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Numancia de la Sagra",
+      "lon": -3.855,
+      "lat": 40.07556,
+      "at": "place",
+      "population": 5674,
+      "source": "Wikidata Q1641540: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Moraleja de Enmedio",
+      "lon": -3.85222,
+      "lat": 40.26056,
+      "at": "place",
+      "population": 5580,
+      "source": "Wikidata Q965208: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Carranque",
+      "lon": -3.89694,
+      "lat": 40.17083,
+      "at": "place",
+      "population": 5469,
+      "source": "Wikidata Q1642057: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Añover de Tajo",
+      "lon": -3.76222,
+      "lat": 39.98778,
+      "at": "place",
+      "population": 5454,
+      "source": "Wikidata Q607669: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Yuncler",
+      "lon": -3.90361,
+      "lat": 40.04056,
+      "at": "place",
+      "population": 5275,
+      "source": "Wikidata Q1628522: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Pioz",
+      "lon": -3.17556,
+      "lat": 40.46361,
+      "at": "place",
+      "population": 5261,
+      "source": "Wikidata Q956606: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Camarena",
+      "lon": -4.1175,
+      "lat": 40.0875,
+      "at": "place",
+      "population": 5229,
+      "source": "Wikidata Q763344: P625 and P1082 (2026)"
+    },
+    {
+      "name": "Valdetorres de Jarama",
+      "lon": -3.51363,
+      "lat": 40.69526,
+      "at": "place",
+      "population": 5175,
+      "source": "Wikidata Q969446: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Ontígola",
+      "lon": -3.57378,
+      "lat": 40.00172,
+      "at": "station estación de Ontígola",
+      "population": 5101,
+      "source": "Wikidata Q5846833: P625 of the station; Q1610123: P1082 of Ontígola (2025)"
+    },
+    {
+      "name": "Torrelaguna",
+      "lon": -3.53889,
+      "lat": 40.82611,
+      "at": "place",
+      "population": 5081,
+      "source": "Wikidata Q1641236: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Chozas de Canales",
+      "lon": -4.04278,
+      "lat": 40.09833,
+      "at": "place",
+      "population": 5044,
+      "source": "Wikidata Q1629996: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Recas",
+      "lon": -3.98472,
+      "lat": 40.05278,
+      "at": "place",
+      "population": 5037,
+      "source": "Wikidata Q686635: P625 and P1082 (2025)"
+    },
+    {
+      "name": "Cedillo del Condado",
+      "lon": -3.92556,
+      "lat": 40.11389,
+      "at": "place",
+      "population": 5030,
+      "source": "Wikidata Q1628809: P625 and P1082 (2026)"
+    }
+  ],
+  "walls": {
+    "coast": false,
+    "lakes": ["relation/2903652", "relation/3352492"],
+    "corridors": []
+  },
+  "rails": {
+    "query": "way[\"railway\"~\"^(rail|subway|light_rail|monorail)$\"][!\"service\"][\"usage\"!~\"^(industrial|military|test|tourism)$\"](39.92,-4.36,40.92,-3.05);",
+    "why": "The start filter of the contract for a city: rail, subway, light rail and monorail without service tracks, and no industrial, military, test or tourist lines. Trams stay out. The box is the bounding box of the circle."
+  },
+  "sources": ["Wikidata (CC0)", "© OpenStreetMap contributors (ODbL 1.0)"],
+  "notes": "Radius 55 km. The Cercanías reach Guadalajara (C-2, 50.8 km), Aranjuez (C-3, 43 km) and El Escorial (41 km). With 50 km (46.6 km for places) Guadalajara falls out, so the circle is 55 km (51.2 km for places). Candidates: the 20 districts of Madrid (Centro is the district of the hub), each at its main station: the Cercanías station where the district has one, else the metro station named after it ('why' names the choice; Wikidata P1082 of the district, 2023 or 2025). Then the municipalities of Spain with at least 5,000 people inside 53 km, in the provinces of Madrid, Guadalajara and Toledo. A candidate stands at the station named after it where one lies within 3 km, else at the nearest station within 1 km, else at its own Wikidata point ('at': 'place'). Stations that Wikidata marks as closed, decommissioned or under construction (P5817, P576, P3999) are not used. The stations of the closed Madrid-Almorox and Tajuña railways are in Wikidata as decommissioned and are not used; Navalcarnero, Villaviciosa de Odón and others stand at their own point. Boadilla del Monte stands at the light rail stop Boadilla Centro (ML3), its only rail. Greedy check (kmPerUnit 116.40, least distance 3.49 km, hub zone 5.82 km): 55 places. 10 central districts lie in the hub zone; 8 candidates lie too near a place taken before; 1 lies outside 0.44 units; 54 come after the count is full. The last place is San Agustín del Guadalix (13,825). Rings 0-0.11-0.22-0.33-0.44 hold 11/20/16/8 places. Walls: no coast. Lake: the Embalse de Santillana (OSM relation 2903652, 10.4 km2 by its OSM polygon), 34 km north. The Embalse del Atazar (OSM relation 3352492, 10.55 km2 by its OSM polygon, added by the verifier 2026-12-20) reaches into the dish at its south end near the dam, 54 km north-east of the hub. No other lake or reservoir inside the dish has more than 10 km2 (San Juan 6.0, Valmayor 7.1, Pedrezuela 4.2 km2 by their OSM polygons). Rails: 'out count' gave 2,699 ways in the box on 2026-12-20. Verifier 2026-12-20: Navalafuente was removed: its population of 10,340 was a wrong Wikidata statement; Wikidata Q55486 gives 1,693 (2025), below the limit of 5,000. Meco stands at its station 3.2 km from the town, the only station it has."
+}

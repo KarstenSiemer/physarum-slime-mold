@@ -1,0 +1,1856 @@
+{
+  "id": "country-germany",
+  "name": "Germany",
+  "kind": "country",
+  "country": "DEU",
+  "center": [10.44, 51.09],
+  "keep": [[10.44, 51.09]],
+  "hub": {
+    "name": "Berlin Hauptbahnhof",
+    "lon": 13.36939,
+    "lat": 52.52508,
+    "source": "Wikidata Q1097: P625 of the station",
+    "why": "The capital. Berlin Hauptbahnhof is the main long-distance station of Berlin, where the north-south and the east-west lines cross (contract: the capital, Berlin Hauptbahnhof)."
+  },
+  "maxPlaces": 90,
+  "candidates": [
+    {
+      "name": "Hamburg",
+      "lon": 10.00639,
+      "lat": 53.55278,
+      "at": "station Hamburg Hauptbahnhof",
+      "population": 1869473,
+      "source": "Wikidata Q6456: P625 of the station; Wikidata Q1055: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "München",
+      "lon": 11.555,
+      "lat": 48.14083,
+      "at": "station München Hauptbahnhof",
+      "population": 1505036,
+      "source": "Wikidata Q254647: P625 of the station; Wikidata Q1726: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Köln",
+      "lon": 6.95806,
+      "lat": 50.9425,
+      "at": "station Köln Hauptbahnhof",
+      "population": 1025523,
+      "source": "Wikidata Q1954: P625 of the station; Wikidata Q365: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Frankfurt am Main",
+      "lon": 8.66262,
+      "lat": 50.10726,
+      "at": "station Frankfurt (Main) Hauptbahnhof",
+      "population": 760656,
+      "source": "Wikidata Q165368: P625 of the station; Wikidata Q1794: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Düsseldorf",
+      "lon": 6.79278,
+      "lat": 51.22028,
+      "at": "station Düsseldorf Hauptbahnhof",
+      "population": 619444,
+      "source": "Wikidata Q255951: P625 of the station; Wikidata Q1718: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Leipzig",
+      "lon": 12.38222,
+      "lat": 51.34528,
+      "at": "station Leipzig Hauptbahnhof",
+      "population": 615932,
+      "source": "Wikidata Q703916: P625 of the station; Wikidata Q2079: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Stuttgart",
+      "lon": 9.18167,
+      "lat": 48.78389,
+      "at": "station Stuttgart Hauptbahnhof",
+      "population": 609365,
+      "source": "Wikidata Q613766: P625 of the station; Wikidata Q1022: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Dortmund",
+      "lon": 7.45889,
+      "lat": 51.5175,
+      "at": "station Dortmund Hauptbahnhof",
+      "population": 600880,
+      "source": "Wikidata Q704394: P625 of the station; Wikidata Q1295: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bremen",
+      "lon": 8.81361,
+      "lat": 53.0831,
+      "at": "station Bremen Hauptbahnhof",
+      "population": 588413,
+      "source": "Wikidata Q631094: P625 of the station; Wikidata Q24879: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Essen",
+      "lon": 7.01389,
+      "lat": 51.45139,
+      "at": "station Essen Hauptbahnhof",
+      "population": 573618,
+      "source": "Wikidata Q135607: P625 of the station; Wikidata Q2066: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Dresden",
+      "lon": 13.73167,
+      "lat": 51.04028,
+      "at": "station Dresden Hauptbahnhof",
+      "population": 562764,
+      "source": "Wikidata Q704354: P625 of the station; Wikidata Q1731: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Nürnberg",
+      "lon": 11.08194,
+      "lat": 49.44639,
+      "at": "station Nürnberg Hauptbahnhof",
+      "population": 531159,
+      "source": "Wikidata Q682583: P625 of the station; Wikidata Q2090: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hannover",
+      "lon": 9.74167,
+      "lat": 52.3772,
+      "at": "station Hannover Hauptbahnhof",
+      "population": 522803,
+      "source": "Wikidata Q703918: P625 of the station; Wikidata Q1715: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Duisburg",
+      "lon": 6.77611,
+      "lat": 51.43,
+      "at": "station Duisburg Hauptbahnhof",
+      "population": 500810,
+      "source": "Wikidata Q567024: P625 of the station; Wikidata Q2100: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bochum",
+      "lon": 7.22278,
+      "lat": 51.4785,
+      "at": "station Bochum Hauptbahnhof",
+      "population": 358880,
+      "source": "Wikidata Q453861: P625 of the station; Wikidata Q2103: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Wuppertal",
+      "lon": 7.15,
+      "lat": 51.25472,
+      "at": "station Wuppertal Hauptbahnhof",
+      "population": 357243,
+      "source": "Wikidata Q541041: P625 of the station; Wikidata Q2107: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bielefeld",
+      "lon": 8.53167,
+      "lat": 52.02833,
+      "at": "station Bielefeld Hauptbahnhof",
+      "population": 331419,
+      "source": "Wikidata Q564750: P625 of the station; Wikidata Q2112: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bonn",
+      "lon": 7.09694,
+      "lat": 50.73194,
+      "at": "station Bonn Hauptbahnhof",
+      "population": 323587,
+      "source": "Wikidata Q55423: P625 of the station; Wikidata Q586: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Mannheim",
+      "lon": 8.46972,
+      "lat": 49.47972,
+      "at": "station Mannheim Hauptbahnhof",
+      "population": 319536,
+      "source": "Wikidata Q706994: P625 of the station; Wikidata Q2119: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Karlsruhe",
+      "lon": 8.40056,
+      "lat": 48.99389,
+      "at": "station Karlsruhe Hauptbahnhof",
+      "population": 309247,
+      "source": "Wikidata Q688541: P625 of the station; Wikidata Q1040: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Münster",
+      "lon": 7.635,
+      "lat": 51.95667,
+      "at": "station Münster (Westfalen) Hauptbahnhof",
+      "population": 306368,
+      "source": "Wikidata Q564761: P625 of the station; Wikidata Q2742: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Augsburg",
+      "lon": 10.88637,
+      "lat": 48.36555,
+      "at": "station Augsburg Hauptbahnhof",
+      "population": 301786,
+      "source": "Wikidata Q682505: P625 of the station; Wikidata Q2749: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Wiesbaden",
+      "lon": 8.24389,
+      "lat": 50.0708,
+      "at": "station Wiesbaden Hauptbahnhof",
+      "population": 288584,
+      "source": "Wikidata Q667121: P625 of the station; Wikidata Q1721: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Mönchengladbach",
+      "lon": 6.44611,
+      "lat": 51.19639,
+      "at": "station Mönchengladbach Hauptbahnhof",
+      "population": 267176,
+      "source": "Wikidata Q547338: P625 of the station; Wikidata Q2758: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Gelsenkirchen",
+      "lon": 7.10139,
+      "lat": 51.50444,
+      "at": "station Gelsenkirchen Hauptbahnhof",
+      "population": 266199,
+      "source": "Wikidata Q462284: P625 of the station; Wikidata Q2765: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Aachen",
+      "lon": 6.09138,
+      "lat": 50.76777,
+      "at": "station Aachen Hauptbahnhof",
+      "population": 263703,
+      "source": "Wikidata Q300706: P625 of the station; Wikidata Q1017: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Braunschweig",
+      "lon": 10.5397,
+      "lat": 52.2522,
+      "at": "station Braunschweig Hauptbahnhof",
+      "population": 252811,
+      "source": "Wikidata Q318930: P625 of the station; Wikidata Q2773: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Kiel",
+      "lon": 10.1318,
+      "lat": 54.3148,
+      "at": "station Kiel Hauptbahnhof",
+      "population": 251842,
+      "source": "Wikidata Q454898: P625 of the station; Wikidata Q1707: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Chemnitz",
+      "lon": 12.93059,
+      "lat": 50.84016,
+      "at": "station Chemnitz Hauptbahnhof",
+      "population": 247252,
+      "source": "Wikidata Q564795: P625 of the station; Wikidata Q2795: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Magdeburg",
+      "lon": 11.6278,
+      "lat": 52.1306,
+      "at": "station Magdeburg Hauptbahnhof",
+      "population": 244494,
+      "source": "Wikidata Q455960: P625 of the station; Wikidata Q1733: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Freiburg im Breisgau",
+      "lon": 7.84194,
+      "lat": 47.99778,
+      "at": "station Freiburg (Breisgau) Hauptbahnhof",
+      "population": 238299,
+      "source": "Wikidata Q473572: P625 of the station; Wikidata Q2833: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Krefeld",
+      "lon": 6.56944,
+      "lat": 51.32583,
+      "at": "station Krefeld Hauptbahnhof",
+      "population": 230738,
+      "source": "Wikidata Q472465: P625 of the station; Wikidata Q2805: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Halle (Saale)",
+      "lon": 11.9867,
+      "lat": 51.4781,
+      "at": "station Halle (Saale) Hbf",
+      "population": 226186,
+      "source": "Wikidata Q320366: P625 of the station; Wikidata Q2814: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Mainz",
+      "lon": 8.25865,
+      "lat": 50.0013,
+      "at": "station Mainz Hauptbahnhof",
+      "population": 223888,
+      "source": "Wikidata Q636700: P625 of the station; Wikidata Q1720: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Erfurt",
+      "lon": 11.03799,
+      "lat": 50.97252,
+      "at": "station Erfurt Hbf",
+      "population": 217159,
+      "source": "Wikidata Q476107: P625 of the station; Wikidata Q1729: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Lübeck",
+      "lon": 10.6692,
+      "lat": 53.8672,
+      "at": "station Lübeck Hauptbahnhof",
+      "population": 217061,
+      "source": "Wikidata Q564926: P625 of the station; Wikidata Q2843: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Oberhausen",
+      "lon": 6.85333,
+      "lat": 51.47417,
+      "at": "station Oberhausen Hauptbahnhof",
+      "population": 213178,
+      "source": "Wikidata Q472955: P625 of the station; Wikidata Q2838: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Rostock",
+      "lon": 12.1308,
+      "lat": 54.0781,
+      "at": "station Rostock Hauptbahnhof",
+      "population": 204929,
+      "source": "Wikidata Q682569: P625 of the station; Wikidata Q2861: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Kassel",
+      "lon": 9.49,
+      "lat": 51.31806,
+      "at": "station Kassel Hauptbahnhof",
+      "population": 196799,
+      "source": "Wikidata Q463906: P625 of the station; Wikidata Q2865: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hagen",
+      "lon": 7.46167,
+      "lat": 51.36222,
+      "at": "station Hagen Hauptbahnhof",
+      "population": 189983,
+      "source": "Wikidata Q529644: P625 of the station; Wikidata Q2871: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Potsdam",
+      "lon": 13.0667,
+      "lat": 52.3917,
+      "at": "station Potsdam Hauptbahnhof",
+      "population": 185137,
+      "source": "Wikidata Q647973: P625 of the station; Wikidata Q1711: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Saarbrücken",
+      "lon": 6.99056,
+      "lat": 49.2414,
+      "at": "station Saarbrücken Hauptbahnhof",
+      "population": 182859,
+      "source": "Wikidata Q127089: P625 of the station; Wikidata Q1724: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hamm",
+      "lon": 7.80833,
+      "lat": 51.67833,
+      "at": "station Hamm (Westf) Hbf",
+      "population": 179108,
+      "source": "Wikidata Q528204: P625 of the station; Wikidata Q2880: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Ludwigshafen am Rhein",
+      "lon": 8.43417,
+      "lat": 49.4778,
+      "at": "station Ludwigshafen (Rhein) Hauptbahnhof",
+      "population": 177355,
+      "source": "Wikidata Q319977: P625 of the station; Wikidata Q2910: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Oldenburg",
+      "lon": 8.2225,
+      "lat": 53.1436,
+      "at": "station Oldenburg (Oldenburg) Hauptbahnhof",
+      "population": 177055,
+      "source": "Wikidata Q543350: P625 of the station; Wikidata Q2936: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Mülheim an der Ruhr",
+      "lon": 6.88639,
+      "lat": 51.43139,
+      "at": "station Mülheim (Ruhr) Hauptbahnhof",
+      "population": 171674,
+      "source": "Wikidata Q468107: P625 of the station; Wikidata Q2899: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Leverkusen",
+      "lon": 6.9916,
+      "lat": 51.0316,
+      "at": "station Bahnhof Leverkusen Mitte",
+      "population": 168299,
+      "source": "Wikidata Q1874382: P625 of the station; Wikidata Q2938: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Darmstadt",
+      "lon": 8.62889,
+      "lat": 49.8725,
+      "at": "station Darmstadt Hauptbahnhof",
+      "population": 168253,
+      "source": "Wikidata Q682529: P625 of the station; Wikidata Q2973: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Osnabrück",
+      "lon": 8.06111,
+      "lat": 52.2728,
+      "at": "station Osnabrück Hauptbahnhof",
+      "population": 166257,
+      "source": "Wikidata Q464355: P625 of the station; Wikidata Q2916: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Solingen",
+      "lon": 7.00417,
+      "lat": 51.16153,
+      "at": "station Solingen Hauptbahnhof",
+      "population": 164621,
+      "source": "Wikidata Q471599: P625 of the station; Wikidata Q2942: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Herne",
+      "lon": 7.16583,
+      "lat": 51.53139,
+      "at": "station Herne-Wanne-Eickel Hauptbahnhof",
+      "population": 156266,
+      "source": "Wikidata Q468749: P625 of the station; Wikidata Q2904: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Heidelberg",
+      "lon": 8.69027,
+      "lat": 49.40738,
+      "at": "station Heidelberg Hbf",
+      "population": 156092,
+      "source": "Wikidata Q34062119: P625 of the station; Wikidata Q2966: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Paderborn",
+      "lon": 8.74056,
+      "lat": 51.71306,
+      "at": "station Paderborn Hauptbahnhof",
+      "population": 155906,
+      "source": "Wikidata Q474433: P625 of the station; Wikidata Q2971: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Neuss",
+      "lon": 6.68403,
+      "lat": 51.20422,
+      "at": "station Neuss Hauptbahnhof",
+      "population": 153767,
+      "source": "Wikidata Q472236: P625 of the station; Wikidata Q2948: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Regensburg",
+      "lon": 12.09969,
+      "lat": 49.01177,
+      "at": "station Regensburg Hauptbahnhof",
+      "population": 151517,
+      "source": "Wikidata Q138888: P625 of the station; Wikidata Q2978: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Ingolstadt",
+      "lon": 11.43694,
+      "lat": 48.74444,
+      "at": "station Ingolstadt Hbf",
+      "population": 140799,
+      "source": "Wikidata Q564788: P625 of the station; Wikidata Q3004: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Pforzheim",
+      "lon": 8.70299,
+      "lat": 48.8937,
+      "at": "station Pforzheim Hauptbahnhof",
+      "population": 134422,
+      "source": "Wikidata Q322374: P625 of the station; Wikidata Q3046: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Würzburg",
+      "lon": 9.93607,
+      "lat": 49.80268,
+      "at": "station Würzburg Hauptbahnhof",
+      "population": 133753,
+      "source": "Wikidata Q682609: P625 of the station; Wikidata Q2999: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Offenbach am Main",
+      "lon": 8.76083,
+      "lat": 50.0994,
+      "at": "station Offenbach (Main) Hauptbahnhof",
+      "population": 133195,
+      "source": "Wikidata Q464024: P625 of the station; Wikidata Q3042: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Heilbronn",
+      "lon": 9.20794,
+      "lat": 49.1428,
+      "at": "station Heilbronn Hauptbahnhof",
+      "population": 132516,
+      "source": "Wikidata Q322693: P625 of the station; Wikidata Q715: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Fürth",
+      "lon": 10.99012,
+      "lat": 49.46995,
+      "at": "station Fürth (Bayern) Hauptbahnhof",
+      "population": 131344,
+      "source": "Wikidata Q319542: P625 of the station; Wikidata Q3075: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Göttingen",
+      "lon": 9.92694,
+      "lat": 51.5367,
+      "at": "station Bahnhof Göttingen",
+      "population": 130521,
+      "source": "Wikidata Q320098: P625 of the station; Wikidata Q3033: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Ulm",
+      "lon": 9.98333,
+      "lat": 48.4,
+      "at": "station Ulm Hauptbahnhof",
+      "population": 130288,
+      "source": "Wikidata Q472937: P625 of the station; Wikidata Q3012: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Wolfsburg",
+      "lon": 10.7878,
+      "lat": 52.4292,
+      "at": "station Wolfsburg Hauptbahnhof",
+      "population": 129813,
+      "source": "Wikidata Q455346: P625 of the station; Wikidata Q3014: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Reutlingen",
+      "lon": 9.2092,
+      "lat": 48.496,
+      "at": "station Reutlingen Hauptbahnhof",
+      "population": 119040,
+      "source": "Wikidata Q2146704: P625 of the station; Wikidata Q3085: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bremerhaven",
+      "lon": 8.59886,
+      "lat": 53.53487,
+      "at": "station Bremerhaven Hauptbahnhof",
+      "population": 118502,
+      "source": "Wikidata Q535612: P625 of the station; Wikidata Q2706: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bottrop",
+      "lon": 6.93674,
+      "lat": 51.5095,
+      "at": "station Bottrop Hauptbahnhof",
+      "population": 118482,
+      "source": "Wikidata Q323893: P625 of the station; Wikidata Q3069: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Erlangen",
+      "lon": 11.00157,
+      "lat": 49.59597,
+      "at": "station Bahnhof Erlangen",
+      "population": 116450,
+      "source": "Wikidata Q800737: P625 of the station; Wikidata Q3126: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Recklinghausen",
+      "lon": 7.20333,
+      "lat": 51.61639,
+      "at": "station Recklinghausen Hauptbahnhof",
+      "population": 114851,
+      "source": "Wikidata Q466357: P625 of the station; Wikidata Q3050: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Remscheid",
+      "lon": 7.19944,
+      "lat": 51.1772,
+      "at": "station Remscheid Hauptbahnhof",
+      "population": 113333,
+      "source": "Wikidata Q321599: P625 of the station; Wikidata Q3097: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Koblenz",
+      "lon": 7.58917,
+      "lat": 50.3506,
+      "at": "station Koblenz Hauptbahnhof",
+      "population": 113020,
+      "source": "Wikidata Q469682: P625 of the station; Wikidata Q3104: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bergisch Gladbach",
+      "lon": 7.12444,
+      "lat": 50.9914,
+      "at": "station Bahnhof Bergisch Gladbach",
+      "population": 111174,
+      "source": "Wikidata Q322307: P625 of the station; Wikidata Q3117: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Jena",
+      "lon": 11.5878,
+      "lat": 50.925,
+      "at": "station Haltepunkt Jena Paradies",
+      "population": 109353,
+      "source": "Wikidata Q320572: P625 of the station; Wikidata Q3150: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Trier",
+      "lon": 6.65194,
+      "lat": 49.7569,
+      "at": "station Trier Hauptbahnhof",
+      "population": 105054,
+      "source": "Wikidata Q543921: P625 of the station; Wikidata Q3138: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Salzgitter",
+      "lon": 10.33303,
+      "lat": 52.15129,
+      "at": "station Bahnhof Salzgitter-Lebenstedt",
+      "population": 104433,
+      "source": "Wikidata Q27032352: P625 of the station; Wikidata Q3200: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Siegen",
+      "lon": 8.01611,
+      "lat": 50.8756,
+      "at": "station Siegen Hauptbahnhof",
+      "population": 102450,
+      "source": "Wikidata Q324364: P625 of the station; Wikidata Q3167: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Moers",
+      "lon": 6.64162,
+      "lat": 51.451,
+      "at": "station Bahnhof Moers",
+      "population": 101298,
+      "source": "Wikidata Q801191: P625 of the station; Wikidata Q3132: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Kaiserslautern",
+      "lon": 7.76882,
+      "lat": 49.4359,
+      "at": "station Kaiserslautern Hauptbahnhof",
+      "population": 100247,
+      "source": "Wikidata Q547299: P625 of the station; Wikidata Q3758: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Gütersloh",
+      "lon": 8.38472,
+      "lat": 51.9069,
+      "at": "station Gütersloh Hauptbahnhof",
+      "population": 99854,
+      "source": "Wikidata Q323533: P625 of the station; Wikidata Q3771: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hanau",
+      "lon": 8.92946,
+      "lat": 50.1211,
+      "at": "station Hanau Hauptbahnhof",
+      "population": 98582,
+      "source": "Wikidata Q538828: P625 of the station; Wikidata Q3802: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hildesheim",
+      "lon": 9.95389,
+      "lat": 52.1606,
+      "at": "station Hildesheim Hauptbahnhof",
+      "population": 98207,
+      "source": "Wikidata Q324775: P625 of the station; Wikidata Q3185: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Schwerin",
+      "lon": 11.4081,
+      "lat": 53.6344,
+      "at": "station Schwerin Hauptbahnhof",
+      "population": 97922,
+      "source": "Wikidata Q464303: P625 of the station; Wikidata Q1709: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Flensburg",
+      "lon": 9.43678,
+      "lat": 54.77466,
+      "at": "station Bahnhof Flensburg",
+      "population": 95568,
+      "source": "Wikidata Q459134: P625 of the station; Wikidata Q3798: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Esslingen am Neckar",
+      "lon": 9.3,
+      "lat": 48.7386,
+      "at": "station Bahnhof Esslingen",
+      "population": 95419,
+      "source": "Wikidata Q439520: P625 of the station; Wikidata Q3786: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Gera",
+      "lon": 12.0775,
+      "lat": 50.88374,
+      "at": "station Gera Hauptbahnhof",
+      "population": 95162,
+      "source": "Wikidata Q320986: P625 of the station; Wikidata Q3750: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Cottbus",
+      "lon": 14.3264,
+      "lat": 51.7508,
+      "at": "station Cottbus Hauptbahnhof",
+      "population": 95140,
+      "source": "Wikidata Q324997: P625 of the station; Wikidata Q3214: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Düren",
+      "lon": 6.4825,
+      "lat": 50.8108,
+      "at": "station Bahnhof Düren",
+      "population": 94539,
+      "source": "Wikidata Q320766: P625 of the station; Wikidata Q1884: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Ludwigsburg",
+      "lon": 9.18528,
+      "lat": 48.8922,
+      "at": "station Bahnhof Ludwigsburg",
+      "population": 93002,
+      "source": "Wikidata Q801127: P625 of the station; Wikidata Q622: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Tübingen",
+      "lon": 9.05585,
+      "lat": 48.5158,
+      "at": "station Tübingen Hbf",
+      "population": 92607,
+      "source": "Wikidata Q325592: P625 of the station; Wikidata Q3806: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Witten",
+      "lon": 7.32972,
+      "lat": 51.43556,
+      "at": "station Witten Hauptbahnhof",
+      "population": 91474,
+      "source": "Wikidata Q470060: P625 of the station; Wikidata Q3764: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Iserlohn",
+      "lon": 7.69222,
+      "lat": 51.3732,
+      "at": "station Bahnhof Iserlohn",
+      "population": 91317,
+      "source": "Wikidata Q800955: P625 of the station; Wikidata Q1130: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Villingen-Schwenningen",
+      "lon": 8.46508,
+      "lat": 48.0578,
+      "at": "station Bahnhof Villingen (Schwarzwald)",
+      "population": 89766,
+      "source": "Wikidata Q801560: P625 of the station; Wikidata Q3865: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Ratingen",
+      "lon": 6.86355,
+      "lat": 51.2951,
+      "at": "station Bahnhof Ratingen Ost",
+      "population": 88914,
+      "source": "Wikidata Q801349: P625 of the station; Wikidata Q3791: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Gießen",
+      "lon": 8.66194,
+      "lat": 50.5792,
+      "at": "station Bahnhof Gießen",
+      "population": 88544,
+      "source": "Wikidata Q462086: P625 of the station; Wikidata Q3874: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Worms",
+      "lon": 8.35687,
+      "lat": 49.6347,
+      "at": "station Worms Hauptbahnhof",
+      "population": 86921,
+      "source": "Wikidata Q320361: P625 of the station; Wikidata Q3852: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Marl",
+      "lon": 7.1005,
+      "lat": 51.6541,
+      "at": "station Marl Mitte",
+      "population": 86899,
+      "source": "Wikidata Q15994230: P625 of the station; Wikidata Q3813: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Konstanz",
+      "lon": 9.17731,
+      "lat": 47.65875,
+      "at": "station Bahnhof Konstanz",
+      "population": 86691,
+      "source": "Wikidata Q438791: P625 of the station; Wikidata Q3834: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Zwickau",
+      "lon": 12.4768,
+      "lat": 50.7151,
+      "at": "station Zwickau (Sachs) Hauptbahnhof",
+      "population": 86405,
+      "source": "Wikidata Q325168: P625 of the station; Wikidata Q3778: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Lünen",
+      "lon": 7.52928,
+      "lat": 51.6172,
+      "at": "station Lünen Hauptbahnhof",
+      "population": 85844,
+      "source": "Wikidata Q323004: P625 of the station; Wikidata Q3822: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Minden",
+      "lon": 8.93444,
+      "lat": 52.2906,
+      "at": "station Bahnhof Minden",
+      "population": 83598,
+      "source": "Wikidata Q472651: P625 of the station; Wikidata Q3846: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Norderstedt",
+      "lon": 9.99222,
+      "lat": 53.70778,
+      "at": "station Bahnhof Norderstedt Mitte",
+      "population": 83196,
+      "source": "Wikidata Q801264: P625 of the station; Wikidata Q3928: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Velbert",
+      "lon": 7.05272,
+      "lat": 51.34233,
+      "at": "station Velbert Hauptbahnhof",
+      "population": 82166,
+      "source": "Wikidata Q23785309: P625 of the station; Wikidata Q3840: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Delmenhorst",
+      "lon": 8.62889,
+      "lat": 53.05278,
+      "at": "station Bahnhof Delmenhorst",
+      "population": 81274,
+      "source": "Wikidata Q5254284: P625 of the station; Wikidata Q3907: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Neumünster",
+      "lon": 9.97988,
+      "lat": 54.076,
+      "at": "station Bahnhof Neumünster",
+      "population": 80145,
+      "source": "Wikidata Q475520: P625 of the station; Wikidata Q3879: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Viersen",
+      "lon": 6.40417,
+      "lat": 51.2547,
+      "at": "station Bahnhof Viersen",
+      "population": 78227,
+      "source": "Wikidata Q801561: P625 of the station; Wikidata Q3902: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Rheine",
+      "lon": 7.43486,
+      "lat": 52.2765,
+      "at": "station Bahnhof Rheine",
+      "population": 77552,
+      "source": "Wikidata Q277743: P625 of the station; Wikidata Q3890: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bamberg",
+      "lon": 10.89952,
+      "lat": 49.90082,
+      "at": "station Bahnhof Bamberg",
+      "population": 77218,
+      "source": "Wikidata Q800444: P625 of the station; Wikidata Q3936: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Troisdorf",
+      "lon": 7.15007,
+      "lat": 50.81391,
+      "at": "station Bahnhof Troisdorf",
+      "population": 75742,
+      "source": "Wikidata Q3003666: P625 of the station; Wikidata Q3900: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Gladbeck",
+      "lon": 6.97667,
+      "lat": 51.57528,
+      "at": "station Bahnhof Gladbeck West",
+      "population": 75647,
+      "source": "Wikidata Q5566204: P625 of the station; Wikidata Q3905: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Wilhelmshaven",
+      "lon": 8.1149,
+      "lat": 53.5188,
+      "at": "station Bahnhof Wilhelmshaven",
+      "population": 75324,
+      "source": "Wikidata Q15709139: P625 of the station; Wikidata Q3857: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Dessau-Roßlau",
+      "lon": 12.23497,
+      "lat": 51.83999,
+      "at": "station Bahnhof Dessau Hbf",
+      "population": 75035,
+      "source": "Wikidata Q266559: P625 of the station; Wikidata Q3828: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Dorsten",
+      "lon": 6.97028,
+      "lat": 51.6586,
+      "at": "station Bahnhof Dorsten",
+      "population": 74783,
+      "source": "Wikidata Q800673: P625 of the station; Wikidata Q3886: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Lüneburg",
+      "lon": 10.4199,
+      "lat": 53.2499,
+      "at": "station Bahnhof Lüneburg",
+      "population": 74502,
+      "source": "Wikidata Q801145: P625 of the station; Wikidata Q3920: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Arnsberg",
+      "lon": 8.06667,
+      "lat": 51.4053,
+      "at": "station Bahnhof Arnsberg (Westfalen)",
+      "population": 74479,
+      "source": "Wikidata Q800396: P625 of the station; Wikidata Q3912: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Detmold",
+      "lon": 8.87252,
+      "lat": 51.9408,
+      "at": "station Bahnhof Detmold",
+      "population": 74438,
+      "source": "Wikidata Q800661: P625 of the station; Wikidata Q3922: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Brandenburg an der Havel",
+      "lon": 12.5663,
+      "lat": 52.4008,
+      "at": "station Brandenburg Hauptbahnhof",
+      "population": 73945,
+      "source": "Wikidata Q4956662: P625 of the station; Wikidata Q3931: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Marburg",
+      "lon": 8.775,
+      "lat": 50.82,
+      "at": "station Bahnhof Marburg (Lahn)",
+      "population": 73571,
+      "source": "Wikidata Q471844: P625 of the station; Wikidata Q3869: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Aschaffenburg",
+      "lon": 9.14386,
+      "lat": 49.98053,
+      "at": "station Aschaffenburg Hauptbahnhof",
+      "population": 73326,
+      "source": "Wikidata Q203532: P625 of the station; Wikidata Q3942: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bocholt",
+      "lon": 6.62034,
+      "lat": 51.83413,
+      "at": "station Bahnhof Bocholt",
+      "population": 73048,
+      "source": "Wikidata Q800542: P625 of the station; Wikidata Q3917: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bayreuth",
+      "lon": 11.57982,
+      "lat": 49.94983,
+      "at": "station Bayreuth Hauptbahnhof",
+      "population": 72919,
+      "source": "Wikidata Q2642035: P625 of the station; Wikidata Q3923: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Castrop-Rauxel",
+      "lon": 7.30417,
+      "lat": 51.57356,
+      "at": "station Castrop-Rauxel Hauptbahnhof",
+      "population": 72353,
+      "source": "Wikidata Q473905: P625 of the station; Wikidata Q3898: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Landshut",
+      "lon": 12.13591,
+      "lat": 48.54758,
+      "at": "station Landshut (Bay) Hauptbahnhof",
+      "population": 71922,
+      "source": "Wikidata Q821022: P625 of the station; Wikidata Q3974: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Lüdenscheid",
+      "lon": 7.6289,
+      "lat": 51.2205,
+      "at": "station Bahnhof Lüdenscheid",
+      "population": 70810,
+      "source": "Wikidata Q801142: P625 of the station; Wikidata Q3893: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Lippstadt",
+      "lon": 8.34878,
+      "lat": 51.6707,
+      "at": "station Bahnhof Lippstadt",
+      "population": 68383,
+      "source": "Wikidata Q801105: P625 of the station; Wikidata Q3943: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Kempten",
+      "lon": 10.3178,
+      "lat": 47.7117,
+      "at": "station Kempten (Allgäu) Hauptbahnhof",
+      "population": 67916,
+      "source": "Wikidata Q440416: P625 of the station; Wikidata Q3994: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Aalen",
+      "lon": 10.09611,
+      "lat": 48.84083,
+      "at": "station Aalen Hauptbahnhof",
+      "population": 67675,
+      "source": "Wikidata Q319241: P625 of the station; Wikidata Q3951: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Neuwied",
+      "lon": 7.47349,
+      "lat": 50.4312,
+      "at": "station Bahnhof Neuwied",
+      "population": 67201,
+      "source": "Wikidata Q801248: P625 of the station; Wikidata Q3967: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Herford",
+      "lon": 8.66436,
+      "lat": 52.1193,
+      "at": "station Bahnhof Herford",
+      "population": 67074,
+      "source": "Wikidata Q320668: P625 of the station; Wikidata Q3971: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Celle",
+      "lon": 10.06259,
+      "lat": 52.62088,
+      "at": "station Bahnhof Celle",
+      "population": 66930,
+      "source": "Wikidata Q23065531: P625 of the station; Wikidata Q3933: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Dinslaken",
+      "lon": 6.73694,
+      "lat": 51.56778,
+      "at": "station Bahnhof Dinslaken",
+      "population": 66869,
+      "source": "Wikidata Q5278719: P625 of the station; Wikidata Q3939: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Kerpen",
+      "lon": 6.68954,
+      "lat": 50.87174,
+      "at": "station Bahnhof Kerpen (Erft)",
+      "population": 66377,
+      "source": "Wikidata Q108739297: P625 of the station; Wikidata Q3959: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Rüsselsheim am Main",
+      "lon": 8.41393,
+      "lat": 49.9917,
+      "at": "station Bahnhof Rüsselsheim",
+      "population": 66028,
+      "source": "Wikidata Q568019: P625 of the station; Wikidata Q4031: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Rosenheim",
+      "lon": 12.11953,
+      "lat": 47.85036,
+      "at": "station Rosenheim",
+      "population": 65808,
+      "source": "Wikidata Q473903: P625 of the station; Wikidata Q4007: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Fulda",
+      "lon": 9.68428,
+      "lat": 50.55482,
+      "at": "station Bahnhof Fulda",
+      "population": 65755,
+      "source": "Wikidata Q463931: P625 of the station; Wikidata Q3963: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Grevenbroich",
+      "lon": 6.58056,
+      "lat": 51.0931,
+      "at": "station Bahnhof Grevenbroich",
+      "population": 65605,
+      "source": "Wikidata Q800839: P625 of the station; Wikidata Q3973: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Weimar",
+      "lon": 11.3269,
+      "lat": 50.9917,
+      "at": "station Bahnhof Weimar",
+      "population": 65566,
+      "source": "Wikidata Q320995: P625 of the station; Wikidata Q3955: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Plauen",
+      "lon": 12.13042,
+      "lat": 50.50582,
+      "at": "station Bahnhof Plauen (Vogtl) ob Bf",
+      "population": 64893,
+      "source": "Wikidata Q320545: P625 of the station; Wikidata Q3952: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Schwäbisch Gmünd",
+      "lon": 9.78833,
+      "lat": 48.80111,
+      "at": "station Bahnhof Schwäbisch Gmünd",
+      "population": 63930,
+      "source": "Wikidata Q322983: P625 of the station; Wikidata Q4037: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Dormagen",
+      "lon": 6.81594,
+      "lat": 51.09882,
+      "at": "station Bahnhof Dormagen",
+      "population": 63619,
+      "source": "Wikidata Q2754617: P625 of the station; Wikidata Q3978: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Offenburg",
+      "lon": 7.94572,
+      "lat": 48.476,
+      "at": "station Bahnhof Offenburg",
+      "population": 63437,
+      "source": "Wikidata Q470320: P625 of the station; Wikidata Q4044: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Neu-Ulm",
+      "lon": 10.0054,
+      "lat": 48.3933,
+      "at": "station Neu-Ulm",
+      "population": 62843,
+      "source": "Wikidata Q801236: P625 of the station; Wikidata Q4120: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Friedrichshafen",
+      "lon": 9.47334,
+      "lat": 47.65328,
+      "at": "station Bahnhof Friedrichshafen Stadt",
+      "population": 62781,
+      "source": "Wikidata Q406198: P625 of the station; Wikidata Q4051: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bergheim",
+      "lon": 6.64629,
+      "lat": 50.95174,
+      "at": "station Bergheim (Erft)",
+      "population": 61976,
+      "source": "Wikidata Q116018241: P625 of the station; Wikidata Q3989: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hürth",
+      "lon": 6.91,
+      "lat": 50.8758,
+      "at": "station Bahnhof Hürth-Kalscheuren",
+      "population": 61732,
+      "source": "Wikidata Q637039: P625 of the station; Wikidata Q4060: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Sindelfingen",
+      "lon": 8.99928,
+      "lat": 48.704,
+      "at": "station Bahnhof Sindelfingen",
+      "population": 61428,
+      "source": "Wikidata Q9337111: P625 of the station; Wikidata Q4019: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Wesel",
+      "lon": 6.62722,
+      "lat": 51.65583,
+      "at": "station Bahnhof Wesel",
+      "population": 60717,
+      "source": "Wikidata Q2309749: P625 of the station; Wikidata Q4011: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Herten",
+      "lon": 7.13883,
+      "lat": 51.59753,
+      "at": "station Herten (Westf)",
+      "population": 60707,
+      "source": "Wikidata Q115131116: P625 of the station; Wikidata Q3985: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Garbsen",
+      "lon": 9.60051,
+      "lat": 52.42766,
+      "at": "OSM place node Garbsen",
+      "population": 60007,
+      "source": "OSM node 66477279: position of the place node; Wikidata Q4001: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Euskirchen",
+      "lon": 6.79111,
+      "lat": 50.6578,
+      "at": "station Euskirchen",
+      "population": 59977,
+      "source": "Wikidata Q800745: P625 of the station; Wikidata Q4074: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Langenfeld",
+      "lon": 6.93878,
+      "lat": 51.10253,
+      "at": "station Bahnhof Langenfeld",
+      "population": 59821,
+      "source": "Wikidata Q2257484: P625 of the station; Wikidata Q4048: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Neubrandenburg",
+      "lon": 13.26167,
+      "lat": 53.56222,
+      "at": "station Bahnhof Neubrandenburg",
+      "population": 59494,
+      "source": "Wikidata Q11790757: P625 of the station; Wikidata Q3958: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Göppingen",
+      "lon": 9.65228,
+      "lat": 48.70029,
+      "at": "station Bahnhof Göppingen",
+      "population": 58678,
+      "source": "Wikidata Q472217: P625 of the station; Wikidata Q4072: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hameln",
+      "lon": 9.37611,
+      "lat": 52.1019,
+      "at": "station Bahnhof Hameln",
+      "population": 58152,
+      "source": "Wikidata Q324811: P625 of the station; Wikidata Q4062: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Unna",
+      "lon": 7.69222,
+      "lat": 51.5389,
+      "at": "station Bahnhof Unna",
+      "population": 57961,
+      "source": "Wikidata Q323922: P625 of the station; Wikidata Q3949: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Stolberg",
+      "lon": 6.21944,
+      "lat": 50.7947,
+      "at": "station Stolberg (Rheinland) Hauptbahnhof",
+      "population": 57678,
+      "source": "Wikidata Q322599: P625 of the station; Wikidata Q4068: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Eschweiler",
+      "lon": 6.25222,
+      "lat": 50.8133,
+      "at": "station Eschweiler Hauptbahnhof",
+      "population": 57573,
+      "source": "Wikidata Q320247: P625 of the station; Wikidata Q4083: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Nordhorn",
+      "lon": 7.06425,
+      "lat": 52.43014,
+      "at": "station Bahnhof Nordhorn",
+      "population": 57372,
+      "source": "Wikidata Q64500284: P625 of the station; Wikidata Q4133: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Waiblingen",
+      "lon": 9.30056,
+      "lat": 48.8261,
+      "at": "station Bahnhof Waiblingen",
+      "population": 57186,
+      "source": "Wikidata Q323640: P625 of the station; Wikidata Q4140: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Baden-Baden",
+      "lon": 8.19083,
+      "lat": 48.7906,
+      "at": "station Baden-Baden",
+      "population": 56952,
+      "source": "Wikidata Q442698: P625 of the station; Wikidata Q4100: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Meerbusch",
+      "lon": 6.6259,
+      "lat": 51.26915,
+      "at": "station Bahnhof Meerbusch-Osterath",
+      "population": 56947,
+      "source": "Wikidata Q2803489: P625 of the station; Wikidata Q4105: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bad Homburg vor der Höhe",
+      "lon": 8.62111,
+      "lat": 50.2199,
+      "at": "station Bahnhof Bad Homburg",
+      "population": 56938,
+      "source": "Wikidata Q322665: P625 of the station; Wikidata Q4165: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Frankfurt (Oder)",
+      "lon": 14.5471,
+      "lat": 52.3368,
+      "at": "station Bahnhof Frankfurt (Oder)",
+      "population": 56586,
+      "source": "Wikidata Q445993: P625 of the station; Wikidata Q4024: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Lingen",
+      "lon": 7.32167,
+      "lat": 52.51944,
+      "at": "station Bahnhof Lingen",
+      "population": 56539,
+      "source": "Wikidata Q320255: P625 of the station; Wikidata Q4185: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Greifswald",
+      "lon": 13.37056,
+      "lat": 54.09278,
+      "at": "station Bahnhof Greifswald",
+      "population": 56154,
+      "source": "Wikidata Q800835: P625 of the station; Wikidata Q4098: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Sankt Augustin",
+      "lon": 7.18955,
+      "lat": 50.77528,
+      "at": "OSM place node Sankt Augustin",
+      "population": 56033,
+      "source": "OSM node 35879165: position of the place node; Wikidata Q4090: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Pulheim",
+      "lon": 6.79722,
+      "lat": 50.9981,
+      "at": "station Bahnhof Pulheim",
+      "population": 55979,
+      "source": "Wikidata Q14537901: P625 of the station; Wikidata Q4113: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Stralsund",
+      "lon": 13.0772,
+      "lat": 54.3086,
+      "at": "station Stralsund Hauptbahnhof",
+      "population": 55481,
+      "source": "Wikidata Q320175: P625 of the station; Wikidata Q4065: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Görlitz",
+      "lon": 14.9792,
+      "lat": 51.1472,
+      "at": "station Bahnhof Görlitz",
+      "population": 55065,
+      "source": "Wikidata Q323670: P625 of the station; Wikidata Q4077: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Wetzlar",
+      "lon": 8.50361,
+      "lat": 50.565,
+      "at": "station Bahnhof Wetzlar",
+      "population": 54865,
+      "source": "Wikidata Q472580: P625 of the station; Wikidata Q4178: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hilden",
+      "lon": 6.92246,
+      "lat": 51.16715,
+      "at": "station Bahnhof Hilden",
+      "population": 54859,
+      "source": "Wikidata Q2785190: P625 of the station; Wikidata Q4094: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Schweinfurt",
+      "lon": 10.21193,
+      "lat": 50.03508,
+      "at": "station Schweinfurt Hauptbahnhof",
+      "population": 54539,
+      "source": "Wikidata Q870390: P625 of the station; Wikidata Q4126: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bad Kreuznach",
+      "lon": 7.86614,
+      "lat": 49.8427,
+      "at": "station Bahnhof Bad Kreuznach",
+      "population": 54347,
+      "source": "Wikidata Q800428: P625 of the station; Wikidata Q7047: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Langenhagen",
+      "lon": 9.7354,
+      "lat": 52.4508,
+      "at": "station Bahnhof Langenhagen Pferdemarkt",
+      "population": 54059,
+      "source": "Wikidata Q19835114: P625 of the station; Wikidata Q4158: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bad Salzuflen",
+      "lon": 8.74045,
+      "lat": 52.08162,
+      "at": "station Bahnhof Bad Salzuflen",
+      "population": 53807,
+      "source": "Wikidata Q108369870: P625 of the station; Wikidata Q4108: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Passau",
+      "lon": 13.4508,
+      "lat": 48.57372,
+      "at": "station Passau Hauptbahnhof",
+      "population": 53523,
+      "source": "Wikidata Q315801: P625 of the station; Wikidata Q4190: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Kleve",
+      "lon": 6.146,
+      "lat": 51.7896,
+      "at": "station Bahnhof Kleve",
+      "population": 53094,
+      "source": "Wikidata Q2376465: P625 of the station; Wikidata Q6842: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hattingen",
+      "lon": 7.17306,
+      "lat": 51.4,
+      "at": "station Bahnhof Hattingen (Ruhr)",
+      "population": 52969,
+      "source": "Wikidata Q315903: P625 of the station; Wikidata Q4082: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Neustadt an der Weinstraße",
+      "lon": 8.14056,
+      "lat": 49.35,
+      "at": "station Neustadt (Weinstraße) Hauptbahnhof",
+      "population": 52882,
+      "source": "Wikidata Q320066: P625 of the station; Wikidata Q4149: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Wolfenbüttel",
+      "lon": 10.53194,
+      "lat": 52.15889,
+      "at": "station Bahnhof Wolfenbüttel",
+      "population": 52511,
+      "source": "Wikidata Q19274524: P625 of the station; Wikidata Q4122: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Ahlen",
+      "lon": 7.895,
+      "lat": 51.7617,
+      "at": "station Bahnhof Ahlen",
+      "population": 52387,
+      "source": "Wikidata Q325551: P625 of the station; Wikidata Q1132: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Menden (Sauerland)",
+      "lon": 7.79242,
+      "lat": 51.4356,
+      "at": "station Bahnhof Menden (Sauerland)",
+      "population": 52121,
+      "source": "Wikidata Q801174: P625 of the station; Wikidata Q4086: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Frechen",
+      "lon": 6.82164,
+      "lat": 50.91127,
+      "at": "station Bahnhof Frechen",
+      "population": 51927,
+      "source": "Wikidata Q120972485: P625 of the station; Wikidata Q6823: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Ibbenbüren",
+      "lon": 7.72139,
+      "lat": 52.2769,
+      "at": "station Bahnhof Ibbenbüren",
+      "population": 51596,
+      "source": "Wikidata Q322526: P625 of the station; Wikidata Q4175: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Elmshorn",
+      "lon": 9.65897,
+      "lat": 53.7548,
+      "at": "station Bahnhof Elmshorn",
+      "population": 51375,
+      "source": "Wikidata Q800722: P625 of the station; Wikidata Q6845: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Gummersbach",
+      "lon": 7.56704,
+      "lat": 51.0233,
+      "at": "station Bahnhof Gummersbach",
+      "population": 51332,
+      "source": "Wikidata Q800854: P625 of the station; Wikidata Q4181: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Lörrach",
+      "lon": 7.66542,
+      "lat": 47.61405,
+      "at": "station Lörrach Hauptbahnhof",
+      "population": 51274,
+      "source": "Wikidata Q443661: P625 of the station; Wikidata Q6855: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Lahr/Schwarzwald",
+      "lon": 7.83509,
+      "lat": 48.3403,
+      "at": "station Bahnhof Lahr (Schwarzw)",
+      "population": 51208,
+      "source": "Wikidata Q15785182: P625 of the station; Wikidata Q7039: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Böblingen",
+      "lon": 9.00472,
+      "lat": 48.6875,
+      "at": "station Bahnhof Böblingen",
+      "population": 51204,
+      "source": "Wikidata Q440075: P625 of the station; Wikidata Q6931: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Peine",
+      "lon": 10.2316,
+      "lat": 52.319,
+      "at": "station Bahnhof Peine",
+      "population": 51005,
+      "source": "Wikidata Q11815432: P625 of the station; Wikidata Q6850: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Rastatt",
+      "lon": 8.21556,
+      "lat": 48.8606,
+      "at": "station Bahnhof Rastatt",
+      "population": 50753,
+      "source": "Wikidata Q801344: P625 of the station; Wikidata Q6874: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Heidenheim an der Brenz",
+      "lon": 10.15638,
+      "lat": 48.68007,
+      "at": "station Bahnhof Heidenheim",
+      "population": 50612,
+      "source": "Wikidata Q9287006: P625 of the station; Wikidata Q6869: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Ravensburg",
+      "lon": 9.60582,
+      "lat": 47.7848,
+      "at": "station Bahnhof Ravensburg",
+      "population": 50549,
+      "source": "Wikidata Q11172012: P625 of the station; Wikidata Q6832: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bad Oeynhausen",
+      "lon": 8.79611,
+      "lat": 52.205,
+      "at": "station Bahnhof Bad Oeynhausen",
+      "population": 50515,
+      "source": "Wikidata Q323677: P625 of the station; Wikidata Q6858: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Gronau",
+      "lon": 7.02194,
+      "lat": 52.215,
+      "at": "station Bahnhof Gronau (Westf)",
+      "population": 50349,
+      "source": "Wikidata Q800842: P625 of the station; Wikidata Q6924: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Oranienburg",
+      "lon": 13.24922,
+      "lat": 52.75461,
+      "at": "station Bahnhof Oranienburg",
+      "population": 49824,
+      "source": "Wikidata Q2341669: P625 of the station; Wikidata Q14808: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Cuxhaven",
+      "lon": 8.70303,
+      "lat": 53.861,
+      "at": "station Bahnhof Cuxhaven",
+      "population": 49545,
+      "source": "Wikidata Q800640: P625 of the station; Wikidata Q4197: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Leonberg",
+      "lon": 9.00278,
+      "lat": 48.7994,
+      "at": "station Bahnhof Leonberg",
+      "population": 49514,
+      "source": "Wikidata Q801085: P625 of the station; Wikidata Q7010: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Willich",
+      "lon": 6.5447,
+      "lat": 51.26414,
+      "at": "OSM place node Willich",
+      "population": 49374,
+      "source": "OSM node 601805037: position of the place node; Wikidata Q4171: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bergkamen",
+      "lon": 7.63629,
+      "lat": 51.61494,
+      "at": "OSM place node Bergkamen",
+      "population": 49198,
+      "source": "OSM node 240052263: position of the place node; Wikidata Q4192: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Straubing",
+      "lon": 12.57404,
+      "lat": 48.87706,
+      "at": "station Bahnhof Straubing",
+      "population": 49061,
+      "source": "Wikidata Q16054532: P625 of the station; Wikidata Q7027: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Speyer",
+      "lon": 8.42816,
+      "lat": 49.3241,
+      "at": "station Speyer Hauptbahnhof",
+      "population": 49035,
+      "source": "Wikidata Q442722: P625 of the station; Wikidata Q6829: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Emden",
+      "lon": 7.19556,
+      "lat": 53.3689,
+      "at": "station Emden Hauptbahnhof",
+      "population": 49009,
+      "source": "Wikidata Q320682: P625 of the station; Wikidata Q4174: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Freising",
+      "lon": 11.74454,
+      "lat": 48.39501,
+      "at": "station Freising",
+      "population": 48953,
+      "source": "Wikidata Q800785: P625 of the station; Wikidata Q6998: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Alsdorf",
+      "lon": 6.15642,
+      "lat": 50.8706,
+      "at": "station Bahnhof Alsdorf-Annapark",
+      "population": 48893,
+      "source": "Wikidata Q2681093: P625 of the station; Wikidata Q6992: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Erftstadt",
+      "lon": 6.83301,
+      "lat": 50.80729,
+      "at": "station Bahnhof Erftstadt",
+      "population": 48724,
+      "source": "Wikidata Q15107159: P625 of the station; Wikidata Q4195: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Stade",
+      "lon": 9.4775,
+      "lat": 53.59611,
+      "at": "station Bahnhof Stade",
+      "population": 48699,
+      "source": "Wikidata Q15965133: P625 of the station; Wikidata Q6949: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Herzogenrath",
+      "lon": 6.09464,
+      "lat": 50.8708,
+      "at": "station Bahnhof Herzogenrath",
+      "population": 48666,
+      "source": "Wikidata Q800917: P625 of the station; Wikidata Q6916: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Landau in der Pfalz",
+      "lon": 8.12617,
+      "lat": 49.198,
+      "at": "station Landau (Pfalz) Hauptbahnhof",
+      "population": 48280,
+      "source": "Wikidata Q116247: P625 of the station; Wikidata Q7052: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Frankenthal",
+      "lon": 8.34944,
+      "lat": 49.5353,
+      "at": "station Frankenthal Hbf",
+      "population": 48134,
+      "source": "Wikidata Q1245678: P625 of the station; Wikidata Q6905: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hennef",
+      "lon": 7.28422,
+      "lat": 50.7733,
+      "at": "station Bahnhof Hennef",
+      "population": 48112,
+      "source": "Wikidata Q323580: P625 of the station; Wikidata Q6961: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Singen (Hohentwiel)",
+      "lon": 8.84038,
+      "lat": 47.75844,
+      "at": "station Bahnhof Singen (Hohentwiel)",
+      "population": 48089,
+      "source": "Wikidata Q18682229: P625 of the station; Wikidata Q6979: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Rheda-Wiedenbrück",
+      "lon": 8.28833,
+      "lat": 51.8572,
+      "at": "station Bahnhof Rheda-Wiedenbrück",
+      "population": 47935,
+      "source": "Wikidata Q801360: P625 of the station; Wikidata Q6896: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bornheim",
+      "lon": 6.98905,
+      "lat": 50.76279,
+      "at": "OSM place node Bornheim",
+      "population": 47890,
+      "source": "OSM node 240091533: position of the place node; Wikidata Q6852: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Dülmen",
+      "lon": 7.29472,
+      "lat": 51.8272,
+      "at": "station Bahnhof Dülmen",
+      "population": 47759,
+      "source": "Wikidata Q800696: P625 of the station; Wikidata Q6910: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Soest",
+      "lon": 8.10535,
+      "lat": 51.57821,
+      "at": "station Bahnhof Soest",
+      "population": 47752,
+      "source": "Wikidata Q7553541: P625 of the station; Wikidata Q6149: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bruchsal",
+      "lon": 8.58992,
+      "lat": 49.1239,
+      "at": "station Bruchsal",
+      "population": 47578,
+      "source": "Wikidata Q318279: P625 of the station; Wikidata Q7059: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Dachau",
+      "lon": 11.44448,
+      "lat": 48.25467,
+      "at": "station Dachau Bahnhof",
+      "population": 47461,
+      "source": "Wikidata Q820727: P625 of the station; Wikidata Q7077: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Goslar",
+      "lon": 10.42306,
+      "lat": 51.91111,
+      "at": "station Bahnhof Goslar",
+      "population": 47454,
+      "source": "Wikidata Q18616524: P625 of the station; Wikidata Q3896: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Albstadt",
+      "lon": 9.027,
+      "lat": 48.21,
+      "at": "station Bahnhof Albstadt-Ebingen",
+      "population": 47047,
+      "source": "Wikidata Q18681699: P625 of the station; Wikidata Q7019: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Neunkirchen",
+      "lon": 7.17667,
+      "lat": 49.3531,
+      "at": "station Neunkirchen (Saar) Hbf",
+      "population": 46896,
+      "source": "Wikidata Q1981065: P625 of the station; Wikidata Q6880: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Oberursel",
+      "lon": 8.58714,
+      "lat": 50.19897,
+      "at": "station Oberursel Bahnhof",
+      "population": 46757,
+      "source": "Wikidata Q109951713: P625 of the station; Wikidata Q7044: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Fellbach",
+      "lon": 9.27,
+      "lat": 48.82,
+      "at": "station Bahnhof Fellbach",
+      "population": 46659,
+      "source": "Wikidata Q130382: P625 of the station; Wikidata Q7022: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Hof",
+      "lon": 11.92333,
+      "lat": 50.30806,
+      "at": "station Hof Hauptbahnhof",
+      "population": 46624,
+      "source": "Wikidata Q316403: P625 of the station; Wikidata Q6938: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Melle",
+      "lon": 8.34083,
+      "lat": 52.20944,
+      "at": "station Bahnhof Melle",
+      "population": 46396,
+      "source": "Wikidata Q6813060: P625 of the station; Wikidata Q6954: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Kaufbeuren",
+      "lon": 10.6297,
+      "lat": 47.8756,
+      "at": "station Kaufbeuren",
+      "population": 46282,
+      "source": "Wikidata Q14544357: P625 of the station; Wikidata Q14805: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Filderstadt",
+      "lon": 9.21833,
+      "lat": 48.6764,
+      "at": "station Bahnhof Filderstadt",
+      "population": 46274,
+      "source": "Wikidata Q800750: P625 of the station; Wikidata Q7032: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Bünde",
+      "lon": 8.57433,
+      "lat": 52.20225,
+      "at": "station Bahnhof Bünde",
+      "population": 46235,
+      "source": "Wikidata Q317151: P625 of the station; Wikidata Q7021: P1082 of the town (2025-12-31)"
+    },
+    {
+      "name": "Falkensee",
+      "lon": 13.08889,
+      "lat": 52.55972,
+      "at": "station Bahnhof Falkensee",
+      "population": 46213,
+      "source": "Wikidata Q5431918: P625 of the station; Wikidata Q14842: P1082 of the town (2025-12-31)"
+    }
+  ],
+  "walls": {
+    "lakes": ["Bodensee", "Müritz"],
+    "corridors": []
+  },
+  "rails": {
+    "query": "area[\"ISO3166-1\"=\"DE\"][admin_level=2]->.a; ( way[\"railway\"=\"rail\"][\"usage\"=\"main\"][!\"service\"](area.a); way[\"railway\"=\"rail\"][\"highspeed\"=\"yes\"](area.a); );",
+    "why": "The filter of the contract: the main lines and the high-speed lines. out count on 2026-12-20: 95,192 ways."
+  },
+  "sources": [
+    "Natural Earth 10m admin_0_countries and lakes (public domain)",
+    "Wikidata (CC0)",
+    "© OpenStreetMap contributors (ODbL 1.0)"
+  ],
+  "notes": "Centre: the middle of the bounding box of the mainland, which is also close to the centre of the smallest circle around it. The farthest land is south of Berchtesgaden and on the North Sea coast at the Danish border, 444 km away. So kmPerUnit is about 975 (444 / 0.455); the pipeline computes the exact value. At this scale one cell is 1.9 km, the least distance of two places (0.03) is 29 km, the least distance from the hub (0.05) is 49 km, and the least distance from a wall (0.016) is 16 km. Keep: the mainland polygon only. Rügen is a separate polygon in Natural Earth 10m (952 km²), but no municipality on it has 20,000 inhabitants, so the rule would take no place there. Rügen goes, and there is no corridor for the Rügendamm. Stralsund is on the mainland. Usedom, Fehmarn, Sylt, Föhr and the Frisian Islands go too. Lake Constance: the DEU polygon does not end at the shore. Its border crosses the Obersee from near Lindau to Konstanz, and 36 of the 65 points of the ring \"Bodensee\" lie inside it. So \"Bodensee\" is a lake wall, as far as it lies inside the land. The Untersee is a separate lake of ne_10m_lakes without a name (note \"_untitled_46\"), so a list of names cannot hold it; see the open points. Other lakes: the rule is lakes over 100 km² inside the land. The Müritz (117 km²) is one: its whole ring lies inside, and no candidate lies near it. The Schweriner See (about 60 km²) is not: its wall would also move Schwerin, whose station lies 1 km from the shore, by about 15 km. Candidates: the municipalities of Wikidata (P439 key, not dissolved) with P1082 of at least 46,000: 228; Berlin is the hub. Population: the best-rank P1082 with the latest P585. The pipeline (research/maps/build.ts, run in the verification of 2026-12-20) takes 90 places, the last Straubing (49,061); without the cap it takes 100, the last Kaufbeuren (46,282). So the floor of 46,000 leaves a margin of 10 places for changes of the positions. maxPlaces 90, the top of the range: with 90 the land lies at most 84 km from a place (Uckermark; Altmark 82 km, Werdenfels 75 km, Berchtesgaden 73 km). With 75 places the gaps reach 140 km (Vorpommern by the Stettin Lagoon) and 121 km (Bavarian Forest). Positions: the Hauptbahnhof or the main station of the town. By hand: München, Stuttgart and Leipzig Hauptbahnhof (not their tunnel stations), Essen, Bottrop and Heilbronn Hauptbahnhof (not a tram stop), Leverkusen Mitte, Jena Paradies, Villingen, Ratingen Ost, Marl Mitte, Dessau Hbf, Plauen ob Bf, Friedrichshafen Stadt, Hürth-Kalscheuren and others. Herne uses Wanne-Eickel Hauptbahnhof, which lies in Herne. Garbsen, Sankt Augustin, Willich, Bergkamen and Bornheim have no main-line station of their own and use their OSM place node. The Ruhr and the Rhine keep only Dortmund, Essen, Düsseldorf and Köln among the large towns: Duisburg, Bochum, Wuppertal, Bonn and the others lie within 29 km of them. Potsdam lies within 49 km of the hub. Wall distance: the pipeline moves 19 of the 90 places away from the coast, the border or Lake Constance, by 1 to 19 km (Wilhelmshaven 19.4 km; Passau and Görlitz 15 to 16 km). It skips two: Konstanz is not reachable from the hub, because its station lies 1 km outside the DEU polygon, between the lake and the Swiss border; Friedrichshafen lies on the Lake Constance wall and has no room to move."
+}

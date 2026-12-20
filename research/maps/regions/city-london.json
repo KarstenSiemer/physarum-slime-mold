@@ -1,0 +1,885 @@
+{
+  "id": "city-london",
+  "name": "London",
+  "kind": "city",
+  "center": [-0.127639, 51.507333],
+  "radiusKm": 50,
+  "hub": {
+    "name": "Charing Cross",
+    "lon": -0.127639,
+    "lat": 51.507333,
+    "source": "Wikidata Q7604492: P625 of the equestrian statue of Charles I at Charing Cross",
+    "why": "Road distances from London are measured from Charing Cross, the site of the old Eleanor cross where the statue of Charles I stands now (contract)."
+  },
+  "maxPlaces": 60,
+  "spacing": 0.04,
+  "candidates": [
+    {
+      "name": "Croydon",
+      "lon": -0.0923,
+      "lat": 51.3752,
+      "at": "station East Croydon railway station",
+      "population": 392224,
+      "source": "Wikidata Q800699: P625 of the station; Q26888: P1082 of London Borough of Croydon (2022)",
+      "why": "London borough at its main centre: Croydon, metropolitan centre"
+    },
+    {
+      "name": "High Barnet",
+      "lon": -0.19417,
+      "lat": 51.65056,
+      "at": "station High Barnet tube station",
+      "population": 389101,
+      "source": "Wikidata Q671034: P625 of the station; Q151048: P1082 of London Borough of Barnet (2022)",
+      "why": "London borough at its main centre: Chipping Barnet, the town that names the borough"
+    },
+    {
+      "name": "Ealing",
+      "lon": -0.30139,
+      "lat": 51.51472,
+      "at": "station Ealing Broadway station",
+      "population": 369937,
+      "source": "Wikidata Q800705: P625 of the station; Q207218: P1082 of London Borough of Ealing (2022)",
+      "why": "London borough at its main centre: Ealing, metropolitan centre"
+    },
+    {
+      "name": "Stratford",
+      "lon": -0.00278,
+      "lat": 51.54111,
+      "at": "station Stratford railway station",
+      "population": 358645,
+      "source": "Wikidata Q801480: P625 of the station; Q208139: P1082 of London Borough of Newham (2022)",
+      "why": "London borough at its main centre: Stratford, metropolitan centre of Newham"
+    },
+    {
+      "name": "Wembley",
+      "lon": -0.29667,
+      "lat": 51.55222,
+      "at": "station Wembley Central station",
+      "population": 341221,
+      "source": "Wikidata Q107059191: P625 of the station; Q207201: P1082 of London Borough of Brent (2022)",
+      "why": "London borough at its main centre: Wembley, seat of Brent council"
+    },
+    {
+      "name": "Bromley",
+      "lon": 0.017,
+      "lat": 51.4,
+      "at": "station Bromley South railway station",
+      "population": 329578,
+      "source": "Wikidata Q2200768: P625 of the station; Q208201: P1082 of London Borough of Bromley (2022)",
+      "why": "London borough at its main centre: Bromley, metropolitan centre"
+    },
+    {
+      "name": "Clapham Junction",
+      "lon": -0.17139,
+      "lat": 51.46417,
+      "at": "station Clapham Junction railway station",
+      "population": 329035,
+      "source": "Wikidata Q719530: P625 of the station; Q210563: P1082 of London Borough of Wandsworth (2022)",
+      "why": "London borough at its main centre: Clapham Junction, main centre and rail hub of Wandsworth"
+    },
+    {
+      "name": "Enfield",
+      "lon": -0.0792,
+      "lat": 51.6516,
+      "at": "station Enfield Town railway station",
+      "population": 327224,
+      "source": "Wikidata Q2385571: P625 of the station; Q210531: P1082 of London Borough of Enfield (2022)",
+      "why": "London borough at its main centre: Enfield Town, the town that names the borough"
+    },
+    {
+      "name": "Canary Wharf",
+      "lon": -0.01578,
+      "lat": 51.5061,
+      "at": "station Canary Wharf railway station",
+      "population": 325789,
+      "source": "Wikidata Q5031204: P625 of the station; Q208152: P1082 of London Borough of Tower Hamlets (2022)",
+      "why": "London borough at its main centre: Canary Wharf, main centre of Tower Hamlets outside the hub zone"
+    },
+    {
+      "name": "Brixton",
+      "lon": -0.1132,
+      "lat": 51.4629,
+      "at": "station Brixton railway station",
+      "population": 316812,
+      "source": "Wikidata Q2212863: P625 of the station; Q202059: P1082 of London Borough of Lambeth (2022)",
+      "why": "London borough at its main centre: Brixton, seat of Lambeth council"
+    },
+    {
+      "name": "Peckham",
+      "lon": -0.06886,
+      "lat": 51.46989,
+      "at": "station Peckham Rye railway station",
+      "population": 311913,
+      "source": "Wikidata Q2154508: P625 of the station; Q730706: P1082 of London Borough of Southwark (2022)",
+      "why": "London borough at its main centre: Peckham, main centre of Southwark outside the hub zone"
+    },
+    {
+      "name": "Ilford",
+      "lon": 0.07,
+      "lat": 51.5592,
+      "at": "station Ilford railway station",
+      "population": 310911,
+      "source": "Wikidata Q587700: P625 of the station; Q208955: P1082 of London Borough of Redbridge (2022)",
+      "why": "London borough at its main centre: Ilford, metropolitan centre of Redbridge"
+    },
+    {
+      "name": "Uxbridge",
+      "lon": -0.4783,
+      "lat": 51.5459,
+      "at": "station Uxbridge tube station",
+      "population": 310681,
+      "source": "Wikidata Q1757126: P625 of the station; Q205690: P1082 of London Borough of Hillingdon (2022)",
+      "why": "London borough at its main centre: Uxbridge, metropolitan centre and seat of Hillingdon"
+    },
+    {
+      "name": "Lewisham",
+      "lon": -0.01399,
+      "lat": 51.46569,
+      "at": "station Lewisham railway station",
+      "population": 298653,
+      "source": "Wikidata Q109037574: P625 of the station; Q215030: P1082 of London Borough of Lewisham (2022)",
+      "why": "London borough at its main centre: Lewisham, main centre"
+    },
+    {
+      "name": "Woolwich",
+      "lon": 0.069,
+      "lat": 51.49,
+      "at": "station Woolwich Arsenal",
+      "population": 291080,
+      "source": "Wikidata Q801639: P625 of the station; Q693450: P1082 of Royal Borough of Greenwich (2022)",
+      "why": "London borough at its main centre: Woolwich, seat of Greenwich council"
+    },
+    {
+      "name": "Hounslow",
+      "lon": -0.3622,
+      "lat": 51.462,
+      "at": "station Hounslow railway station",
+      "population": 290488,
+      "source": "Wikidata Q2131128: P625 of the station; Q214162: P1082 of London Borough of Hounslow (2022)",
+      "why": "London borough at its main centre: Hounslow, main centre"
+    },
+    {
+      "name": "Walthamstow",
+      "lon": -0.02025,
+      "lat": 51.58286,
+      "at": "station Walthamstow Central station",
+      "population": 275887,
+      "source": "Wikidata Q801582: P625 of the station; Q40608: P1082 of London Borough of Waltham Forest (2022)",
+      "why": "London borough at its main centre: Walthamstow, seat of Waltham Forest council"
+    },
+    {
+      "name": "Romford",
+      "lon": 0.1827,
+      "lat": 51.5749,
+      "at": "station Romford railway station",
+      "population": 264703,
+      "source": "Wikidata Q2299776: P625 of the station; Q215038: P1082 of London Borough of Havering (2022)",
+      "why": "London borough at its main centre: Romford, metropolitan centre of Havering"
+    },
+    {
+      "name": "Wood Green",
+      "lon": -0.11,
+      "lat": 51.59722,
+      "at": "station Wood Green tube station",
+      "population": 261811,
+      "source": "Wikidata Q945882: P625 of the station; Q213560: P1082 of London Borough of Haringey (2022)",
+      "why": "London borough at its main centre: Wood Green, metropolitan centre of Haringey"
+    },
+    {
+      "name": "Hackney",
+      "lon": -0.0559,
+      "lat": 51.547,
+      "at": "station Hackney Central",
+      "population": 261491,
+      "source": "Wikidata Q2220302: P625 of the station; Q205679: P1082 of London Borough of Hackney (2022)",
+      "why": "London borough at its main centre: Hackney Central, the town that names the borough"
+    },
+    {
+      "name": "Harrow",
+      "lon": -0.337,
+      "lat": 51.5794,
+      "at": "station Harrow-on-the-Hill station",
+      "population": 261185,
+      "source": "Wikidata Q654577: P625 of the station; Q210476: P1082 of London Borough of Harrow (2022)",
+      "why": "London borough at its main centre: Harrow, metropolitan centre"
+    },
+    {
+      "name": "Bexleyheath",
+      "lon": 0.1338,
+      "lat": 51.4635,
+      "at": "station Bexleyheath railway station",
+      "population": 247835,
+      "source": "Wikidata Q3262067: P625 of the station; Q207208: P1082 of London Borough of Bexley (2022)",
+      "why": "London borough at its main centre: Bexleyheath, main centre and seat of Bexley"
+    },
+    {
+      "name": "Islington",
+      "lon": -0.105,
+      "lat": 51.5458,
+      "at": "station Highbury & Islington station",
+      "population": 220373,
+      "source": "Wikidata Q800922: P625 of the station; Q205817: P1082 of London Borough of Islington (2022)",
+      "why": "London borough at its main centre: Highbury & Islington, main rail node of Islington"
+    },
+    {
+      "name": "Barking",
+      "lon": 0.0817,
+      "lat": 51.5393,
+      "at": "station Barking station",
+      "population": 219992,
+      "source": "Wikidata Q800451: P625 of the station; Q205358: P1082 of London Borough of Barking and Dagenham (2022)",
+      "why": "London borough at its main centre: Barking, seat of Barking and Dagenham"
+    },
+    {
+      "name": "Camden Town",
+      "lon": -0.1425,
+      "lat": 51.53917,
+      "at": "station Camden Town tube station",
+      "population": 218049,
+      "source": "Wikidata Q1028430: P625 of the station; Q202088: P1082 of London Borough of Camden (2022)",
+      "why": "London borough at its main centre: Camden Town, the town that names the borough"
+    },
+    {
+      "name": "Wimbledon",
+      "lon": -0.20611,
+      "lat": 51.42111,
+      "at": "station Wimbledon railway station",
+      "population": 214709,
+      "source": "Wikidata Q801616: P625 of the station; Q32504: P1082 of London Borough of Merton (2022)",
+      "why": "London borough at its main centre: Wimbledon, main centre and rail hub of Merton"
+    },
+    {
+      "name": "Luton",
+      "lon": -0.41432,
+      "lat": 51.88227,
+      "at": "station Luton railway station",
+      "population": 213052,
+      "source": "Wikidata Q1809595: P625 of the station; Q203889: P1082 of Luton (2019)"
+    },
+    {
+      "name": "Sutton",
+      "lon": -0.1903,
+      "lat": 51.3601,
+      "at": "station Sutton railway station",
+      "population": 210053,
+      "source": "Wikidata Q4437087: P625 of the station; Q320378: P1082 of London Borough of Sutton (2022)",
+      "why": "London borough at its main centre: Sutton, metropolitan centre"
+    },
+    {
+      "name": "Richmond",
+      "lon": -0.30062,
+      "lat": 51.46319,
+      "at": "station Richmond station",
+      "population": 194894,
+      "source": "Wikidata Q801366: P625 of the station; Q32515: P1082 of London Borough of Richmond upon Thames (2022)",
+      "why": "London borough at its main centre: Richmond, the town that names the borough"
+    },
+    {
+      "name": "Hammersmith",
+      "lon": -0.22504,
+      "lat": 51.49428,
+      "at": "station Hammersmith tube station",
+      "population": 185238,
+      "source": "Wikidata Q1762419: P625 of the station; Q40478: P1082 of London Borough of Hammersmith and Fulham (2022)",
+      "why": "London borough at its main centre: Hammersmith, seat of Hammersmith and Fulham"
+    },
+    {
+      "name": "Kingston",
+      "lon": -0.3012,
+      "lat": 51.4127,
+      "at": "station Kingston railway station",
+      "population": 168302,
+      "source": "Wikidata Q1916904: P625 of the station; Q32508: P1082 of Royal Borough of Kingston upon Thames (2022)",
+      "why": "London borough at its main centre: Kingston, metropolitan centre"
+    },
+    {
+      "name": "Kensington",
+      "lon": -0.1925,
+      "lat": 51.5008,
+      "at": "station High Street Kensington tube station",
+      "population": 146154,
+      "source": "Wikidata Q634345: P625 of the station; Q188801: P1082 of Royal Borough of Kensington and Chelsea (2022)",
+      "why": "London borough at its main centre: Kensington High Street, seat of Kensington and Chelsea"
+    },
+    {
+      "name": "High Wycombe",
+      "lon": -0.745,
+      "lat": 51.63,
+      "at": "station High Wycombe railway station",
+      "population": 120256,
+      "source": "Wikidata Q1851135: P625 of the station; Q64116: P1082 of High Wycombe (2011)"
+    },
+    {
+      "name": "Slough",
+      "lon": -0.592,
+      "lat": 51.512,
+      "at": "station Slough railway station",
+      "population": 119070,
+      "source": "Wikidata Q71950: P625 of the station; Q211907: P1082 of Slough (2001)"
+    },
+    {
+      "name": "Basildon",
+      "lon": 0.4566,
+      "lat": 51.5679,
+      "at": "station Basildon railway station",
+      "population": 114308,
+      "source": "Wikidata Q2752701: P625 of the station; Q216649: P1082 of Basildon (2016). The preferred 2018 value of Q216649, 185,900, is the population of the Borough of Basildon (Q810056: 188,848 in 2022), not of the town; fixed by the verifier 2026-12-20"
+    },
+    {
+      "name": "Crawley",
+      "lon": -0.187,
+      "lat": 51.112,
+      "at": "station Crawley railway station",
+      "population": 106597,
+      "source": "Wikidata Q3405380: P625 of the station; Q844908: P1082 of Crawley (2011)"
+    },
+    {
+      "name": "Hemel Hempstead",
+      "lon": -0.491,
+      "lat": 51.742,
+      "at": "station Hemel Hempstead railway station",
+      "population": 94932,
+      "source": "Wikidata Q19965: P625 of the station; Q3532: P1082 of Hemel Hempstead (2011)"
+    },
+    {
+      "name": "Watford",
+      "lon": -0.3958,
+      "lat": 51.6635,
+      "at": "station Watford Junction railway station",
+      "population": 90301,
+      "source": "Wikidata Q10698: P625 of the station; Q2598: P1082 of Watford (2011)"
+    },
+    {
+      "name": "Stevenage",
+      "lon": -0.20694,
+      "lat": 51.90167,
+      "at": "station Stevenage railway station",
+      "population": 89663,
+      "source": "Wikidata Q19970: P625 of the station; Q19795: P1082 of Stevenage (2011)"
+    },
+    {
+      "name": "St Albans",
+      "lon": -0.3274,
+      "lat": 51.7504,
+      "at": "station St Albans City railway station",
+      "population": 82146,
+      "source": "Wikidata Q19986: P625 of the station; Q6226: P1082 of St Albans (2011)"
+    },
+    {
+      "name": "Harlow",
+      "lon": 0.09513,
+      "lat": 51.78108,
+      "at": "station Harlow Town railway station",
+      "population": 82059,
+      "source": "Wikidata Q1988068: P625 of the station; Q852729: P1082 of Harlow (2011)"
+    },
+    {
+      "name": "Guildford",
+      "lon": -0.58,
+      "lat": 51.237,
+      "at": "station Guildford railway station",
+      "population": 77057,
+      "source": "Wikidata Q604078: P625 of the station; Q213465: P1082 of Guildford (2011)"
+    },
+    {
+      "name": "Brentwood",
+      "lon": 0.3,
+      "lat": 51.6136,
+      "at": "station Brentwood railway station",
+      "population": 77047,
+      "source": "Wikidata Q2322282: P625 of the station; Q909993: P1082 of Brentwood (2021)"
+    },
+    {
+      "name": "Chatham",
+      "lon": 0.5205,
+      "lat": 51.3805,
+      "at": "station Chatham railway station",
+      "population": 76792,
+      "source": "Wikidata Q2636404: P625 of the station; Q729006: P1082 of Chatham (2011)"
+    },
+    {
+      "name": "Gravesend",
+      "lon": 0.36669,
+      "lat": 51.44132,
+      "at": "station Gravesend railway station",
+      "population": 74000,
+      "source": "Wikidata Q2615632: P625 of the station; Q676689: P1082 of Gravesend (2016)"
+    },
+    {
+      "name": "Walton-on-Thames",
+      "lon": -0.4143,
+      "lat": 51.3728,
+      "at": "station Walton-on-Thames railway station",
+      "population": 66566,
+      "source": "Wikidata Q2183741: P625 of the station; Q2003600: P1082 of Walton-on-Thames (2011)"
+    },
+    {
+      "name": "Maidenhead",
+      "lon": -0.72281,
+      "lat": 51.51838,
+      "at": "station Maidenhead railway station",
+      "population": 63580,
+      "source": "Wikidata Q1801859: P625 of the station; Q238803: P1082 of Maidenhead (2011)"
+    },
+    {
+      "name": "Rochester",
+      "lon": 0.5109,
+      "lat": 51.3853,
+      "at": "station Rochester railway station",
+      "population": 62982,
+      "source": "Wikidata Q2106217: P625 of the station; Q507517: P1082 of Rochester (2011)"
+    },
+    {
+      "name": "Woking",
+      "lon": -0.557,
+      "lat": 51.318,
+      "at": "station Woking railway station",
+      "population": 62796,
+      "source": "Wikidata Q2119774: P625 of the station; Q646225: P1082 of Woking (2001)"
+    },
+    {
+      "name": "Bracknell",
+      "lon": -0.752,
+      "lat": 51.413,
+      "at": "station Bracknell railway station",
+      "population": 60077,
+      "source": "Wikidata Q1970873: P625 of the station; Q783210: P1082 of Bracknell (2021)"
+    },
+    {
+      "name": "Welwyn Garden City",
+      "lon": -0.204,
+      "lat": 51.801,
+      "at": "station Welwyn Garden City railway station",
+      "population": 51505,
+      "source": "Wikidata Q2723798: P625 of the station; Q19789: P1082 of Welwyn Garden City (2021)"
+    },
+    {
+      "name": "Dartford",
+      "lon": 0.2193,
+      "lat": 51.4475,
+      "at": "station Dartford railway station",
+      "population": 51240,
+      "source": "Wikidata Q2380329: P625 of the station; Q858775: P1082 of Dartford"
+    },
+    {
+      "name": "Esher",
+      "lon": -0.3526,
+      "lat": 51.38,
+      "at": "station Esher railway station",
+      "population": 50904,
+      "source": "Wikidata Q1876878: P625 of the station; Q637482: P1082 of Esher (2011)"
+    },
+    {
+      "name": "Grays",
+      "lon": 0.322,
+      "lat": 51.476,
+      "at": "station Grays railway station",
+      "population": 44341,
+      "source": "Wikidata Q4844809: P625 of the station; Q991532: P1082 of Grays (2021)"
+    },
+    {
+      "name": "Cheshunt",
+      "lon": -0.024,
+      "lat": 51.703,
+      "at": "station Cheshunt railway station",
+      "population": 43680,
+      "source": "Wikidata Q3303565: P625 of the station (OSM node 3749263909 lies 0.02 km from it); population: ONS Census 2021, built-up area E63004542 Cheshunt, as given by citypopulation.de/en/uk/eastofengland/hertfordshire/E63004542__cheshunt (Wikidata Q19790 has no P1082)",
+      "why": "town in Broxbourne at the station named after it; added by the verifier 2026-12-20: Wikidata Q19790 has no population, so the Wikidata search missed it"
+    },
+    {
+      "name": "Hatfield",
+      "lon": -0.216,
+      "lat": 51.764,
+      "at": "station Hatfield railway station",
+      "population": 43090,
+      "source": "Wikidata Q19956: P625 of the station; Q19788: P1082 of Hatfield (2021)"
+    },
+    {
+      "name": "Hoddesdon",
+      "lon": 0.006,
+      "lat": 51.769,
+      "at": "station Rye House railway station",
+      "population": 42253,
+      "source": "Wikidata Q1976943: P625 of the station; Q1477061: P1082 of Hoddesdon"
+    },
+    {
+      "name": "Bishop's Stortford",
+      "lon": 0.165,
+      "lat": 51.867,
+      "at": "station Bishop's Stortford railway station",
+      "population": 40955,
+      "source": "Wikidata Q4351888: P625 of the station; Q19797: P1082 of Bishop's Stortford (2021)"
+    },
+    {
+      "name": "Strood",
+      "lon": 0.5005,
+      "lat": 51.3968,
+      "at": "station Strood railway station",
+      "population": 40000,
+      "source": "Wikidata Q2111455: P625 of the station; Q1808441: P1082 of Strood"
+    },
+    {
+      "name": "Tonbridge",
+      "lon": 0.271,
+      "lat": 51.191,
+      "at": "station Tonbridge railway station",
+      "population": 38657,
+      "source": "Wikidata Q2127426: P625 of the station; Q936183: P1082 of Tonbridge (2011)"
+    },
+    {
+      "name": "Camberley",
+      "lon": -0.745,
+      "lat": 51.336,
+      "at": "station Camberley railway station",
+      "population": 36783,
+      "source": "Wikidata Q5025046: P625 of the station; Q741400: P1082 of Camberley"
+    },
+    {
+      "name": "Borehamwood",
+      "lon": -0.2802,
+      "lat": 51.6531,
+      "at": "station Elstree & Borehamwood railway station",
+      "population": 36322,
+      "source": "Wikidata Q5367763: P625 of the station; Q19773: P1082 of Borehamwood"
+    },
+    {
+      "name": "Ewell",
+      "lon": -0.25701,
+      "lat": 51.35007,
+      "at": "station Ewell West railway station",
+      "population": 34872,
+      "source": "Wikidata Q676680: P625 of the station; Q963723: P1082 of Ewell (2011)"
+    },
+    {
+      "name": "Loughton",
+      "lon": 0.05528,
+      "lat": 51.64139,
+      "at": "station Loughton tube station",
+      "population": 33346,
+      "source": "Wikidata Q1291126: P625 of the station; Q373971: P1082 of Loughton (2021)"
+    },
+    {
+      "name": "Epsom",
+      "lon": -0.269,
+      "lat": 51.334,
+      "at": "station Epsom railway station",
+      "population": 31489,
+      "source": "Wikidata Q1907314: P625 of the station; Q993164: P1082 of Epsom"
+    },
+    {
+      "name": "Harpenden",
+      "lon": -0.352,
+      "lat": 51.815,
+      "at": "station Harpenden railway station",
+      "population": 30674,
+      "source": "Wikidata Q2278802: P625 of the station; Q19785: P1082 of Harpenden (2021)"
+    },
+    {
+      "name": "Northfleet",
+      "lon": 0.32396,
+      "lat": 51.44595,
+      "at": "station Northfleet railway station",
+      "population": 29900,
+      "source": "Wikidata Q2545395: P625 of the station; Q2087380: P1082 of Northfleet"
+    },
+    {
+      "name": "Hertford",
+      "lon": -0.073,
+      "lat": 51.799,
+      "at": "station Hertford East railway station",
+      "population": 29418,
+      "source": "Wikidata Q2472778: P625 of the station; Q9681: P1082 of Hertford (2021)"
+    },
+    {
+      "name": "Stanford-le-Hope",
+      "lon": 0.423,
+      "lat": 51.514,
+      "at": "station Stanford-le-Hope railway station",
+      "population": 28765,
+      "source": "Wikidata Q2062756: P625 of the station; Q2574529: P1082 of Stanford-le-Hope"
+    },
+    {
+      "name": "Billericay",
+      "lon": 0.419,
+      "lat": 51.629,
+      "at": "station Billericay railway station",
+      "population": 28562,
+      "source": "Wikidata Q1971153: P625 of the station; Q862832: P1082 of Billericay (2021)"
+    },
+    {
+      "name": "Bushey",
+      "lon": -0.385,
+      "lat": 51.644,
+      "at": "station Bushey railway station",
+      "population": 28416,
+      "source": "Wikidata Q19817: P625 of the station; Q10996: P1082 of Bushey"
+    },
+    {
+      "name": "East Grinstead",
+      "lon": -0.018,
+      "lat": 51.126,
+      "at": "station East Grinstead railway station",
+      "population": 27785,
+      "source": "Wikidata Q1912304: P625 of the station; Q1277887: P1082 of East Grinstead (2021)"
+    },
+    {
+      "name": "Wickford",
+      "lon": 0.519,
+      "lat": 51.615,
+      "at": "station Wickford railway station",
+      "population": 27601,
+      "source": "Wikidata Q1857839: P625 of the station; Q932841: P1082 of Wickford (2021)"
+    },
+    {
+      "name": "Horley",
+      "lon": -0.161,
+      "lat": 51.169,
+      "at": "station Horley railway station",
+      "population": 27426,
+      "source": "Wikidata Q673580: P625 of the station; Q2280939: P1082 of Horley (2021)"
+    },
+    {
+      "name": "Ashford",
+      "lon": -0.468,
+      "lat": 51.437,
+      "at": "station Ashford railway station",
+      "population": 27382,
+      "source": "Wikidata Q681232: P625 of the station; Q725270: P1082 of Ashford"
+    },
+    {
+      "name": "Windsor",
+      "lon": -0.60615,
+      "lat": 51.48583,
+      "at": "station Windsor & Eton Riverside railway station",
+      "population": 26885,
+      "source": "Wikidata Q6547636: P625 of the station; Q464955: P1082 of Windsor (2001)"
+    },
+    {
+      "name": "Pitsea",
+      "lon": 0.506,
+      "lat": 51.56,
+      "at": "station Pitsea railway station",
+      "population": 25161,
+      "source": "Wikidata Q2982936: P625 of the station; Q2236621: P1082 of Pitsea"
+    },
+    {
+      "name": "Rickmansworth",
+      "lon": -0.47333,
+      "lat": 51.64027,
+      "at": "station Rickmansworth station",
+      "population": 23973,
+      "source": "Wikidata Q801365: P625 of the station; Q9611: P1082 of Rickmansworth (2011)"
+    },
+    {
+      "name": "Chesham",
+      "lon": -0.61115,
+      "lat": 51.70508,
+      "at": "station Chesham tube station",
+      "population": 23097,
+      "source": "Wikidata Q138914: P625 of the station; Q962767: P1082 of Chesham (2021)"
+    },
+    {
+      "name": "Waltham Abbey",
+      "lon": 0.0004,
+      "lat": 51.6846,
+      "at": "place",
+      "population": 22859,
+      "source": "Wikidata Q2462706: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Potters Bar",
+      "lon": -0.194,
+      "lat": 51.697,
+      "at": "station Potters Bar railway station",
+      "population": 22536,
+      "source": "Wikidata Q19960: P625 of the station; Q19775: P1082 of Potters Bar"
+    },
+    {
+      "name": "South Ockendon",
+      "lon": 0.29,
+      "lat": 51.52,
+      "at": "station Ockendon railway station",
+      "population": 22442,
+      "source": "Wikidata Q2099828: P625 of the station; Q747456: P1082 of South Ockendon (2021)"
+    },
+    {
+      "name": "Reigate",
+      "lon": -0.204,
+      "lat": 51.242,
+      "at": "station Reigate railway station",
+      "population": 22123,
+      "source": "Wikidata Q628747: P625 of the station; Q1018418: P1082 of Reigate (2011)"
+    },
+    {
+      "name": "Abbots Langley",
+      "lon": -0.416,
+      "lat": 51.701,
+      "at": "place",
+      "population": 21968,
+      "source": "Wikidata Q19777: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Sevenoaks",
+      "lon": 0.18167,
+      "lat": 51.27639,
+      "at": "station Sevenoaks railway station",
+      "population": 21167,
+      "source": "Wikidata Q2311905: P625 of the station; Q939838: P1082 of Sevenoaks (2021)"
+    },
+    {
+      "name": "Caterham",
+      "lon": -0.0786,
+      "lat": 51.2825,
+      "at": "station Caterham railway station",
+      "population": 21030,
+      "source": "Wikidata Q2581686: P625 of the station; Q1996975: P1082 of Caterham (2011)"
+    },
+    {
+      "name": "Ware",
+      "lon": -0.029,
+      "lat": 51.808,
+      "at": "station Ware railway station",
+      "population": 19627,
+      "source": "Wikidata Q2084928: P625 of the station; Q19792: P1082 of Ware (2021)"
+    },
+    {
+      "name": "Frimley",
+      "lon": -0.7471,
+      "lat": 51.3118,
+      "at": "station Frimley railway station",
+      "population": 19094,
+      "source": "Wikidata Q2593341: P625 of the station; Q1424548: P1082 of Frimley (2011)"
+    },
+    {
+      "name": "Molesey",
+      "lon": -0.3425,
+      "lat": 51.4028,
+      "at": "station Hampton Court railway station",
+      "population": 19088,
+      "source": "Wikidata Q2313444: P625 of the station; Q624065: P1082 of Molesey"
+    },
+    {
+      "name": "Frimley Green",
+      "lon": -0.743,
+      "lat": 51.302,
+      "at": "station Farnborough North railway station",
+      "population": 18900,
+      "source": "Wikidata Q2498080: P625 of the station; Q2528228: P1082 of Frimley Green"
+    },
+    {
+      "name": "Berkhamsted",
+      "lon": -0.562,
+      "lat": 51.763,
+      "at": "station Berkhamsted railway station",
+      "population": 18781,
+      "source": "Wikidata Q19955: P625 of the station; Q19784: P1082 of Berkhamsted (2021)"
+    },
+    {
+      "name": "Staines-upon-Thames",
+      "lon": -0.503,
+      "lat": 51.432,
+      "at": "station Staines railway station",
+      "population": 18484,
+      "source": "Wikidata Q2106145: P625 of the station; Q285323: P1082 of Staines-upon-Thames"
+    },
+    {
+      "name": "Redhill",
+      "lon": -0.1659,
+      "lat": 51.24022,
+      "at": "station Redhill railway station",
+      "population": 18163,
+      "source": "Wikidata Q2383756: P625 of the station; Q1851095: P1082 of Redhill"
+    },
+    {
+      "name": "Sunbury-on-Thames",
+      "lon": -0.4176,
+      "lat": 51.4182,
+      "at": "station Sunbury (Surrey) railway station",
+      "population": 18041,
+      "source": "Wikidata Q2266833: P625 of the station; Q2194010: P1082 of Sunbury-on-Thames (2011)"
+    },
+    {
+      "name": "Swanley",
+      "lon": 0.169,
+      "lat": 51.3934,
+      "at": "station Swanley railway station",
+      "population": 17805,
+      "source": "Wikidata Q946238: P625 of the station; Q1020364: P1082 of Swanley (2021)"
+    },
+    {
+      "name": "Windlesham",
+      "lon": -0.66,
+      "lat": 51.36,
+      "at": "place",
+      "population": 16884,
+      "source": "Wikidata Q2089032: P625 and P1082 (2021)"
+    },
+    {
+      "name": "Banstead",
+      "lon": -0.2132,
+      "lat": 51.3292,
+      "at": "station Banstead railway station",
+      "population": 16666,
+      "source": "Wikidata Q4857160: P625 of the station; Q2280322: P1082 of Banstead"
+    },
+    {
+      "name": "Chertsey",
+      "lon": -0.50953,
+      "lat": 51.38726,
+      "at": "station Chertsey railway station",
+      "population": 15967,
+      "source": "Wikidata Q3538832: P625 of the station; Q1070428: P1082 of Chertsey (2011)"
+    },
+    {
+      "name": "Addlestone",
+      "lon": -0.484,
+      "lat": 51.373,
+      "at": "station Addlestone railway station",
+      "population": 15883,
+      "source": "Wikidata Q2064098: P625 of the station; Q353307: P1082 of Addlestone"
+    },
+    {
+      "name": "Weybridge",
+      "lon": -0.4575,
+      "lat": 51.3616,
+      "at": "station Weybridge railway station",
+      "population": 15449,
+      "source": "Wikidata Q2842764: P625 of the station; Q1754096: P1082 of Weybridge"
+    },
+    {
+      "name": "Broxbourne",
+      "lon": -0.011,
+      "lat": 51.747,
+      "at": "station Broxbourne railway station",
+      "population": 15303,
+      "source": "Wikidata Q2968226: P625 of the station; Q19791: P1082 of Broxbourne"
+    },
+    {
+      "name": "Amersham",
+      "lon": -0.6074,
+      "lat": 51.67411,
+      "at": "station Amersham station",
+      "population": 15189,
+      "source": "Wikidata Q800384: P625 of the station; Q470188: P1082 of Amersham (2021)"
+    },
+    {
+      "name": "Winkfield",
+      "lon": -0.70962,
+      "lat": 51.4318,
+      "at": "place",
+      "population": 15152,
+      "source": "Wikidata Q961072: P625 and P1082 (2021)"
+    }
+  ],
+  "walls": {
+    "coast": true,
+    "lakes": [],
+    "corridors": []
+  },
+  "rails": {
+    "query": "way[\"railway\"~\"^(rail|subway|light_rail|monorail)$\"][!\"service\"][\"usage\"!~\"^(industrial|military|test|tourism)$\"](51.05,-0.86,51.96,0.60);",
+    "why": "The start filter of the contract for a city: rail, subway, light rail and monorail without service tracks, and no industrial, military, test or tourist lines. Trams stay out. The box is the bounding box of the circle."
+  },
+  "sources": ["Wikidata (CC0)", "© OpenStreetMap contributors (ODbL 1.0)"],
+  "notes": "Radius 50 km. The places must lie inside 0.44 units, that is 46.6 km. With 45 km (41.9 km for places) Luton, Stevenage, Crawley, Guildford, High Wycombe, Bracknell and Basildon fall out; they are the ends of the main commuter lines, so the circle is 50 km. Candidates: 31 London boroughs and the towns outside Greater London with at least 15,000 people inside 48 km. A borough has the population of the borough (Wikidata P1082, 2022) and stands at the station of its main centre (metropolitan centre, the town that names it, or the seat of its council); 'why' names the choice. Westminster is the borough of the hub and the City of London has 8,600 people and lies in the hub zone; both are left out. Towns outside London have the population of the town item in Wikidata (census years 2001 to 2021). Parishes that double a town (Waltham Abbey, Elstree and Borehamwood, Watford Rural, Garston) are left out. A candidate stands at the station named after it where one lies within 3 km, else at the nearest station within 1 km, else at its own Wikidata point ('at': 'place'). Stations that Wikidata marks as closed, decommissioned or under construction (P5817, P576, P3999) are not used. Greedy check (kmPerUnit 105.82, least distance 3.17 km, hub zone 5.29 km): 60 places. Brixton, Islington, Camden Town and Kensington lie in the hub zone; 4 candidates lie too near a place taken before (Barking, Strood, Epsom, Northfleet); 4 lie outside 0.44 units; 31 come after the count is full. The last place is Billericay (28,562). Rings 0-0.11-0.22-0.33-0.44 hold 10/20/13/17 places. Walls: coast true. The OSM coastline starts at 0.503 E in the Thames (near Coryton) and at 0.516 E in the Medway (Upnor), 43.7 km and more from the hub. So the coast walls lie only at the east edge of the dish: the Thames estuary between Canvey Island and the Hoo peninsula, and the Medway estuary. Upstream the Thames is a river in OSM and has no wall. The rail bridge Strood-Rochester lies west of the end of the coastline and stays open. Rochester station lies 0.98 km (0.009 units) from the Medway coastline: the pipeline moves it inland. No lake inside the circle is larger than 10 km2. Rails: 'out count' gave 16,958 ways in the box on 2026-12-20. Many British lines are mapped with one way per track, so parallel tracks repeat; the overlay may want a merge or a check of the file size. Verifier 2026-12-20: Cheshunt (43,680, ONS Census 2021) was added: Wikidata Q19790 has no P1082, so the search had missed it. Basildon had the population of the borough (185,900); it now has the town's 114,308 (Wikidata 2016 statement). Slough still has its Wikidata value of 2001 (119,070); the town is larger now, but it is taken either way. Meco stands at its station 3.2 km from the town, the only station it has."
+}

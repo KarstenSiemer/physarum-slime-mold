@@ -1,0 +1,1819 @@
+{
+  "id": "country-japan",
+  "name": "Japan",
+  "kind": "country",
+  "country": "JPN",
+  "center": [136.11, 38.71],
+  "keep": [
+    [138.5, 36],
+    [142.8, 43.4],
+    [131, 32.8],
+    [133.5, 33.7]
+  ],
+  "hub": {
+    "name": "Tokyo Station",
+    "lon": 139.76694,
+    "lat": 35.68083,
+    "source": "Wikidata Q283196: P625 of the station",
+    "why": "The capital. Tokyo Station is the terminus of the Tōkaidō, Tōhoku and other Shinkansen lines and the starting point (0 km) of the Tōkaidō and Tōhoku main lines (contract: the capital, Tokyo station)."
+  },
+  "maxPlaces": 80,
+  "candidates": [
+    {
+      "name": "Yokohama",
+      "lon": 139.62278,
+      "lat": 35.46583,
+      "at": "station Yokohama Station (横浜駅)",
+      "population": 3757630,
+      "source": "Wikidata Q801658: P625 of the station; Wikidata Q38283: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Osaka",
+      "lon": 135.49611,
+      "lat": 34.7025,
+      "at": "station Ōsaka Station (大阪駅)",
+      "population": 2751862,
+      "source": "Wikidata Q801694: P625 of the station; Wikidata Q35765: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nagoya",
+      "lon": 136.8816,
+      "lat": 35.17077,
+      "at": "station Nagoya Station (名古屋駅)",
+      "population": 2326844,
+      "source": "Wikidata Q49381: P625 of the station; Wikidata Q11751: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Sapporo",
+      "lon": 141.35078,
+      "lat": 43.06861,
+      "at": "station Sapporo Station (札幌駅)",
+      "population": 1959313,
+      "source": "Wikidata Q801404: P625 of the station; Wikidata Q37951: P1082 of the town (2020-01-01)"
+    },
+    {
+      "name": "Fukuoka",
+      "lon": 130.42068,
+      "lat": 33.5898,
+      "at": "station Hakata Station (博多駅)",
+      "population": 1603043,
+      "source": "Wikidata Q800875: P625 of the station; Wikidata Q26600: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Kawasaki",
+      "lon": 139.69694,
+      "lat": 35.53139,
+      "at": "station Kawasaki Station (川崎駅)",
+      "population": 1539522,
+      "source": "Wikidata Q80562: P625 of the station; Wikidata Q164234: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Kobe",
+      "lon": 135.195,
+      "lat": 34.69472,
+      "at": "station Sannomiya Station (三ノ宮駅)",
+      "population": 1521707,
+      "source": "Wikidata Q14616729: P625 of the station; Wikidata Q48320: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kyoto",
+      "lon": 135.75861,
+      "lat": 34.98556,
+      "at": "station Kyōto Station (京都駅)",
+      "population": 1463723,
+      "source": "Wikidata Q801046: P625 of the station; Wikidata Q34600: P1082 of the town (2020-10-01)"
+    },
+    {
+      "name": "Saitama",
+      "lon": 139.62389,
+      "lat": 35.90639,
+      "at": "station Ōmiya Station (大宮駅)",
+      "population": 1325843,
+      "source": "Wikidata Q801692: P625 of the station; Wikidata Q134635: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hiroshima",
+      "lon": 132.47583,
+      "lat": 34.39833,
+      "at": "station Hiroshima Station (広島駅)",
+      "population": 1198021,
+      "source": "Wikidata Q576459: P625 of the station; Wikidata Q34664: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Sendai",
+      "lon": 140.88194,
+      "lat": 38.26028,
+      "at": "station Sendai Station (仙台駅)",
+      "population": 1061177,
+      "source": "Wikidata Q801429: P625 of the station; Wikidata Q46747: P1082 of the town (2020-04-01)"
+    },
+    {
+      "name": "Chiba",
+      "lon": 140.11319,
+      "lat": 35.61312,
+      "at": "station Chiba Station (千葉駅)",
+      "population": 975014,
+      "source": "Wikidata Q800625: P625 of the station; Wikidata Q170616: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kitakyūshū",
+      "lon": 130.88318,
+      "lat": 33.88692,
+      "at": "station Kokura Station (小倉駅)",
+      "population": 935084,
+      "source": "Wikidata Q801027: P625 of the station; Wikidata Q188806: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Sakai",
+      "lon": 135.46896,
+      "lat": 34.58169,
+      "at": "station Sakai Station (堺駅)",
+      "population": 824408,
+      "source": "Wikidata Q7402765: P625 of the station; Wikidata Q193428: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Niigata",
+      "lon": 139.06189,
+      "lat": 37.91203,
+      "at": "station Niigata Station (新潟駅)",
+      "population": 790646,
+      "source": "Wikidata Q701753: P625 of the station; Wikidata Q179691: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hamamatsu",
+      "lon": 137.73444,
+      "lat": 34.70361,
+      "at": "station Hamamatsu Station (浜松駅)",
+      "population": 788211,
+      "source": "Wikidata Q603640: P625 of the station; Wikidata Q185125: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kumamoto",
+      "lon": 130.68869,
+      "lat": 32.78934,
+      "at": "station Kumamoto Station (熊本駅)",
+      "population": 738385,
+      "source": "Wikidata Q969324: P625 of the station; Wikidata Q199889: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Sagamihara",
+      "lon": 139.37053,
+      "lat": 35.5814,
+      "at": "station Sagamihara Station (相模原駅)",
+      "population": 725696,
+      "source": "Wikidata Q844696: P625 of the station; Wikidata Q209779: P1082 of the town (2021-07-01)"
+    },
+    {
+      "name": "Okayama",
+      "lon": 133.91859,
+      "lat": 34.66637,
+      "at": "station Okayama Station (岡山駅)",
+      "population": 720043,
+      "source": "Wikidata Q801293: P625 of the station; Wikidata Q200078: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Shizuoka",
+      "lon": 138.38889,
+      "lat": 34.97167,
+      "at": "station Shizuoka Station (静岡駅)",
+      "population": 685589,
+      "source": "Wikidata Q801440: P625 of the station; Wikidata Q174691: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Funabashi",
+      "lon": 139.98523,
+      "lat": 35.70174,
+      "at": "station Funabashi Station (船橋駅)",
+      "population": 641499,
+      "source": "Wikidata Q800795: P625 of the station; Wikidata Q271417: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kawaguchi",
+      "lon": 139.7175,
+      "lat": 35.80194,
+      "at": "station Kawaguchi Station (川口駅)",
+      "population": 593900,
+      "source": "Wikidata Q735498: P625 of the station; Wikidata Q387136: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kagoshima",
+      "lon": 130.54172,
+      "lat": 31.58367,
+      "at": "station Kagoshima‐Chūō Station (鹿児島中央駅)",
+      "population": 593754,
+      "source": "Wikidata Q1316913: P625 of the station; Wikidata Q15674: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hachiōji",
+      "lon": 139.33889,
+      "lat": 35.65556,
+      "at": "station Hachiōji Station (八王子駅)",
+      "population": 575721,
+      "source": "Wikidata Q800868: P625 of the station; Wikidata Q208863: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Himeji",
+      "lon": 134.69085,
+      "lat": 34.82764,
+      "at": "station Himeji Station (姫路駅)",
+      "population": 527596,
+      "source": "Wikidata Q119301: P625 of the station; Wikidata Q209801: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Utsunomiya",
+      "lon": 139.89833,
+      "lat": 36.55861,
+      "at": "station Utsunomiya Station (宇都宮駅)",
+      "population": 518197,
+      "source": "Wikidata Q801549: P625 of the station; Wikidata Q200589: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Matsuyama",
+      "lon": 132.75078,
+      "lat": 33.83967,
+      "at": "station Matsuyama Station (松山駅)",
+      "population": 506743,
+      "source": "Wikidata Q1058202: P625 of the station; Wikidata Q200022: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Matsudo",
+      "lon": 139.9007,
+      "lat": 35.7843,
+      "at": "station Matsudo Station (松戸駅)",
+      "population": 497514,
+      "source": "Wikidata Q841460: P625 of the station; Wikidata Q320943: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Ichikawa",
+      "lon": 139.9077,
+      "lat": 35.72913,
+      "at": "station Ichikawa Station (市川駅)",
+      "population": 495768,
+      "source": "Wikidata Q1067608: P625 of the station; Wikidata Q209785: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Higashiōsaka",
+      "lon": 135.56321,
+      "lat": 34.66412,
+      "at": "station Fuse Station (布施駅)",
+      "population": 490819,
+      "source": "Wikidata Q5509990: P625 of the station; Wikidata Q243863: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nishinomiya",
+      "lon": 135.34786,
+      "lat": 34.73897,
+      "at": "station Nishinomiya Station (西宮駅)",
+      "population": 487010,
+      "source": "Wikidata Q1038072: P625 of the station; Wikidata Q243853: P1082 of the town (2021-01-01)"
+    },
+    {
+      "name": "Ōita",
+      "lon": 131.60671,
+      "lat": 33.23264,
+      "at": "station Ōita Station (大分駅)",
+      "population": 477186,
+      "source": "Wikidata Q861542: P625 of the station; Wikidata Q199609: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kurashiki",
+      "lon": 133.7657,
+      "lat": 34.6018,
+      "at": "station Kurashiki Station (倉敷駅)",
+      "population": 474862,
+      "source": "Wikidata Q844677: P625 of the station; Wikidata Q467487: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kanazawa",
+      "lon": 136.64776,
+      "lat": 36.57827,
+      "at": "station Kanazawa Station (金沢駅)",
+      "population": 462479,
+      "source": "Wikidata Q1136378: P625 of the station; Wikidata Q191130: P1082 of the town (2020-12-01)"
+    },
+    {
+      "name": "Fukuyama",
+      "lon": 133.361,
+      "lat": 34.489,
+      "at": "station Fukuyama Station (福山駅)",
+      "population": 459576,
+      "source": "Wikidata Q800797: P625 of the station; Wikidata Q661038: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Amagasaki",
+      "lon": 135.43167,
+      "lat": 34.73167,
+      "at": "station Amagasaki Station (尼崎駅)",
+      "population": 455555,
+      "source": "Wikidata Q1151109: P625 of the station; Wikidata Q213318: P1082 of the town (2022-11-01)"
+    },
+    {
+      "name": "Fujisawa",
+      "lon": 139.48722,
+      "lat": 35.33722,
+      "at": "station Fujisawa Station (藤沢駅)",
+      "population": 436744,
+      "source": "Wikidata Q1133110: P625 of the station; Wikidata Q386661: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Machida",
+      "lon": 139.44556,
+      "lat": 35.54194,
+      "at": "station Machida Station (町田駅)",
+      "population": 434414,
+      "source": "Wikidata Q801146: P625 of the station; Wikidata Q210628: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kashiwa",
+      "lon": 139.9713,
+      "lat": 35.8623,
+      "at": "station Kashiwa Station (柏駅)",
+      "population": 427603,
+      "source": "Wikidata Q865156: P625 of the station; Wikidata Q319743: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Aomori",
+      "lon": 140.73469,
+      "lat": 40.82941,
+      "at": "station Aomori Station (青森駅)",
+      "population": 425962,
+      "source": "Wikidata Q59516: P625 of the station; Wikidata Q146790: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Toyota",
+      "lon": 137.15617,
+      "lat": 35.087,
+      "at": "station Toyotashi Station (豊田市駅)",
+      "population": 422106,
+      "source": "Wikidata Q2856671: P625 of the station; Wikidata Q201117: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Takamatsu",
+      "lon": 134.046,
+      "lat": 34.3508,
+      "at": "station Takamatsu Station (高松駅)",
+      "population": 417814,
+      "source": "Wikidata Q860503: P625 of the station; Wikidata Q200707: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Toyama",
+      "lon": 137.213,
+      "lat": 36.7012,
+      "at": "station Toyama Station (富山駅)",
+      "population": 413028,
+      "source": "Wikidata Q1053070: P625 of the station; Wikidata Q204266: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nagasaki",
+      "lon": 129.86908,
+      "lat": 32.75275,
+      "at": "station Nagasaki Station (長崎駅)",
+      "population": 404656,
+      "source": "Wikidata Q1076315: P625 of the station; Wikidata Q38234: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Gifu",
+      "lon": 136.75652,
+      "lat": 35.40951,
+      "at": "station Gifu Station (岐阜駅)",
+      "population": 400118,
+      "source": "Wikidata Q1144885: P625 of the station; Wikidata Q45798: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Toyonaka",
+      "lon": 135.462,
+      "lat": 34.7872,
+      "at": "station Toyonaka Station (豊中駅)",
+      "population": 399263,
+      "source": "Wikidata Q3971166: P625 of the station; Wikidata Q467479: P1082 of the town (2023-05-01)"
+    },
+    {
+      "name": "Miyazaki",
+      "lon": 131.43201,
+      "lat": 31.91583,
+      "at": "station Miyazaki Station (宮崎駅)",
+      "population": 397476,
+      "source": "Wikidata Q899703: P625 of the station; Wikidata Q204308: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hirakata",
+      "lon": 135.64881,
+      "lat": 34.81606,
+      "at": "station Hirakatashi Station (枚方市駅)",
+      "population": 396694,
+      "source": "Wikidata Q1825125: P625 of the station; Wikidata Q270912: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Yokosuka",
+      "lon": 139.655,
+      "lat": 35.2842,
+      "at": "station Yokosuka Station (横須賀駅)",
+      "population": 390275,
+      "source": "Wikidata Q844320: P625 of the station; Wikidata Q200578: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Okazaki",
+      "lon": 137.15731,
+      "lat": 34.9256,
+      "at": "station Okazaki Station (岡崎駅)",
+      "population": 385376,
+      "source": "Wikidata Q872492: P625 of the station; Wikidata Q242783: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Suita",
+      "lon": 135.52367,
+      "lat": 34.76317,
+      "at": "station Suita Station (吹田駅)",
+      "population": 384953,
+      "source": "Wikidata Q59351: P625 of the station; Wikidata Q653510: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Ichinomiya",
+      "lon": 136.79747,
+      "lat": 35.30208,
+      "at": "station Owari-Ichinomiya Station (尾張一宮駅)",
+      "population": 378108,
+      "source": "Wikidata Q871495: P625 of the station; Wikidata Q270810: P1082 of the town (2021-04-01)"
+    },
+    {
+      "name": "Takasaki",
+      "lon": 139.01278,
+      "lat": 36.32247,
+      "at": "station Takasaki Station (高崎駅)",
+      "population": 372639,
+      "source": "Wikidata Q801505: P625 of the station; Wikidata Q336438: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Toyohashi",
+      "lon": 137.38167,
+      "lat": 34.76278,
+      "at": "station Toyohashi Station (豊橋駅)",
+      "population": 371507,
+      "source": "Wikidata Q771465: P625 of the station; Wikidata Q336431: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Nagano",
+      "lon": 138.18806,
+      "lat": 36.64311,
+      "at": "station Nagano Station (長野駅)",
+      "population": 367184,
+      "source": "Wikidata Q374916: P625 of the station; Wikidata Q128849: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kawagoe",
+      "lon": 139.48278,
+      "lat": 35.90694,
+      "at": "station Kawagoe Station (川越駅)",
+      "population": 354598,
+      "source": "Wikidata Q800995: P625 of the station; Wikidata Q319740: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Wakayama",
+      "lon": 135.191,
+      "lat": 34.2321,
+      "at": "station Wakayama Station (和歌山駅)",
+      "population": 353299,
+      "source": "Wikidata Q1044107: P625 of the station; Wikidata Q200747: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nara",
+      "lon": 135.81902,
+      "lat": 34.68066,
+      "at": "station Nara Station (奈良駅)",
+      "population": 352377,
+      "source": "Wikidata Q1150978: P625 of the station; Wikidata Q169134: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Takatsuki",
+      "lon": 135.61778,
+      "lat": 34.85167,
+      "at": "station Takatsuki Station (高槻駅)",
+      "population": 347496,
+      "source": "Wikidata Q1071995: P625 of the station; Wikidata Q335423: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Ōtsu",
+      "lon": 135.865,
+      "lat": 35.0028,
+      "at": "station Ōtsu Station (大津駅)",
+      "population": 342607,
+      "source": "Wikidata Q1042976: P625 of the station; Wikidata Q202907: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tokorozawa",
+      "lon": 139.47333,
+      "lat": 35.78667,
+      "at": "station Tokorozawa Station (所沢駅)",
+      "population": 342537,
+      "source": "Wikidata Q842569: P625 of the station; Wikidata Q165857: P1082 of the town (2025-10-01)"
+    },
+    {
+      "name": "Koshigaya",
+      "lon": 139.78605,
+      "lat": 35.88826,
+      "at": "station Koshigaya Station (越谷駅)",
+      "population": 341784,
+      "source": "Wikidata Q842666: P625 of the station; Wikidata Q497952: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Iwaki",
+      "lon": 140.89213,
+      "lat": 37.05818,
+      "at": "station Iwaki Station (いわき駅)",
+      "population": 336111,
+      "source": "Wikidata Q5353428: P625 of the station; Wikidata Q274384: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Maebashi",
+      "lon": 139.07303,
+      "lat": 36.38324,
+      "at": "station Maebashi Station (前橋駅)",
+      "population": 331849,
+      "source": "Wikidata Q1062416: P625 of the station; Wikidata Q201613: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Asahikawa",
+      "lon": 142.359,
+      "lat": 43.76301,
+      "at": "station Asahikawa Station (旭川駅)",
+      "population": 331392,
+      "source": "Wikidata Q1073617: P625 of the station; Wikidata Q200740: P1082 of the town (2020-12-31)"
+    },
+    {
+      "name": "Kōriyama",
+      "lon": 140.38833,
+      "lat": 37.39778,
+      "at": "station Kōriyama Station (郡山駅)",
+      "population": 327040,
+      "source": "Wikidata Q385879: P625 of the station; Wikidata Q264206: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kōchi",
+      "lon": 133.54353,
+      "lat": 33.56693,
+      "at": "station Kōchi Station (高知駅)",
+      "population": 325535,
+      "source": "Wikidata Q869293: P625 of the station; Wikidata Q200251: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Yokkaichi",
+      "lon": 136.63,
+      "lat": 34.9631,
+      "at": "station Yokkaichi Station (四日市駅)",
+      "population": 310263,
+      "source": "Wikidata Q5358995: P625 of the station; Wikidata Q26410: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Kasugai",
+      "lon": 136.985,
+      "lat": 35.24306,
+      "at": "station Kasugai Station (春日井駅)",
+      "population": 306449,
+      "source": "Wikidata Q5359327: P625 of the station; Wikidata Q26101: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Akita",
+      "lon": 140.12975,
+      "lat": 39.71684,
+      "at": "station Akita Station (秋田駅)",
+      "population": 302984,
+      "source": "Wikidata Q1316396: P625 of the station; Wikidata Q17139: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kurume",
+      "lon": 130.50143,
+      "lat": 33.31991,
+      "at": "station Kurume Station (久留米駅)",
+      "population": 302858,
+      "source": "Wikidata Q1122628: P625 of the station; Wikidata Q320934: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Morioka",
+      "lon": 141.13638,
+      "lat": 39.70144,
+      "at": "station Morioka Station (盛岡駅)",
+      "population": 290553,
+      "source": "Wikidata Q785390: P625 of the station; Wikidata Q200077: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Fukushima",
+      "lon": 140.45861,
+      "lat": 37.75444,
+      "at": "station Fukushima Station (福島駅)",
+      "population": 284282,
+      "source": "Wikidata Q800799: P625 of the station; Wikidata Q161176: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tsu",
+      "lon": 136.51,
+      "lat": 34.734,
+      "at": "station Tsu Station (津駅)",
+      "population": 273267,
+      "source": "Wikidata Q869763: P625 of the station; Wikidata Q203027: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Mito",
+      "lon": 140.47593,
+      "lat": 36.3709,
+      "at": "station Mito Station (水戸駅)",
+      "population": 270445,
+      "source": "Wikidata Q909499: P625 of the station; Wikidata Q204249: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nagaoka",
+      "lon": 138.8542,
+      "lat": 37.44732,
+      "at": "station Nagaoka Station (長岡駅)",
+      "population": 265868,
+      "source": "Wikidata Q1138252: P625 of the station; Wikidata Q540312: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Fukui",
+      "lon": 136.22332,
+      "lat": 36.06213,
+      "at": "station Fukui Station (福井駅)",
+      "population": 261474,
+      "source": "Wikidata Q867992: P625 of the station; Wikidata Q201618: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tokushima",
+      "lon": 134.551,
+      "lat": 34.0744,
+      "at": "station Tokushima Station (徳島駅)",
+      "population": 254510,
+      "source": "Wikidata Q860775: P625 of the station; Wikidata Q207309: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Shimonoseki",
+      "lon": 130.92172,
+      "lat": 33.94934,
+      "at": "station Shimonoseki Station (下関駅)",
+      "population": 252844,
+      "source": "Wikidata Q1130253: P625 of the station; Wikidata Q203308: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hakodate",
+      "lon": 140.7264,
+      "lat": 41.77374,
+      "at": "station Hakodate Station (函館駅)",
+      "population": 251891,
+      "source": "Wikidata Q1151274: P625 of the station; Wikidata Q26418: P1082 of the town (2021-01-01)"
+    },
+    {
+      "name": "Yamagata",
+      "lon": 140.32746,
+      "lat": 38.24871,
+      "at": "station Yamagata Station (山形駅)",
+      "population": 247234,
+      "source": "Wikidata Q1135793: P625 of the station; Wikidata Q205526: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Fuji",
+      "lon": 138.65124,
+      "lat": 35.15149,
+      "at": "station Fuji Station (富士駅)",
+      "population": 243739,
+      "source": "Wikidata Q871632: P625 of the station; Wikidata Q328613: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Sasebo",
+      "lon": 129.72556,
+      "lat": 33.16389,
+      "at": "station Sasebo Station (佐世保駅)",
+      "population": 242664,
+      "source": "Wikidata Q848748: P625 of the station; Wikidata Q328000: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Matsumoto",
+      "lon": 137.9639,
+      "lat": 36.2305,
+      "at": "station Matsumoto Station (松本駅)",
+      "population": 239115,
+      "source": "Wikidata Q843167: P625 of the station; Wikidata Q213324: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hachinohe",
+      "lon": 141.43074,
+      "lat": 40.50939,
+      "at": "station Hachinohe Station (八戸駅)",
+      "population": 222799,
+      "source": "Wikidata Q800866: P625 of the station; Wikidata Q191914: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Isesaki",
+      "lon": 139.19331,
+      "lat": 36.3269,
+      "at": "station Isesaki Station (伊勢崎駅)",
+      "population": 210332,
+      "source": "Wikidata Q5963232: P625 of the station; Wikidata Q328596: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Matsue",
+      "lon": 133.06368,
+      "lat": 35.46405,
+      "at": "station Matsue Station (松江駅)",
+      "population": 201802,
+      "source": "Wikidata Q1058652: P625 of the station; Wikidata Q207321: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Yamaguchi",
+      "lon": 131.48069,
+      "lat": 34.17264,
+      "at": "station Yamaguchi Station (Yamaguchi) (山口駅)",
+      "population": 193761,
+      "source": "Wikidata Q8192374: P625 of the station; Wikidata Q207876: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Numazu",
+      "lon": 138.85928,
+      "lat": 35.10311,
+      "at": "station Numazu Station (沼津駅)",
+      "population": 187653,
+      "source": "Wikidata Q870594: P625 of the station; Wikidata Q241037: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tottori",
+      "lon": 134.225,
+      "lat": 35.4943,
+      "at": "station Tottori Station (鳥取駅)",
+      "population": 187323,
+      "source": "Wikidata Q858295: P625 of the station; Wikidata Q200731: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Jōetsu",
+      "lon": 138.23595,
+      "lat": 37.14788,
+      "at": "OSM place node 上越市",
+      "population": 187291,
+      "source": "OSM node 752398522: position of the place node; Wikidata Q582289: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kofu",
+      "lon": 138.569,
+      "lat": 35.66717,
+      "at": "station Kōfu Station (甲府駅)",
+      "population": 187144,
+      "source": "Wikidata Q1066072: P625 of the station; Wikidata Q201932: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hitachi",
+      "lon": 140.6616,
+      "lat": 36.5902,
+      "at": "station Hitachi Station (日立駅)",
+      "population": 172709,
+      "source": "Wikidata Q39929: P625 of the station; Wikidata Q633922: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tomakomai",
+      "lon": 141.597,
+      "lat": 42.6394,
+      "at": "station Tomakomai Station (苫小牧駅)",
+      "population": 170223,
+      "source": "Wikidata Q3601182: P625 of the station; Wikidata Q390413: P1082 of the town (2020-12-31)"
+    },
+    {
+      "name": "Kushiro",
+      "lon": 144.38211,
+      "lat": 42.99056,
+      "at": "station Kushiro Station (釧路駅)",
+      "population": 165699,
+      "source": "Wikidata Q1073704: P625 of the station; Wikidata Q271917: P1082 of the town (2020-12-31)"
+    },
+    {
+      "name": "Obihiro",
+      "lon": 143.20207,
+      "lat": 42.91801,
+      "at": "station Obihiro Station (帯広駅)",
+      "population": 165684,
+      "source": "Wikidata Q1073709: P625 of the station; Wikidata Q177149: P1082 of the town (2020-12-31)"
+    },
+    {
+      "name": "Matsusaka",
+      "lon": 136.53555,
+      "lat": 34.57689,
+      "at": "station Matsusaka Station (松阪駅)",
+      "population": 158472,
+      "source": "Wikidata Q5357756: P625 of the station; Wikidata Q460829: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Hitachinaka",
+      "lon": 140.53534,
+      "lat": 36.39612,
+      "at": "OSM place node ひたちなか市",
+      "population": 154311,
+      "source": "OSM node 752603189: position of the place node; Wikidata Q696772: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kusatsu",
+      "lon": 135.96173,
+      "lat": 35.02235,
+      "at": "station Kusatsu Station (草津駅)",
+      "population": 143230,
+      "source": "Wikidata Q775813: P625 of the station; Wikidata Q386677: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Onomichi",
+      "lon": 133.19367,
+      "lat": 34.40483,
+      "at": "station Onomichi Station (尾道駅)",
+      "population": 130143,
+      "source": "Wikidata Q861547: P625 of the station; Wikidata Q696694: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Tsuruoka",
+      "lon": 139.83575,
+      "lat": 38.73978,
+      "at": "station Tsuruoka Station (鶴岡駅)",
+      "population": 121371,
+      "source": "Wikidata Q7850300: P625 of the station; Wikidata Q734416: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Aizuwakamatsu",
+      "lon": 139.93024,
+      "lat": 37.50811,
+      "at": "station Aizu-Wakamatsu Station (会津若松駅)",
+      "population": 117924,
+      "source": "Wikidata Q4699462: P625 of the station; Wikidata Q237699: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nobeoka",
+      "lon": 131.67222,
+      "lat": 32.58972,
+      "at": "station Nobeoka Station (延岡駅)",
+      "population": 117711,
+      "source": "Wikidata Q5357994: P625 of the station; Wikidata Q653389: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Karatsu",
+      "lon": 129.96771,
+      "lat": 33.44622,
+      "at": "station Karatsu Station (唐津駅)",
+      "population": 116052,
+      "source": "Wikidata Q852147: P625 of the station; Wikidata Q738275: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nasushiobara",
+      "lon": 140.02067,
+      "lat": 36.93168,
+      "at": "station Nasushiobara Station (那須塩原駅)",
+      "population": 115602,
+      "source": "Wikidata Q369523: P625 of the station; Wikidata Q498027: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kitami",
+      "lon": 143.8981,
+      "lat": 43.8053,
+      "at": "station Kitami Station (北見駅)",
+      "population": 115441,
+      "source": "Wikidata Q6417815: P625 of the station; Wikidata Q265555: P1082 of the town (2020-12-31)"
+    },
+    {
+      "name": "Niihama",
+      "lon": 133.2943,
+      "lat": 33.9484,
+      "at": "station Niihama Station (新居浜駅)",
+      "population": 114971,
+      "source": "Wikidata Q873300: P625 of the station; Wikidata Q386628: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nagahama",
+      "lon": 136.265,
+      "lat": 35.37833,
+      "at": "station Nagahama Station (長浜駅)",
+      "population": 113740,
+      "source": "Wikidata Q1037083: P625 of the station; Wikidata Q844130: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hikone",
+      "lon": 136.26343,
+      "lat": 35.27253,
+      "at": "station Hikone Station (彦根駅)",
+      "population": 113191,
+      "source": "Wikidata Q1131151: P625 of the station; Wikidata Q386635: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Oshu",
+      "lon": 141.13924,
+      "lat": 39.14428,
+      "at": "OSM place node 奥州市",
+      "population": 112531,
+      "source": "OSM node 691229925: position of the place node; Wikidata Q386052: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Higashiōmi",
+      "lon": 136.20732,
+      "lat": 35.11242,
+      "at": "OSM place node 東近江市",
+      "population": 112459,
+      "source": "OSM node 541402945: position of the place node; Wikidata Q240891: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Ichinoseki",
+      "lon": 141.13923,
+      "lat": 38.92605,
+      "at": "station Ichinoseki Station (一ノ関駅)",
+      "population": 111824,
+      "source": "Wikidata Q800946: P625 of the station; Wikidata Q390817: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Mishima",
+      "lon": 138.91056,
+      "lat": 35.12722,
+      "at": "station Mishima Station (三島駅)",
+      "population": 107416,
+      "source": "Wikidata Q375061: P625 of the station; Wikidata Q653478: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kiryū",
+      "lon": 139.33306,
+      "lat": 36.41111,
+      "at": "station Kiryū Station (桐生駅)",
+      "population": 105751,
+      "source": "Wikidata Q6416343: P625 of the station; Wikidata Q634022: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tsuyama",
+      "lon": 134.00302,
+      "lat": 35.05474,
+      "at": "station Tsuyama Station (津山駅)",
+      "population": 99410,
+      "source": "Wikidata Q844686: P625 of the station; Wikidata Q841125: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Saku",
+      "lon": 138.46424,
+      "lat": 36.27796,
+      "at": "station Sakudaira Station (佐久平駅)",
+      "population": 98292,
+      "source": "Wikidata Q1188565: P625 of the station; Wikidata Q495821: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Iida",
+      "lon": 137.8212,
+      "lat": 35.5196,
+      "at": "station Iida Station (飯田駅)",
+      "population": 96642,
+      "source": "Wikidata Q985322: P625 of the station; Wikidata Q841129: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kanuma",
+      "lon": 139.76297,
+      "lat": 36.57086,
+      "at": "station Kanuma Station (鹿沼駅)",
+      "population": 94591,
+      "source": "Wikidata Q6365667: P625 of the station; Wikidata Q390792: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Azumino",
+      "lon": 137.9055,
+      "lat": 36.30441,
+      "at": "OSM place node 安曇野市",
+      "population": 93927,
+      "source": "OSM node 702987365: position of the place node; Wikidata Q534667: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kōka",
+      "lon": 136.21268,
+      "lat": 34.9013,
+      "at": "station Kōka Station (甲賀駅)",
+      "population": 88538,
+      "source": "Wikidata Q5362404: P625 of the station; Wikidata Q847584: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Takayama",
+      "lon": 137.251,
+      "lat": 36.1412,
+      "at": "station Takayama Station (高山駅)",
+      "population": 85199,
+      "source": "Wikidata Q874020: P625 of the station; Wikidata Q622594: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Yokote",
+      "lon": 140.56056,
+      "lat": 39.31022,
+      "at": "station Yokote Station (横手駅)",
+      "population": 84556,
+      "source": "Wikidata Q8054682: P625 of the station; Wikidata Q496479: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Moriyama",
+      "lon": 135.99569,
+      "lat": 35.05041,
+      "at": "station Moriyama Station (守山駅)",
+      "population": 83567,
+      "source": "Wikidata Q1042787: P625 of the station; Wikidata Q857225: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nakatsu",
+      "lon": 131.19083,
+      "lat": 33.59917,
+      "at": "station Nakatsu Station (中津駅)",
+      "population": 82714,
+      "source": "Wikidata Q5360376: P625 of the station; Wikidata Q861221: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Shikokuchūō",
+      "lon": 133.54993,
+      "lat": 33.98074,
+      "at": "OSM place node 四国中央市",
+      "population": 82320,
+      "source": "OSM node 634160990: position of the place node; Wikidata Q838666: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Muroran",
+      "lon": 140.97445,
+      "lat": 42.31799,
+      "at": "station Muroran Station (室蘭駅)",
+      "population": 81580,
+      "source": "Wikidata Q6938861: P625 of the station; Wikidata Q496667: P1082 of the town (2020-12-31)"
+    },
+    {
+      "name": "Ōmihachiman",
+      "lon": 136.102,
+      "lat": 35.1228,
+      "at": "station Ōmi-Hachiman Station (近江八幡駅)",
+      "population": 81545,
+      "source": "Wikidata Q1042782: P625 of the station; Wikidata Q385461: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kashiwazaki",
+      "lon": 138.55571,
+      "lat": 37.3636,
+      "at": "station Kashiwazaki Station (柏崎駅)",
+      "population": 81027,
+      "source": "Wikidata Q5353481: P625 of the station; Wikidata Q633983: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Gamagōri",
+      "lon": 137.22636,
+      "lat": 34.82307,
+      "at": "station Gamagōri Station (蒲郡駅)",
+      "population": 79292,
+      "source": "Wikidata Q871962: P625 of the station; Wikidata Q694930: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Maizuru",
+      "lon": 135.39489,
+      "lat": 35.46859,
+      "at": "station Higashi-Maizuru Station (東舞鶴駅)",
+      "population": 78730,
+      "source": "Wikidata Q5753681: P625 of the station; Wikidata Q750573: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Toyooka",
+      "lon": 134.813,
+      "lat": 35.5449,
+      "at": "station Toyooka Station (豊岡駅)",
+      "population": 77005,
+      "source": "Wikidata Q871612: P625 of the station; Wikidata Q696388: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kai",
+      "lon": 138.5164,
+      "lat": 35.6608,
+      "at": "OSM place node 甲斐市",
+      "population": 75337,
+      "source": "OSM node 1810109727: position of the place node; Wikidata Q577309: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Sukagawa",
+      "lon": 140.372,
+      "lat": 37.3002,
+      "at": "station Sukagawa Station (須賀川駅)",
+      "population": 74778,
+      "source": "Wikidata Q876991: P625 of the station; Wikidata Q819664: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kasama",
+      "lon": 140.24611,
+      "lat": 36.37325,
+      "at": "station Kasama Station (笠間駅)",
+      "population": 73521,
+      "source": "Wikidata Q6373988: P625 of the station; Wikidata Q845851: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Shibukawa",
+      "lon": 139.00841,
+      "lat": 36.49069,
+      "at": "station Shibukawa Station (渋川駅)",
+      "population": 73064,
+      "source": "Wikidata Q864146: P625 of the station; Wikidata Q851492: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Yukuhashi",
+      "lon": 130.97,
+      "lat": 33.7286,
+      "at": "station Yukuhashi Station (行橋駅)",
+      "population": 70922,
+      "source": "Wikidata Q5360403: P625 of the station; Wikidata Q851668: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Minami-Alps",
+      "lon": 138.46509,
+      "lat": 35.60846,
+      "at": "OSM place node 南アルプス市",
+      "population": 69642,
+      "source": "OSM node 1809487734: position of the place node; Wikidata Q824000: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Uwajima",
+      "lon": 132.5675,
+      "lat": 33.22583,
+      "at": "station Uwajima Station (宇和島駅)",
+      "population": 69639,
+      "source": "Wikidata Q1057654: P625 of the station; Wikidata Q845857: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tanabe",
+      "lon": 135.3837,
+      "lat": 33.7338,
+      "at": "station Kii-Tanabe Station (紀伊田辺駅)",
+      "population": 68986,
+      "source": "Wikidata Q2888653: P625 of the station; Wikidata Q304266: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Odate",
+      "lon": 140.55661,
+      "lat": 40.28802,
+      "at": "station Ōdate Station (大館駅)",
+      "population": 68593,
+      "source": "Wikidata Q8081437: P625 of the station; Wikidata Q329996: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Fuefuki",
+      "lon": 138.63967,
+      "lat": 35.64729,
+      "at": "OSM place node 笛吹市",
+      "population": 67396,
+      "source": "OSM node 1812111051: position of the place node; Wikidata Q849434: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Shiojiri",
+      "lon": 137.94782,
+      "lat": 36.11434,
+      "at": "station Shiojiri Station (塩尻駅)",
+      "population": 66181,
+      "source": "Wikidata Q842897: P625 of the station; Wikidata Q857272: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Ina",
+      "lon": 137.9593,
+      "lat": 35.8386,
+      "at": "station Inashi Station (伊那市駅)",
+      "population": 65670,
+      "source": "Wikidata Q990582: P625 of the station; Wikidata Q840888: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Ito",
+      "lon": 139.09216,
+      "lat": 34.97479,
+      "at": "station Itō Station (伊東駅)",
+      "population": 64473,
+      "source": "Wikidata Q6095339: P625 of the station; Wikidata Q721163: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Yanagawa",
+      "lon": 130.40581,
+      "lat": 33.1631,
+      "at": "OSM place node 柳川市",
+      "population": 64120,
+      "source": "OSM node 1806843505: position of the place node; Wikidata Q585630: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Tsuruga",
+      "lon": 136.076,
+      "lat": 35.6452,
+      "at": "station Tsuruga Station (敦賀駅)",
+      "population": 63724,
+      "source": "Wikidata Q5364670: P625 of the station; Wikidata Q847581: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Fujioka",
+      "lon": 139.0745,
+      "lat": 36.25863,
+      "at": "OSM place node 藤岡市",
+      "population": 62608,
+      "source": "OSM node 1068823554: position of the place node; Wikidata Q596486: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tendō",
+      "lon": 140.3695,
+      "lat": 38.35997,
+      "at": "station Tendō Station (天童駅)",
+      "population": 61981,
+      "source": "Wikidata Q1137082: P625 of the station; Wikidata Q385779: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Mitoyo",
+      "lon": 133.71793,
+      "lat": 34.19869,
+      "at": "OSM place node 三豊市",
+      "population": 61838,
+      "source": "OSM node 691563038: position of the place node; Wikidata Q873578: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Hita",
+      "lon": 130.93815,
+      "lat": 33.3179,
+      "at": "station Hita Station (日田駅)",
+      "population": 61755,
+      "source": "Wikidata Q5871577: P625 of the station; Wikidata Q386968: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tamba",
+      "lon": 135.0364,
+      "lat": 35.17718,
+      "at": "OSM place node 丹波市",
+      "population": 60824,
+      "source": "OSM node 721818607: position of the place node; Wikidata Q877196: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Yame",
+      "lon": 130.55797,
+      "lat": 33.21167,
+      "at": "OSM place node 八女市",
+      "population": 60196,
+      "source": "OSM node 3056842393: position of the place node; Wikidata Q850492: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Hashimoto",
+      "lon": 135.61491,
+      "lat": 34.31809,
+      "at": "station Hashimoto Station (橋本駅)",
+      "population": 60058,
+      "source": "Wikidata Q3558008: P625 of the station; Wikidata Q842098: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kinokawa",
+      "lon": 135.36367,
+      "lat": 34.26971,
+      "at": "OSM place node 紀の川市",
+      "population": 58130,
+      "source": "OSM node 2506762786: position of the place node; Wikidata Q697002: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Murakami",
+      "lon": 139.4635,
+      "lat": 38.22019,
+      "at": "station Murakami Station (村上駅)",
+      "population": 56713,
+      "source": "Wikidata Q6937257: P625 of the station; Wikidata Q284503: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kan'onji",
+      "lon": 133.65583,
+      "lat": 34.12444,
+      "at": "station Kan'onji Station (観音寺駅)",
+      "population": 56639,
+      "source": "Wikidata Q5358548: P625 of the station; Wikidata Q861270: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Chino",
+      "lon": 138.15226,
+      "lat": 35.99412,
+      "at": "station Chino Station (茅野駅)",
+      "population": 55018,
+      "source": "Wikidata Q844063: P625 of the station; Wikidata Q838660: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Minamiuonuma",
+      "lon": 138.8761,
+      "lat": 37.06557,
+      "at": "OSM place node 南魚沼市",
+      "population": 54820,
+      "source": "OSM node 752398684: position of the place node; Wikidata Q850524: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Annaka",
+      "lon": 138.9144,
+      "lat": 36.3318,
+      "at": "station Annaka Station (安中駅)",
+      "population": 54607,
+      "source": "Wikidata Q861538: P625 of the station; Wikidata Q564234: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Chōshi",
+      "lon": 140.8275,
+      "lat": 35.72917,
+      "at": "station Chōshi Station (銚子駅)",
+      "population": 54570,
+      "source": "Wikidata Q861084: P625 of the station; Wikidata Q694317: P1082 of the town (2024-06-01)"
+    },
+    {
+      "name": "Mutsu",
+      "lon": 141.18312,
+      "lat": 41.29284,
+      "at": "OSM place node むつ市",
+      "population": 53767,
+      "source": "OSM node 734876492: position of the place node; Wikidata Q641992: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hamada",
+      "lon": 132.08886,
+      "lat": 34.90261,
+      "at": "station Hamada Station (浜田駅)",
+      "population": 53753,
+      "source": "Wikidata Q5643969: P625 of the station; Wikidata Q432055: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Iwade",
+      "lon": 135.3212,
+      "lat": 34.2548,
+      "at": "station Iwade Station (岩出駅)",
+      "population": 53714,
+      "source": "Wikidata Q2681167: P625 of the station; Wikidata Q579623: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Naka",
+      "lon": 140.48718,
+      "lat": 36.45723,
+      "at": "OSM place node 那珂市",
+      "population": 53035,
+      "source": "OSM node 742470966: position of the place node; Wikidata Q633647: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Imari",
+      "lon": 129.87677,
+      "lat": 33.27186,
+      "at": "station Imari Station (伊万里駅)",
+      "population": 52694,
+      "source": "Wikidata Q8189881: P625 of the station; Wikidata Q857266: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Minamisōma",
+      "lon": 140.95726,
+      "lat": 37.64219,
+      "at": "OSM place node 南相馬市",
+      "population": 52619,
+      "source": "OSM node 734866107: position of the place node; Wikidata Q642094: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Izumi",
+      "lon": 130.35818,
+      "lat": 32.08942,
+      "at": "station Izumi Station (出水駅)",
+      "population": 51893,
+      "source": "Wikidata Q1136682: P625 of the station; Wikidata Q15734: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Miyako",
+      "lon": 141.94739,
+      "lat": 39.63989,
+      "at": "station Miyako Station (宮古駅)",
+      "population": 50855,
+      "source": "Wikidata Q6884271: P625 of the station; Wikidata Q502981: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Susono",
+      "lon": 138.90936,
+      "lat": 35.17192,
+      "at": "station Susono Station (裾野駅)",
+      "population": 50510,
+      "source": "Wikidata Q5357490: P625 of the station; Wikidata Q847577: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nanao",
+      "lon": 136.964,
+      "lat": 37.04238,
+      "at": "station Nanao Station (七尾駅)",
+      "population": 50207,
+      "source": "Wikidata Q6962435: P625 of the station; Wikidata Q695892: P1082 of the town (2020-12-01)"
+    },
+    {
+      "name": "Miyoshi",
+      "lon": 132.85594,
+      "lat": 34.80286,
+      "at": "station Miyoshi Station (三次駅)",
+      "population": 50046,
+      "source": "Wikidata Q6884517: P625 of the station; Wikidata Q840591: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Hannan",
+      "lon": 135.23984,
+      "lat": 34.35951,
+      "at": "OSM place node 阪南市",
+      "population": 49794,
+      "source": "OSM node 551363627: position of the place node; Wikidata Q819670: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Noshiro",
+      "lon": 140.03294,
+      "lat": 40.20656,
+      "at": "station Noshiro Station (能代駅)",
+      "population": 49625,
+      "source": "Wikidata Q7061813: P625 of the station; Wikidata Q819587: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Midori",
+      "lon": 139.28109,
+      "lat": 36.3948,
+      "at": "OSM place node みどり市",
+      "population": 49190,
+      "source": "OSM node 1068823637: position of the place node; Wikidata Q576556: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hikari",
+      "lon": 131.91475,
+      "lat": 33.97369,
+      "at": "station Hikari Station (光駅)",
+      "population": 49013,
+      "source": "Wikidata Q5358076: P625 of the station; Wikidata Q823502: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Suwa",
+      "lon": 138.11398,
+      "lat": 36.03917,
+      "at": "OSM place node 諏訪市",
+      "population": 48309,
+      "source": "OSM node 702987350: position of the place node; Wikidata Q846338: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Higashine",
+      "lon": 140.38414,
+      "lat": 38.45111,
+      "at": "station Higashine Station (東根駅)",
+      "population": 47747,
+      "source": "Wikidata Q5754099: P625 of the station; Wikidata Q823927: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kainan",
+      "lon": 135.2142,
+      "lat": 34.1545,
+      "at": "station Kainan Station (海南駅)",
+      "population": 47697,
+      "source": "Wikidata Q3381856: P625 of the station; Wikidata Q841309: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Takeo",
+      "lon": 130.02351,
+      "lat": 33.19673,
+      "at": "station Takeo-Onsen Station (武雄温泉駅)",
+      "population": 47681,
+      "source": "Wikidata Q2105971: P625 of the station; Wikidata Q877220: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hitachiōta",
+      "lon": 140.52789,
+      "lat": 36.53119,
+      "at": "station Hitachi-Ōta Station (常陸太田駅)",
+      "population": 47586,
+      "source": "Wikidata Q1305575: P625 of the station; Wikidata Q838663: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Okaya",
+      "lon": 138.04462,
+      "lat": 36.05674,
+      "at": "station Okaya Station (岡谷駅)",
+      "population": 47499,
+      "source": "Wikidata Q843826: P625 of the station; Wikidata Q838672: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tomioka",
+      "lon": 138.88998,
+      "lat": 36.25983,
+      "at": "OSM place node 富岡市",
+      "population": 46928,
+      "source": "OSM node 1068823595: position of the place node; Wikidata Q873835: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Noboribetsu",
+      "lon": 141.18044,
+      "lat": 42.45208,
+      "at": "station Noboribetsu Station (登別駅)",
+      "population": 46838,
+      "source": "Wikidata Q7046034: P625 of the station; Wikidata Q428989: P1082 of the town (2020-12-31)"
+    },
+    {
+      "name": "Sanuki",
+      "lon": 134.17202,
+      "lat": 34.32502,
+      "at": "OSM place node さぬき市",
+      "population": 46723,
+      "source": "OSM node 1012320229: position of the place node; Wikidata Q857202: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Fujiyoshida",
+      "lon": 138.80783,
+      "lat": 35.48746,
+      "at": "OSM place node 富士吉田市",
+      "population": 46659,
+      "source": "OSM node 1670542925: position of the place node; Wikidata Q647508: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Izunokuni",
+      "lon": 138.92888,
+      "lat": 35.0278,
+      "at": "OSM place node 伊豆の国市",
+      "population": 46212,
+      "source": "OSM node 2377927289: position of the place node; Wikidata Q863758: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kitakata",
+      "lon": 139.86797,
+      "lat": 37.64405,
+      "at": "station Kitakata Station (喜多方駅)",
+      "population": 45590,
+      "source": "Wikidata Q6417758: P625 of the station; Wikidata Q496506: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hokuto",
+      "lon": 138.42357,
+      "lat": 35.77648,
+      "at": "OSM place node 北杜市",
+      "population": 43452,
+      "source": "OSM node 1788978271: position of the place node; Wikidata Q825272: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Nagaizumi",
+      "lon": 138.89718,
+      "lat": 35.13762,
+      "at": "OSM place node 長泉町",
+      "population": 43204,
+      "source": "OSM node 2055574009: position of the place node; Wikidata Q1204459: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kobayashi",
+      "lon": 130.97556,
+      "lat": 31.99111,
+      "at": "station Kobayashi Station (小林駅)",
+      "population": 43114,
+      "source": "Wikidata Q8190209: P625 of the station; Wikidata Q861283: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Maniwa",
+      "lon": 133.75324,
+      "lat": 35.07568,
+      "at": "OSM place node 真庭市",
+      "population": 42259,
+      "source": "OSM node 1909482657: position of the place node; Wikidata Q861230: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Yuzawa",
+      "lon": 140.48714,
+      "lat": 39.16364,
+      "at": "station Yuzawa Station (湯沢駅)",
+      "population": 41601,
+      "source": "Wikidata Q8062246: P625 of the station; Wikidata Q633272: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Uozu",
+      "lon": 137.406,
+      "lat": 36.8263,
+      "at": "station Uozu Station (魚津駅)",
+      "population": 40828,
+      "source": "Wikidata Q5359637: P625 of the station; Wikidata Q819613: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Itoigawa",
+      "lon": 137.8625,
+      "lat": 37.04389,
+      "at": "station Itoigawa Station (糸魚川駅)",
+      "population": 40200,
+      "source": "Wikidata Q871596: P625 of the station; Wikidata Q857208: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Sagae",
+      "lon": 140.27515,
+      "lat": 38.37179,
+      "at": "station Sagae Station (寒河江駅)",
+      "population": 39854,
+      "source": "Wikidata Q7398936: P625 of the station; Wikidata Q823955: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tamba-Sasayama",
+      "lon": 135.21934,
+      "lat": 35.07576,
+      "at": "OSM place node 丹波篠山市",
+      "population": 39245,
+      "source": "OSM node 721818319: position of the place node; Wikidata Q877169: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Hitachiōmiya",
+      "lon": 140.41244,
+      "lat": 36.54756,
+      "at": "station Hitachi-Ōmiya Station (常陸大宮駅)",
+      "population": 38836,
+      "source": "Wikidata Q5871607: P625 of the station; Wikidata Q838681: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Gujō",
+      "lon": 136.9474,
+      "lat": 35.74193,
+      "at": "station Gujō-Hachiman Station (郡上八幡駅)",
+      "population": 38747,
+      "source": "Wikidata Q5617092: P625 of the station; Wikidata Q857243: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Ibusuki",
+      "lon": 130.64266,
+      "lat": 31.23736,
+      "at": "station Ibusuki Station (指宿駅)",
+      "population": 38571,
+      "source": "Wikidata Q872956: P625 of the station; Wikidata Q19712: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Tōkai",
+      "lon": 140.566,
+      "lat": 36.4654,
+      "at": "station Tōkai Station (東海駅)",
+      "population": 37700,
+      "source": "Wikidata Q5366629: P625 of the station; Wikidata Q1023784: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kannami",
+      "lon": 138.97167,
+      "lat": 35.10861,
+      "at": "station Kannami Station (函南駅)",
+      "population": 36607,
+      "source": "Wikidata Q852321: P625 of the station; Wikidata Q1203533: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kanda",
+      "lon": 130.97889,
+      "lat": 33.78472,
+      "at": "station Kanda Station (苅田駅)",
+      "population": 36075,
+      "source": "Wikidata Q5360826: P625 of the station; Wikidata Q1206876: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Tamamura",
+      "lon": 139.11503,
+      "lat": 36.30442,
+      "at": "OSM place node 玉村町",
+      "population": 36041,
+      "source": "OSM node 1068823567: position of the place node; Wikidata Q1203600: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Miyama",
+      "lon": 130.47463,
+      "lat": 33.15237,
+      "at": "OSM place node みやま市",
+      "population": 35665,
+      "source": "OSM node 1796590539: position of the place node; Wikidata Q990465: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Atami",
+      "lon": 139.07778,
+      "lat": 35.10333,
+      "at": "station Atami Station (熱海駅)",
+      "population": 35276,
+      "source": "Wikidata Q800412: P625 of the station; Wikidata Q653364: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Ofunato",
+      "lon": 141.7084,
+      "lat": 39.08177,
+      "at": "OSM place node 大船渡市",
+      "population": 34558,
+      "source": "OSM node 691229932: position of the place node; Wikidata Q384934: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Shōbara",
+      "lon": 133.01667,
+      "lat": 34.85783,
+      "at": "OSM place node 庄原市",
+      "population": 33409,
+      "source": "OSM node 309031668: position of the place node; Wikidata Q857234: P1082 of the town (2021-02-01)"
+    },
+    {
+      "name": "Minamikyushu",
+      "lon": 130.44168,
+      "lat": 31.37828,
+      "at": "OSM place node 南九州市",
+      "population": 33115,
+      "source": "OSM node 739243829: position of the place node; Wikidata Q19701: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Wakkanai",
+      "lon": 141.677,
+      "lat": 45.41703,
+      "at": "station Wakkanai Station (稚内駅)",
+      "population": 33036,
+      "source": "Wikidata Q840452: P625 of the station; Wikidata Q267894: P1082 of the town (2020-12-31)"
+    },
+    {
+      "name": "Yamanashi",
+      "lon": 138.683,
+      "lat": 35.6851,
+      "at": "station Yamanashishi Station (山梨市駅)",
+      "population": 32925,
+      "source": "Wikidata Q8013369: P625 of the station; Wikidata Q840610: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Sō",
+      "lon": 131.01941,
+      "lat": 31.65351,
+      "at": "OSM place node 曽於市",
+      "population": 32849,
+      "source": "OSM node 739243913: position of the place node; Wikidata Q858382: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Kuji",
+      "lon": 141.77085,
+      "lat": 40.19052,
+      "at": "station Kuji Station (久慈駅)",
+      "population": 32813,
+      "source": "Wikidata Q6442347: P625 of the station; Wikidata Q695911: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Minamisatsuma",
+      "lon": 130.32331,
+      "lat": 31.41664,
+      "at": "OSM place node 南さつま市",
+      "population": 32503,
+      "source": "OSM node 739243838: position of the place node; Wikidata Q15754: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Ōda",
+      "lon": 132.49961,
+      "lat": 35.20091,
+      "at": "station Ōdashi Station (大田市駅)",
+      "population": 32102,
+      "source": "Wikidata Q5356122: P625 of the station; Wikidata Q384796: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Shimizu",
+      "lon": 138.90271,
+      "lat": 35.09908,
+      "at": "OSM place node 清水町",
+      "population": 31652,
+      "source": "OSM node 2377927296: position of the place node; Wikidata Q1203168: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Zentsūji",
+      "lon": 133.78914,
+      "lat": 34.22994,
+      "at": "station Zentsūji Station (善通寺駅)",
+      "population": 31620,
+      "source": "Wikidata Q899921: P625 of the station; Wikidata Q191300: P1082 of the town (2020-09-01)"
+    },
+    {
+      "name": "Hitoyoshi",
+      "lon": 130.75403,
+      "lat": 32.21641,
+      "at": "station Hitoyoshi Station (人吉駅)",
+      "population": 31332,
+      "source": "Wikidata Q8190132: P625 of the station; Wikidata Q861292: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Ibaraki",
+      "lon": 140.42409,
+      "lat": 36.28712,
+      "at": "OSM place node 茨城町",
+      "population": 31278,
+      "source": "OSM node 760258942: position of the place node; Wikidata Q1203390: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Chūō",
+      "lon": 138.51751,
+      "lat": 35.59964,
+      "at": "OSM place node 中央市",
+      "population": 31053,
+      "source": "OSM node 1812278654: position of the place node; Wikidata Q666049: P1082 of the town (2021-03-01)"
+    },
+    {
+      "name": "Yanai",
+      "lon": 132.106,
+      "lat": 33.9659,
+      "at": "station Yanai Station (柳井駅)",
+      "population": 30461,
+      "source": "Wikidata Q5357965: P625 of the station; Wikidata Q819678: P1082 of the town (2021-03-01)"
+    }
+  ],
+  "walls": {
+    "lakes": ["Biwa Ko"],
+    "corridors": [
+      {
+        "name": "Seikan Tunnel",
+        "from": [140.69347, 40.8275],
+        "to": [140.64836, 41.90469],
+        "widthKm": 66,
+        "source": "Wikidata Q1187835 (Shin-Aomori Station) and Q1039122 (Shin-Hakodate-Hokuto Station): P625, the two ends of the Hokkaido Shinkansen, which crosses by the Seikan Tunnel (OSM way 790755978). The tunnel portals lie 0.8 km from the coast of Natural Earth 10m on Honshu: the coast walls outside the 66 km by 47 km box (8.5 km thick at wall radius 0.0039) closed it, and on a 512 grid no cell of Hokkaido was reachable from the hub (verified 2026-12-20)."
+      },
+      {
+        "name": "Kanmon Tunnel",
+        "from": [131.15976, 34.05328],
+        "to": [130.88318, 33.88692],
+        "widthKm": 66,
+        "source": "Wikidata Q1136582 (Asa Station, Honshu) and Q801027 (Kokura Station, Kyushu): P625, stations of the San'yō Shinkansen on both sides of the Shin-Kanmon Tunnel; the Kanmon Tunnel of the main line (OSM way 188008020) lies inside the box. The end nodes of that tunnel are 3 km apart, so the box was 3 km by 66 km and the coast walls beside it closed it; Shin-Shimonoseki in place of Asa still left Kyushu unreachable on a 512 grid (verified 2026-12-20)."
+      },
+      {
+        "name": "Seto-Ōhashi Bridge",
+        "from": [133.82584, 34.57665],
+        "to": [133.8566, 34.3134],
+        "widthKm": 66,
+        "source": "Wikidata Q5088619 (Chayamachi Station, Honshu) and Q873215 (Sakaide Station, Shikoku): P625, the north end of the JR Seto-Ōhashi Line (本四備讃線) and its station on Shikoku. The end nodes of the bridge ways (OSM 1160107315 and 102211197) lie 0.4 and 2.1 km off the coast of Natural Earth 10m, so the pipeline stopped ('its end lies in the sea'); Kojima Station, on land but 1.3 km from the coast, left Shikoku shut in by the coast walls beside the box (verified 2026-12-20)."
+      }
+    ]
+  },
+  "rails": {
+    "query": "((area[\"ISO3166-1\"=\"JP\"][admin_level=2]->.a; rel[\"route\"~\"^(train|railway)$\"][\"operator\"~\"旅客鉄道\"](area.a)->.r;); - (.a; .r;);); way(r.r)[\"railway\"=\"rail\"][!\"service\"]; way[\"railway\"=\"rail\"][!\"service\"][\"operator\"~\"旅客鉄道\"](area.a); way[\"railway\"=\"rail\"][!\"service\"][\"highspeed\"=\"yes\"](area.a);",
+    "why": "The narrower filter of the contract: the lines of the six JR companies (operator 旅客鉄道) and the Shinkansen. Tero et al. 2010 compared with the JR network. The broad filter (railway=rail, no service, usage not industrial|military|tourism) gave 92,399 ways on 2026-12-20 and adds the dense private lines of Tokyo and Osaka, which merge into blots at 4.3 km per cell. The ways of the JR route relations are added, because 2,341 of them carry no operator tag. out count on 2026-12-20: 65,090 ways. The area and the JR route relations are set in a difference with itself, whose result is empty: build.ts wraps the query in a union \"( … )->.found\" and adds \"way(r.found)\", and a union takes the result of every statement in it, the \"->.r\" relations too. The first form of the query let the 5,607 other member ways of the JR relations in (checked 2026-12-20): 2,092 platforms, 2,532 tracks with a service tag, 838 disused, abandoned, proposed or unbuilt lines, 107 subway or light rail ways, 23 without a railway tag; with the wrapper it counted 70,697 ways. The query of this config, with the wrapper of build.ts and out count, gives 65,090 ways (2026-12-20)."
+  },
+  "sources": [
+    "Natural Earth 10m admin_0_countries and lakes (public domain)",
+    "Wikidata (CC0)",
+    "© OpenStreetMap contributors (ODbL 1.0)"
+  ],
+  "notes": "Centre: the centre of the smallest circle around the four kept islands, in the Sea of Japan west of Niigata. The farthest land is Shiretoko (Hokkaido) and Cape Sata (Kyushu), 991 km away. So kmPerUnit is about 2,177 (991 / 0.455); the pipeline computes the exact value. At this scale one cell is 4.3 km, the least distance of two places (0.03) is 65 km, the least distance from the hub (0.05) is 109 km, and the least distance from a wall (0.016) is 35 km. Keep: Honshu, Hokkaido, Kyushu and Shikoku (one point inside each). Okinawa, Sado, Awaji, Amakusa, Tsushima and the smaller islands go. Lakes: Lake Biwa is in ne_10m_lakes with the name \"Biwa Ko\"; all 64 points of its ring lie inside Honshu. No other lake of ne_10m_lakes lies in Japan. Corridors: the three fixed rail links. Width 66 km: the least width of the contract, 0.03 units, is 65.3 km at 2,177 km per unit. The ends are stations on the lines over the links, far enough inland that the box holds the coast on both sides (verification of 2026-12-20): Shin-Aomori to Shin-Hakodate-Hokuto (Seikan), Asa to Kokura (Kanmon), Chayamachi to Sakaide (Seto-Ōhashi). The end nodes of the OSM ways at the water, the first choice, did not work: the Seto-Ōhashi ends lie in the sea of Natural Earth 10m, and build.ts stops; at the Seikan and Kanmon portals the coast walls beside the box (8.5 km thick) closed the corridor, and no cell of Hokkaido, Kyushu or Shikoku was reachable from the hub on a 512 grid. Candidates: the municipalities of Wikidata (P429 code, 市/町/村, not dissolved; no wards) with P1082 of at least 30,000 whose position lies on a kept island or within 5 km of its coast: 717. Population: the best-rank P1082 with the latest P585. The pipeline (research/maps/build.ts, verification of 2026-12-20) takes 36 places, fewer than the 45 that SPEC.md asks for: it moves each place 35 km from the coast first, which pushes the places into the spine of the islands, and then the 65 km distance leaves room for 36. A run on all 717 (the 499 others at their Wikidata P625) also gives 36, the same places. maxPlaces 56 is the estimate of the curator without the moves and does not bind. See the open point on the wall distance. The file holds 218 of the 717: the 56 that the rule takes, the 124 that it skips by less than 0.01 units of the limit (so a small change of a position cannot change the result), and the 38 other cities of at least 300,000, so that the report shows why Yokohama, Kyoto, Kobe and the others are not places. The other 499 lie more than 0.01 units inside the circle of a larger place or of the hub and cannot change the result. The verification of 2026-12-20 added Fuji (243,739) and Ina (65,670): with the moves of the pipeline the run on all 717 took them, so the 218 were not enough; 220 entries now, and the run on all 717 gives the same 36 places. Positions: the main JR station of the city where it has one: the station with the name of the city (JR operator first), and by hand Hakata (Fukuoka), Ōmiya (Saitama), Kokura (Kitakyushu), Kagoshima-Chūō, Sannomiya (Kobe), Toyama, Ichinoseki, Higashi-Maizuru, Kii-Tanabe, Takeo-Onsen, Sakudaira (Saku), Gujō-Hachiman and a few cities of the Kansai and Kanto. 40 merged cities and towns without a station of their name use their OSM place node. The hub circle of 109 km removes all of the Kanto: Yokohama, Saitama, Chiba, Utsunomiya, Mito, Maebashi and Takasaki. Kyoto and Kobe fall within 65 km of Osaka, Kitakyushu within 65 km of Fukuoka, Takamatsu within 65 km of Okayama. Wall distance: the pipeline moves the hub (Tokyo Station, 32 km) and 30 of the 36 places, by 6 to 51 km and most by 24 to 40 km, and skips 8 that have no room within 70 km (Nagasaki, Sasebo, Imari, Muroran, Wakkanai, Ibusuki, Minamikyushu, Minamisatsuma). Kyushu keeps only Fukuoka, Kumamoto and Kagoshima, Shikoku only Matsuyama and Kōchi. This is an open point for the coordinator."
+}

@@ -30,6 +30,7 @@
     territoryHelp,
     tubeViewHelp,
     type Lattice,
+    type Spec,
     type Strain,
   } from '../model/params';
   import {
@@ -43,6 +44,7 @@
     presetById,
   } from '../model/presets';
   import Matrix from './Matrix.svelte';
+  import { RAILS_ATTRIBUTION } from './rails';
   import SceneCard from './SceneCard.svelte';
   import Section from './Section.svelte';
   import Slider from './Slider.svelte';
@@ -77,6 +79,15 @@
   );
   /** The lattice of the scene is that of a figure of Jones 2010: only then the texts about the grid name the paper. */
   const figure = $derived(figureLattice(presetById(app.scene)));
+  /** The scene has the real rail network to draw over it (Preset.rails): only then the panel offers it. */
+  const hasRails = $derived(presetById(app.scene)?.rails !== undefined);
+  const railsOpacity: Spec = {
+    label: 'Opacity of the rails',
+    help: 'How strongly the real rail network shows over the simulation: 0 hides it, 1 draws it solid. Only the view changes.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  };
   let gridSelect = $state<HTMLSelectElement>();
 
   // The button removes itself with the hint: the focus goes to the grid choice it changed, not to the page.
@@ -189,6 +200,16 @@
       </select>
     </label>
     <SceneCard />
+    {#if hasRails}
+      <div class="check">
+        <label>
+          <input type="checkbox" bind:checked={app.rails} />
+          <span>Show the real rail network</span>
+        </label>
+      </div>
+      <Slider spec={railsOpacity} bind:value={app.railsOpacity} id="rails-opacity" />
+      <p class="helptext">{RAILS_ATTRIBUTION}</p>
+    {/if}
     <label class="field">
       <span>Start layout</span>
       <select bind:value={s.layout}>

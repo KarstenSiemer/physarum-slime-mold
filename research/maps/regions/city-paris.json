@@ -1,0 +1,1475 @@
+{
+  "id": "city-paris",
+  "name": "Paris",
+  "kind": "city",
+  "center": [2.348785, 48.853402],
+  "radiusKm": 35,
+  "hub": {
+    "name": "Point zéro, Notre-Dame",
+    "lon": 2.348785,
+    "lat": 48.853402,
+    "source": "Wikidata Q2467833: P625 of Point zéro des routes de France",
+    "why": "Road distances from Paris are measured from the Point zéro on the square in front of Notre-Dame (contract)."
+  },
+  "maxPlaces": 60,
+  "spacing": 0.04,
+  "candidates": [
+    {
+      "name": "15e arrondissement (Vaugirard)",
+      "lon": 2.30139,
+      "lat": 48.83972,
+      "at": "station Vaugirard",
+      "population": 231787,
+      "source": "Wikidata Q769848: P625 of the station; Q191066: P1082 of 15e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 15th, rue Péclet: metro Vaugirard"
+    },
+    {
+      "name": "13e arrondissement (Place d'Italie)",
+      "lon": 2.35556,
+      "lat": 48.83139,
+      "at": "station Place d'Italie",
+      "population": 186192,
+      "source": "Wikidata Q1537246: P625 of the station; Q175129: P1082 of 13e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 13th: metro Place d'Italie"
+    },
+    {
+      "name": "20e arrondissement (Gambetta)",
+      "lon": 2.39833,
+      "lat": 48.86472,
+      "at": "station Gambetta",
+      "population": 182108,
+      "source": "Wikidata Q946826: P625 of the station; Q210720: P1082 of 20e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 20th: metro Gambetta"
+    },
+    {
+      "name": "18e arrondissement (Jules Joffrin)",
+      "lon": 2.34472,
+      "lat": 48.8925,
+      "at": "station Jules Joffrin",
+      "population": 177275,
+      "source": "Wikidata Q617430: P625 of the station; Q200126: P1082 of 18e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 18th: metro Jules Joffrin"
+    },
+    {
+      "name": "19e arrondissement (Laumière)",
+      "lon": 2.37861,
+      "lat": 48.885,
+      "at": "station Laumière",
+      "population": 177178,
+      "source": "Wikidata Q1572249: P625 of the station; Q204622: P1082 of 19e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 19th: metro Laumière"
+    },
+    {
+      "name": "16e arrondissement (Rue de la Pompe)",
+      "lon": 2.27809,
+      "lat": 48.86401,
+      "at": "station Rue de la Pompe",
+      "population": 158264,
+      "source": "Wikidata Q771548: P625 of the station; Q194420: P1082 of 16e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 16th, avenue Henri-Martin: metro Rue de la Pompe"
+    },
+    {
+      "name": "17e arrondissement (Rome)",
+      "lon": 2.32194,
+      "lat": 48.8825,
+      "at": "station Rome",
+      "population": 156844,
+      "source": "Wikidata Q567806: P625 of the station; Q197297: P1082 of 17e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 17th, rue des Batignolles: metro Rome"
+    },
+    {
+      "name": "Saint-Denis",
+      "lon": 2.34528,
+      "lat": 48.935,
+      "at": "station Saint-Denis",
+      "population": 149077,
+      "source": "Wikidata Q2950826: P625 of the station; Q131575588: P1082 of Saint-Denis (2023)"
+    },
+    {
+      "name": "14e arrondissement (Mouton-Duvernet)",
+      "lon": 2.32943,
+      "lat": 48.83132,
+      "at": "station Mouton-Duvernet",
+      "population": 136972,
+      "source": "Wikidata Q1406323: P625 of the station; Q187153: P1082 of 14e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 14th: metro Mouton-Duvernet"
+    },
+    {
+      "name": "12e arrondissement (Daumesnil)",
+      "lon": 2.3958,
+      "lat": 48.83961,
+      "at": "station Daumesnil",
+      "population": 136021,
+      "source": "Wikidata Q1172977: P625 of the station; Q171689: P1082 of 12e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 12th: metro Daumesnil"
+    },
+    {
+      "name": "11e arrondissement (Voltaire)",
+      "lon": 2.38028,
+      "lat": 48.85806,
+      "at": "station Voltaire",
+      "population": 134762,
+      "source": "Wikidata Q1789126: P625 of the station; Q169293: P1082 of 11e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 11th: metro Voltaire"
+    },
+    {
+      "name": "Boulogne-Billancourt",
+      "lon": 2.23889,
+      "lat": 48.84222,
+      "at": "station Boulogne - Jean Jaurès",
+      "population": 119019,
+      "source": "Wikidata Q426440: P625 of the station; Q172455: P1082 of Boulogne-Billancourt (2023)"
+    },
+    {
+      "name": "Montreuil",
+      "lon": 2.44194,
+      "lat": 48.86222,
+      "at": "station Mairie de Montreuil",
+      "population": 111934,
+      "source": "Wikidata Q668351: P625 of the station; Q193370: P1082 of Montreuil (2023)"
+    },
+    {
+      "name": "Argenteuil",
+      "lon": 2.25722,
+      "lat": 48.94694,
+      "at": "station Argenteuil",
+      "population": 106130,
+      "source": "Wikidata Q3095674: P625 of the station; Q181946: P1082 of Argenteuil (2023)"
+    },
+    {
+      "name": "Nanterre",
+      "lon": 2.19559,
+      "lat": 48.8951,
+      "at": "station Nanterre-Ville",
+      "population": 97783,
+      "source": "Wikidata Q581559: P625 of the station; Q170507: P1082 of Nanterre (2023)"
+    },
+    {
+      "name": "Vitry-sur-Seine",
+      "lon": 2.40222,
+      "lat": 48.80056,
+      "at": "station Vitry-sur-Seine",
+      "population": 93963,
+      "source": "Wikidata Q3098030: P625 of the station; Q72248: P1082 of Vitry-sur-Seine (2023)"
+    },
+    {
+      "name": "Asnières-sur-Seine",
+      "lon": 2.28333,
+      "lat": 48.90583,
+      "at": "station Asnières-sur-Seine",
+      "population": 93941,
+      "source": "Wikidata Q2683482: P625 of the station; Q191415: P1082 of Asnières-sur-Seine (2023)"
+    },
+    {
+      "name": "Créteil",
+      "lon": 2.45932,
+      "lat": 48.77977,
+      "at": "station Créteil - Préfecture",
+      "population": 93397,
+      "source": "Wikidata Q1845408: P625 of the station; Q46135: P1082 of Créteil (2023)"
+    },
+    {
+      "name": "Colombes",
+      "lon": 2.259512,
+      "lat": 48.923476,
+      "at": "station Colombes",
+      "population": 91053,
+      "source": "Wikidata Q2696932: P625 of the station; Q174002: P1082 of Colombes (2023)",
+      "why": "station named after it; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Aubervilliers",
+      "lon": 2.38065,
+      "lat": 48.9138,
+      "at": "station Mairie d'Aubervilliers",
+      "population": 88365,
+      "source": "Wikidata Q1612093: P625 of the station; Q205632: P1082 of Aubervilliers (2023)",
+      "why": "commune at the metro station of its town hall; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Aulnay-sous-Bois",
+      "lon": 2.49444,
+      "lat": 48.93194,
+      "at": "station Aulnay-sous-Bois",
+      "population": 87599,
+      "source": "Wikidata Q3095703: P625 of the station; Q192773: P1082 of Aulnay-sous-Bois (2023)"
+    },
+    {
+      "name": "Versailles",
+      "lon": 2.13472,
+      "lat": 48.80972,
+      "at": "station Versailles-Rive-Droite",
+      "population": 84095,
+      "source": "Wikidata Q2175215: P625 of the station; Q621: P1082 of Versailles (2023)"
+    },
+    {
+      "name": "Courbevoie",
+      "lon": 2.24853,
+      "lat": 48.89841,
+      "at": "station Courbevoie",
+      "population": 82902,
+      "source": "Wikidata Q3096304: P625 of the station; Q189715: P1082 of Courbevoie (2023)"
+    },
+    {
+      "name": "Rueil-Malmaison",
+      "lon": 2.17139,
+      "lat": 48.88722,
+      "at": "station Rueil-Malmaison",
+      "population": 82874,
+      "source": "Wikidata Q640806: P625 of the station; Q193920: P1082 of Rueil-Malmaison (2023)"
+    },
+    {
+      "name": "Champigny-sur-Marne",
+      "lon": 2.50972,
+      "lat": 48.80694,
+      "at": "station Champigny",
+      "population": 78072,
+      "source": "Wikidata Q2520631: P625 of the station; Q192378: P1082 of Champigny-sur-Marne (2023)"
+    },
+    {
+      "name": "Saint-Maur-des-Fossés",
+      "lon": 2.485833,
+      "lat": 48.805278,
+      "at": "station Le Parc de Saint-Maur",
+      "population": 76572,
+      "source": "Wikidata Q1962078: P625 of the station; Q193313: P1082 of Saint-Maur-des-Fossés (2023)",
+      "why": "station named after it, 0.3 km from the Wikidata point of the commune; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Noisy-le-Grand",
+      "lon": 2.55178,
+      "lat": 48.84074,
+      "at": "station Noisy-le-Grand - Mont d'Est",
+      "population": 72978,
+      "source": "Wikidata Q1841795: P625 of the station; Q207605: P1082 of Noisy-le-Grand (2023)"
+    },
+    {
+      "name": "Drancy",
+      "lon": 2.45472,
+      "lat": 48.9325,
+      "at": "station Drancy",
+      "population": 72390,
+      "source": "Wikidata Q2380502: P625 of the station; Q201348: P1082 of Drancy (2023)"
+    },
+    {
+      "name": "Cergy",
+      "lon": 2.03417,
+      "lat": 49.04944,
+      "at": "station Cergy-Saint-Christophe",
+      "population": 70906,
+      "source": "Wikidata Q1617169: P625 of the station; Q193903: P1082 of Cergy (2023)"
+    },
+    {
+      "name": "Levallois-Perret",
+      "lon": 2.28079,
+      "lat": 48.89731,
+      "at": "station Pont de Levallois - Bécon",
+      "population": 68092,
+      "source": "Wikidata Q1969462: P625 of the station; Q166640: P1082 of Levallois-Perret (2023)"
+    },
+    {
+      "name": "Issy-les-Moulineaux",
+      "lon": 2.27333,
+      "lat": 48.82417,
+      "at": "station Mairie d'Issy",
+      "population": 67669,
+      "source": "Wikidata Q1885858: P625 of the station; Q135265: P1082 of Issy-les-Moulineaux (2023)"
+    },
+    {
+      "name": "Évry-Courcouronnes",
+      "lon": 2.42889,
+      "lat": 48.62556,
+      "at": "station Évry-Courcouronnes",
+      "population": 66919,
+      "source": "Wikidata Q2144093: P625 of the station; Q57782245: P1082 of Évry-Courcouronnes (2023)"
+    },
+    {
+      "name": "Ivry-sur-Seine",
+      "lon": 2.39111,
+      "lat": 48.81417,
+      "at": "station Ivry-sur-Seine",
+      "population": 65064,
+      "source": "Wikidata Q3095813: P625 of the station; Q193877: P1082 of Ivry-sur-Seine (2023)",
+      "why": "station named after it; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Clichy",
+      "lon": 2.30528,
+      "lat": 48.90389,
+      "at": "station Mairie de Clichy",
+      "population": 64410,
+      "source": "Wikidata Q1885852: P625 of the station; Q201982: P1082 of Clichy (2023)",
+      "why": "commune at the metro station of its town hall; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Antony",
+      "lon": 2.30083,
+      "lat": 48.75444,
+      "at": "station Antony",
+      "population": 64263,
+      "source": "Wikidata Q2341704: P625 of the station; Q205592: P1082 of Antony (2023)"
+    },
+    {
+      "name": "Le Blanc-Mesnil",
+      "lon": 2.47611,
+      "lat": 48.93222,
+      "at": "station Le Blanc-Mesnil",
+      "population": 62376,
+      "source": "Wikidata Q3098177: P625 of the station; Q208313: P1082 of Le Blanc-Mesnil (2023)"
+    },
+    {
+      "name": "Pantin",
+      "lon": 2.4,
+      "lat": 48.897778,
+      "at": "station Pantin",
+      "population": 61929,
+      "source": "Wikidata Q389716: P625 of the station; Q209086: P1082 of Pantin (2023)",
+      "why": "station named after it; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Villejuif",
+      "lon": 2.36756,
+      "lat": 48.78717,
+      "at": "station Villejuif - Louis Aragon",
+      "population": 60183,
+      "source": "Wikidata Q1267664: P625 of the station; Q128466: P1082 of Villejuif (2023)"
+    },
+    {
+      "name": "Neuilly-sur-Seine",
+      "lon": 2.28417,
+      "lat": 48.87778,
+      "at": "station Neuilly - Porte Maillot",
+      "population": 59538,
+      "source": "Wikidata Q384902: P625 of the station; Q48958: P1082 of Neuilly-sur-Seine (2023)"
+    },
+    {
+      "name": "Sarcelles",
+      "lon": 2.36865,
+      "lat": 48.99572,
+      "at": "station Sarcelles - Saint-Brice",
+      "population": 59173,
+      "source": "Wikidata Q2135513: P625 of the station; Q107501: P1082 of Sarcelles (2023)"
+    },
+    {
+      "name": "Clamart",
+      "lon": 2.273,
+      "lat": 48.81376,
+      "at": "station Clamart",
+      "population": 58576,
+      "source": "Wikidata Q590808: P625 of the station; Q194160: P1082 of Clamart (2023)"
+    },
+    {
+      "name": "Bobigny",
+      "lon": 2.44922,
+      "lat": 48.9069,
+      "at": "station Bobigny - Pablo Picasso",
+      "population": 56927,
+      "source": "Wikidata Q593257: P625 of the station; Q154724: P1082 of Bobigny (2023)"
+    },
+    {
+      "name": "Maisons-Alfort",
+      "lon": 2.43583,
+      "lat": 48.80861,
+      "at": "station Maisons-Alfort - Stade",
+      "population": 56799,
+      "source": "Wikidata Q1405224: P625 of the station; Q208314: P1082 of Maisons-Alfort (2023)",
+      "why": "station named after it, nearest the Wikidata point of the commune; Maisons-Alfort - Alfortville stands for Alfortville; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Chelles",
+      "lon": 2.5825,
+      "lat": 48.87417,
+      "at": "station Chelles - Gournay",
+      "population": 54620,
+      "source": "Wikidata Q2602800: P625 of the station; Q272916: P1082 of Chelles (2023)"
+    },
+    {
+      "name": "Corbeil-Essonnes",
+      "lon": 2.47333,
+      "lat": 48.61389,
+      "at": "station Corbeil-Essonnes",
+      "population": 54471,
+      "source": "Wikidata Q2489748: P625 of the station; Q208812: P1082 of Corbeil-Essonnes (2023)"
+    },
+    {
+      "name": "Fontenay-sous-Bois",
+      "lon": 2.46389,
+      "lat": 48.84361,
+      "at": "station Fontenay-sous-Bois",
+      "population": 53757,
+      "source": "Wikidata Q1923411: P625 of the station; Q193899: P1082 of Fontenay-sous-Bois (2023)"
+    },
+    {
+      "name": "Saint-Ouen-sur-Seine",
+      "lon": 2.33361,
+      "lat": 48.91167,
+      "at": "station Mairie de Saint-Ouen",
+      "population": 53615,
+      "source": "Wikidata Q1885854: P625 of the station; Q208889: P1082 of Saint-Ouen-sur-Seine (2023)",
+      "why": "commune at the metro station of its town hall; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Épinay-sur-Seine",
+      "lon": 2.30228,
+      "lat": 48.95421,
+      "at": "station Épinay-sur-Seine",
+      "population": 52833,
+      "source": "Wikidata Q3095880: P625 of the station; Q206961: P1082 of Épinay-sur-Seine (2023)"
+    },
+    {
+      "name": "Sartrouville",
+      "lon": 2.15722,
+      "lat": 48.9375,
+      "at": "station Sartrouville",
+      "population": 52763,
+      "source": "Wikidata Q2549086: P625 of the station; Q209101: P1082 of Sartrouville (2023)"
+    },
+    {
+      "name": "Sevran",
+      "lon": 2.52471,
+      "lat": 48.94772,
+      "at": "station Sevran - Beaudottes",
+      "population": 52535,
+      "source": "Wikidata Q3097731: P625 of the station; Q387630: P1082 of Sevran (2023)"
+    },
+    {
+      "name": "Massy",
+      "lon": 2.27333,
+      "lat": 48.73472,
+      "at": "station Massy - Verrières",
+      "population": 51729,
+      "source": "Wikidata Q1820997: P625 of the station; Q274249: P1082 of Massy (2023)"
+    },
+    {
+      "name": "Gennevilliers",
+      "lon": 2.3075,
+      "lat": 48.93333,
+      "at": "station Gennevilliers",
+      "population": 50979,
+      "source": "Wikidata Q2305273: P625 of the station; Q221968: P1082 of Gennevilliers (2023)",
+      "why": "station named after it; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Bondy",
+      "lon": 2.47889,
+      "lat": 48.89389,
+      "at": "station Bondy",
+      "population": 50595,
+      "source": "Wikidata Q2802702: P625 of the station; Q237394: P1082 of Bondy (2023)",
+      "why": "station named after it (RER E); the metro stop Bondy of line 15 is not open; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Suresnes",
+      "lon": 2.22106,
+      "lat": 48.87171,
+      "at": "station Suresnes-Mont-Valérien",
+      "population": 48956,
+      "source": "Wikidata Q2424785: P625 of the station; Q193929: P1082 of Suresnes (2023)"
+    },
+    {
+      "name": "Vincennes",
+      "lon": 2.43951,
+      "lat": 48.84454,
+      "at": "station Château de Vincennes",
+      "population": 48193,
+      "source": "Wikidata Q585752: P625 of the station; Q193819: P1082 of Vincennes (2023)"
+    },
+    {
+      "name": "Livry-Gargan",
+      "lon": 2.51707,
+      "lat": 48.90831,
+      "at": "station Gargan",
+      "population": 47228,
+      "source": "Wikidata Q3098343: P625 of the station; Q180005: P1082 of Livry-Gargan (2023)"
+    },
+    {
+      "name": "Rosny-sous-Bois",
+      "lon": 2.48583,
+      "lat": 48.87028,
+      "at": "station Rosny-sous-Bois",
+      "population": 47180,
+      "source": "Wikidata Q2940664: P625 of the station; Q275547: P1082 of Rosny-sous-Bois (2023)"
+    },
+    {
+      "name": "La Courneuve",
+      "lon": 2.38444,
+      "lat": 48.92389,
+      "at": "station La Courneuve - Aubervilliers",
+      "population": 47167,
+      "source": "Wikidata Q2875299: P625 of the station; Q244725: P1082 of La Courneuve (2023)"
+    },
+    {
+      "name": "Meudon",
+      "lon": 2.24111,
+      "lat": 48.80778,
+      "at": "station Meudon-Val-Fleury",
+      "population": 46334,
+      "source": "Wikidata Q788394: P625 of the station; Q234735: P1082 of Meudon (2023)"
+    },
+    {
+      "name": "Montrouge",
+      "lon": 2.31953674,
+      "lat": 48.818064829,
+      "at": "station Mairie de Montrouge",
+      "population": 46324,
+      "source": "Wikidata Q2270685: P625 of the station; Q241021: P1082 of Montrouge (2023)",
+      "why": "commune at the metro station of its town hall; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Choisy-le-Roi",
+      "lon": 2.41111,
+      "lat": 48.76417,
+      "at": "station Choisy-le-Roi",
+      "population": 45946,
+      "source": "Wikidata Q2438332: P625 of the station; Q212987: P1082 of Choisy-le-Roi (2023)"
+    },
+    {
+      "name": "Saint-Germain-en-Laye",
+      "lon": 2.095,
+      "lat": 48.89806,
+      "at": "station Saint-Germain-en-Laye",
+      "population": 45931,
+      "source": "Wikidata Q2582793: P625 of the station; Q60847808: P1082 of Saint-Germain-en-Laye (2023)"
+    },
+    {
+      "name": "Alfortville",
+      "lon": 2.42639,
+      "lat": 48.80194,
+      "at": "station Maisons-Alfort - Alfortville",
+      "population": 45531,
+      "source": "Wikidata Q3096963: P625 of the station; Q233909: P1082 of Alfortville (2023)"
+    },
+    {
+      "name": "Noisy-le-Sec",
+      "lon": 2.45889,
+      "lat": 48.89611,
+      "at": "station Noisy-le-Sec",
+      "population": 45510,
+      "source": "Wikidata Q2144965: P625 of the station; Q370224: P1082 of Noisy-le-Sec (2023)"
+    },
+    {
+      "name": "Bagneux",
+      "lon": 2.31736,
+      "lat": 48.8027,
+      "at": "station Bagneux - Lucie Aubrac",
+      "population": 44572,
+      "source": "Wikidata Q2879106: P625 of the station; Q161884: P1082 of Bagneux (2023)"
+    },
+    {
+      "name": "Puteaux",
+      "lon": 2.23373,
+      "lat": 48.88348,
+      "at": "station Puteaux",
+      "population": 44002,
+      "source": "Wikidata Q2346162: P625 of the station; Q234743: P1082 of Puteaux (2023)"
+    },
+    {
+      "name": "Bagnolet",
+      "lon": 2.41666,
+      "lat": 48.865,
+      "at": "station Gallieni",
+      "population": 43086,
+      "source": "Wikidata Q915581: P625 of the station; Q208943: P1082 of Bagnolet (2023)",
+      "why": "hand choice: metro Gallieni lies in Bagnolet, 0.2 km from the Wikidata point of the commune; Porte de Bagnolet lies in Paris; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Gagny",
+      "lon": 2.52611,
+      "lat": 48.88333,
+      "at": "station Gagny",
+      "population": 42313,
+      "source": "Wikidata Q2187463: P625 of the station; Q179821: P1082 of Gagny (2023)"
+    },
+    {
+      "name": "Garges-lès-Gonesse",
+      "lon": 2.39,
+      "lat": 48.97611,
+      "at": "station Garges - Sarcelles",
+      "population": 41791,
+      "source": "Wikidata Q2003691: P625 of the station; Q244271: P1082 of Garges-lès-Gonesse (2023)"
+    },
+    {
+      "name": "Villepinte",
+      "lon": 2.51222,
+      "lat": 48.96278,
+      "at": "station Villepinte",
+      "population": 41470,
+      "source": "Wikidata Q2619128: P625 of the station; Q241064: P1082 of Villepinte (2023)"
+    },
+    {
+      "name": "Stains",
+      "lon": 2.37194,
+      "lat": 48.96361,
+      "at": "station Pierrefitte - Stains",
+      "population": 41388,
+      "source": "Wikidata Q2260729: P625 of the station; Q258878: P1082 of Stains (2023)"
+    },
+    {
+      "name": "Poissy",
+      "lon": 2.04,
+      "lat": 48.933,
+      "at": "station Poissy",
+      "population": 40983,
+      "source": "Wikidata Q2394458: P625 of the station; Q457: P1082 of Poissy (2023)"
+    },
+    {
+      "name": "Neuilly-sur-Marne",
+      "lon": 2.51361,
+      "lat": 48.85333,
+      "at": "station Neuilly-Plaisance",
+      "population": 39800,
+      "source": "Wikidata Q2373182: P625 of the station; Q220906: P1082 of Neuilly-sur-Marne (2023)"
+    },
+    {
+      "name": "Pontault-Combault",
+      "lon": 2.61806,
+      "lat": 48.80611,
+      "at": "station Émerainville - Pontault-Combault",
+      "population": 39096,
+      "source": "Wikidata Q2855466: P625 of the station; Q717049: P1082 of Pontault-Combault (2023)"
+    },
+    {
+      "name": "Tremblay-en-France",
+      "lon": 2.56694,
+      "lat": 48.94417,
+      "at": "station Le Vert-Galant",
+      "population": 38348,
+      "source": "Wikidata Q2453871: P625 of the station; Q242497: P1082 of Tremblay-en-France (2023)"
+    },
+    {
+      "name": "Franconville",
+      "lon": 2.23472,
+      "lat": 48.99333,
+      "at": "station Franconville - Le Plessis-Bouchard",
+      "population": 37754,
+      "source": "Wikidata Q3096481: P625 of the station; Q237333: P1082 of Franconville (2023)"
+    },
+    {
+      "name": "Savigny-sur-Orge",
+      "lon": 2.35222,
+      "lat": 48.67611,
+      "at": "station Savigny-sur-Orge",
+      "population": 37601,
+      "source": "Wikidata Q2683824: P625 of the station; Q243956: P1082 of Savigny-sur-Orge (2023)"
+    },
+    {
+      "name": "Palaiseau",
+      "lon": 2.24639,
+      "lat": 48.7175,
+      "at": "station Palaiseau",
+      "population": 37471,
+      "source": "Wikidata Q2596452: P625 of the station; Q205580: P1082 of Palaiseau (2023)"
+    },
+    {
+      "name": "Romainville",
+      "lon": 2.44052,
+      "lat": 48.88317,
+      "at": "station Romainville - Carnot",
+      "population": 37152,
+      "source": "Wikidata Q16040875: P625 of the station; Q372111: P1082 of Romainville (2023)",
+      "why": "station named after it (metro 11, open since 2024); added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Conflans-Sainte-Honorine",
+      "lon": 2.09837,
+      "lat": 48.9969,
+      "at": "station Conflans-Sainte-Honorine",
+      "population": 36958,
+      "source": "Wikidata Q1961242: P625 of the station; Q212507: P1082 of Conflans-Sainte-Honorine (2023)"
+    },
+    {
+      "name": "Châtillon",
+      "lon": 2.30161,
+      "lat": 48.81076,
+      "at": "station Châtillon - Montrouge",
+      "population": 36705,
+      "source": "Wikidata Q1090894: P625 of the station; Q212947: P1082 of Châtillon (2023)"
+    },
+    {
+      "name": "Athis-Mons",
+      "lon": 2.40306,
+      "lat": 48.71222,
+      "at": "station Athis-Mons",
+      "population": 36613,
+      "source": "Wikidata Q2199402: P625 of the station; Q244289: P1082 of Athis-Mons (2023)"
+    },
+    {
+      "name": "Bezons",
+      "lon": 2.21694,
+      "lat": 48.92556,
+      "at": "place",
+      "population": 36434,
+      "source": "Wikidata Q238429: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Villeneuve-Saint-Georges",
+      "lon": 2.44583,
+      "lat": 48.73,
+      "at": "station gare de Villeneuve-Saint-Georges",
+      "population": 36221,
+      "source": "Wikidata Q2293848: P625 of the station; Q244241: P1082 of Villeneuve-Saint-Georges (2023)"
+    },
+    {
+      "name": "Châtenay-Malabry",
+      "lon": 2.27806,
+      "lat": 48.76528,
+      "at": "place",
+      "population": 35825,
+      "source": "Wikidata Q200945: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Sainte-Geneviève-des-Bois",
+      "lon": 2.31333,
+      "lat": 48.65306,
+      "at": "station Sainte-Geneviève-des-Bois",
+      "population": 35438,
+      "source": "Wikidata Q2339300: P625 of the station; Q234719: P1082 of Sainte-Geneviève-des-Bois (2023)"
+    },
+    {
+      "name": "Le Perreux-sur-Marne",
+      "lon": 2.49417,
+      "lat": 48.83861,
+      "at": "station Nogent - Le Perreux",
+      "population": 35260,
+      "source": "Wikidata Q592514: P625 of the station; Q990408: P1082 of Le Perreux-sur-Marne (2023)"
+    },
+    {
+      "name": "Trappes",
+      "lon": 2.00666,
+      "lat": 48.77503,
+      "at": "station Trappes",
+      "population": 34689,
+      "source": "Wikidata Q366902: P625 of the station; Q363266: P1082 of Trappes (2023)"
+    },
+    {
+      "name": "Les Mureaux",
+      "lon": 1.91314,
+      "lat": 48.99248,
+      "at": "station Les Mureaux",
+      "population": 34632,
+      "source": "Wikidata Q2271585: P625 of the station; Q317433: P1082 of Les Mureaux (2023)"
+    },
+    {
+      "name": "Houilles",
+      "lon": 2.18444,
+      "lat": 48.92056,
+      "at": "station Houilles - Carrières-sur-Seine",
+      "population": 33983,
+      "source": "Wikidata Q2468330: P625 of the station; Q273930: P1082 of Houilles (2023)"
+    },
+    {
+      "name": "Villiers-sur-Marne",
+      "lon": 2.54222,
+      "lat": 48.82306,
+      "at": "station Villiers-sur-Marne - Le Plessis-Trévise",
+      "population": 33162,
+      "source": "Wikidata Q1859401: P625 of the station; Q258636: P1082 of Villiers-sur-Marne (2023)",
+      "why": "station named after it; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Thiais",
+      "lon": 2.39139,
+      "lat": 48.76444,
+      "at": "place",
+      "population": 32918,
+      "source": "Wikidata Q316452: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Montigny-le-Bretonneux",
+      "lon": 2.0325,
+      "lat": 48.77056,
+      "at": "place",
+      "population": 32465,
+      "source": "Wikidata Q240798: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Nogent-sur-Marne",
+      "lon": 2.471766,
+      "lat": 48.835151,
+      "at": "station Nogent-sur-Marne",
+      "population": 32455,
+      "source": "Wikidata Q2329670: P625 of the station; Q212274: P1082 of Nogent-sur-Marne (2023)",
+      "why": "station named after it; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Pontoise",
+      "lon": 2.095,
+      "lat": 49.046,
+      "at": "station Pontoise",
+      "population": 31970,
+      "source": "Wikidata Q2135753: P625 of the station; Q201352: P1082 of Pontoise (2023)"
+    },
+    {
+      "name": "Plaisir",
+      "lon": 1.94334,
+      "lat": 48.83183,
+      "at": "station Plaisir - Grignon",
+      "population": 31811,
+      "source": "Wikidata Q2096833: P625 of the station; Q372218: P1082 of Plaisir (2023)"
+    },
+    {
+      "name": "Herblay-sur-Seine",
+      "lon": 2.16188,
+      "lat": 48.99034,
+      "at": "station Herblay",
+      "population": 31779,
+      "source": "Wikidata Q2697336: P625 of the station; Q318078: P1082 of Herblay-sur-Seine (2023)"
+    },
+    {
+      "name": "Vigneux-sur-Seine",
+      "lon": 2.41444,
+      "lat": 48.70833,
+      "at": "station Vigneux-sur-Seine",
+      "population": 31466,
+      "source": "Wikidata Q2703407: P625 of the station; Q842037: P1082 of Vigneux-sur-Seine (2023)"
+    },
+    {
+      "name": "Goussainville",
+      "lon": 2.46306,
+      "lat": 49.02361,
+      "at": "station Goussainville",
+      "population": 31301,
+      "source": "Wikidata Q3096567: P625 of the station; Q240946: P1082 of Goussainville (2023)"
+    },
+    {
+      "name": "Ris-Orangis",
+      "lon": 2.41444,
+      "lat": 48.65917,
+      "at": "station Ris-Orangis",
+      "population": 31189,
+      "source": "Wikidata Q527543: P625 of the station; Q274237: P1082 of Ris-Orangis (2023)"
+    },
+    {
+      "name": "L'Haÿ-les-Roses",
+      "lon": 2.33722,
+      "lat": 48.77917,
+      "at": "place",
+      "population": 31188,
+      "source": "Wikidata Q128643: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Savigny-le-Temple",
+      "lon": 2.58333,
+      "lat": 48.59667,
+      "at": "station Savigny-le-Temple - Nandy",
+      "population": 31148,
+      "source": "Wikidata Q2424302: P625 of the station; Q328010: P1082 of Savigny-le-Temple (2023)"
+    },
+    {
+      "name": "Cachan",
+      "lon": 2.32778,
+      "lat": 48.79833,
+      "at": "station Arcueil - Cachan",
+      "population": 31103,
+      "source": "Wikidata Q1892192: P625 of the station; Q209005: P1082 of Cachan (2023)"
+    },
+    {
+      "name": "Viry-Châtillon",
+      "lon": 2.38639,
+      "lat": 48.67611,
+      "at": "station Viry-Châtillon",
+      "population": 30838,
+      "source": "Wikidata Q2092521: P625 of the station; Q253554: P1082 of Viry-Châtillon (2023)"
+    },
+    {
+      "name": "Le Chesnay-Rocquencourt",
+      "lon": 2.13196,
+      "lat": 48.82785,
+      "at": "place",
+      "population": 30689,
+      "source": "Wikidata Q59326653: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Chatou",
+      "lon": 2.156111,
+      "lat": 48.885278,
+      "at": "station Chatou - Croissy",
+      "population": 30598,
+      "source": "Wikidata Q2415549: P625 of the station; Q240752: P1082 of Chatou (2023)",
+      "why": "station named after it; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Malakoff",
+      "lon": 2.29722,
+      "lat": 48.81472,
+      "at": "station Malakoff – Rue Étienne-Dolet",
+      "population": 30557,
+      "source": "Wikidata Q1731762: P625 of the station; Q253721: P1082 of Malakoff (2023)"
+    },
+    {
+      "name": "La Garenne-Colombes",
+      "lon": 2.23987,
+      "lat": 48.90948,
+      "at": "station La Garenne-Colombes",
+      "population": 30197,
+      "source": "Wikidata Q2399131: P625 of the station; Q236658: P1082 of La Garenne-Colombes (2023)"
+    },
+    {
+      "name": "Draveil",
+      "lon": 2.40944,
+      "lat": 48.68611,
+      "at": "place",
+      "population": 30098,
+      "source": "Wikidata Q242524: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Villiers-le-Bel",
+      "lon": 2.41639,
+      "lat": 48.99361,
+      "at": "station Villiers-le-Bel - Gonesse - Arnouville",
+      "population": 30053,
+      "source": "Wikidata Q3098018: P625 of the station; Q236136: P1082 of Villiers-le-Bel (2023)"
+    },
+    {
+      "name": "Saint-Cloud",
+      "lon": 2.21667,
+      "lat": 48.84583,
+      "at": "station Saint-Cloud",
+      "population": 29855,
+      "source": "Wikidata Q615052: P625 of the station; Q189153: P1082 of Saint-Cloud (2023)"
+    },
+    {
+      "name": "Villemomble",
+      "lon": 2.5125,
+      "lat": 48.8889,
+      "at": "station Le Raincy - Villemomble - Montfermeil",
+      "population": 29795,
+      "source": "Wikidata Q2121460: P625 of the station; Q244716: P1082 of Villemomble (2023)"
+    },
+    {
+      "name": "Guyancourt",
+      "lon": 2.07306,
+      "lat": 48.77056,
+      "at": "place",
+      "population": 29778,
+      "source": "Wikidata Q237303: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Fresnes",
+      "lon": 2.32361,
+      "lat": 48.75889,
+      "at": "place",
+      "population": 29528,
+      "source": "Wikidata Q270345: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Ermont",
+      "lon": 2.26333,
+      "lat": 48.98972,
+      "at": "station Ermont-Halte",
+      "population": 29489,
+      "source": "Wikidata Q1968530: P625 of the station; Q239123: P1082 of Ermont (2023)"
+    },
+    {
+      "name": "Clichy-sous-Bois",
+      "lon": 2.54722,
+      "lat": 48.90917,
+      "at": "place",
+      "population": 29354,
+      "source": "Wikidata Q206931: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Bois-Colombes",
+      "lon": 2.27222,
+      "lat": 48.91378,
+      "at": "station Bois-Colombes",
+      "population": 28909,
+      "source": "Wikidata Q2519406: P625 of the station; Q212566: P1082 of Bois-Colombes (2023)"
+    },
+    {
+      "name": "Le Plessis-Robinson",
+      "lon": 2.26361,
+      "lat": 48.78333,
+      "at": "place",
+      "population": 28848,
+      "source": "Wikidata Q259107: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Charenton-le-Pont",
+      "lon": 2.41194,
+      "lat": 48.82139,
+      "at": "place",
+      "population": 28830,
+      "source": "Wikidata Q212793: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Montfermeil",
+      "lon": 2.56472,
+      "lat": 48.89833,
+      "at": "place",
+      "population": 28703,
+      "source": "Wikidata Q237367: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Vanves",
+      "lon": 2.29167,
+      "lat": 48.81806,
+      "at": "station Vanves - Malakoff",
+      "population": 28622,
+      "source": "Wikidata Q2782616: P625 of the station; Q234728: P1082 of Vanves (2023)"
+    },
+    {
+      "name": "Yerres",
+      "lon": 2.48361,
+      "lat": 48.70639,
+      "at": "station Yerres",
+      "population": 27906,
+      "source": "Wikidata Q2652954: P625 of the station; Q319933: P1082 of Yerres (2023)"
+    },
+    {
+      "name": "Sucy-en-Brie",
+      "lon": 2.5075,
+      "lat": 48.77083,
+      "at": "station Sucy - Bonneuil",
+      "population": 27764,
+      "source": "Wikidata Q2218079: P625 of the station; Q363916: P1082 of Sucy-en-Brie (2023)"
+    },
+    {
+      "name": "Gonesse",
+      "lon": 2.41639,
+      "lat": 48.99361,
+      "at": "station Villiers-le-Bel - Gonesse - Arnouville",
+      "population": 27707,
+      "source": "Wikidata Q3098018: P625 of the station; Q271659: P1082 of Gonesse (2023)"
+    },
+    {
+      "name": "Taverny",
+      "lon": 2.221389,
+      "lat": 49.025278,
+      "at": "station Taverny",
+      "population": 27593,
+      "source": "Wikidata Q774921: P625 of the station; Q275589: P1082 of Taverny (2023)",
+      "why": "station named after it; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Bussy-Saint-Georges",
+      "lon": 2.70944,
+      "lat": 48.83639,
+      "at": "station Bussy-Saint-Georges",
+      "population": 27498,
+      "source": "Wikidata Q2181033: P625 of the station; Q259382: P1082 of Bussy-Saint-Georges (2023)"
+    },
+    {
+      "name": "Champs-sur-Marne",
+      "lon": 2.57806,
+      "lat": 48.8425,
+      "at": "station Noisy - Champs",
+      "population": 27451,
+      "source": "Wikidata Q1881833: P625 of the station; Q242536: P1082 of Champs-sur-Marne (2023)"
+    },
+    {
+      "name": "Limeil-Brévannes",
+      "lon": 2.48833,
+      "lat": 48.74639,
+      "at": "place",
+      "population": 27406,
+      "source": "Wikidata Q549536: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Cormeilles-en-Parisis",
+      "lon": 2.19337,
+      "lat": 48.96843,
+      "at": "station Cormeilles-en-Parisis",
+      "population": 27292,
+      "source": "Wikidata Q2403653: P625 of the station; Q841957: P1082 of Cormeilles-en-Parisis (2023)"
+    },
+    {
+      "name": "Villeparisis",
+      "lon": 2.60222,
+      "lat": 48.95278,
+      "at": "station Villeparisis - Mitry-le-Neuf",
+      "population": 26946,
+      "source": "Wikidata Q2004898: P625 of the station; Q387433: P1082 of Villeparisis (2023)"
+    },
+    {
+      "name": "Sannois",
+      "lon": 2.264,
+      "lat": 48.97044,
+      "at": "station Sannois",
+      "population": 26924,
+      "source": "Wikidata Q2387680: P625 of the station; Q259216: P1082 of Sannois (2023)"
+    },
+    {
+      "name": "Grigny",
+      "lon": 2.39556,
+      "lat": 48.65333,
+      "at": "station Grigny-Centre",
+      "population": 26842,
+      "source": "Wikidata Q3096584: P625 of the station; Q238310: P1082 of Grigny (2023)"
+    },
+    {
+      "name": "Brétigny-sur-Orge",
+      "lon": 2.30167,
+      "lat": 48.60639,
+      "at": "station Brétigny",
+      "population": 26658,
+      "source": "Wikidata Q2209526: P625 of the station; Q837748: P1082 of Brétigny-sur-Orge (2023)"
+    },
+    {
+      "name": "Élancourt",
+      "lon": 1.94944,
+      "lat": 48.76833,
+      "at": "place",
+      "population": 26365,
+      "source": "Wikidata Q240546: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Eaubonne",
+      "lon": 2.27167,
+      "lat": 48.98056,
+      "at": "station Ermont - Eaubonne",
+      "population": 26211,
+      "source": "Wikidata Q2683164: P625 of the station; Q240771: P1082 of Eaubonne (2023)"
+    },
+    {
+      "name": "Villeneuve-la-Garenne",
+      "lon": 2.32778,
+      "lat": 48.93722,
+      "at": "place",
+      "population": 26021,
+      "source": "Wikidata Q225451: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Les Ulis",
+      "lon": 2.1675,
+      "lat": 48.68222,
+      "at": "place",
+      "population": 25886,
+      "source": "Wikidata Q216844: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Les Pavillons-sous-Bois",
+      "lon": 2.51204,
+      "lat": 48.90276,
+      "at": "station Les Pavillons-sous-Bois",
+      "population": 25804,
+      "source": "Wikidata Q3234509: P625 of the station; Q498043: P1082 of Les Pavillons-sous-Bois (2023)"
+    },
+    {
+      "name": "Brunoy",
+      "lon": 2.50667,
+      "lat": 48.69889,
+      "at": "station Brunoy",
+      "population": 25643,
+      "source": "Wikidata Q2796693: P625 of the station; Q212541: P1082 of Brunoy (2023)"
+    },
+    {
+      "name": "Saint-Ouen-l'Aumône",
+      "lon": 2.106,
+      "lat": 49.045,
+      "at": "station Saint-Ouen-l'Aumône",
+      "population": 25578,
+      "source": "Wikidata Q2785995: P625 of the station; Q1022119: P1082 of Saint-Ouen-l'Aumône (2023)"
+    },
+    {
+      "name": "Orly",
+      "lon": 2.40278,
+      "lat": 48.74167,
+      "at": "station Orly-Ville",
+      "population": 24658,
+      "source": "Wikidata Q2125977: P625 of the station; Q236058: P1082 of Orly (2023)"
+    },
+    {
+      "name": "Le Kremlin-Bicêtre",
+      "lon": 2.35806,
+      "lat": 48.81,
+      "at": "place",
+      "population": 24110,
+      "source": "Wikidata Q135104: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Fontenay-aux-Roses",
+      "lon": 2.29167,
+      "lat": 48.7875,
+      "at": "station Fontenay-aux-Roses",
+      "population": 24070,
+      "source": "Wikidata Q2443290: P625 of the station; Q269166: P1082 of Fontenay-aux-Roses (2023)"
+    },
+    {
+      "name": "Montgeron",
+      "lon": 2.46222,
+      "lat": 48.70806,
+      "at": "station Montgeron - Crosne",
+      "population": 24022,
+      "source": "Wikidata Q2435703: P625 of the station; Q242569: P1082 of Montgeron (2023)"
+    },
+    {
+      "name": "Les Lilas",
+      "lon": 2.41611,
+      "lat": 48.87972,
+      "at": "station Mairie des Lilas",
+      "population": 23843,
+      "source": "Wikidata Q683544: P625 of the station; Q256004: P1082 of Les Lilas (2023)"
+    },
+    {
+      "name": "Combs-la-Ville",
+      "lon": 2.54778,
+      "lat": 48.66722,
+      "at": "station Combs-la-Ville - Quincy",
+      "population": 23350,
+      "source": "Wikidata Q2348110: P625 of the station; Q275375: P1082 of Combs-la-Ville (2023)"
+    },
+    {
+      "name": "Roissy-en-Brie",
+      "lon": 2.65,
+      "lat": 48.79556,
+      "at": "station Roissy-en-Brie",
+      "population": 23229,
+      "source": "Wikidata Q3097436: P625 of the station; Q1058168: P1082 of Roissy-en-Brie (2023)"
+    },
+    {
+      "name": "Deuil-la-Barre",
+      "lon": 2.3377,
+      "lat": 48.9758,
+      "at": "station Deuil - Montmagny",
+      "population": 23099,
+      "source": "Wikidata Q2060285: P625 of the station; Q271654: P1082 of Deuil-la-Barre (2023)"
+    },
+    {
+      "name": "Maisons-Laffitte",
+      "lon": 2.14417,
+      "lat": 48.94583,
+      "at": "station Maisons-Laffitte",
+      "population": 23093,
+      "source": "Wikidata Q2153668: P625 of the station; Q463951: P1082 of Maisons-Laffitte (2023)"
+    },
+    {
+      "name": "Vélizy-Villacoublay",
+      "lon": 2.18833,
+      "lat": 48.78333,
+      "at": "place",
+      "population": 23011,
+      "source": "Wikidata Q387447: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Torcy",
+      "lon": 2.65472,
+      "lat": 48.83944,
+      "at": "station Torcy",
+      "population": 22810,
+      "source": "Wikidata Q2186119: P625 of the station; Q12423: P1082 of Torcy (2023)"
+    },
+    {
+      "name": "Gif-sur-Yvette",
+      "lon": 2.1375,
+      "lat": 48.69833,
+      "at": "station Gif-sur-Yvette",
+      "population": 22544,
+      "source": "Wikidata Q2276723: P625 of the station; Q208851: P1082 of Gif-sur-Yvette (2023)"
+    },
+    {
+      "name": "Montigny-lès-Cormeilles",
+      "lon": 2.1975,
+      "lat": 49.007222222,
+      "at": "station Montigny - Beauchamp",
+      "population": 22457,
+      "source": "Wikidata Q727864: P625 of the station; Q1458741: P1082 of Montigny-lès-Cormeilles (2023)",
+      "why": "station named after it; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Sèvres",
+      "lon": 2.21475,
+      "lat": 48.82137,
+      "at": "station Sèvres-Rive-Gauche",
+      "population": 22303,
+      "source": "Wikidata Q2206901: P625 of the station; Q206493: P1082 of Sèvres (2023)"
+    },
+    {
+      "name": "Achères",
+      "lon": 2.0775,
+      "lat": 48.97,
+      "at": "station Achères-Ville",
+      "population": 22241,
+      "source": "Wikidata Q2014875: P625 of the station; Q245504: P1082 of Achères (2023)"
+    },
+    {
+      "name": "Arcueil",
+      "lon": 2.333333,
+      "lat": 48.8075,
+      "at": "station Laplace",
+      "population": 22200,
+      "source": "Wikidata Q782121: P625 of the station; Q467132: P1082 of Arcueil (2023)",
+      "why": "hand choice: RER Laplace lies in Arcueil, 0.2 km from the Wikidata point of the commune; Arcueil - Cachan stands for Cachan; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Longjumeau",
+      "lon": 2.30722,
+      "lat": 48.70056,
+      "at": "station Chilly-Mazarin",
+      "population": 21996,
+      "source": "Wikidata Q2330216: P625 of the station; Q219045: P1082 of Longjumeau (2023)"
+    },
+    {
+      "name": "Neuilly-Plaisance",
+      "lon": 2.51361,
+      "lat": 48.85333,
+      "at": "station Neuilly-Plaisance",
+      "population": 21941,
+      "source": "Wikidata Q2373182: P625 of the station; Q685597: P1082 of Neuilly-Plaisance (2023)"
+    },
+    {
+      "name": "Saint-Michel-sur-Orge",
+      "lon": 2.30663,
+      "lat": 48.63561,
+      "at": "station Saint-Michel-sur-Orge",
+      "population": 21776,
+      "source": "Wikidata Q2239928: P625 of the station; Q275562: P1082 of Saint-Michel-sur-Orge (2023)"
+    },
+    {
+      "name": "Montmorency",
+      "lon": 2.32194,
+      "lat": 48.98972,
+      "at": "place",
+      "population": 21763,
+      "source": "Wikidata Q316891: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Morsang-sur-Orge",
+      "lon": 2.3472,
+      "lat": 48.67059,
+      "at": "station Parc du Château",
+      "population": 21667,
+      "source": "Wikidata Q85980053: P625 of the station; Q990453: P1082 of Morsang-sur-Orge (2023)"
+    },
+    {
+      "name": "Lagny-sur-Marne",
+      "lon": 2.70425,
+      "lat": 48.8821,
+      "at": "station Lagny - Thorigny",
+      "population": 21461,
+      "source": "Wikidata Q2447714: P625 of the station; Q9155: P1082 of Lagny-sur-Marne (2023)"
+    },
+    {
+      "name": "Saint-Gratien",
+      "lon": 2.28514,
+      "lat": 48.96383,
+      "at": "station Saint-Gratien",
+      "population": 21336,
+      "source": "Wikidata Q3097544: P625 of the station; Q275384: P1082 of Saint-Gratien (2023)"
+    },
+    {
+      "name": "Saint-Cyr-l'École",
+      "lon": 2.07356,
+      "lat": 48.799,
+      "at": "station Saint-Cyr",
+      "population": 21268,
+      "source": "Wikidata Q2134724: P625 of the station; Q112683: P1082 of Saint-Cyr-l'École (2023)"
+    },
+    {
+      "name": "Ozoir-la-Ferrière",
+      "lon": 2.69028,
+      "lat": 48.77056,
+      "at": "station Ozoir-la-Ferrière",
+      "population": 21238,
+      "source": "Wikidata Q2727575: P625 of the station; Q274588: P1082 of Ozoir-la-Ferrière (2023)"
+    },
+    {
+      "name": "Le Plessis-Trévise",
+      "lon": 2.54222,
+      "lat": 48.82306,
+      "at": "station Villiers-sur-Marne - Le Plessis-Trévise",
+      "population": 21112,
+      "source": "Wikidata Q1859401: P625 of the station; Q259352: P1082 of Le Plessis-Trévise (2023)"
+    },
+    {
+      "name": "Saint-Mandé",
+      "lon": 2.4186731,
+      "lat": 48.846297757,
+      "at": "station Saint-Mandé",
+      "population": 21071,
+      "source": "Wikidata Q1784678: P625 of the station; Q18102: P1082 of Saint-Mandé (2023)",
+      "why": "metro station named after it; the old railway station Saint-Mandé is closed; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
+    },
+    {
+      "name": "Bourg-la-Reine",
+      "lon": 2.31194,
+      "lat": 48.78,
+      "at": "station Bourg-la-Reine",
+      "population": 21019,
+      "source": "Wikidata Q1962846: P625 of the station; Q249852: P1082 of Bourg-la-Reine (2023)"
+    },
+    {
+      "name": "Villeneuve-le-Roi",
+      "lon": 2.42639,
+      "lat": 48.73944,
+      "at": "station Villeneuve-le-Roi",
+      "population": 21000,
+      "source": "Wikidata Q2044848: P625 of the station; Q669715: P1082 of Villeneuve-le-Roi (2023)"
+    },
+    {
+      "name": "Sceaux",
+      "lon": 2.2975,
+      "lat": 48.78111,
+      "at": "station Sceaux",
+      "population": 20884,
+      "source": "Wikidata Q3097701: P625 of the station; Q370498: P1082 of Sceaux (2023)"
+    },
+    {
+      "name": "Carrières-sous-Poissy",
+      "lon": 2.03861,
+      "lat": 48.94778,
+      "at": "place",
+      "population": 20825,
+      "source": "Wikidata Q399815: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Maurepas",
+      "lon": 1.94364,
+      "lat": 48.7556,
+      "at": "station La Verrière",
+      "population": 20629,
+      "source": "Wikidata Q2621138: P625 of the station; Q94477: P1082 of Maurepas (2023)"
+    },
+    {
+      "name": "Chaville",
+      "lon": 2.18783,
+      "lat": 48.8121,
+      "at": "station Chaville-Rive-Droite",
+      "population": 20594,
+      "source": "Wikidata Q2193360: P625 of the station; Q494125: P1082 of Chaville (2023)"
+    },
+    {
+      "name": "Joinville-le-Pont",
+      "lon": 2.46389,
+      "lat": 48.82111,
+      "at": "station Joinville-le-Pont",
+      "population": 20525,
+      "source": "Wikidata Q2785024: P625 of the station; Q609134: P1082 of Joinville-le-Pont (2023)"
+    },
+    {
+      "name": "La Celle-Saint-Cloud",
+      "lon": 2.13817,
+      "lat": 48.84266,
+      "at": "station La Celle-Saint-Cloud",
+      "population": 20460,
+      "source": "Wikidata Q1847150: P625 of the station; Q367553: P1082 of La Celle-Saint-Cloud (2023)"
+    },
+    {
+      "name": "Mitry-Mory",
+      "lon": 2.61639,
+      "lat": 48.98389,
+      "at": "place",
+      "population": 20456,
+      "source": "Wikidata Q917734: P625 and P1082 (2023)"
+    },
+    {
+      "name": "Chilly-Mazarin",
+      "lon": 2.30722,
+      "lat": 48.70056,
+      "at": "station Chilly-Mazarin",
+      "population": 20443,
+      "source": "Wikidata Q2330216: P625 of the station; Q247241: P1082 of Chilly-Mazarin (2023)"
+    }
+  ],
+  "walls": {
+    "coast": false,
+    "lakes": [],
+    "corridors": []
+  },
+  "rails": {
+    "query": "way[\"railway\"~\"^(rail|subway|light_rail|monorail)$\"][!\"service\"][\"usage\"!~\"^(industrial|military|test|tourism)$\"](48.53,1.86,49.17,2.83);",
+    "why": "The start filter of the contract for a city: rail, subway, light rail and monorail without service tracks, and no industrial, military, test or tourist lines. Trams stay out. The box is the bounding box of the circle."
+  },
+  "sources": ["Wikidata (CC0)", "© OpenStreetMap contributors (ODbL 1.0)"],
+  "notes": "Radius 35 km: the dense agglomeration and the new towns Cergy, Évry and Saint-Quentin-en-Yvelines (Trappes, Plaisir). The population rule takes the dense inner suburbs first. With 40 km the outer ring (0.33 to 0.44 units) held 6 places and with 45 km only 4; these counts are from before the 20 communes were added. Meaux and Melun (41 to 42 km) stay outside. Candidates: the arrondissements 11e to 20e, each at the metro station of its town hall (Wikidata P1082 of the arrondissement); the 1er to 10e lie within 3.7 km of the hub, inside the hub zone, and are left out. Then the communes of France with at least 20,000 people inside 36 km (Wikidata P1082). Merged communes count once, as the new commune: Saint-Denis 2025 (with Pierrefitte-sur-Seine), Évry-Courcouronnes, Saint-Germain-en-Laye, Le Chesnay-Rocquencourt. Former communes now in Paris (Belleville, La Villette, Vaugirard) and items with P576 are left out. Wikidata uses P1366 (replaced by) also for a loss of land to a new commune, so a filter on P1366 is wrong: it had dropped 20 living communes (Colombes, Aubervilliers, Saint-Maur-des-Fossés, Ivry-sur-Seine, Clichy, Pantin, Maisons-Alfort, Saint-Ouen-sur-Seine, Gennevilliers, Bondy, Montrouge, Bagnolet, Romainville, Villiers-sur-Marne, Nogent-sur-Marne, Chatou, Taverny, Montigny-lès-Cormeilles, Arcueil, Saint-Mandé). The verifier added them on 2026-12-20. A candidate stands at the station named after it where one lies within 3 km, else at the nearest station within 1 km, else at its own Wikidata point ('at': 'place'). Stations that Wikidata marks as closed, decommissioned or under construction (P5817, P576, P3999) are not used. Hand choices of stations: Boulogne-Billancourt at metro Boulogne - Jean Jaurès, Champigny at RER Champigny, Fontenay-sous-Bois at RER Fontenay-sous-Bois, Poissy at the main station, Livry-Gargan at Gargan (T4), Tremblay-en-France at Vert-Galant. Bezons has no station and stands at its own point. Greedy check (kmPerUnit 74.07, least distance 2.22 km, hub zone 3.70 km), with the 20 added communes: 60 places. The 11e, 13e and 14e lie in the hub zone; 20 candidates lie too near a place taken before; 2 lie outside 0.44 units; 92 come after the count is full. The last place is Bezons (36,434). Rings 0-0.11-0.22-0.33-0.44 hold 17/28/12/3 places: only Cergy, Évry-Courcouronnes and Corbeil-Essonnes lie in the outer ring. The outer ring is nearly empty: Saint-Quentin-en-Yvelines, Marne-la-Vallée, Pontoise and Poissy lose to the inner suburbs under the population rule. With 28 km the rings hold 10/29/17/4, with 30 km 12/31/15/2. This is open for the coordinator and the owner. No coast and no lake larger than 10 km2 inside the circle. Rails: 'out count' gave 10,409 ways in the box on 2026-12-20."
+}
