@@ -17,7 +17,7 @@
 // The same config and the same cache give the same bytes: the downloads are cached with the day they were made, the
 // ways come in the order of their ids, and prettier formats both files as the repository does.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,16 +147,30 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(`--date ${date}: give YYYY-MM-DD`);
 if (args.length === 0 || args.some((a) => a.startsWith('--')))
   fail('usage: build.ts <id or path of a config>… [--out <dir>] [--date YYYY-MM-DD] [--cache <dir>]');
 
-/** A download, or the copy in the cache, with the day it was downloaded (in a file beside it). */
+/** The text of a file, or undefined if there is none: one read, with no test before it that could go stale. */
+function readIfThere(file: string): string | undefined {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw err;
+  }
+}
+
+/**
+ * A download, or the copy in the cache, with the day it was downloaded (in a file beside it). Every download is JSON
+ * (GeoJSON or an answer of Overpass): text that does not parse never goes into the cache.
+ */
 async function cached(name: string, download: () => Promise<string>): Promise<{ text: string; fetched: string }> {
   const file = join(cacheDir, name);
-  if (existsSync(file)) {
-    const day = existsSync(`${file}.date`)
-      ? readFileSync(`${file}.date`, 'utf8').trim()
-      : statSync(file).mtime.toISOString().slice(0, 10);
-    return { text: readFileSync(file, 'utf8'), fetched: day };
-  }
+  const known = readIfThere(file);
+  if (known !== undefined) return { text: known, fetched: readIfThere(`${file}.date`)?.trim() ?? today() };
   const text = await download();
+  try {
+    JSON.parse(text);
+  } catch {
+    fail(`${name}: the download is not JSON`);
+  }
   mkdirSync(cacheDir, { recursive: true });
   writeFileSync(file, text);
   const fetched = today();
@@ -381,8 +395,8 @@ function checkRegion(r: Region, file: string) {
 function readRegion(arg: string): { region: Region; file: string; command: string } {
   const byPath = arg.endsWith('.json');
   const file = byPath ? resolve(arg) : join(REGIONS, `${arg}.json`);
-  if (!existsSync(file)) fail(`no config ${file}`);
-  const region = JSON.parse(readFileSync(file, 'utf8')) as Region;
+  const text = readIfThere(file) ?? fail(`no config ${file}`);
+  const region = JSON.parse(text) as Region;
   checkRegion(region, relative(ROOT, file));
   if (!byPath && region.id !== arg) fail(`${file}: its id is ${region.id}, not ${arg}`);
   const command = byPath && dirname(file) !== REGIONS ? arg : region.id;
