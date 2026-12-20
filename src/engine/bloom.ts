@@ -21,34 +21,66 @@ interface Chain {
 
 /** Soft glow: a blurred mip chain of the exposed trail, one lane per strain (see bloom.wgsl). */
 export class Bloom {
-  private readonly prefilter: GPURenderPipeline;
-  private readonly down: GPURenderPipeline;
-  private readonly up: GPURenderPipeline;
+  /**
+   * The passes of the chain, built without blocking at the first frame with bloom (ready(), ADR 0105): most scenes draw
+   * without it. Until they are built, frames draw without bloom.
+   */
+  private passes: { prefilter: GPURenderPipeline; down: GPURenderPipeline; up: GPURenderPipeline } | undefined;
+  private build: Promise<void> | undefined;
+  private error: Error | undefined;
+  private readonly module: GPUShaderModule;
   readonly samplers: GPUSampler[];
   private chain: Chain | undefined;
   private readonly gain = new Float32Array(4);
 
   constructor(private readonly device: GPUDevice) {
-    const module = device.createShaderModule({ code: bloomWgsl });
-    const pipeline = (entryPoint: string, blend?: GPUBlendState) =>
-      device.createRenderPipeline({
-        layout: 'auto',
-        vertex: { module, entryPoint: 'vs' },
-        fragment: { module, entryPoint, targets: [{ format: FORMAT, ...(blend ? { blend } : {}) }] },
-      });
-    const add: GPUBlendComponent = { operation: 'add', srcFactor: 'one', dstFactor: 'one' };
-    this.prefilter = pipeline('prefilter');
-    this.down = pipeline('down');
-    this.up = pipeline('up', { color: add, alpha: add });
+    this.module = device.createShaderModule({ code: bloomWgsl });
     this.samplers = (['clamp-to-edge', 'repeat'] as const).map((mode) =>
       device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: mode, addressModeV: mode }),
     );
   }
 
-  /** Blurs `trail × gain` and returns the half-resolution result for the render pass. */
+  /** Whether the passes are built; the first call starts their build. A failed build throws here. */
+  ready(): boolean {
+    void this.wait().catch(() => undefined);
+    if (this.error) throw this.error;
+    return this.passes !== undefined;
+  }
+
+  /** Resolves when the passes are built (exports and tests); the first call starts their build. */
+  wait(): Promise<void> {
+    if (!this.build) {
+      const { device, module } = this;
+      const pipeline = (entryPoint: string, blend?: GPUBlendState) =>
+        device.createRenderPipelineAsync({
+          layout: 'auto',
+          vertex: { module, entryPoint: 'vs' },
+          fragment: { module, entryPoint, targets: [{ format: FORMAT, ...(blend ? { blend } : {}) }] },
+        });
+      const add: GPUBlendComponent = { operation: 'add', srcFactor: 'one', dstFactor: 'one' };
+      this.build = Promise.all([
+        pipeline('prefilter'),
+        pipeline('down'),
+        pipeline('up', { color: add, alpha: add }),
+      ]).then(
+        ([prefilter, down, up]) => {
+          this.passes = { prefilter, down, up };
+        },
+        (err: unknown) => {
+          this.error = err instanceof Error ? err : new Error(String(err));
+          throw this.error;
+        },
+      );
+    }
+    return this.build;
+  }
+
+  /** Blurs `trail × gain` and returns the half-resolution result for the render pass. Only once ready(). */
   run(trail: GPUTexture, gain: number, black: number, wrap: boolean): GPUTextureView {
+    const passes = this.passes;
+    if (!passes) throw new Error('The passes of the bloom are not built.');
     const c = this.ensure(trail);
-    const groups = at(this.groupsFor(c, trail), wrap ? 1 : 0);
+    const groups = at(this.groupsFor(c, trail, passes), wrap ? 1 : 0);
     this.gain[2] = gain;
     this.gain[3] = black;
     this.device.queue.writeBuffer(at(c.uniforms, 0), 0, this.gain);
@@ -69,9 +101,9 @@ export class Bloom {
       pass.draw(3);
       pass.end();
     };
-    draw(this.prefilter, 0, 0, false);
-    for (let i = 1; i < LEVELS; i++) draw(this.down, i, i, false);
-    for (let k = 0; k < LEVELS - 1; k++) draw(this.up, LEVELS + k, LEVELS - 2 - k, true);
+    draw(passes.prefilter, 0, 0, false);
+    for (let i = 1; i < LEVELS; i++) draw(passes.down, i, i, false);
+    for (let k = 0; k < LEVELS - 1; k++) draw(passes.up, LEVELS + k, LEVELS - 2 - k, true);
     this.device.queue.submit([enc.finish()]);
     return this.view(trail);
   }
@@ -102,14 +134,14 @@ export class Bloom {
     return this.chain;
   }
 
-  private groupsFor(c: Chain, trail: GPUTexture): GPUBindGroup[][] {
+  private groupsFor(c: Chain, trail: GPUTexture, passes: NonNullable<Bloom['passes']>): GPUBindGroup[][] {
     let g = c.groups.get(trail);
     if (g) return g;
     const sources = [...c.levels.slice(0, LEVELS - 1), ...c.levels.slice(1).reverse()];
     const uniform = (i: number) => ({ buffer: at(c.uniforms, i) });
     g = this.samplers.map((sampler) => [
       this.device.createBindGroup({
-        layout: this.prefilter.getBindGroupLayout(0),
+        layout: passes.prefilter.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: uniform(0) },
           { binding: 3, resource: trail.createView() },
@@ -117,7 +149,7 @@ export class Bloom {
       }),
       ...sources.map((src, k) =>
         this.device.createBindGroup({
-          layout: (k < LEVELS - 1 ? this.down : this.up).getBindGroupLayout(0),
+          layout: (k < LEVELS - 1 ? passes.down : passes.up).getBindGroupLayout(0),
           entries: [
             { binding: 0, resource: uniform(k + 1) },
             { binding: 1, resource: src.createView() },

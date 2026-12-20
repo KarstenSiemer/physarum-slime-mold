@@ -27,7 +27,7 @@ import {
   type GL,
   type Target,
 } from './gl';
-import { compile, VIEW_BINDING, viewPrograms, type Program, type Programs } from './programs';
+import { compile, VIEW_BINDING, viewPrograms, whenBuilt, type Program, type Programs } from './programs';
 import { GlSim } from './sim';
 
 const BLOOM_LEVELS = 5;
@@ -155,9 +155,11 @@ export class WebGl2Backend implements Backend<GlSim> {
     return new WebGl2Backend(gl, gl.getExtension('EXT_float_blend') !== null, canvas);
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await -- async to reject instead of throwing synchronously
   async createSim(settings: Settings, width: number, height: number, agents: number, start = agents): Promise<GlSim> {
     const gl = this.gl;
+    // The start for a capacity above the start population, built beside the frames: the reset of the new simulation
+    // runs it (ADR 0105).
+    if (start < agents) await whenBuilt(gl, [this.prog.later.capacity]);
     while (gl.getError() !== gl.NO_ERROR); // clear stale errors
     let sim: GlSim;
     try {
@@ -182,6 +184,22 @@ export class WebGl2Backend implements Backend<GlSim> {
     const [filmy, fanned] = [slimeShown(s), frontShown(s)];
     if (this.fixed || !(filmy || fanned) || !sim.slimeTexture || !sim.slimeAmountTexture) return 0;
     return fanned && sim.slimeFrontTexture ? 2 : filmy ? 1 : 0;
+  }
+
+  /**
+   * Starts the programs that a frame of `sim` with these settings draws and that are built beside the frames (ADR
+   * 0105): the film of the slime, the skirt of the growth front and the scent view, as the frame would start them.
+   */
+  prepare(sim: GlSim, s: Settings) {
+    if (this.fixed) return;
+    const [filmy, fanned] = [slimeShown(s), frontShown(s)];
+    const amounts = (filmy || fanned) && sim.slimeTexture ? sim.slimeAmountTexture : undefined;
+    if (amounts && filmy) this.prog.slimed();
+    if (amounts && fanned && sim.slimeFrontTexture) this.prog.fronted();
+    if (s.showScent) {
+      this.prog.scent();
+      this.prog.viewed(this.below(sim, s));
+    }
   }
 
   draw(sim: GlSim, settings: Settings, view: View, measure: boolean) {

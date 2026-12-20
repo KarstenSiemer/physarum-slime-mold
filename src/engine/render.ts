@@ -279,10 +279,53 @@ function renderPipeline(
   };
 }
 
+/**
+ * A render pipeline built without blocking at its first ask (ADR 0105): now() is undefined until it is built, and the
+ * frame waits for it; wait() resolves with it.
+ */
+class LaterPipeline {
+  private pipeline: GPURenderPipeline | undefined;
+  private build: Promise<GPURenderPipeline> | undefined;
+  private error: Error | undefined;
+
+  constructor(
+    private readonly device: GPUDevice,
+    private readonly describe: () => GPURenderPipelineDescriptor,
+  ) {}
+
+  /** The pipeline once it is built, else undefined; the first call starts the build. A failed build throws here. */
+  now(): GPURenderPipeline | undefined {
+    void this.wait().catch(() => undefined);
+    if (this.error) throw this.error;
+    return this.pipeline;
+  }
+
+  /** The pipeline once it is built, else undefined; starts no build. */
+  get built(): GPURenderPipeline | undefined {
+    return this.pipeline;
+  }
+
+  wait(): Promise<GPURenderPipeline> {
+    this.build ??= this.device.createRenderPipelineAsync(this.describe()).then(
+      (p) => (this.pipeline = p),
+      (err: unknown) => {
+        this.error = err instanceof Error ? err : new Error(String(err));
+        throw this.error;
+      },
+    );
+    return this.build;
+  }
+}
+
 export class Renderer {
   private readonly layout: GPUBindGroupLayout;
   private readonly heightLayout: GPUBindGroupLayout;
-  private readonly pipelines: Variants;
+  /**
+   * The render pass and the gel height pass without (index 0) and with (1) the food, light and walls, each built at
+   * the first frame that draws it (ADR 0105): a scene with food never draws the variant without it. Until it is built,
+   * frames draw nothing.
+   */
+  private readonly pipelines: [LaterPipeline, LaterPipeline];
   /**
    * The passes of the maps of the scent view, built without blocking from the first frame that asks for the view
    * (scentNow()): most frames never draw it. Until they and its render pass (`viewed`) are built, frames draw without
@@ -338,10 +381,13 @@ export class Renderer {
    * simulation's revision counts), or the level. A paused simulation keeps it.
    */
   private trailHolds: { sim: Simulation; trail: GPUTexture; step: number; revision: number; level: number } | undefined;
-  /** The pass that fills it, built at its first use: most frames are not zoomed out. */
-  private trailDown: GPURenderPipeline | undefined;
+  /**
+   * The pass that fills it, built without blocking at the first frame zoomed out (ADR 0105): most frames are not. A
+   * frame zoomed out waits for it as for the render pass.
+   */
+  private readonly trailDown: LaterPipeline;
   private readonly module: GPUShaderModule;
-  private readonly heightPipelines: Variants;
+  private readonly heightPipelines: [LaterPipeline, LaterPipeline];
   private readonly heightSampler: GPUSampler;
   private readonly uniform: GPUBuffer;
   private readonly data = new ArrayBuffer(VIEW_BYTES);
@@ -446,38 +492,91 @@ export class Renderer {
         storage(8),
       ],
     });
-    const heightVariants = (layout: GPUBindGroupLayout, target: GPUTextureFormat) =>
-      [false, true].map((env) =>
-        device.createRenderPipeline({
-          layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-          vertex: { module, entryPoint: 'vs' },
-          fragment: {
-            module,
-            entryPoint: 'heightField',
-            targets: [{ format: target }],
-            constants: { ENV: Number(env) },
-          },
-        }),
-      ) as Variants;
-    this.pipelines = [false, true].map((env) =>
-      device.createRenderPipeline(renderPipeline(device, module, this.layout, format, env)),
-    ) as Variants;
-    this.heightPipelines = heightVariants(this.heightLayout, HEIGHT_FORMAT);
+    const height = (env: boolean) =>
+      new LaterPipeline(device, () => ({
+        layout: device.createPipelineLayout({ bindGroupLayouts: [this.heightLayout] }),
+        vertex: { module, entryPoint: 'vs' },
+        fragment: {
+          module,
+          entryPoint: 'heightField',
+          targets: [{ format: HEIGHT_FORMAT }],
+          constants: { ENV: Number(env) },
+        },
+      }));
+    const render = (env: boolean) =>
+      new LaterPipeline(device, () => renderPipeline(device, module, this.layout, format, env));
+    this.pipelines = [render(false), render(true)];
+    this.heightPipelines = [height(false), height(true)];
+    this.trailDown = new LaterPipeline(device, () => ({
+      layout: device.createPipelineLayout({ bindGroupLayouts: [this.downLayout] }),
+      vertex: { module, entryPoint: 'vs' },
+      fragment: { module, entryPoint: 'trailDown', targets: [{ format: TRAIL_FORMAT }] },
+    }));
     this.heightSampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
     this.uniform = device.createBuffer({ size: VIEW_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   }
 
-  /** Draws one frame to the canvas. False while the scent view that the frame asks for is still being built. */
+  /**
+   * Starts the build of the pipelines that a frame of `sim` with these settings draws, without blocking (ADR 0105): the
+   * render pass of its variant, the height pass of the gel, and the film, the skirt and the scent view when it shows
+   * them.
+   */
+  prepare(sim: Simulation, settings: Settings) {
+    const variant = sim.hasEnvironment ? 1 : 0;
+    this.pipelines[variant].now();
+    if (settings.style === 'gel') this.heightPipelines[variant].now();
+    if (this.fixed !== undefined) return;
+    const { filmy, fanned } = this.slimeParts(sim, settings);
+    if (filmy) this.slimeNow();
+    if (fanned) this.frontNow();
+    if (settings.showScent) {
+      this.scentNow();
+      this.viewNow(fanned ? 2 : filmy ? 1 : 0);
+    }
+  }
+
+  /**
+   * Draws one frame to the canvas. False while a pipeline that the frame asks for is still being built: the render
+   * pass itself (then it draws nothing), the scent view, the film or the skirt.
+   */
   draw(f: Frame): boolean {
+    // The canvas keeps what it shows until the render pass is built. The frame starts the build of the other
+    // pipelines that it draws meanwhile.
+    if (!this.passesOf(f)) {
+      this.prepare(f.sim, f.settings);
+      return false;
+    }
     const { width, height } = this.context.canvas;
     return this.encode(this.context.getCurrentTexture(), width, height, f);
   }
 
   /**
-   * Waits until a frame of `sim` with these settings shows the view as asked: the pipelines of the film of the slime,
-   * of the skirt and of the scent view that the frame draws are built.
+   * The render pass and, in the gel style, the height pass of the variant that the frame draws, once they are built;
+   * the first ask starts their build. Undefined until then.
    */
-  async ready(sim: Simulation, settings: Settings): Promise<void> {
+  private passesOf(
+    f: Frame,
+  ): { base: GPURenderPipeline; gel: GPURenderPipeline | null; down: GPURenderPipeline | null } | undefined {
+    // Without food, light or walls the environment code would only cost time: the variant without it draws the same
+    // pixels.
+    const variant = f.sim.hasEnvironment ? 1 : 0;
+    const base = this.pipelines[variant].now();
+    const gel = f.settings.style === 'gel' ? this.heightPipelines[variant].now() : null;
+    // Zoomed out, a pixel reads the trail from a coarser map (trailDown in render.wgsl).
+    const down = trailLevel(f.view.scale) > 0 ? this.trailDown.now() : null;
+    return base && gel !== undefined && down !== undefined ? { base, gel, down } : undefined;
+  }
+
+  /**
+   * Waits until a frame of `sim` with these settings and this view shows the view as asked: the render pass, the
+   * height pass of the gel, the pass of the coarse map of the trail and the pipelines of the film of the slime, of the
+   * skirt and of the scent view that the frame draws are built.
+   */
+  async ready(sim: Simulation, settings: Settings, view: View): Promise<void> {
+    const variant = sim.hasEnvironment ? 1 : 0;
+    await this.pipelines[variant].wait();
+    if (settings.style === 'gel') await this.heightPipelines[variant].wait();
+    if (trailLevel(view.scale) > 0) await this.trailDown.wait();
     if (this.fixed !== undefined) return;
     const { filmy, fanned } = this.slimeParts(sim, settings);
     if (filmy) await this.slimeNow(true);
@@ -527,6 +626,10 @@ export class Renderer {
    */
   private encode(target: GPUTexture, width: number, height: number, f: Frame): boolean {
     const { sim } = f;
+    const passes = this.passesOf(f);
+    if (!passes) return false;
+    const { base, gel, down: trailDown } = passes;
+    const variant = sim.hasEnvironment ? 1 : 0;
     sim.syncShape();
     // Collision mode keeps the occupancy up to date (WebGPU allocates it with every simulation).
     const occupancy = f.settings.collisions;
@@ -682,15 +785,12 @@ export class Renderer {
       });
       cached.front = { group, stamps };
     }
-    // Without food, light or walls the environment code would only cost time: the variant without it
-    // draws the same pixels.
-    const variant = sim.hasEnvironment ? 1 : 0;
     const enc = this.device.createCommandEncoder();
     // The gel style samples its height field nine times per pixel: once per frame at grid
     // resolution here, instead of nine full trail filters per pixel.
-    if (f.settings.style === 'gel') {
+    if (gel) {
       const pre = enc.beginRenderPass({ colorAttachments: [{ view: heights, loadOp: 'clear', storeOp: 'store' }] });
-      pre.setPipeline(this.heightPipelines[variant]);
+      pre.setPipeline(gel);
       pre.setBindGroup(0, cached.heights);
       pre.draw(3);
       pre.end();
@@ -707,17 +807,12 @@ export class Renderer {
       )
     ) {
       this.trailHolds = { sim, trail, step: sim.step, revision: sim.revision, level: trailMap };
-      // Built without waiting: the queue, not the page, waits for the compiler before the first pass.
-      this.trailDown ??= this.device.createRenderPipeline({
-        layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.downLayout] }),
-        vertex: { module: this.module, entryPoint: 'vs' },
-        fragment: { module: this.module, entryPoint: 'trailDown', targets: [{ format: TRAIL_FORMAT }] },
-      });
       const down = enc.beginRenderPass({
         colorAttachments: [{ view: trailCoarse, loadOp: 'clear', storeOp: 'store' }],
       });
       down.setViewport(0, 0, levelSize(trail.width, trailMap), levelSize(trail.height, trailMap), 0, 1);
-      down.setPipeline(this.trailDown);
+      if (!trailDown) throw new Error('The pass of the coarse map of the trail is not built.');
+      down.setPipeline(trailDown);
       down.setBindGroup(0, cached.down);
       down.draw(3);
       down.end();
@@ -805,7 +900,8 @@ export class Renderer {
     // passes of what lies below it are built. Until then the frame draws without the view, and nothing below it goes.
     const lies = below === 2 ? grown !== undefined : below === 1 ? wet !== undefined : true;
     const top = view && lies ? over : undefined;
-    pass.setPipeline((top ?? grown?.render ?? wet?.render ?? this.pipelines)[variant]);
+    const parts = top ?? grown?.render ?? wet?.render;
+    pass.setPipeline(parts ? parts[variant] : base);
     pass.setBindGroup(0, cached.group);
     pass.draw(3);
     pass.end();

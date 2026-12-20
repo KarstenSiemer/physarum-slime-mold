@@ -530,7 +530,10 @@ describe.each(Object.keys(BACKENDS) as Kind[])('%s: food, light and walls', (kin
     let variants: readonly unknown[];
     if (kind === 'webgpu') {
       await recording(GPURenderPassEncoder.prototype, 'setPipeline', used, () => engine.capture());
-      variants = (engine.backend as unknown as { renderer: { pipelines: readonly unknown[] } }).renderer.pipelines;
+      // Each variant is built at the first frame that draws it (render.ts LaterPipeline, ADR 0105).
+      const { pipelines } = (engine.backend as unknown as { renderer: { pipelines: readonly { built: unknown }[] } })
+        .renderer;
+      variants = pipelines.map((p) => p.built);
     } else {
       await recording(WebGL2RenderingContext.prototype, 'useProgram', used, () => engine.capture());
       const { render } = (engine.backend as unknown as { prog: { render: readonly { program: WebGLProgram }[] } }).prog;

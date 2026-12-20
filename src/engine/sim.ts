@@ -414,7 +414,14 @@ export class Simulation implements Sim {
     initSource = initWgsl,
   ) {
     const kernels = await Kernels.get(device, agentsSource, diffuseSource, initSource);
-    const sim = new Simulation(device, kernels, settings, width, height, agents, Math.min(start, agents));
+    const alive = Math.min(start, agents);
+    // The passes of the start and of a stroke, in parallel: every new simulation places its agents, and nearly every
+    // scene paints. The passes of the steps come with prepare() or at their first use (ADR 0105).
+    const starts = [kernels.startSet(alive < agents), kernels.censusSet(), kernels.paintSet()];
+    // With one agent per cell the start counts the agents per cell after it placed them (rebuildOccupancy()).
+    if (settings.collisions) starts.push(kernels.occupySet());
+    await kernels.prepare(starts);
+    const sim = new Simulation(device, kernels, settings, width, height, agents, alive);
     sim.reset();
     return sim;
   }
@@ -939,7 +946,7 @@ export class Simulation implements Sim {
    * strain (init.wgsl CAPACITY), else the ones of the code before (ADR 0025).
    */
   private starts(): Starts {
-    return this.start < this.agents ? this.kernels.capacity() : this.kernels;
+    return this.kernels.starts(this.start < this.agents);
   }
 
   /**
@@ -1666,6 +1673,48 @@ export class Simulation implements Sim {
     this.device.queue.writeBuffer(this.params, 0, packParams(this.settings, rt, this.paramData));
   }
 
+  /**
+   * Builds, without blocking, every pass that the next steps run under the current settings, and the passes that a
+   * frame of them draws from the state (the view of a step that moves first, the picture of the tubes, the stream of
+   * the grains). Resolves when all are built (ADR 0105). The compiler builds them in parallel while frames still draw.
+   * A step before that builds what it still lacks at its first use, as before, and the queue waits for it.
+   */
+  prepare(): Promise<void> {
+    return this.kernels.prepare(this.stepSets());
+  }
+
+  /** The sets of pipelines of prepare(): the choices of encodeStep() and of the passes of the view, in their order. */
+  private stepSets(): PipelineSet<unknown>[] {
+    const k = this.kernels;
+    const s = this.settings;
+    const sets: PipelineSet<unknown>[] = [];
+    if (this.sortInterval > 0) sets.push(k.sortSet());
+    const col = s.collisions;
+    const covered = s.coveredFood;
+    const territory = col && territoryOn(s);
+    const senseWalls = this.walls && s.model === 'extended';
+    const saturate = trailSaturation(s) > 0;
+    const flow = flowOn(s);
+    if (flow) sets.push(k.flowingSet(senseWalls, saturate, territory));
+    else sets.push(saturate ? k.saturatedSet(senseWalls) : senseWalls ? k.walledSet() : k.steeringSet());
+    if (col && !flow) sets.push(k.settleSet());
+    if (!col && covered) sets.push(k.occupySet());
+    if (growthOn(s)) sets.push(k.growthSet(flow, territory));
+    if (territory) sets.push(k.territorySet(), k.sinkSet());
+    if (territory && flow) sets.push(k.flowUpdateSet(true, false));
+    const senseFirst = s.stepOrder === 'sense-first';
+    for (const v of diffusePlanOf(s))
+      sets.push(k.diffuseSet(v, senseFirst, covered && (senseFirst ? v.first : v.last)));
+    if (slimeSteps(s) > 0) sets.push(k.slimeSet());
+    const eight = flowEight(s);
+    if (flow) sets.push(k.flowPortSet(), k.flowUpdateSet(territory, eight));
+    // What a frame draws from the state of a step.
+    if (!senseFirst) for (const v of diffusePlanOf(s)) sets.push(k.diffuseSet(v, false, false, true));
+    if (flow && tubesShown(s)) sets.push(k.tubeSet());
+    if (flow && grainsShown(s)) sets.push(k.streamSet(eight));
+    return sets;
+  }
+
   private encodeStep(enc: GPUCommandEncoder) {
     const k = this.kernels;
     const p = this.parity;
@@ -1736,7 +1785,7 @@ export class Simulation implements Sim {
     const takes = pressures && sinks ? sinks.takeArray : null;
     const pressureKey = pressures ? `p${String(this.flowP)}-sinks` : '';
     if (flow && sinks && takes) this.encodeTakes(pass, flow, sinks);
-    const agentPasses = flowing ?? (saturate ? k.saturated(senseWalls) : senseWalls ? k.walled() : k);
+    const agentPasses = flowing ?? (saturate ? k.saturated(senseWalls) : senseWalls ? k.walled() : k.steering());
     // The agent passes read only the constants of the block, which every strain has: the block of the first strain.
     const [flowMemory, flowUniform] = flow ? [at(flow.memoryArrays, fm), at(flow.uniforms, 0)] : [null, null];
     if (!col) {
@@ -2030,7 +2079,7 @@ export class Simulation implements Sim {
    * the flow of the step before left them.
    */
   private encodeTakes(pass: GPUComputePassEncoder, flow: FlowState, sinks: SinkState) {
-    const takes = this.kernels.flowSinkPasses().takes;
+    const takes = this.kernels.takes();
     const groups = [Math.ceil(this.width / FLOW_GROUP), Math.ceil(this.height / FLOW_GROUP)] as const;
     const m = this.flowM;
     pass.setPipeline(takes);
@@ -2504,13 +2553,6 @@ function entry(binding: number, r: GPUBuffer | GPUTextureView): GPUBindGroupEntr
   return { binding, resource: r instanceof GPUBuffer ? { buffer: r } : r };
 }
 
-/** The start passes (init.wgsl): the code before, or the ones for a capacity above the start (CAPACITY). */
-interface Starts {
-  init: GPUComputePipeline;
-  claimStart: GPUComputePipeline;
-  settleStart: GPUComputePipeline;
-}
-
 /**
  * The bindings that each pass of growth.wgsl uses: the 'auto' layout of its pipeline holds only these. `rank` runs
  * only with the rules of stage 4.
@@ -2617,11 +2659,6 @@ interface FlowKernels {
   pressure: GPUComputePipeline[];
 }
 
-/** The passes of the flow that take the sinks (ADR 0070), and `takes`, what the sensors read of the sinks (ADR 0075). */
-interface FlowSinkKernels extends FlowKernels {
-  takes: GPUComputePipeline;
-}
-
 /** The passes of the picture of the tubes (tubes.wgsl, ADR 0034). The stream of the grains is apart (ADR 0095). */
 interface TubeKernels {
   roots: GPUComputePipeline;
@@ -2635,62 +2672,117 @@ interface Walled extends Steering {
   // `move` and `claim` here: their sensors check for walls (agents.wgsl SENSE_WALLS).
 }
 
-/** Compiled pipelines, shared by every Simulation on one device. */
+/** The descriptors of a set of compute pipelines, in the shape of the set: one pipeline by name, or a list of them. */
+type Descriptors<T> = {
+  [K in keyof T]: T[K] extends readonly GPUComputePipeline[]
+    ? GPUComputePipelineDescriptor[]
+    : GPUComputePipelineDescriptor;
+};
+
+/** One pipeline as a set: the passes that come alone. */
+interface One {
+  pipeline: GPUComputePipeline;
+}
+
+/**
+ * A set of compute pipelines that a start, a step, a stroke or a frame runs (ADR 0105). get() gives the pipelines. If
+ * nothing built them yet, it builds them now, without waiting: the queue, not the page, then waits for the compiler
+ * before the first pass that uses them (ADR 0049), and the compiler builds them one after another. prepare() builds
+ * them ahead of their use, with createComputePipelineAsync: the compiler builds all the sets that one prepare() of a
+ * simulation asks for at once, and frames go on meanwhile. The pipelines are the same in both ways.
+ */
+export class PipelineSet<T> {
+  private value: T | undefined;
+  private building: Promise<void> | undefined;
+  private described: Descriptors<T> | undefined;
+
+  constructor(
+    private readonly device: GPUDevice,
+    private readonly describe: () => Descriptors<T>,
+  ) {}
+
+  /** Whether the pipelines are built. */
+  get ready(): boolean {
+    return this.value !== undefined;
+  }
+
+  /** The pipelines; built now if prepare() has not built them yet. */
+  get(): T {
+    this.value ??= build(this.descriptors(), (d) => this.device.createComputePipeline(d));
+    return this.value;
+  }
+
+  /**
+   * Builds the pipelines without blocking; resolves when they are built. A failed build rejects, and get() then builds
+   * them in the old way, which reports the error to the device as before.
+   */
+  prepare(): Promise<void> {
+    if (this.value) return Promise.resolve();
+    this.building ??= buildAsync(this.descriptors(), (d) => this.device.createComputePipelineAsync(d)).then((v) => {
+      this.value ??= v;
+    });
+    return this.building;
+  }
+
+  private descriptors(): Descriptors<T> {
+    this.described ??= this.describe();
+    return this.described;
+  }
+}
+
+type Described = Record<string, GPUComputePipelineDescriptor | GPUComputePipelineDescriptor[]>;
+
+/** The pipelines of a set from their descriptors, in the shape of the set. */
+function build<T>(d: Descriptors<T>, make: (d: GPUComputePipelineDescriptor) => GPUComputePipeline): T {
+  const entries = Object.entries(d as Described).map(([name, v]) => [name, Array.isArray(v) ? v.map(make) : make(v)]);
+  return Object.fromEntries(entries) as T;
+}
+
+/** As build(), with the pipelines built in parallel. */
+async function buildAsync<T>(
+  d: Descriptors<T>,
+  make: (d: GPUComputePipelineDescriptor) => Promise<GPUComputePipeline>,
+): Promise<T> {
+  const entries = await Promise.all(
+    Object.entries(d as Described).map(async ([name, v]) => [
+      name,
+      Array.isArray(v) ? await Promise.all(v.map(make)) : await make(v),
+    ]),
+  );
+  return Object.fromEntries(entries) as T;
+}
+
+/** The passes of the start (init.wgsl). */
+interface Starts {
+  init: GPUComputePipeline;
+  claimStart: GPUComputePipeline;
+  settleStart: GPUComputePipeline;
+}
+
+/** The passes of the counting sort of the agents by tile (sort.wgsl). */
+type Sorting = Record<'countTiles' | 'scanTiles' | 'scatter', GPUComputePipeline>;
+
+/** The update and the pressure of a variant of the flow (flow.wgsl), and `takes` with the sinks. */
+interface FlowUpdate {
+  update: GPUComputePipeline;
+  pressure: GPUComputePipeline[];
+  takes?: GPUComputePipeline;
+}
+
+/**
+ * Compiled pipelines, shared by every Simulation on one device. Every pass is built at its first use, as a set of
+ * PipelineSet, or ahead of it by prepare() (ADR 0049, ADR 0105): Simulation.create() waits for the passes of the start
+ * and the brush, and Simulation.prepare() asks for the passes of the steps of its settings.
+ */
 class Kernels {
   /** Per device, by the sources of the agent and diffusion passes. */
   private static readonly cache = new WeakMap<GPUDevice, Map<string, Promise<Kernels>>>();
-  private walledPipelines?: Walled;
-  /** The steering passes with the saturating trail perception (agents.wgsl SATURATE), without and with walls. */
-  private readonly saturatedPipelines: [Steering?, Steering?] = [];
-  /** The diffusion passes (diffuse.wgsl), by variantKey(). */
-  private readonly variants = new Map<string, GPUComputePipeline>();
-  /** The outline pass (paint.wgsl `outline`), by outlineVariant(), and the same on the outlines of the electrodes. */
-  private readonly outlinePipelines = new Map<string, GPUComputePipeline>();
-  private refreshPolesPipeline?: GPUComputePipeline;
-  /** The last diffusion pass with covered food (diffuse.wgsl COVERED), by variantKey(). */
-  private readonly coveredPipelines = new Map<string, GPUComputePipeline>();
-  /** The view's diffusion passes of a step that moves first (diffuse.wgsl VIEW), by variantKey(). */
-  private readonly viewPipelines = new Map<string, GPUComputePipeline>();
-  /** The dispatches of the mean over a window above 3 × 3 (diffuse.wgsl `box`, ADR 0046), by their constants. */
-  private readonly boxPipelines = new Map<string, GPUComputePipeline>();
-  private capacityPipelines?: Starts;
-  private growthPipelines?: GrowthKernels;
-  private growthFlowPipelines?: GrowthKernels;
-  private growthTerritoryPipelines?: GrowthKernels;
-  private territoryPipelines?: TerritoryKernels;
-  private sinkPipelines?: SinkKernels;
-  private flowModule?: GPUShaderModule;
-  private territoryModule?: GPUShaderModule;
-  /** The agent passes with the flow in the tubes (agents.wgsl `//#if FLOW`), by walls and saturation. */
-  private readonly flowingPipelines = new Map<string, Flowing>();
-  private flowPipelines?: FlowKernels;
-  /** The update and the pressure of the flow with the sinks (flow.wgsl `//#if TERRITORY`, ADR 0070), and `takes`. */
-  private flowSinkPipelines?: FlowSinkKernels;
-  /** The flow over 8 neighbours (flow.wgsl `//#if EIGHT`, ADR 0086), by whether it takes the sinks. */
-  private readonly flowEightPipelines = new Map<boolean, FlowKernels>();
-  private tubePipelines?: TubeKernels;
-  /** The stream of the grains (tubes.wgsl `stream`): the view draws it with the picture of the tubes or without it. */
-  private tubeStreamPipeline?: GPUComputePipeline;
-  /** The stream over 8 neighbours (tubes.wgsl `//#if EIGHT`, ADR 0086). */
-  private tubeStreamEightPipeline?: GPUComputePipeline;
-  /** The modules of tubes.wgsl by the blocks of variant.ts in them: the passes of one source share its module. */
-  private readonly tubeModules = new Map<string, GPUShaderModule>();
-  private slimePipeline?: GPUComputePipeline;
-  private slimeBrushPipeline?: { pipeline: GPUComputePipeline; layout: GPUBindGroupLayout };
+  /** Every set by its name and its variant: a set is built once, whoever asks for it first. */
+  private readonly sets = new Map<string, PipelineSet<unknown>>();
+  /** The modules of the flow (flow.wgsl) and of the picture of the tubes (tubes.wgsl), by the blocks of variant.ts. */
+  private readonly modules = new Map<string, GPUShaderModule>();
 
   private constructor(
-    readonly init: GPUComputePipeline,
-    readonly claimStart: GPUComputePipeline,
-    readonly settleStart: GPUComputePipeline,
-    readonly census: GPUComputePipeline,
-    readonly move: GPUComputePipeline,
-    readonly claim: GPUComputePipeline,
-    readonly settle: GPUComputePipeline,
-    readonly occupy: GPUComputePipeline,
-    readonly replace: GPUComputePipeline,
-    readonly paint: GPUComputePipeline,
-    readonly refresh: GPUComputePipeline,
-    readonly sort: Record<'countTiles' | 'scanTiles' | 'scatter', GPUComputePipeline>,
     readonly diffuseLayout: GPUBindGroupLayout,
     readonly paintLayout: GPUBindGroupLayout,
     private readonly device: GPUDevice,
@@ -2699,113 +2791,215 @@ class Kernels {
     private readonly diffuseModule: GPUShaderModule,
     private readonly startModule: GPUShaderModule,
     private readonly brush: GPUShaderModule,
+    private readonly sortModule: GPUShaderModule,
     private readonly agentsSource: string,
   ) {}
+
+  /** Builds the sets without blocking; resolves when all are built (PipelineSet.prepare()). */
+  prepare(sets: readonly PipelineSet<unknown>[]): Promise<void> {
+    return Promise.all(sets.map((s) => s.prepare())).then(() => undefined);
+  }
+
+  /** The set of this name, made at the first ask. */
+  private set<T>(name: string, describe: () => Descriptors<T>): PipelineSet<T> {
+    let s = this.sets.get(name) as PipelineSet<T> | undefined;
+    if (!s) {
+      s = new PipelineSet(this.device, describe);
+      this.sets.set(name, s);
+    }
+    return s;
+  }
+
+  /** A compute pipeline of an entry point of `module` with the layout of its bindings ('auto'). */
+  private auto(module: GPUShaderModule, entryPoint: string, constants: Record<string, number> = {}) {
+    return { layout: 'auto' as const, compute: { module, entryPoint, constants } };
+  }
+
+  /**
+   * The start passes (init.wgsl). `capacity`: for a capacity above the start population, the ones that start only the
+   * first agents of each strain (CAPACITY, ADR 0025), else the ones of the code before. The scenes that grow start with
+   * more capacity than agents, the start scene too.
+   */
+  startSet(capacity: boolean): PipelineSet<Starts> {
+    return this.set<Starts>(`start${+capacity}`, () => {
+      const constants = capacity ? { CAPACITY: 1 } : {};
+      const d = (entryPoint: string) => this.auto(this.startModule, entryPoint, constants);
+      return { init: d('init'), claimStart: d('claimStart'), settleStart: d('settleStart') };
+    });
+  }
+
+  starts(capacity: boolean): Starts {
+    return this.startSet(capacity).get();
+  }
+
+  /** The count of the alive agents of a start (init.wgsl `census`): every reset runs it. */
+  censusSet(): PipelineSet<One> {
+    return this.set<One>('census', () => ({ pipeline: this.auto(this.startModule, 'census') }));
+  }
+
+  get census(): GPUComputePipeline {
+    return this.censusSet().get().pipeline;
+  }
+
+  /** The steering passes of the code before: without walls in the sensors, saturation and the flow (agents.wgsl). */
+  steeringSet(): PipelineSet<Steering> {
+    return this.set<Steering>('steering', () => ({
+      move: this.auto(this.agents, 'advance'),
+      claim: this.auto(this.agents, 'claim'),
+    }));
+  }
+
+  steering(): Steering {
+    return this.steeringSet().get();
+  }
+
+  /** The pass that settles the claims of collision mode without the flow (agents.wgsl `settle`), for every steering. */
+  settleSet(): PipelineSet<One> {
+    return this.set<One>('settle', () => ({ pipeline: this.auto(this.agents, 'settle') }));
+  }
+
+  get settle(): GPUComputePipeline {
+    return this.settleSet().get().pipeline;
+  }
+
+  /** The count of the agents per cell after the moves without collisions, for covered food (agents.wgsl `occupy`). */
+  occupySet(): PipelineSet<One> {
+    return this.set<One>('occupy', () => ({ pipeline: this.auto(this.agents, 'occupy') }));
+  }
+
+  get occupy(): GPUComputePipeline {
+    return this.occupySet().get().pipeline;
+  }
+
+  /** The pass that writes one agent (agents.wgsl `replace`): only tests write agents. */
+  get replace(): GPUComputePipeline {
+    return this.set<One>('replace', () => ({ pipeline: this.auto(this.agents, 'replace') })).get().pipeline;
+  }
+
+  /**
+   * The paint pass of a brush stroke (paint.wgsl `paint`), with the layout that the outline pass shares: strokes pick
+   * their brush and their boundary's parameters by dynamic offset (Simulation.paint).
+   */
+  paintSet(): PipelineSet<One> {
+    return this.set<One>('paint', () => ({
+      pipeline: {
+        layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.paintLayout] }),
+        compute: { module: this.brush, entryPoint: 'paint' },
+      },
+    }));
+  }
+
+  get paint(): GPUComputePipeline {
+    return this.paintSet().get().pipeline;
+  }
+
+  /** The pass that holds the outlines to `env` after a change of boundary (paint.wgsl `refresh`). */
+  get refresh(): GPUComputePipeline {
+    return this.set<One>('refresh', () => ({ pipeline: this.auto(this.brush, 'refresh') })).get().pipeline;
+  }
+
+  /** The counting sort of the agents by tile (sort.wgsl). */
+  sortSet(): PipelineSet<Sorting> {
+    return this.set<Sorting>('sort', () => {
+      const d = (entryPoint: string) => this.auto(this.sortModule, entryPoint);
+      return { countTiles: d('countTiles'), scanTiles: d('scanTiles'), scatter: d('scatter') };
+    });
+  }
+
+  get sort(): Sorting {
+    return this.sortSet().get();
+  }
 
   /**
    * The agent passes in which agents starve and come to life by the flow memory (agents.wgsl `//#if FLOW`, ADR 0029),
    * built at their first use: every scene but the ones with the flow runs without them. Their source holds the lines
    * of the flow; the source of every other agent pass is the one of the code before.
    */
-  flowing(walls: boolean, saturate: boolean, territory = false): Flowing {
-    const key = `${+walls}${+saturate}${+territory}`;
-    let p = this.flowingPipelines.get(key);
-    if (!p) {
+  flowingSet(walls: boolean, saturate: boolean, territory = false): PipelineSet<Flowing> {
+    return this.set<Flowing>(`flowing${+walls}${+saturate}${+territory}`, () => {
       // With the rules of stage 4, the source with the lines of the territory too (`//#if TERRITORY`, ADR 0068).
-      const module = territory
-        ? (this.territoryModule ??= this.device.createShaderModule({
-            code: common + variant(this.agentsSource, ['FLOW', 'TERRITORY']),
-          }))
-        : (this.flowModule ??= this.device.createShaderModule({
-            code: common + variant(this.agentsSource, ['FLOW']),
-          }));
+      const module = this.module(`agents ${territory ? 'FLOW TERRITORY' : 'FLOW'}`, () =>
+        variant(this.agentsSource, territory ? ['FLOW', 'TERRITORY'] : ['FLOW']),
+      );
       const constants = { ...(saturate ? { SATURATE: 1 } : {}), ...(walls ? { SENSE_WALLS: 1 } : {}) };
-      const pipeline = (entryPoint: string) =>
-        this.device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint, constants } });
-      p = { move: pipeline('advance'), claim: pipeline('claim'), settle: pipeline('settle') };
-      if (territory) Object.assign(p, { pay: pipeline('pay'), reborn: pipeline('reborn') });
-      this.flowingPipelines.set(key, p);
-    }
-    return p;
+      const d = (entryPoint: string) => this.auto(module, entryPoint, constants);
+      const passes = { move: d('advance'), claim: d('claim'), settle: d('settle') };
+      return territory ? { ...passes, pay: d('pay'), reborn: d('reborn') } : passes;
+    });
+  }
+
+  flowing(walls: boolean, saturate: boolean, territory = false): Flowing {
+    return this.flowingSet(walls, saturate, territory).get();
+  }
+
+  /** The passes of the ports of the flow (flow.wgsl `blocks` and `sites`): the same in every variant of the flow. */
+  flowPortSet(): PipelineSet<Pick<FlowKernels, 'blocks' | 'sites'>> {
+    return this.set<Pick<FlowKernels, 'blocks' | 'sites'>>('flowPorts', () => {
+      const module = this.flowModule([]);
+      return { blocks: this.auto(module, 'blocks'), sites: this.auto(module, 'sites') };
+    });
   }
 
   /**
-   * The passes of the flow in the tubes (flow.wgsl), built at their first use. `sinks`: with the update and the pressure
-   * that take the sinks of the rules of stage 4 (`//#if TERRITORY`, ADR 0070); the passes of the ports stay the same.
-   * Without the rules the source is the one of the code before, character for character. `eight`: the update and the
-   * pressure over 8 neighbours (`//#if EIGHT`, ADR 0086).
+   * The update and the pressure of the flow (flow.wgsl). `sinks`: the ones that take the sinks of the rules of stage
+   * 4 (`//#if TERRITORY`, ADR 0070), with `takes`: what the sink of each cell takes over its conductivity, for the
+   * sensors of the next step (ADR 0075). `eight`: over 8 neighbours (`//#if EIGHT`, ADR 0086); `takes` reads no edge
+   * and stays the one of the variant over 4. Without the rules and over 4 neighbours the source is the one of the code
+   * before, character for character.
    */
+  flowUpdateSet(sinks: boolean, eight: boolean): PipelineSet<FlowUpdate> {
+    return this.set<FlowUpdate>(`flowUpdate${+sinks}${+eight}`, () => {
+      const module = this.flowModule([...(sinks ? ['TERRITORY'] : []), ...(eight ? ['EIGHT'] : [])]);
+      const passes = {
+        update: this.auto(module, 'update'),
+        pressure: [0, 1, 2].map((RECENTRE) => this.auto(module, 'pressure', { RECENTRE })),
+      };
+      return sinks && !eight ? { ...passes, takes: this.auto(module, 'takes') } : passes;
+    });
+  }
+
+  /** The passes of the flow in the tubes (flowPortSet(), flowUpdateSet()). */
   flowPasses(sinks = false, eight = false): FlowKernels {
-    if (eight) return this.flowEightPasses(sinks);
-    if (sinks) return this.flowSinkPasses();
-    if (!this.flowPipelines) {
-      const pipeline = this.flowBuild([]);
-      this.flowPipelines = {
-        blocks: pipeline('blocks'),
-        sites: pipeline('sites'),
-        update: pipeline('update'),
-        pressure: [0, 1, 2].map((RECENTRE) => pipeline('pressure', { RECENTRE })),
-      };
-    }
-    return this.flowPipelines;
+    return { ...this.flowPortSet().get(), ...this.flowUpdateSet(sinks, eight).get() };
   }
 
-  /**
-   * The passes of the flow with the sinks (flowPasses(true)), built at their first use, with `takes`: what the sink of
-   * each cell takes over its conductivity, for the sensors of the next step (ADR 0075).
-   */
-  flowSinkPasses(): FlowSinkKernels {
-    if (!this.flowSinkPipelines) {
-      const pipeline = this.flowBuild(['TERRITORY']);
-      this.flowSinkPipelines = {
-        ...this.flowPasses(),
-        update: pipeline('update'),
-        pressure: [0, 1, 2].map((RECENTRE) => pipeline('pressure', { RECENTRE })),
-        takes: pipeline('takes'),
-      };
-    }
-    return this.flowSinkPipelines;
+  /** What the sensors read of the sinks (flowUpdateSet(true, false) `takes`, ADR 0075). */
+  takes(): GPUComputePipeline {
+    const { takes } = this.flowUpdateSet(true, false).get();
+    if (!takes) throw new Error('The flow with the sinks has no pass `takes`.');
+    return takes;
   }
 
-  /**
-   * The update and the pressure over 8 neighbours (flow.wgsl `//#if EIGHT`, ADR 0086), built at their first use, with
-   * the sinks of the rules of stage 4 (`sinks`) or without them. The passes of the ports are those of flowPasses();
-   * `takes` reads no edge and stays that of flowSinkPasses().
-   */
-  private flowEightPasses(sinks: boolean): FlowKernels {
-    let p = this.flowEightPipelines.get(sinks);
-    if (!p) {
-      const pipeline = this.flowBuild(sinks ? ['TERRITORY', 'EIGHT'] : ['EIGHT']);
-      p = {
-        ...this.flowPasses(),
-        update: pipeline('update'),
-        pressure: [0, 1, 2].map((RECENTRE) => pipeline('pressure', { RECENTRE })),
-      };
-      this.flowEightPipelines.set(sinks, p);
-    }
-    return p;
+  /** The module of the flow (flow.wgsl) with the blocks of `names` (variant.ts). */
+  private flowModule(names: string[]): GPUShaderModule {
+    return this.module(`flow ${names.join(' ')}`, () => variant(flowWgsl, names));
   }
 
-  /** The pipelines of an entry point of the source of the flow with the blocks of `names` (variant.ts). */
-  private flowBuild(names: string[]) {
-    const module = this.device.createShaderModule({ code: common + variant(flowWgsl, names) });
-    return (entryPoint: string, constants: Record<string, number> = {}) =>
-      this.device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint, constants } });
+  /** A module of `common` and a source, made once by its name. */
+  private module(name: string, source: () => string): GPUShaderModule {
+    let m = this.modules.get(name);
+    if (!m) {
+      m = this.device.createShaderModule({ code: common + source() });
+      this.modules.set(name, m);
+    }
+    return m;
   }
 
   /**
    * The pass of the stamps of the slime field (slime.wgsl, ADR 0055), built at its first use: a scene of the Jones
    * model never runs it.
    */
+  slimeSet(): PipelineSet<One> {
+    return this.set<One>('slime', () => ({
+      pipeline: this.auto(
+        this.module('slime', () => amountWgsl + slimeWgsl),
+        'stamp',
+      ),
+    }));
+  }
+
   slime(): GPUComputePipeline {
-    this.slimePipeline ??= this.device.createComputePipeline({
-      layout: 'auto',
-      compute: {
-        module: this.device.createShaderModule({ code: common + amountWgsl + slimeWgsl }),
-        entryPoint: 'stamp',
-      },
-    });
-    return this.slimePipeline;
+    return this.slimeSet().get().pipeline;
   }
 
   /**
@@ -2815,105 +3009,75 @@ class Kernels {
    * writes the field in place of `shape`.
    */
   slimeBrush(): { pipeline: GPUComputePipeline; layout: GPUBindGroupLayout } {
-    if (!this.slimeBrushPipeline) {
-      const C = GPUShaderStage.COMPUTE;
-      const layout = this.device.createBindGroupLayout({
-        entries: [
-          { binding: 0, visibility: C, buffer: { type: 'uniform', hasDynamicOffset: true } },
-          { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
-          { binding: 2, visibility: C, buffer: { type: 'uniform', hasDynamicOffset: true } },
-          { binding: 3, visibility: C, buffer: { type: 'storage' } },
-          { binding: 4, visibility: C, buffer: { type: 'storage' } },
-          { binding: 5, visibility: C, buffer: { type: 'storage' } },
-        ],
-      });
-      const pipeline = this.device.createComputePipeline({
+    const layout = this.slimeBrushLayout();
+    const { pipeline } = this.set<One>('slimeBrush', () => ({
+      pipeline: {
         layout: this.device.createPipelineLayout({ bindGroupLayouts: [layout] }),
         compute: {
-          module: this.device.createShaderModule({ code: common + brushWgsl + amountWgsl + slimePaintWgsl }),
+          module: this.module('slimeBrush', () => brushWgsl + amountWgsl + slimePaintWgsl),
           entryPoint: 'paintSlime',
         },
-      });
-      this.slimeBrushPipeline = { pipeline, layout };
-    }
-    return this.slimeBrushPipeline;
+      },
+    })).get();
+    return { pipeline, layout };
+  }
+
+  private slimeBrushGroupLayout: GPUBindGroupLayout | undefined;
+
+  private slimeBrushLayout(): GPUBindGroupLayout {
+    const C = GPUShaderStage.COMPUTE;
+    this.slimeBrushGroupLayout ??= this.device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: C, buffer: { type: 'uniform', hasDynamicOffset: true } },
+        { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
+        { binding: 2, visibility: C, buffer: { type: 'uniform', hasDynamicOffset: true } },
+        { binding: 3, visibility: C, buffer: { type: 'storage' } },
+        { binding: 4, visibility: C, buffer: { type: 'storage' } },
+        { binding: 5, visibility: C, buffer: { type: 'storage' } },
+      ],
+    });
+    return this.slimeBrushGroupLayout;
   }
 
   /**
    * The passes of the picture of the tubes (tubes.wgsl), built at their first use, with the numbers of tubes.ts. The
    * source without the lines of EIGHT is the one of the code before, character for character.
    */
+  tubeSet(): PipelineSet<TubeKernels> {
+    return this.set<TubeKernels>('tubes', () => ({
+      roots: this.tube([], 'roots', ['SPAN', 'BODY_LOW', 'TILE']),
+      picture: this.tube([], 'picture', ['RADIUS', 'EDGE', 'SHEET', 'TILE', 'WINDOW']),
+    }));
+  }
+
   tubes(): TubeKernels {
-    if (!this.tubePipelines) {
-      const pipeline = this.tubeBuild([]);
-      this.tubePipelines = {
-        roots: pipeline('roots', ['SPAN', 'BODY_LOW', 'TILE']),
-        picture: pipeline('picture', ['RADIUS', 'EDGE', 'SHEET', 'TILE', 'WINDOW']),
-      };
-    }
-    return this.tubePipelines;
+    return this.tubeSet().get();
   }
 
   /**
    * The stream of the grains (tubes.wgsl `stream`), built at its first use. The view draws the grains with the picture
-   * of the tubes or without it (ADR 0095): a start without the picture builds this pass alone.
+   * of the tubes or without it (ADR 0095): a start without the picture builds this pass alone. `eight`: over 8
+   * neighbours (tubes.wgsl `//#if EIGHT`, ADR 0086), as the flow then runs; it also binds the wall bytes (binding 2).
    */
+  streamSet(eight: boolean): PipelineSet<One> {
+    return this.set<One>(`stream${+eight}`, () => ({
+      pipeline: this.tube(eight ? ['EIGHT'] : [], 'stream', ['BODY_LOW', 'FAST', 'TILE']),
+    }));
+  }
+
   tubeStream(): GPUComputePipeline {
-    this.tubeStreamPipeline ??= this.tubeBuild([])('stream', ['BODY_LOW', 'FAST', 'TILE']);
-    return this.tubeStreamPipeline;
+    return this.streamSet(false).get().pipeline;
   }
 
-  /**
-   * The stream of the grains over 8 neighbours (tubes.wgsl `//#if EIGHT`, ADR 0086), as the flow then runs, built at
-   * its first use. It also binds the wall bytes (binding 2).
-   */
   tubeStreamEight(): GPUComputePipeline {
-    this.tubeStreamEightPipeline ??= this.tubeBuild(['EIGHT'])('stream', ['BODY_LOW', 'FAST', 'TILE']);
-    return this.tubeStreamEightPipeline;
+    return this.streamSet(true).get().pipeline;
   }
 
-  /** The pipelines of an entry point of tubes.wgsl with the blocks of `names` (variant.ts) and the numbers of tubes.ts. */
-  private tubeBuild(names: string[]) {
-    const key = names.join(' ');
-    const module =
-      this.tubeModules.get(key) ?? this.device.createShaderModule({ code: common + variant(tubesWgsl, names) });
-    this.tubeModules.set(key, module);
-    const constants = {
-      RADIUS: TUBES.radius,
-      EDGE: TUBES.edge,
-      SHEET: TUBES.sheet,
-      SPAN: TUBES.span,
-      BODY_LOW: FLOW.bodyLow,
-      FAST: STREAM.fast,
-      TILE: TUBE_TILE,
-      WINDOW: TUBE_WINDOW,
-    };
+  /** A pipeline of an entry point of tubes.wgsl with the blocks of `names` (variant.ts) and the numbers of tubes.ts. */
+  private tube(names: string[], entryPoint: string, keys: (keyof typeof TUBE_CONSTANTS)[]) {
+    const module = this.module(`tubes ${names.join(' ')}`, () => variant(tubesWgsl, names));
     // A pipeline takes only the constants that its entry point uses.
-    return (entryPoint: string, keys: (keyof typeof constants)[]) =>
-      this.device.createComputePipeline({
-        layout: 'auto',
-        compute: { module, entryPoint, constants: Object.fromEntries(keys.map((n) => [n, constants[n]])) },
-      });
-  }
-
-  /**
-   * The start passes for a capacity above the start population (init.wgsl CAPACITY, ADR 0025), built at their first
-   * use as walled() builds its passes: no scene of this app starts with more capacity than agents.
-   */
-  capacity(): Starts {
-    if (!this.capacityPipelines) {
-      const pipeline = (entryPoint: string) =>
-        this.device.createComputePipeline({
-          layout: 'auto',
-          compute: { module: this.startModule, entryPoint, constants: { CAPACITY: 1 } },
-        });
-      this.capacityPipelines = {
-        init: pipeline('init'),
-        claimStart: pipeline('claimStart'),
-        settleStart: pipeline('settleStart'),
-      };
-    }
-    return this.capacityPipelines;
+    return this.auto(module, entryPoint, Object.fromEntries(keys.map((n) => [n, TUBE_CONSTANTS[n]])));
   }
 
   /**
@@ -2921,111 +3085,184 @@ class Kernels {
    * `flow`: with the lines of the flow in the tubes (`//#if FLOW`, ADR 0029); without them the source is the one of
    * the code before.
    */
+  growthSet(flow: boolean, territory = false): PipelineSet<GrowthKernels> {
+    return this.set<GrowthKernels>(`growth${+flow}${+territory}`, () => {
+      // The rules of stage 4 run only with the flow (territory.ts territoryOn()): their lines come with those of the flow.
+      const names = territory ? ['FLOW', 'TERRITORY'] : flow ? ['FLOW'] : [];
+      const module = this.module(`growth ${names.join(' ')}`, () => variant(growthWgsl, names));
+      const d = (entryPoint: string) => this.auto(module, entryPoint);
+      const passes = {
+        rowSums: d('rowSums'),
+        windowSums: d('windowSums'),
+        test: d('test'),
+        win: d('win'),
+        buildCells: d('buildCells'),
+        buildDead: d('buildDead'),
+        birth: d('birth'),
+      };
+      // The rank of the births that the flux pays (ADR 0071) and the parents of Jones' rule that the budget pays (ADR
+      // 0100): their entry points are in the source only with the rules.
+      return territory ? { ...passes, rank: d('rank'), jones: d('jones') } : passes;
+    });
+  }
+
   growth(flow: boolean, territory = false): GrowthKernels {
-    const built = territory ? this.growthTerritoryPipelines : flow ? this.growthFlowPipelines : this.growthPipelines;
-    if (built) return built;
-    // The rules of stage 4 run only with the flow (territory.ts territoryOn()): their lines come with those of the flow.
-    const names = territory ? ['FLOW', 'TERRITORY'] : flow ? ['FLOW'] : [];
-    const module = this.device.createShaderModule({ code: common + variant(growthWgsl, names) });
-    const pipeline = (entryPoint: string) =>
-      this.device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint } });
-    const pipelines: GrowthKernels = {
-      rowSums: pipeline('rowSums'),
-      windowSums: pipeline('windowSums'),
-      test: pipeline('test'),
-      win: pipeline('win'),
-      buildCells: pipeline('buildCells'),
-      buildDead: pipeline('buildDead'),
-      birth: pipeline('birth'),
-    };
-    // The rank of the births that the flux pays (ADR 0071): its entry point is in the source only with the rules.
-    if (territory) pipelines.rank = pipeline('rank');
-    // The parents of Jones' rule that the budget pays (ADR 0100): with the rules only, too.
-    if (territory) pipelines.jones = pipeline('jones');
-    if (territory) this.growthTerritoryPipelines = pipelines;
-    else if (flow) this.growthFlowPipelines = pipelines;
-    else this.growthPipelines = pipelines;
-    return pipelines;
+    return this.growthSet(flow, territory).get();
   }
 
   /** The passes of the territory (territory.wgsl, ADR 0068), built at their first use: one scene has them (ADR 0087). */
+  territorySet(): PipelineSet<TerritoryKernels> {
+    return this.set<TerritoryKernels>('territory', () => {
+      const module = this.module('territory', () => territoryWgsl);
+      const d = (entryPoint: string) => this.auto(module, entryPoint);
+      return { fillOwners: d('fillOwners'), push: d('push'), addDisc: d('addDisc') };
+    });
+  }
+
   territoryPasses(): TerritoryKernels {
-    if (!this.territoryPipelines) {
-      const module = this.device.createShaderModule({ code: common + territoryWgsl });
-      const pipeline = (entryPoint: string) =>
-        this.device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint } });
-      this.territoryPipelines = {
-        fillOwners: pipeline('fillOwners'),
-        push: pipeline('push'),
-        addDisc: pipeline('addDisc'),
-      };
-    }
-    return this.territoryPipelines;
+    return this.territorySet().get();
   }
 
   /** The passes of the sinks (sinks.wgsl, ADR 0069), built at their first use: one scene has them (ADR 0087). */
+  sinkSet(): PipelineSet<SinkKernels> {
+    return this.set<SinkKernels>('sinks', () => {
+      const module = this.module('sinks', () => sinksWgsl);
+      return { sinks: this.auto(module, 'sinks'), state: this.auto(module, 'state') };
+    });
+  }
+
   sinkPasses(): SinkKernels {
-    if (!this.sinkPipelines) {
-      const module = this.device.createShaderModule({ code: common + sinksWgsl });
-      const pipeline = (entryPoint: string) =>
-        this.device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint } });
-      this.sinkPipelines = { sinks: pipeline('sinks'), state: pipeline('state') };
-    }
-    return this.sinkPipelines;
+    return this.sinkSet().get();
   }
 
   /**
    * The pipelines for walls, built at their first use: a simulation without walls never needs them, and built at
-   * the start they made the first start of a page 2.6 s longer on SwiftShader (CI, ADR 0010). They are created
-   * without waiting, so the queue, not the page, waits for the compiler before the first pass with walls.
+   * the start they made the first start of a page 2.6 s longer on SwiftShader (CI, ADR 0010).
    */
-  walled(): Walled {
-    if (!this.walledPipelines) {
-      const pipeline = (module: GPUShaderModule, entryPoint: string, constants: Record<string, number> = {}) =>
-        this.device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint, constants } });
+  walledSet(): PipelineSet<Walled> {
+    return this.set<Walled>('walled', () => {
       const sensing = { SENSE_WALLS: 1 };
-      this.walledPipelines = {
-        markWalls: pipeline(this.walls, 'markWalls'),
-        measureClearance: pipeline(this.walls, 'measureClearance'),
-        move: pipeline(this.agents, 'advance', sensing),
-        claim: pipeline(this.agents, 'claim', sensing),
+      return {
+        markWalls: this.auto(this.walls, 'markWalls'),
+        measureClearance: this.auto(this.walls, 'measureClearance'),
+        // `move` and `claim` here: their sensors check for walls (agents.wgsl SENSE_WALLS).
+        move: this.auto(this.agents, 'advance', sensing),
+        claim: this.auto(this.agents, 'claim', sensing),
       };
-    }
-    return this.walledPipelines;
+    });
+  }
+
+  walled(): Walled {
+    return this.walledSet().get();
   }
 
   /**
    * The steering passes with the saturating trail perception (agents.wgsl SATURATE), built at their first use as
    * walled() builds its passes: most scenes never saturate. `walls`: their sensors also check for walls.
    */
-  saturated(walls: boolean): Steering {
-    const i = walls ? 1 : 0;
-    let p = this.saturatedPipelines[i];
-    if (!p) {
+  saturatedSet(walls: boolean): PipelineSet<Steering> {
+    return this.set<Steering>(`saturated${+walls}`, () => {
       const constants = { SATURATE: 1, ...(walls ? { SENSE_WALLS: 1 } : {}) };
-      const pipeline = (entryPoint: string) =>
-        this.device.createComputePipeline({ layout: 'auto', compute: { module: this.agents, entryPoint, constants } });
-      p = { move: pipeline('advance'), claim: pipeline('claim') };
-      this.saturatedPipelines[i] = p;
-    }
-    return p;
+      return { move: this.auto(this.agents, 'advance', constants), claim: this.auto(this.agents, 'claim', constants) };
+    });
   }
 
-  /** A last diffusion pass with covered food (diffuse.wgsl COVERED), built at its first use. */
+  saturated(walls: boolean): Steering {
+    return this.saturatedSet(walls).get();
+  }
+
+  /**
+   * A diffusion pass (diffuse.wgsl), built at its first use (ADR 0049): a step runs one to three of the ten variants of
+   * 0 to 4 passes in both orders. Built at the start, the ten took about 4 s each on SwiftShader in the image of CI,
+   * most of every start of the app there. `covered`: the last pass with covered food (COVERED); `view`: a pass of the
+   * view of a step that moves first (VIEW). A mean window above 3 × 3 takes the passes of box().
+   */
+  diffuseSet(v: Diffuse, senseFirst: boolean, covered = false, view = false): PipelineSet<One> {
+    if (v.box) return this.boxSet(v, v.box, senseFirst, covered, view);
+    const name = `diffuse${variantKey(v, senseFirst)}${covered ? 'covered' : view ? 'view' : ''}`;
+    return this.set<One>(name, () => {
+      const constants = {
+        ...variantConstants(v, senseFirst),
+        ...(covered ? { COVERED: 1 } : {}),
+        ...(view ? { VIEW: 1 } : {}),
+      };
+      return {
+        pipeline: {
+          layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.diffuseLayout] }),
+          compute: { module: this.diffuseModule, entryPoint: 'diffuse', constants },
+        },
+      };
+    });
+  }
+
+  diffuse(v: Diffuse, senseFirst: boolean): GPUComputePipeline {
+    return this.diffuseSet(v, senseFirst).get().pipeline;
+  }
+
+  /** A last diffusion pass with covered food (diffuse.wgsl COVERED). */
   covered(v: Diffuse, senseFirst: boolean): GPUComputePipeline {
-    if (v.box) return this.box(v, v.box, senseFirst, true, false);
-    const key = variantKey(v, senseFirst);
-    let p = this.coveredPipelines.get(key);
-    if (!p) {
-      const constants = { ...variantConstants(v, senseFirst), COVERED: 1 };
-      const layout = this.device.createPipelineLayout({ bindGroupLayouts: [this.diffuseLayout] });
-      p = this.device.createComputePipeline({
-        layout,
-        compute: { module: this.diffuseModule, entryPoint: 'diffuse', constants },
-      });
-      this.coveredPipelines.set(key, p);
-    }
-    return p;
+    return this.diffuseSet(v, senseFirst, true).get().pipeline;
+  }
+
+  /** A diffusion pass of the view of a step that moves first (diffuse.wgsl VIEW). */
+  view(v: Diffuse): GPUComputePipeline {
+    return this.diffuseSet(v, false, false, true).get().pipeline;
+  }
+
+  /**
+   * A dispatch of the mean over a window above 3 × 3 (diffuse.wgsl `box`, ADR 0046), built at its first use: no scene
+   * of this app has that window. `covered`: with covered food; `view`: for the view of a step that moves first.
+   */
+  private boxSet(
+    v: Diffuse,
+    box: NonNullable<Diffuse['box']>,
+    senseFirst: boolean,
+    covered: boolean,
+    view: boolean,
+  ): PipelineSet<One> {
+    // The constants that the entry point reads: it has no BLUR.
+    const constants = {
+      FIRST: Number(v.first),
+      LAST: Number(v.last),
+      SENSE_FIRST: Number(senseFirst),
+      COVERED: Number(covered),
+      VIEW: Number(view),
+      RADIUS: box.radius,
+      COLUMNS: Number(box.columns),
+    };
+    return this.set<One>(`box${Object.values(constants).join(',')}`, () => ({
+      pipeline: {
+        layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.diffuseLayout] }),
+        compute: { module: this.diffuseModule, entryPoint: 'box', constants },
+      },
+    }));
+  }
+
+  /**
+   * The outline pass of a segment (paint.wgsl `outline`, outlineVariant()), built at its first use (ADR 0049): food
+   * and light take another variant than walls and the eraser, and a scene without shapes paints none at its start.
+   * `poles`: the pass on the outlines of the electrodes (POLES), which a scene without a pole never builds.
+   */
+  outline(v: OutlineVariant, poles = false): GPUComputePipeline {
+    return this.set<One>(`outline${v}${poles ? 'Poles' : ''}`, () => ({
+      pipeline: {
+        layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.paintLayout] }),
+        compute: {
+          module: this.brush,
+          entryPoint: 'outline',
+          constants: poles ? { ...OUTLINE_CONSTANTS[v], POLES: 1 } : OUTLINE_CONSTANTS[v],
+        },
+      },
+    })).get().pipeline;
+  }
+
+  /**
+   * The pass that holds the outlines of the electrodes to `env` (paint.wgsl `refresh` with POLES), built at its first
+   * use: after a change of boundary in a scene with a pole.
+   */
+  refreshPoles(): GPUComputePipeline {
+    return this.set<One>('refreshPoles', () => ({ pipeline: this.auto(this.brush, 'refresh', { POLES: 1 }) })).get()
+      .pipeline;
   }
 
   static get(device: GPUDevice, agentsSource: string, diffuseSource: string, initSource: string): Promise<Kernels> {
@@ -3037,128 +3274,15 @@ class Kernels {
     const key = `${agentsSource}\0${diffuseSource}\0${initSource}`;
     let k = built.get(key);
     if (!k) {
-      k = Kernels.build(device, agentsSource, diffuseSource, initSource);
+      k = Promise.resolve(Kernels.build(device, agentsSource, diffuseSource, initSource));
       built.set(key, k);
     }
     return k;
   }
 
-  /** A diffusion pass of the view of a step that moves first (diffuse.wgsl VIEW), built at its first use. */
-  view(v: Diffuse): GPUComputePipeline {
-    if (v.box) return this.box(v, v.box, false, false, true);
-    const key = variantKey(v, false);
-    let p = this.viewPipelines.get(key);
-    if (!p) {
-      const layout = this.device.createPipelineLayout({ bindGroupLayouts: [this.diffuseLayout] });
-      p = this.device.createComputePipeline({
-        layout,
-        compute: {
-          module: this.diffuseModule,
-          entryPoint: 'diffuse',
-          constants: { ...variantConstants(v, false), VIEW: 1 },
-        },
-      });
-      this.viewPipelines.set(key, p);
-    }
-    return p;
-  }
-
-  /**
-   * A dispatch of the mean over a window above 3 × 3 (diffuse.wgsl `box`, ADR 0046), built at its first use: no scene
-   * of this app has that window. `covered`: with covered food; `view`: for the view of a step that moves first.
-   */
-  private box(
-    v: Diffuse,
-    box: NonNullable<Diffuse['box']>,
-    senseFirst: boolean,
-    covered: boolean,
-    view: boolean,
-  ): GPUComputePipeline {
-    // The constants that the entry point reads: it has no BLUR.
-    const constants = {
-      FIRST: Number(v.first),
-      LAST: Number(v.last),
-      SENSE_FIRST: Number(senseFirst),
-      COVERED: Number(covered),
-      VIEW: Number(view),
-      RADIUS: box.radius,
-      COLUMNS: Number(box.columns),
-    };
-    const key = Object.values(constants).join(',');
-    let p = this.boxPipelines.get(key);
-    if (!p) {
-      const layout = this.device.createPipelineLayout({ bindGroupLayouts: [this.diffuseLayout] });
-      p = this.device.createComputePipeline({
-        layout,
-        compute: { module: this.diffuseModule, entryPoint: 'box', constants },
-      });
-      this.boxPipelines.set(key, p);
-    }
-    return p;
-  }
-
-  /**
-   * A diffusion pass (diffuse.wgsl), built at its first use as covered() builds its passes (ADR 0049): a step runs one
-   * to three of the ten variants of 0 to 4 passes in both orders. Built at the start, the ten took about 4 s each on
-   * SwiftShader in the image of CI, most of every start of the app there.
-   */
-  diffuse(v: Diffuse, senseFirst: boolean): GPUComputePipeline {
-    if (v.box) return this.box(v, v.box, senseFirst, false, false);
-    const key = variantKey(v, senseFirst);
-    let p = this.variants.get(key);
-    if (!p) {
-      const layout = this.device.createPipelineLayout({ bindGroupLayouts: [this.diffuseLayout] });
-      p = this.device.createComputePipeline({
-        layout,
-        compute: { module: this.diffuseModule, entryPoint: 'diffuse', constants: variantConstants(v, senseFirst) },
-      });
-      this.variants.set(key, p);
-    }
-    return p;
-  }
-
-  /**
-   * The outline pass of a segment (paint.wgsl `outline`, outlineVariant()), built at its first use (ADR 0049): food
-   * and light take another variant than walls and the eraser, and a scene without shapes paints none at its start.
-   * `poles`: the pass on the outlines of the electrodes (POLES), which a scene without a pole never builds.
-   */
-  outline(v: OutlineVariant, poles = false): GPUComputePipeline {
-    const key = poles ? `${v}Poles` : v;
-    let p = this.outlinePipelines.get(key);
-    if (!p) {
-      const constants = poles ? { ...OUTLINE_CONSTANTS[v], POLES: 1 } : OUTLINE_CONSTANTS[v];
-      p = this.device.createComputePipeline({
-        layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.paintLayout] }),
-        compute: { module: this.brush, entryPoint: 'outline', constants },
-      });
-      this.outlinePipelines.set(key, p);
-    }
-    return p;
-  }
-
-  /**
-   * The pass that holds the outlines of the electrodes to `env` (paint.wgsl `refresh` with POLES), built at its first
-   * use: after a change of boundary in a scene with a pole.
-   */
-  refreshPoles(): GPUComputePipeline {
-    this.refreshPolesPipeline ??= this.device.createComputePipeline({
-      layout: 'auto',
-      compute: { module: this.brush, entryPoint: 'refresh', constants: { POLES: 1 } },
-    });
-    return this.refreshPolesPipeline;
-  }
-
-  private static async build(
-    device: GPUDevice,
-    agentsSource: string,
-    diffuseSource: string,
-    initSource: string,
-  ): Promise<Kernels> {
+  /** The modules and the explicit layouts. No pipeline: each is built at its first use or by prepare(). */
+  private static build(device: GPUDevice, agentsSource: string, diffuseSource: string, initSource: string): Kernels {
     const module = (code: string) => device.createShaderModule({ code: common + code });
-    // Without the lines of the flow in the tubes (`//#if FLOW`, ADR 0029): the source of the code before.
-    const agents = module(variant(agentsSource));
-    const compute = (m: GPUShaderModule, entryPoint: string, constants: Record<string, number> = {}) =>
-      device.createComputePipelineAsync({ layout: 'auto', compute: { module: m, entryPoint, constants } });
     const C = GPUShaderStage.COMPUTE;
     const diffuseLayout = device.createBindGroupLayout({
       entries: [
@@ -3182,71 +3306,33 @@ class Kernels {
         { binding: 3, visibility: C, buffer: { type: 'storage' } },
       ],
     });
-    // The passes that the start builds. The diffusion and outline passes come at their first use (diffuse(),
-    // outline()).
-    const sort = module(sortWgsl);
-    const start = module(initSource);
-    const brush = module(brushWgsl + paintWgsl);
-    const [
-      init,
-      claimStart,
-      settleStart,
-      census,
-      move,
-      claim,
-      settle,
-      occupy,
-      replace,
-      paint,
-      refresh,
-      countTiles,
-      scanTiles,
-      scatter,
-    ] = await Promise.all([
-      compute(start, 'init'),
-      compute(start, 'claimStart'),
-      compute(start, 'settleStart'),
-      compute(start, 'census'),
-      compute(agents, 'advance'),
-      compute(agents, 'claim'),
-      compute(agents, 'settle'),
-      compute(agents, 'occupy'),
-      compute(agents, 'replace'),
-      device.createComputePipelineAsync({
-        layout: device.createPipelineLayout({ bindGroupLayouts: [paintLayout] }),
-        compute: { module: brush, entryPoint: 'paint' },
-      }),
-      compute(brush, 'refresh'),
-      compute(sort, 'countTiles'),
-      compute(sort, 'scanTiles'),
-      compute(sort, 'scatter'),
-    ]);
-    const sorting = { countTiles, scanTiles, scatter };
     return new Kernels(
-      init,
-      claimStart,
-      settleStart,
-      census,
-      move,
-      claim,
-      settle,
-      occupy,
-      replace,
-      paint,
-      refresh,
-      sorting,
       diffuseLayout,
       paintLayout,
       device,
-      agents,
+      // Without the lines of the flow in the tubes (`//#if FLOW`, ADR 0029): the source of the code before.
+      module(variant(agentsSource)),
       module(wallsWgsl),
       module(diffuseSource),
-      start,
-      brush,
+      module(initSource),
+      module(brushWgsl + paintWgsl),
+      module(sortWgsl),
       agentsSource,
     );
   }
 }
+
+/** The numbers of tubes.ts that the passes of tubes.wgsl take as constants. */
+const TUBE_CONSTANTS = {
+  RADIUS: TUBES.radius,
+  EDGE: TUBES.edge,
+  SHEET: TUBES.sheet,
+  SPAN: TUBES.span,
+  BODY_LOW: FLOW.bodyLow,
+  FAST: STREAM.fast,
+  TILE: TUBE_TILE,
+  WINDOW: TUBE_WINDOW,
+};
 
 type OutlineVariant = `${'core' | 'tiled' | 'untiled'}${'Own' | 'Held'}`;
 

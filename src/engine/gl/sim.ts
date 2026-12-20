@@ -51,7 +51,15 @@ import {
   type GL,
   type Target,
 } from './gl';
-import { FLOW_BINDING, ORDER_TILE, PARAMS_BINDING, type Program, type Programs } from './programs';
+import {
+  FLOW_BINDING,
+  ORDER_TILE,
+  PARAMS_BINDING,
+  whenBuilt,
+  type Lazy,
+  type Program,
+  type Programs,
+} from './programs';
 
 type Pair<T> = [T, T];
 type Bit = 0 | 1;
@@ -1817,6 +1825,49 @@ export class GlSim implements Sim {
     clear(gl, this.presence);
     this.points(2, this.presence, gl.FUNC_ADD);
     return this.presence.texture;
+  }
+
+  /**
+   * Starts, without blocking, the programs that the next steps run under the current settings and that a frame of them
+   * draws from the state, and resolves when the driver has built them (ADR 0105). With KHR_parallel_shader_compile the
+   * driver builds them in parallel beside the frames, and the frames ask without waiting. A step before that compiles
+   * what it lacks at its first use, as before.
+   */
+  prepare(): Promise<void> {
+    return whenBuilt(this.gl, this.stepSets(), () => this.destroyed);
+  }
+
+  /** The sets of programs of prepare(): the choices of encodeStep() and of the passes of the view, in their order. */
+  private stepSets(): Lazy<unknown>[] {
+    const later = this.prog.later;
+    const s = this.settings;
+    const sets: Lazy<unknown>[] = [];
+    const senseWalls = this.walls && s.model === 'extended';
+    const saturate = trailSaturation(s) > 0;
+    const flow = flowOn(s);
+    const territory = s.collisions && territoryOn(s);
+    if (flow) sets.push(later.flowing(senseWalls, saturate, territory));
+    else if (saturate) sets.push(later.saturated);
+    else if (senseWalls) sets.push(later.walled);
+    // The rules of stage 4: the territory, the sinks, and the passes of the flow that take them.
+    if (territory) sets.push(later.territory, later.sinks);
+    if (growthOn(s)) sets.push(later.growth);
+    if (growthOn(s) && flow && !territory) sets.push(later.growthFlowing);
+    const covered = s.coveredFood;
+    const senseFirst = s.stepOrder === 'sense-first';
+    for (const v of diffusePlanOf(s)) {
+      const withCovered = covered && (senseFirst ? v.first : v.last);
+      if (v.box) sets.push(later.box(withCovered, false));
+      else if (withCovered) sets.push(later.covered);
+    }
+    if (slimeSteps(s) > 0) sets.push(later.slimeAmount, later.slimeFront, later.slime);
+    if (flow) sets.push(later.flow);
+    if (flow && flowEight(s)) sets.push(later.flowEight(territory));
+    // What a frame draws from the state of a step.
+    if (!senseFirst) for (const v of diffusePlanOf(s)) sets.push(v.box ? later.box(false, true) : later.view);
+    if (flow && tubesShown(s)) sets.push(later.tubes);
+    if (flow && grainsShown(s)) sets.push(flowEight(s) ? later.tubeStreamEight : later.tubeStream);
+    return sets;
   }
 
   private encodeStep() {

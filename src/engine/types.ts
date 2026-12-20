@@ -108,6 +108,12 @@ export interface Sim {
    */
   sortNow?(): void;
   /**
+   * Builds, without blocking, the passes that the next steps under the current settings run and that a frame of them
+   * draws, and resolves when they are built (ADR 0105). A step before that builds what it lacks at its first use. A
+   * backend that builds nothing ahead has no such method.
+   */
+  prepare?(): Promise<void>;
+  /**
    * Paints brush strokes in order: the only way food, light, walls, electrodes and painted slime reach a simulation.
    * Each stroke changes the environment first, and then the slime field as paintSlime() does.
    */
@@ -340,6 +346,11 @@ export interface Backend<S extends Sim = Sim> {
    * draws another picture later.
    */
   draw(sim: S, settings: Settings, view: View, measure: boolean): boolean;
+  /**
+   * Starts, without blocking, the build of the pipelines or programs that a frame of `sim` with these settings draws
+   * (ADR 0105): the first frames then wait less. A backend that builds nothing ahead has no such method.
+   */
+  prepare?(sim: S, settings: Settings): void;
   /** `levels`: levels for this picture alone (measured()), in place of those of the frames. */
   capture(sim: S, settings: Settings, view: View, width: number, height: number, levels?: Levels): Promise<ImageData>;
   /** Measures auto levels now instead of smoothing over frames; resolves with the levels frames now use. */

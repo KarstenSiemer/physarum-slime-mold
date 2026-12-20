@@ -99,13 +99,25 @@ export class WebGpuBackend implements Backend<Simulation> {
   }
 
   draw(sim: Simulation, settings: Settings, view: View, measure: boolean) {
-    return this.renderer.draw(this.frame(sim, settings, view, measure));
+    // Until the passes of the bloom are built, the frame draws without it, and the engine draws it again.
+    const bloomed = !glows(settings) || this.bloom.ready();
+    return this.renderer.draw(this.frame(sim, settings, view, measure)) && bloomed;
+  }
+
+  /**
+   * Starts the build of the render pipelines that a frame of `sim` with these settings draws (ADR 0105), and of the
+   * passes of the bloom when the frame glows.
+   */
+  prepare(sim: Simulation, settings: Settings) {
+    this.renderer.prepare(sim, settings);
+    if (glows(settings)) this.bloom.ready();
   }
 
   async capture(sim: Simulation, settings: Settings, view: View, width: number, height: number, levels?: Levels) {
     // An export shows the view as asked: its pipelines are built first. A rebuild can destroy the simulation in
     // that time. Then nothing is left to draw, and the engine asks again for the new one (Engine.ofRun()).
-    await this.renderer.ready(sim, settings);
+    await this.renderer.ready(sim, settings, view);
+    if (glows(settings)) await this.bloom.wait();
     if (sim.destroyed) return new ImageData(width, height);
     return this.renderer.capture(this.frame(sim, settings, view, false, levels), width, height);
   }
@@ -175,8 +187,13 @@ export class WebGpuBackend implements Backend<Simulation> {
     const black = agents ? 0 : l.black;
     const wrap = s.boundary === 'wrap';
     const bloom =
-      s.bloom > 0 && s.style === 'glow' ? this.bloom.run(trail, exposure, black, wrap) : this.bloom.view(trail);
+      glows(s) && this.bloom.ready() ? this.bloom.run(trail, exposure, black, wrap) : this.bloom.view(trail);
     const sampler = at(this.bloom.samplers, wrap ? 1 : 0);
     return { sim, settings: s, view, exposure, black, strand: l.strand, bloom, sampler };
   }
+}
+
+/** Whether a frame with these settings draws the bloom. */
+function glows(s: Settings): boolean {
+  return s.bloom > 0 && s.style === 'glow';
 }

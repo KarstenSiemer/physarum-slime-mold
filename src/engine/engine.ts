@@ -194,6 +194,21 @@ export class Engine {
   private live = false;
   private raf = 0;
   private rebuilding: Promise<void> | undefined;
+  /**
+   * With `prepare` (Engine.create): the build of the passes that the next steps run, while it goes on (Sim.prepare(),
+   * ADR 0105). The frames go on drawing, and only their steps wait. Undefined when nothing is being built.
+   */
+  private preparing: Promise<void> | undefined;
+  /**
+   * The colonies of the start layout Food of the last start of the simulation wait for its passes (seedAtFood()): the
+   * first frame after the build places them, before any new stroke and any step.
+   */
+  private seedDue = false;
+  /**
+   * The build of the passes of a new start begins at the next frame (startSteps()): the app loads its scene after the
+   * engine exists, and the frame then asks for the pipelines of the picture first, for the variant with the food.
+   */
+  private prepareDue = false;
   /** What the current simulation was built for: its grid and agent count follow from these. */
   private built: { resolution: number; lattice: Lattice | null; density: number; capacity: number; dish: boolean } = {
     resolution: 0,
@@ -207,19 +222,23 @@ export class Engine {
     readonly backend: Backend,
     readonly canvas: HTMLCanvasElement,
     public settings: Settings,
+    private readonly prepares: boolean,
   ) {}
 
   /**
    * `onAdjust` hears about grids the device could not hold (also on the first allocation). `backend` replaces the
-   * automatic choice (tests: WebGL2 in the browser, a CPU backend in Node).
+   * automatic choice (tests: WebGL2 in the browser, a CPU backend in Node). `prepare`: the steps of a new simulation,
+   * the colonies of the start layout Food among them, wait for the build of their passes, which runs beside the frames
+   * (ADR 0105); the app sets it. Without it every pass is built at its first use, and a step runs at once.
    */
   static async create(
     canvas: HTMLCanvasElement,
     settings: Settings,
     onAdjust?: Adjust,
     backend?: Backend,
+    { prepare = false }: { prepare?: boolean } = {},
   ): Promise<Engine> {
-    const engine = new Engine(backend ?? (await createBackend(canvas)), canvas, settings);
+    const engine = new Engine(backend ?? (await createBackend(canvas)), canvas, settings, prepare);
     engine.onAdjust = onAdjust;
     engine.backend.onOutOfMemory = (message) => {
       engine.outOfMemory(new OutOfMemoryError(message));
@@ -236,6 +255,8 @@ export class Engine {
     if (this.rebuilding || this.needsRebuild()) return this.rebuild();
     const shares = (s: Settings) => s.strains.map((st) => st.share).join();
     this.sim.update(this.settings);
+    // The new settings can run passes that no step ran yet: the steps wait for them.
+    this.prepareSteps();
     // Compare what runs, not what was asked: a backend without the rule keeps it off, which is no switch.
     const now = this.settings;
     // The flow was off, so nobody kept the food sites (syncSites()).
@@ -367,6 +388,19 @@ export class Engine {
     return grid || density !== b.density || capacity !== b.capacity || (boundary === 'dish') !== b.dish;
   }
 
+  /**
+   * Resolves when no build of passes holds the steps back (prepareSteps(), ADR 0105): the next frame then places the
+   * colonies of a start and runs its steps. At once without `prepare`.
+   */
+  async prepared(): Promise<void> {
+    for (;;) {
+      if (this.rebuilding) await this.rebuilding;
+      else if (this.prepareDue) this.prepareStart();
+      else if (this.preparing) await this.preparing;
+      else return;
+    }
+  }
+
   /** True while the simulation is being replaced; it cannot be used meanwhile. */
   get busy() {
     return this.rebuilding !== undefined;
@@ -413,7 +447,7 @@ export class Engine {
       this.flushEnv();
       this.sim.reset();
       this.repaintSlime();
-      this.seedAtFood();
+      this.startSteps();
       this.backend.forget();
       this.restarts++;
     })().finally(() => (this.rebuilding = undefined));
@@ -467,9 +501,53 @@ export class Engine {
     if (this.rebuilding) return; // the new simulation starts fresh anyway
     this.sim.reset();
     this.repaintSlime();
-    this.seedAtFood();
+    this.startSteps();
     this.backend.forget();
     this.restarts++;
+  }
+
+  /**
+   * After a start of the simulation: the colonies of the start layout Food take their steps (seedAtFood()). With
+   * `prepare` they wait for the build of the passes of the steps, and the first frame after it places them.
+   */
+  private startSteps() {
+    if (this.prepares && this.sim.prepare) {
+      this.prepareDue = true;
+      this.seedDue = true;
+    } else {
+      this.seedDue = false;
+      this.seedAtFood();
+    }
+  }
+
+  /**
+   * The build that startSteps() put off: the pipelines of the picture first, so that the compiler takes them before the
+   * passes of the steps, then those (prepareSteps()).
+   */
+  private prepareStart() {
+    if (!this.prepareDue) return;
+    this.prepareDue = false;
+    this.backend.prepare?.(this.sim, this.settings);
+    this.prepareSteps();
+  }
+
+  /**
+   * With `prepare`: builds the passes of the next steps beside the frames (Sim.prepare(), ADR 0105). Until they are
+   * built, frames run no step of their own; forced steps run at once and build what they lack. A failed build leaves
+   * the steps to their first use, which reports the error as before.
+   */
+  private prepareSteps() {
+    const built = this.prepares ? this.sim.prepare?.() : undefined;
+    if (!built) return;
+    const sim = this.sim;
+    const done: Promise<void> = built
+      .catch(() => undefined)
+      .then(() => {
+        if (this.preparing === done) this.preparing = undefined;
+        // The first frame after the build draws it: a frame skips the draw while nothing changed.
+        if (this.sim === sim) this.invalidate();
+      });
+    this.preparing = done;
   }
 
   /**
@@ -687,6 +765,8 @@ export class Engine {
     this.painted = this.edits.length;
     this.sim.paint(strokes.filter((s): s is Painted => s !== undefined && paints(s.kind)));
     this.syncSites();
+    // A wall can call for the passes whose sensors check for walls.
+    this.prepareSteps();
   }
 
   /**
@@ -780,15 +860,26 @@ export class Engine {
 
   private frameOf(now: number, forceSteps?: number) {
     if (this.rebuilding) return;
-    if (this.sweepFor(Infinity, performance.now() + FRAME_MS)) this.onEdits?.();
-    this.flushEnv();
-    const planned = this.budget.next(now, this.paused || forceSteps !== undefined ? 0 : this.settings.speed);
+    this.prepareStart();
+    // While the passes of the steps are built (prepareSteps()), the frame draws and runs no step of its own. Steps
+    // asked for by hand run at once. The colonies of a start come first, before any new stroke.
+    const waits = this.preparing !== undefined && forceSteps === undefined;
+    if (this.seedDue && !waits) {
+      this.seedDue = false;
+      this.seedAtFood();
+    }
+    if (!this.seedDue) {
+      if (this.sweepFor(Infinity, performance.now() + FRAME_MS)) this.onEdits?.();
+      this.flushEnv();
+    }
+    const planned = this.budget.next(now, this.paused || forceSteps !== undefined || waits ? 0 : this.settings.speed);
     const pausedHold = this.paused && forceSteps === undefined;
     const held = this.pendingTool && !(pausedHold && this.pendingTool.idle) ? this.pendingTool : undefined;
     this.pendingTool = undefined;
     this.heldFor = held ? this.heldFor + this.budget.interval / 1000 : 0;
     let steps = forceSteps ?? planned;
-    if (held && pausedHold) {
+    if (waits) steps = 0;
+    else if (held && pausedHold) {
       this.pausedSteps += (this.budget.interval / 1000) * PAUSED_TOOL_STEPS;
       steps = Math.floor(this.pausedSteps + SLACK);
       this.pausedSteps -= steps;
