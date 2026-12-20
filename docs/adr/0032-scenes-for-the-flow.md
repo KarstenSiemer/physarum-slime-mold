@@ -17,6 +17,8 @@
   strain, so the flow also acts in a scene whose trail decays fast.
 - Extended by ADR 0064 (2026-11-19): the two start scenes, Fleeing light, the Maze and the Foraging maze run the
   same rules as the scenes of this record.
+- Extended by [ADR 0106](0106-the-start-scene-on-1024-cells.md) (2026-12-20): the start scene Three strains runs on
+  1,024 × 1,024 cells; the reason of cost for 384 × 384 cells no longer holds for it.
 
 ## Context
 

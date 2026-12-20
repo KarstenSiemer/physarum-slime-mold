@@ -2968,7 +2968,7 @@ drift changes no turn.
 
 ## The logs
 
-The logs are one archive in the repository, `logs.tar.gz`: 927 files, 22.6 MB of text. Unpacked,
+The logs are one archive in the repository, `logs.tar.gz`: 962 files, 22.8 MB of text. Unpacked,
 they are these folders. After a new campaign, copy its logs from `out/` into `logs/`, and make
 the archive again with `logs.ts pack`. The unit test holds a digest of the archive, so it then
 asks for the new digest.
@@ -3017,6 +3017,7 @@ asks for the new digest.
 | `logs/engine/levers-0086/`                           | the runs of part 33 (ADR 0086): the digests of every scene, the wrong rules LV1 to LV35, the time of a step of the Maze                                                                                                         | 2026-11-21, M3 Pro                                    |
 | `logs/engine/crown-scene-0087/`                      | the runs of part 34 (ADR 0087): the digests of every scene, the Crown of veins on both backends and against the prototype, SwiftShader, the time of a step                                                                      | 2026-11-21, M3 Pro                                    |
 | `logs/engine/reid-0088/`                             | the runs of part 35 (ADR 0088): the digests of every scene, the scenes of Reid et al. 2012 on both backends, the reach, SwiftShader, the time of a step, the wrong rules SA1 to SA23                                            | 2026-11-21, M3 Pro                                    |
+| `logs/engine/start-scene-0106/`                      | the runs of ADR 0106 (`research/start-scene/`): the start scene on two lattices, the digests, the time of a step                                                                                                                | 2026-12-20, M3 Pro                                    |
 
 The first row of a prototype log holds the arguments of its run, and `s` in a row is the time of
 the run in seconds. The name of an engine run says what it is: `g-mz-webgpu-i8-s3` is the Maze on

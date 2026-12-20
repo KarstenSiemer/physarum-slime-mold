@@ -121,17 +121,14 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
   // start scene adds six cases. Since ADR 0066 it holds 30 scenes: the two scenes of Reid et al. 2012 add
   // 216 cases, and no grid changes in them. Since ADR 0087 it holds 31: the Crown of veins adds 108 cases, and no grid
   // changes in them. Since ADR 0088 it holds 33: the two controls of the Y-maze add 216 cases, and no grid changes in
-  // them.
-  it('changes eight grids of 3,672 cases with the 4 B per cell of the outlines of the poles', async () => {
+  // them. Since ADR 0106 the start scene runs on 1,024 × 1,024 cells: a hint of 0.5 GB loses that lattice with the 4 B
+  // and without them, so its six cases no longer change.
+  it('changes two grids of 3,672 cases with the 4 B per cell of the outlines of the poles', async () => {
     const lines = await fitReport();
     const text = [ADR, './README.md'].map((file) => readFileSync(here(file), 'utf8').replace(/\s+/g, ' '));
-    expect(lines[0]).toBe('3672 cases: 8 with another grid');
-    // The start scene of ADR 0064 loses its lattice on WebGL2 with a memory hint of 0.5 GB, on all six canvases.
-    const start = lines.slice(1).filter((line) => line.startsWith('three-networks on WebGL2, a memory hint of 0.5 GB'));
-    expect(start).toHaveLength(6);
-    for (const line of start) expect(line).toMatch(/: lattice 384 × 384 before, (256|512) now$/);
-    // The two other cases, as the ADR and README.md name them.
-    expect(lines.slice(1).filter((line) => !start.includes(line))).toEqual([
+    expect(lines[0]).toBe('3672 cases: 2 with another grid');
+    // The two cases, as the ADR and README.md name them.
+    expect(lines.slice(1)).toEqual([
       'three-strains on WebGL2, a memory hint of 1 GB, a canvas of 390 × 844: 1024 before, 768 now',
       'maze on WebGL2, a memory hint of 0.5 GB, a canvas of 1000 × 1000: 512 before, 256 now',
     ]);

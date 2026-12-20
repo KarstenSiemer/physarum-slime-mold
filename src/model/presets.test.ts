@@ -574,7 +574,7 @@ describe('presets', () => {
       'snail-maze': [384, 384], // this app's choice: the rings stay round on every screen (ADR 0051)
       'corn-maze': [480, 320], // 12 × 8 rooms of 40 cells (ADR 0051)
       'tokyo-rivals': [512, 512], // the map of the Tokyo scene
-      'three-networks': [384, 384], // this app's choice: the same dish on every screen (ADR 0064)
+      'three-networks': [1024, 1024], // the owner's choice: a fine network, the same dish on every screen (ADR 0106)
       'two-networks': [480, 320], // this app's choice: the same box on every screen (ADR 0064)
       light: [384, 384], // the dish of Food ring (ADR 0064)
       'y-maze': [129, 90], // the Y-maze of ADR 0056 at 0.537 mm per cell (ADR 0066)
