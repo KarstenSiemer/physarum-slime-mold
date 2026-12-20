@@ -186,22 +186,6 @@ export class WebGl2Backend implements Backend<GlSim> {
     return fanned && sim.slimeFrontTexture ? 2 : filmy ? 1 : 0;
   }
 
-  /**
-   * Starts the programs that a frame of `sim` with these settings draws and that are built beside the frames (ADR
-   * 0105): the film of the slime, the skirt of the growth front and the scent view, as the frame would start them.
-   */
-  prepare(sim: GlSim, s: Settings) {
-    if (this.fixed) return;
-    const [filmy, fanned] = [slimeShown(s), frontShown(s)];
-    const amounts = (filmy || fanned) && sim.slimeTexture ? sim.slimeAmountTexture : undefined;
-    if (amounts && filmy) this.prog.slimed();
-    if (amounts && fanned && sim.slimeFrontTexture) this.prog.fronted();
-    if (s.showScent) {
-      this.prog.scent();
-      this.prog.viewed(this.below(sim, s));
-    }
-  }
-
   draw(sim: GlSim, settings: Settings, view: View, measure: boolean) {
     const gl = this.gl;
     if (measure) {

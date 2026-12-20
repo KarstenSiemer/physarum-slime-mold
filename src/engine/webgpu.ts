@@ -105,19 +105,22 @@ export class WebGpuBackend implements Backend<Simulation> {
   }
 
   /**
-   * Starts the build of the render pipelines that a frame of `sim` with these settings draws (ADR 0105), and of the
-   * passes of the bloom when the frame glows.
+   * Starts the build of the base of the picture that a frame of `sim` with these settings and this view draws (ADR
+   * 0105, Renderer.ready()), and of the passes of the bloom when the frame glows. Resolves when they are built.
+   * `whole`: also the film, the skirt and the scent view.
    */
-  prepare(sim: Simulation, settings: Settings) {
-    this.renderer.prepare(sim, settings);
-    if (glows(settings)) this.bloom.ready();
+  async prepare(sim: Simulation, settings: Settings, view: View, whole = false) {
+    const bloom = glows(settings) ? this.bloom.wait() : undefined;
+    await Promise.all([this.renderer.ready(sim, settings, view, whole), bloom]);
   }
 
   async capture(sim: Simulation, settings: Settings, view: View, width: number, height: number, levels?: Levels) {
-    // An export shows the view as asked: its pipelines are built first. A rebuild can destroy the simulation in
-    // that time. Then nothing is left to draw, and the engine asks again for the new one (Engine.ofRun()).
-    await this.renderer.ready(sim, settings, view);
+    // An export shows the view as asked: its pipelines are built first, the bloom before the render passes. The
+    // renderer waits last, until no paint changed its variant meanwhile, and the frame follows without a wait. A
+    // rebuild can destroy the simulation in that time. Then nothing is left to draw, and the engine asks again for
+    // the new one (Engine.ofRun()).
     if (glows(settings)) await this.bloom.wait();
+    await this.renderer.ready(sim, settings, view);
     if (sim.destroyed) return new ImageData(width, height);
     return this.renderer.capture(this.frame(sim, settings, view, false, levels), width, height);
   }

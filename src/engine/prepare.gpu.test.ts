@@ -1,6 +1,6 @@
 // ADR 0105: an engine with `prepare` builds the passes of the steps and of the picture beside the frames, and holds the
-// steps back until they are built. The steps and frames after that build nothing more. A build at the first use
-// blocked a start of the app for seconds.
+// steps back until they are built. It asks for the picture first, and a frame shows before the first step. The steps
+// and frames after that build nothing more. A build at the first use blocked a start of the app for seconds.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings } from '../model/params';
 import { presetById } from '../model/presets';
@@ -29,6 +29,9 @@ const STEPS = 40;
  */
 const LIMIT = 300_000;
 
+/** The passes that a paint of the scene still builds at their first use, blocking (ADR 0105, Consequences). */
+const AT_PAINT = ['compute outline', 'compute paintSlime'];
+
 const engines: Engine[] = [];
 afterEach(() => {
   for (const e of engines.splice(0)) e.destroy();
@@ -40,41 +43,91 @@ describe.each(Object.entries(BACKENDS))('%s: the passes before the first step', 
     async (id) => {
       const p = id ? presetById(id) : undefined;
       if (id && !p) throw new Error(`no preset ${id}`);
-      const settings = { ...(p?.settings() ?? defaultSettings()), seed: 5, resolution: 256 };
+      // A lattice ignores the resolution: without it every scene runs on a small grid shaped like the screen.
+      const settings = { ...(p?.settings() ?? defaultSettings()), seed: 5, resolution: 256, lattice: null };
       const canvas = document.createElement('canvas');
       [canvas.width, canvas.height] = [320, 180];
       // A backend of its own: its device or context has built nothing yet.
       const backend = await create(canvas);
-      const engine = await Engine.create(canvas, settings, undefined, backend, { prepare: true });
-      engines.push(engine);
-      await engine.load(settings, p?.env ?? []);
-      // The frames draw while the passes are built, and run no step.
-      engine.frame(performance.now());
-      expect(engine.sim.step).toBe(0);
-      await engine.prepared();
 
-      let builds: () => string[];
+      // Every build from the start of the engine on, in the order of the asks (the call order of vitest counts across
+      // all spies).
+      let asks: () => string[];
       if (backend instanceof WebGpuBackend) {
         const { device } = backend.gpu;
-        const compute = vi.spyOn(device, 'createComputePipeline');
-        const render = vi.spyOn(device, 'createRenderPipeline');
-        builds = () => [
-          ...compute.mock.calls.map(([d]) => `compute ${d.compute.entryPoint ?? ''}`),
-          ...render.mock.calls.map(([d]) => `render ${d.fragment?.entryPoint ?? ''}`),
-        ];
+        const entry = (d: GPUComputePipelineDescriptor | GPURenderPipelineDescriptor) =>
+          'compute' in d ? (d.compute.entryPoint ?? '') : (d.fragment?.entryPoint ?? '');
+        const spies = {
+          compute: vi.spyOn(device, 'createComputePipeline'),
+          render: vi.spyOn(device, 'createRenderPipeline'),
+          'compute async': vi.spyOn(device, 'createComputePipelineAsync'),
+          'render async': vi.spyOn(device, 'createRenderPipelineAsync'),
+        };
+        asks = () =>
+          Object.entries(spies)
+            .flatMap(([name, spy]) =>
+              spy.mock.calls.map(([d], i) => [spy.mock.invocationCallOrder[i] ?? 0, `${name} ${entry(d)}`] as const),
+            )
+            .sort(([a], [b]) => a - b)
+            .map(([, ask]) => ask);
       } else {
         const gl = canvas.getContext('webgl2');
         if (!gl) throw new Error('no WebGL2 context');
         const sources = vi.spyOn(gl, 'shaderSource');
-        builds = () => sources.mock.calls.map(([, s]) => s.split('\n').find((l) => l.startsWith('#define')) ?? s);
+        asks = () => sources.mock.calls.map(([, s]) => s.split('\n').find((l) => l.startsWith('#define')) ?? s);
       }
+      // The steps at which a frame drew the dish: on WebGPU a frame takes the texture of the canvas only when it draws.
+      const shown: number[] = [];
+      const made: { engine?: Engine } = {};
+      const context = canvas.getContext(kind === 'webgpu' ? 'webgpu' : 'webgl2');
+      if (context instanceof GPUCanvasContext) {
+        const texture = context.getCurrentTexture.bind(context);
+        vi.spyOn(context, 'getCurrentTexture').mockImplementation(() => {
+          shown.push(made.engine?.sim.step ?? -1);
+          return texture();
+        });
+      } else {
+        const draw = backend.draw.bind(backend);
+        vi.spyOn(backend, 'draw').mockImplementation((sim, s, view, measure) => {
+          shown.push(sim.step);
+          return draw(sim, s, view, measure);
+        });
+      }
+
+      const engine = await Engine.create(canvas, settings, undefined, backend, { prepare: true });
+      made.engine = engine;
+      engines.push(engine);
+      await engine.load(settings, p?.env ?? []);
+      // The frames draw while the passes are built, and run no step.
+      const build = { done: false };
+      void engine.prepared().then(() => (build.done = true));
+      while (!build.done) {
+        engine.frame(performance.now());
+        expect(engine.sim.step).toBe(0);
+        await new Promise((r) => setTimeout(r, 4));
+      }
+      // A frame shows the dish before the first step: a frame during the build, or one at its end.
+      if (!shown.includes(0)) backend.draw(engine.sim, engine.settings, engine.view, false);
+      expect(shown, `${kind}: a frame before the first step`).toContain(0);
+
       // The seed at the food, then the steps, each with its frame.
+      const before = asks().length;
       engine.frame(performance.now());
       for (let i = 0; i < STEPS; i++) engine.frame(performance.now(), 1);
       await engine.sim.finish();
+      const all = asks();
       vi.restoreAllMocks();
       expect(engine.sim.step, kind).toBeGreaterThanOrEqual(STEPS);
-      expect(builds(), kind).toEqual([]);
+      expect(all.slice(before), `${kind}: builds in the steps`).toEqual([]);
+      if (kind !== 'webgpu') return;
+      // The start asks for the render pass of the picture before the passes of the steps (the agents' `advance`).
+      const [picture, agents] = [all.indexOf('render async fs'), all.indexOf('compute async advance')];
+      expect(picture, `${kind}: the render pass`).toBeGreaterThanOrEqual(0);
+      expect(agents, `${kind}: the agent passes`).toBeGreaterThan(picture);
+      // Blocking builds at the start: only the passes of a paint, at the paint of the scene (ADR 0049): the outline
+      // pass of a stroke, and the brush of the slime in a scene that paints slime.
+      const blocking = all.filter((a) => !a.includes(' async ') && !AT_PAINT.includes(a));
+      expect(blocking, `${kind}: blocking builds at the start`).toEqual([]);
     },
     LIMIT,
   );

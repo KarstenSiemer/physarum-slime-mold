@@ -517,25 +517,6 @@ export class Renderer {
   }
 
   /**
-   * Starts the build of the pipelines that a frame of `sim` with these settings draws, without blocking (ADR 0105): the
-   * render pass of its variant, the height pass of the gel, and the film, the skirt and the scent view when it shows
-   * them.
-   */
-  prepare(sim: Simulation, settings: Settings) {
-    const variant = sim.hasEnvironment ? 1 : 0;
-    this.pipelines[variant].now();
-    if (settings.style === 'gel') this.heightPipelines[variant].now();
-    if (this.fixed !== undefined) return;
-    const { filmy, fanned } = this.slimeParts(sim, settings);
-    if (filmy) this.slimeNow();
-    if (fanned) this.frontNow();
-    if (settings.showScent) {
-      this.scentNow();
-      this.viewNow(fanned ? 2 : filmy ? 1 : 0);
-    }
-  }
-
-  /**
    * Draws one frame to the canvas. False while a pipeline that the frame asks for is still being built: the render
    * pass itself (then it draws nothing), the scent view, the film or the skirt.
    */
@@ -543,7 +524,7 @@ export class Renderer {
     // The canvas keeps what it shows until the render pass is built. The frame starts the build of the other
     // pipelines that it draws meanwhile.
     if (!this.passesOf(f)) {
-      this.prepare(f.sim, f.settings);
+      void this.ready(f.sim, f.settings, f.view, false).catch(() => undefined);
       return false;
     }
     const { width, height } = this.context.canvas;
@@ -568,22 +549,30 @@ export class Renderer {
   }
 
   /**
-   * Waits until a frame of `sim` with these settings and this view shows the view as asked: the render pass, the
-   * height pass of the gel, the pass of the coarse map of the trail and the pipelines of the film of the slime, of the
-   * skirt and of the scent view that the frame draws are built.
+   * Starts the build of the pipelines that a frame of `sim` with these settings and this view draws, without blocking
+   * (ADR 0105), and resolves when they are built. The base of the picture: the render pass of its variant, the height
+   * pass of the gel and the pass of the coarse map of the trail. `whole`: also the film, the skirt and the scent view
+   * when the frame shows them; a frame starts their build once it draws the base (encode()). All builds start at once.
+   * A paint during the wait can change what the frame draws (the variant with the environment, the film): then it
+   * waits again, until nothing changed meanwhile.
    */
-  async ready(sim: Simulation, settings: Settings, view: View): Promise<void> {
-    const variant = sim.hasEnvironment ? 1 : 0;
-    await this.pipelines[variant].wait();
-    if (settings.style === 'gel') await this.heightPipelines[variant].wait();
-    if (trailLevel(view.scale) > 0) await this.trailDown.wait();
-    if (this.fixed !== undefined) return;
-    const { filmy, fanned } = this.slimeParts(sim, settings);
-    if (filmy) await this.slimeNow(true);
-    if (fanned) await this.frontNow(true);
-    if (settings.showScent) {
-      await this.scentNow(true);
-      await this.viewNow(fanned ? 2 : filmy ? 1 : 0, true);
+  async ready(sim: Simulation, settings: Settings, view: View, whole = true): Promise<void> {
+    const parts = whole && this.fixed === undefined;
+    const drawn = () => {
+      const variant: 0 | 1 = sim.hasEnvironment ? 1 : 0;
+      return { variant, ...(parts ? this.slimeParts(sim, settings) : { filmy: false, fanned: false }) };
+    };
+    for (;;) {
+      const { variant, filmy, fanned } = drawn();
+      const builds: Promise<unknown>[] = [this.pipelines[variant].wait()];
+      if (settings.style === 'gel') builds.push(this.heightPipelines[variant].wait());
+      if (trailLevel(view.scale) > 0) builds.push(this.trailDown.wait());
+      if (filmy) builds.push(this.slimeNow(true));
+      if (fanned) builds.push(this.frontNow(true));
+      if (parts && settings.showScent) builds.push(this.scentNow(true), this.viewNow(fanned ? 2 : filmy ? 1 : 0, true));
+      await Promise.all(builds);
+      const now = drawn();
+      if (sim.destroyed || (now.variant === variant && now.filmy === filmy && now.fanned === fanned)) return;
     }
   }
 
@@ -603,7 +592,8 @@ export class Renderer {
   /**
    * Renders one frame offscreen and reads it back as RGBA pixels (PNG export, tests). A WebGPU
    * canvas clears its buffer after presentation, so the canvas itself cannot be read later. The caller waits for
-   * ready() before it builds the frame: a frame holds textures of the simulation, which can be gone after a wait.
+   * ready() before it builds the frame: a frame holds textures of the simulation, which can be gone after a wait. It
+   * throws when a pipeline of the frame is not built: the picture would be blank or lack a part.
    */
   async capture(f: Frame, width: number, height: number): Promise<ImageData> {
     const texture = this.device.createTexture({
@@ -611,7 +601,10 @@ export class Renderer {
       format: this.format,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
-    this.encode(texture, width, height, f);
+    if (!this.encode(texture, width, height, f)) {
+      texture.destroy();
+      throw new Error('A pipeline of the captured frame is not built yet (Renderer.ready()).');
+    }
     const pixels = await readPixels(this.device, texture);
     texture.destroy();
     if (this.format === 'bgra8unorm') {

@@ -2774,7 +2774,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
               new GlSim(gl.gl, gl.versions[version], s, w, h, n, gl.floatBlend),
             ];
       live.push(...sims);
-      // The pipelines for walls are built at the first paint with a wall (Kernels.walled in sim.ts).
+      // The pipelines for walls are built at the first step after a wall (Kernels.clearance in sim.ts).
       const device = kind === 'webgpu' ? instance(backend, WebGpuBackend).gpu.device : undefined;
       device?.pushErrorScope('validation');
       for (const sim of sims) {

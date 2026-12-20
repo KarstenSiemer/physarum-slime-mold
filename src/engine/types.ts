@@ -347,10 +347,12 @@ export interface Backend<S extends Sim = Sim> {
    */
   draw(sim: S, settings: Settings, view: View, measure: boolean): boolean;
   /**
-   * Starts, without blocking, the build of the pipelines or programs that a frame of `sim` with these settings draws
-   * (ADR 0105): the first frames then wait less. A backend that builds nothing ahead has no such method.
+   * Starts, without blocking, the build of the pipelines that the base of the picture of `sim` with these settings and
+   * this view needs (ADR 0105), and resolves when they are built: a frame then draws the dish. `whole`: also the rest
+   * of the picture, the film, the skirt and the scent view. A backend that builds the base with its start and the rest
+   * at the first frame has no such method (WebGL2).
    */
-  prepare?(sim: S, settings: Settings): void;
+  prepare?(sim: S, settings: Settings, view: View, whole?: boolean): Promise<void>;
   /** `levels`: levels for this picture alone (measured()), in place of those of the frames. */
   capture(sim: S, settings: Settings, view: View, width: number, height: number, levels?: Levels): Promise<ImageData>;
   /** Measures auto levels now instead of smoothing over frames; resolves with the levels frames now use. */

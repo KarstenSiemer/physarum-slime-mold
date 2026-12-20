@@ -520,26 +520,28 @@ export class Engine {
     }
   }
 
-  /**
-   * The build that startSteps() put off: the pipelines of the picture first, so that the compiler takes them before the
-   * passes of the steps, then those (prepareSteps()).
-   */
+  /** The build that startSteps() put off (prepareSteps()). */
   private prepareStart() {
     if (!this.prepareDue) return;
     this.prepareDue = false;
-    this.backend.prepare?.(this.sim, this.settings);
     this.prepareSteps();
   }
 
   /**
-   * With `prepare`: builds the passes of the next steps beside the frames (Sim.prepare(), ADR 0105). Until they are
-   * built, frames run no step of their own; forced steps run at once and build what they lack. A failed build leaves
-   * the steps to their first use, which reports the error as before.
+   * With `prepare`: builds the base of the picture and the passes of the next steps beside the frames
+   * (Backend.prepare(), Sim.prepare(), ADR 0105). The picture comes first, also when a paint asks before the first
+   * frame: the compiler then takes it before the passes of the steps. Until both are built, frames run no step of
+   * their own, so a frame shows the dish before the first step. The rest of the picture (the film, the skirt, the
+   * scent view) comes after the passes of the steps, and the steps do not wait for it. Forced steps run at once and
+   * build what they lack. A failed build leaves the steps to their first use, which reports the error as before.
    */
   private prepareSteps() {
-    const built = this.prepares ? this.sim.prepare?.() : undefined;
-    if (!built) return;
-    const sim = this.sim;
+    const { sim, settings, view } = this;
+    if (!this.prepares || !sim.prepare) return;
+    const picture = this.backend.prepare?.(sim, settings, view);
+    const built = Promise.all([picture, sim.prepare()]);
+    // The rest of the picture after the passes of the steps; the steps do not wait for it.
+    this.backend.prepare?.(sim, settings, view, true).catch(() => undefined);
     const done: Promise<void> = built
       .catch(() => undefined)
       .then(() => {

@@ -301,6 +301,11 @@ export class Simulation implements Sim {
    */
   private walls = false;
   /**
+   * The walls changed since the clearance was last measured (encodeClearance()). The next step measures it first: the
+   * paint itself builds no pass for walls, and their passes come with prepare() (ADR 0105).
+   */
+  private clearanceDue = false;
+  /**
    * An alive agent may stand on a wall cell: a wall was painted, or bytes or an agent were written, since the agents
    * were last placed on open cells (reset()) or the environment was cleared. Only then does the agent pass read the
    * wall byte of each agent's cell (agents.wgsl underWall, ADR 0038, decision 8).
@@ -1381,7 +1386,7 @@ export class Simulation implements Sim {
     }
     if (foreign) this.shapeHeld = undefined;
     // Without walls no pass reads the clearance: an erase then needs none, and builds no pass for walls.
-    if (this.walls && strokes.some((s) => s.kind === 'wall' || s.kind === 'erase')) this.updateClearance();
+    if (this.walls && strokes.some((s) => s.kind === 'wall' || s.kind === 'erase')) this.clearanceDue = true;
   }
 
   /**
@@ -1468,11 +1473,11 @@ export class Simulation implements Sim {
   /**
    * The clearance of every tile from the walls in `env` (walls.wgsl): the agent passes read it to skip walks that
    * cannot meet a wall. Needed again after every change of the walls. Without it, a new wall could lie inside the
-   * clearance and be skipped; after an erase, walks would only run where they are not needed.
+   * clearance and be skipped; after an erase, walks would only run where they are not needed. A step measures it
+   * before its agent passes, once after each change of the walls (`clearanceDue`).
    */
-  private updateClearance() {
-    const k = this.kernels.walled();
-    const enc = this.device.createCommandEncoder();
+  private encodeClearance(enc: GPUCommandEncoder) {
+    const k = this.kernels.clearance();
     const pass = enc.beginComputePass();
     const groups: [number, number] = [Math.ceil(this.clearTiles[0] / 8), Math.ceil(this.clearTiles[1] / 8)];
     pass.setPipeline(k.markWalls);
@@ -1483,7 +1488,6 @@ export class Simulation implements Sim {
     pass.setBindGroup(0, this.bind('measureClearance', k.measureClearance, measure));
     pass.dispatchWorkgroups(...groups);
     pass.end();
-    this.device.queue.submit([enc.finish()]);
   }
 
   clearEnvironment() {
@@ -1630,7 +1634,7 @@ export class Simulation implements Sim {
     this.sources = data.some((v, i) => i % 4 !== 0 && v > 0);
     if (this.sources) this.scentless = false;
     this.shapeHeld = undefined;
-    if (this.walls) this.updateClearance();
+    if (this.walls) this.clearanceDue = true;
   }
 
   destroy() {
@@ -1695,6 +1699,8 @@ export class Simulation implements Sim {
     const senseWalls = this.walls && s.model === 'extended';
     const saturate = trailSaturation(s) > 0;
     const flow = flowOn(s);
+    // With walls a step measures their clearance first (encodeClearance()), in both models.
+    if (this.walls) sets.push(k.clearanceSet());
     if (flow) sets.push(k.flowingSet(senseWalls, saturate, territory));
     else sets.push(saturate ? k.saturatedSet(senseWalls) : senseWalls ? k.walledSet() : k.steeringSet());
     if (col && !flow) sets.push(k.settleSet());
@@ -1717,6 +1723,8 @@ export class Simulation implements Sim {
 
   private encodeStep(enc: GPUCommandEncoder) {
     const k = this.kernels;
+    if (this.clearanceDue && this.walls) this.encodeClearance(enc);
+    this.clearanceDue = false;
     const p = this.parity;
     const sort = this.sortInterval > 0 && this.step % this.sortInterval === 0 && this.sortedFor !== this.step;
     if (sort) enc.clearBuffer(this.tiles);
@@ -2665,11 +2673,10 @@ interface TubeKernels {
   picture: GPUComputePipeline;
 }
 
-/** The pipelines for an environment that may hold walls (Kernels.walled()). */
-interface Walled extends Steering {
+/** The passes that measure the clearance of the tiles from the walls (walls.wgsl, Kernels.clearance()). */
+interface Clearance {
   markWalls: GPUComputePipeline;
   measureClearance: GPUComputePipeline;
-  // `move` and `claim` here: their sensors check for walls (agents.wgsl SENSE_WALLS).
 }
 
 /** The descriptors of a set of compute pipelines, in the shape of the set: one pipeline by name, or a list of them. */
@@ -3087,7 +3094,8 @@ class Kernels {
    */
   growthSet(flow: boolean, territory = false): PipelineSet<GrowthKernels> {
     return this.set<GrowthKernels>(`growth${+flow}${+territory}`, () => {
-      // The rules of stage 4 run only with the flow (territory.ts territoryOn()): their lines come with those of the flow.
+      // The rules of stage 4 run only with the flow (territory.ts territoryOn()): their lines come with those of the
+      // flow.
       const names = territory ? ['FLOW', 'TERRITORY'] : flow ? ['FLOW'] : [];
       const module = this.module(`growth ${names.join(' ')}`, () => variant(growthWgsl, names));
       const d = (entryPoint: string) => this.auto(module, entryPoint);
@@ -3136,23 +3144,31 @@ class Kernels {
   }
 
   /**
-   * The pipelines for walls, built at their first use: a simulation without walls never needs them, and built at
-   * the start they made the first start of a page 2.6 s longer on SwiftShader (CI, ADR 0010).
+   * The pipelines for walls, built at their first use or by prepare(): a simulation without walls never needs them,
+   * and built at the start they made the first start of a page 2.6 s longer on SwiftShader (CI, ADR 0010). The
+   * clearance passes run in both models; the steering passes whose sensors check for walls (agents.wgsl SENSE_WALLS)
+   * only in the extended model (ADR 0022).
    */
-  walledSet(): PipelineSet<Walled> {
-    return this.set<Walled>('walled', () => {
+  clearanceSet(): PipelineSet<Clearance> {
+    return this.set<Clearance>('clearance', () => ({
+      markWalls: this.auto(this.walls, 'markWalls'),
+      measureClearance: this.auto(this.walls, 'measureClearance'),
+    }));
+  }
+
+  clearance(): Clearance {
+    return this.clearanceSet().get();
+  }
+
+  /** The steering passes whose sensors check for walls (agents.wgsl SENSE_WALLS): see clearanceSet(). */
+  walledSet(): PipelineSet<Steering> {
+    return this.set<Steering>('walled', () => {
       const sensing = { SENSE_WALLS: 1 };
-      return {
-        markWalls: this.auto(this.walls, 'markWalls'),
-        measureClearance: this.auto(this.walls, 'measureClearance'),
-        // `move` and `claim` here: their sensors check for walls (agents.wgsl SENSE_WALLS).
-        move: this.auto(this.agents, 'advance', sensing),
-        claim: this.auto(this.agents, 'claim', sensing),
-      };
+      return { move: this.auto(this.agents, 'advance', sensing), claim: this.auto(this.agents, 'claim', sensing) };
     });
   }
 
-  walled(): Walled {
+  walled(): Steering {
     return this.walledSet().get();
   }
 

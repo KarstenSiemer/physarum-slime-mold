@@ -474,6 +474,11 @@ export class GlSim implements Sim {
    */
   private walls = false;
   /**
+   * The walls changed since the clearance was last measured (updateClearance()). The next step measures it first: the
+   * paint itself compiles no program for walls, and their programs come with prepare() (ADR 0105).
+   */
+  private clearanceDue = false;
+  /**
    * An alive agent may stand on a wall cell: a wall was painted, or bytes or an agent were written, since the agents
    * were last placed on open cells (reset()) or the environment was cleared. Only then does the agent pass read the
    * wall byte of each agent's cell (tools.glsl underWall, ADR 0038, decision 8).
@@ -1223,6 +1228,8 @@ export class GlSim implements Sim {
     if (steps > 0) this.changed();
     for (let k = 0; k < steps; k++) {
       this.writeParams(tool);
+      if (this.clearanceDue && this.walls) this.updateClearance();
+      this.clearanceDue = false;
       if (this.sortInterval > 0 && this.step % this.sortInterval === 0 && this.sortedFor !== this.step) {
         this.sortOrder();
       }
@@ -1408,7 +1415,7 @@ export class GlSim implements Sim {
     gl.disable(gl.BLEND);
     if (foreign) this.shapeHeld = undefined;
     // Without walls no pass reads the clearance: an erase then needs none, and compiles no program for walls.
-    if (this.walls && strokes.some((s) => s.kind === 'wall' || s.kind === 'erase')) this.updateClearance();
+    if (this.walls && strokes.some((s) => s.kind === 'wall' || s.kind === 'erase')) this.clearanceDue = true;
   }
 
   /**
@@ -1490,12 +1497,13 @@ export class GlSim implements Sim {
 
   /**
    * The clearance of every tile from the walls in `env` (walls.frag), which the agent pass reads to skip walks that
-   * cannot meet a wall; needed again after every change of the walls (Simulation.updateClearance in sim.ts). The
-   * first pass marks the tiles with a wall cell; its unused sampler `walled` gets another texture than the target.
+   * cannot meet a wall; needed again after every change of the walls (Simulation.encodeClearance in sim.ts). A step
+   * measures it before its passes, once after each change of the walls (`clearanceDue`). The first pass marks the
+   * tiles with a wall cell; its unused sampler `walled` gets another texture than the target.
    */
   private updateClearance() {
     const env = this.env.texture;
-    const { walls } = this.prog.walled();
+    const walls = this.prog.clearance();
     this.pass(walls, this.walled, { env, walled: this.clearance.texture }, { mode: 0 });
     this.pass(walls, this.clearance, { env, walled: this.walled.texture }, { mode: 1 });
   }
@@ -1676,10 +1684,7 @@ export class GlSim implements Sim {
     this.sources = any(1) || any(2) || any(3);
     if (this.sources) this.scentless = false;
     this.shapeHeld = undefined;
-    if (this.walls) {
-      this.writeParams(); // binds this simulation's parameters for the passes
-      this.updateClearance();
-    }
+    if (this.walls) this.clearanceDue = true;
   }
 
   destroy() {
@@ -1846,6 +1851,8 @@ export class GlSim implements Sim {
     const saturate = trailSaturation(s) > 0;
     const flow = flowOn(s);
     const territory = s.collisions && territoryOn(s);
+    // With walls a step measures their clearance first (updateClearance()), in both models.
+    if (this.walls) sets.push(later.clearance);
     if (flow) sets.push(later.flowing(senseWalls, saturate, territory));
     else if (saturate) sets.push(later.saturated);
     else if (senseWalls) sets.push(later.walled);

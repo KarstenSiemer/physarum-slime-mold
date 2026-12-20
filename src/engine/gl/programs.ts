@@ -196,10 +196,12 @@ export interface Programs {
   /** The agent pass without the wall check of the sensors, for an environment without walls. */
   agents: Program;
   /**
-   * The programs for walls, compiled at their first use: a simulation without walls never needs them (Kernels.walled
-   * in sim.ts).
+   * The programs for walls, compiled at their first use or by GlSim.prepare(): a simulation without walls never needs
+   * them (Kernels.walled in sim.ts). Both, the agent pass whose sensors check for walls and the clearance passes.
    */
   walled: () => Walled;
+  /** The clearance passes alone (walls.frag): both models measure the clearance, only the extended one senses walls. */
+  clearance: () => Program;
   /** The agent passes that saturate the trail, compiled at their first use: most scenes never saturate. */
   saturated: () => Saturated;
   points: Program;
@@ -507,7 +509,8 @@ export interface FrontPrograms {
  * settings ahead of their use (ADR 0105).
  */
 export interface Later {
-  walled: Lazy<Walled>;
+  walled: Lazy<Program>;
+  clearance: Lazy<Program>;
   saturated: Lazy<Saturated>;
   capacity: Lazy<Program>;
   growth: Lazy<Growth>;
@@ -547,6 +550,7 @@ export function compile(gl: GL): Programs {
   const viewedStarted: (ReturnType<typeof startProgram>[] | undefined)[] = [undefined, undefined, undefined];
   const viewed: ([Program, Program] | undefined)[] = [undefined, undefined, undefined];
   let trailDown: Program | undefined;
+  let walled: Walled | undefined;
   const sim = simSource;
   const growthPass = (pass: number) => sim(`#define PASS ${String(pass)}\n${growthGlsl}${growthFrag}`);
   const orderPass = (pass: number) =>
@@ -573,7 +577,8 @@ export function compile(gl: GL): Programs {
     sample: plainSource(sampleFrag),
   }));
   const later: Later = {
-    walled: lazy<Walled>(gl, () => ({ agents: agentsSource(agentsFrag, true), walls: sim(wallsFrag) })),
+    walled: lazyOne(gl, () => agentsSource(agentsFrag, true)),
+    clearance: lazyOne(gl, () => sim(wallsFrag)),
     saturated: lazy<Saturated>(gl, () => ({
       agents: agentsSource(agentsFrag, false, true),
       walled: agentsSource(agentsFrag, true, true),
@@ -659,7 +664,8 @@ export function compile(gl: GL): Programs {
   return {
     later,
     agents: one('agents'),
-    walled: () => later.walled(),
+    walled: () => (walled ??= { agents: later.walled(), walls: later.clearance() }),
+    clearance: () => later.clearance(),
     saturated: () => later.saturated(),
     init: one('init'),
     capacity: () => later.capacity(),
