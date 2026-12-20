@@ -32,6 +32,13 @@ const LIMIT = 300_000;
 /** The passes that a paint of the scene still builds at their first use, blocking (ADR 0105, Consequences). */
 const AT_PAINT = ['compute outline', 'compute paintSlime'];
 
+/** The mean difference of two pictures over their colour channels, in levels of 255. */
+function meanDiff(a: ImageData, b: ImageData): number {
+  let sum = 0;
+  for (let i = 0; i < a.data.length; i++) if (i % 4 !== 3) sum += Math.abs((a.data[i] ?? 0) - (b.data[i] ?? 0));
+  return sum / ((a.data.length / 4) * 3);
+}
+
 const engines: Engine[] = [];
 afterEach(() => {
   for (const e of engines.splice(0)) e.destroy();
@@ -141,4 +148,34 @@ describe.each(Object.entries(BACKENDS))('%s: the passes before the first step', 
     },
     LIMIT,
   );
+});
+
+// ADR 0105, decision 7: an export draws the view as it was asked. The engine changes its view in place (zoomAt()), and
+// a zoom out during the wait of an export asked for the coarse map of the trail, which the wait had not built: the
+// export threw on WebGPU.
+describe.each(Object.entries(BACKENDS))('%s: a zoom during an export (ADR 0105)', (kind, create) => {
+  it('draws the view as it was asked', async () => {
+    const settings = { ...defaultSettings(), seed: 5, resolution: 256, lattice: null };
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [320, 180];
+    // A backend of its own: it has built no coarse map of the trail yet.
+    const engine = await Engine.create(canvas, settings, undefined, await create(canvas));
+    engines.push(engine);
+    // A network to look at.
+    engine.frame(performance.now(), 60);
+    await engine.sim.finish();
+    const scale = engine.view.scale;
+    const shot = engine.capture();
+    // Out by 8: the view now reads a coarse map of the trail.
+    engine.zoomAt(160, 90, 1 / 8);
+    expect(engine.view.scale, kind).toBeGreaterThanOrEqual(2 * Math.max(1, scale));
+    const exported = await shot;
+    const out = await engine.capture();
+    engine.zoomAt(160, 90, 8);
+    expect(engine.view.scale, kind).toBeCloseTo(scale);
+    const asked = await engine.capture();
+    // The export shows the view as it was asked, not the view zoomed out. On WebGPU two exports of one state differ by
+    // about 0.4 levels, the two views by about 80 (2026-12-21, M3 Pro).
+    expect(meanDiff(exported, asked), kind).toBeLessThan(meanDiff(exported, out) / 4);
+  });
 });
