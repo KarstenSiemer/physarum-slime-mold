@@ -506,7 +506,9 @@ Also open for the owner:
 
 - The plasm of a large colony is drawn paler than its brightest strands. From about 2 % of the grid on, the 99th
   percentile sets the white level (ADR 0009), and ADR 0094 left that as it was. The owner says whether that look is
-  right.
+  right. The owner's report of 2026-12-20 (young tubes very white, as if the slime lay over them): ADR 0104 gives thin
+  gel less white and the full colour from a thickness of 0.5 on; the levels stay. The owner judges it from the
+  pictures of its pull request.
 - The description of pull request #126 keeps an old revision with a `Signed-off-by:` line in its edit history. GitHub
   keeps every edit of a description, so only a deletion of that revision on GitHub removes it.
 

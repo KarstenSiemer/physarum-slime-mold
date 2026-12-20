@@ -5246,6 +5246,31 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     FAN,
     FRONT_SPEC,
   ],
+  // Less white in thin gel (ADR 0104): the range of the full colour and the white of the mild colour as before.
+  [
+    'GW1 wgsl: gel has its full colour only from a thickness of 0.85 on, so young tubes are white',
+    RENDER_WGSL,
+    '  let full = smoothstep(0.05, 0.5, max(thick(here), max(around.x, around.y)));',
+    '  let full = smoothstep(0.12, 0.85, max(thick(here), max(around.x, around.y)));',
+    'webgpu > gel height field > matches the reference colours',
+    SIM_SPEC,
+  ],
+  [
+    'GW2 glsl: gel has its full colour only from a thickness of 0.85 on, so young tubes are white',
+    RENDER_FRAG,
+    '  float full = smoothstep(0.05, 0.5, max(thick(here), max(around.x, around.y)));',
+    '  float full = smoothstep(0.12, 0.85, max(thick(here), max(around.x, around.y)));',
+    'webgl2 > gel height field > matches the reference colours',
+    SIM_SPEC,
+  ],
+  [
+    'GW3 ts: the mild colour of thin gel holds 0.35 of white',
+    RENDER_TS,
+    'mild: [0.2, 0.5]',
+    'mild: [0.35, 0.5]',
+    'gel height field > matches the reference colours',
+    SIM_SPEC,
+  ],
   [
     'BL1 ts: the black level may lie at the whole median trail under the agents',
     EXPOSURE_TS,

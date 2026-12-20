@@ -453,9 +453,10 @@ fn gel(p: vec2f, v: vec4f, base: vec3f, f: Flake, vein: Veins) -> vec3f {
   var albedo = select(V.colors[0].rgb, veined(v, vein.deep) / max(total, 1e-6), total > 1e-6);
   if (ENV && f.cover > 0.0) { albedo = mix(albedo, mix(f.body, f.edge, f.rim * 0.85), GEL_CLEAR * f.cover); }
   let here = heightFiltered(p);
-  // The thickness of the tube that p is a part of: the largest around p, so a tube has one colour up to its rim.
+  // The thickness of the tube that p is a part of: the largest around p, so a tube has one colour up to its rim. A
+  // tube has its full colour from a thickness of 0.5 on, so a young tube is not white (ADR 0104).
   let around = max(max(east, west), max(south, north));
-  let full = smoothstep(0.12, 0.85, max(thick(here), max(around.x, around.y)));
+  let full = smoothstep(0.05, 0.5, max(thick(here), max(around.x, around.y)));
   let lit = mix(albedo, vec3f(1.0), V.gelFx.x * (1.0 - full)) * (0.3 + 0.8 * diffuse);
   // The gel ends at a line, as a drop does.
   let body = smoothstep(0.02, 0.14, here);
