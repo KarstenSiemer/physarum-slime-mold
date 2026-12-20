@@ -1,7 +1,8 @@
 # 0107: Less white in thin gel
 
 - Status: accepted. Decided 2026-12-21 by the coordinator, an agent under the owner's delegation of 2026-11-12, on
-  the owner's report of 2026-12-20. The owner judges the result from the pictures and can still reject it.
+  the owner's report of 2026-12-20. The owner saw the pictures of all options and of the result on 2026-12-21 and
+  accepted the look.
 - Date: 2026-12-21
 - Extends [ADR 0009](0009-rendering-pipeline.md), amendment of 2026-11-14, decision 4 (the colour by the thickness of
   the tube).
