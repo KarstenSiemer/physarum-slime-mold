@@ -178,4 +178,37 @@ describe.each(Object.entries(BACKENDS))('%s: a zoom during an export (ADR 0105)'
     // about 0.4 levels, the two views by about 80 (2026-12-21, M3 Pro).
     expect(meanDiff(exported, asked), kind).toBeLessThan(meanDiff(exported, out) / 4);
   });
+
+  // The test above catches a backend that reads the view after a wait only while a program of the picture is still
+  // built: on WebGL2 a fast driver can draw at once. The export of the app (Engine.snapshot) waits for the levels
+  // first, so a zoom right after the click always lands in that wait.
+  it('draws the view of the click when the levels are measured first', async () => {
+    const settings = { ...defaultSettings(), seed: 5, resolution: 256, lattice: null };
+    expect(settings.style, kind).not.toBe('agents');
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [320, 180];
+    const engine = await Engine.create(canvas, settings, undefined, await create(canvas));
+    engines.push(engine);
+    engine.frame(performance.now(), 60);
+    await engine.sim.finish();
+    const scale = engine.view.scale;
+    const shot = engine.snapshot();
+    engine.zoomAt(160, 90, 1 / 8);
+    const exported = await pixels(await shot);
+    const out = await pixels(await engine.snapshot());
+    engine.zoomAt(160, 90, 8);
+    expect(engine.view.scale, kind).toBeCloseTo(scale);
+    const asked = await pixels(await engine.snapshot());
+    expect(meanDiff(exported, asked), kind).toBeLessThan(meanDiff(exported, out) / 4);
+  });
 });
+
+/** The pixels of a PNG. */
+async function pixels(png: Blob): Promise<ImageData> {
+  const bitmap = await createImageBitmap(png);
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('No 2D context.');
+  ctx.drawImage(bitmap, 0, 0);
+  return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+}

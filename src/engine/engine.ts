@@ -946,8 +946,10 @@ export class Engine {
 
   /** The current frame as pixels, rendered offscreen at canvas size. */
   capture(): Promise<ImageData> {
+    // The view and the size as they are at the call: a zoom or a resize during a wait changes neither (ADR 0105).
     const { width, height } = this.canvas;
-    return this.ofRun((sim) => this.backend.capture(sim, this.settings, this.view, width, height));
+    const view: View = { center: [this.view.center[0], this.view.center[1]], scale: this.view.scale };
+    return this.ofRun((sim) => this.backend.capture(sim, this.settings, view, width, height));
   }
 
   /**
@@ -996,12 +998,14 @@ export class Engine {
    * levels; only the scent view's mark needs them there.
    */
   async snapshot(): Promise<Blob> {
-    // The levels and the picture are those of one run: a new run during either asks for both again.
+    // The levels and the picture are those of one run: a new run during either asks for both again. The view and the
+    // size are those of the click: a zoom or a resize while the levels are measured changes neither (ADR 0105).
+    const { width, height } = this.canvas;
+    const view: View = { center: [this.view.center[0], this.view.center[1]], scale: this.view.scale };
     const img = await this.ofRun(async (sim) => {
       const measure = this.settings.style !== 'agents' || this.settings.showScent;
       const levels = measure ? await this.backend.measured(sim) : undefined;
-      const { width, height } = this.canvas;
-      return this.backend.capture(sim, this.settings, this.view, width, height, levels);
+      return this.backend.capture(sim, this.settings, view, width, height, levels);
     });
     const canvas = new OffscreenCanvas(img.width, img.height);
     canvas.getContext('2d')?.putImageData(img, 0, 0);

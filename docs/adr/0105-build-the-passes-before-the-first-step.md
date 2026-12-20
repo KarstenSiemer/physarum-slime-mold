@@ -71,7 +71,9 @@
    - An export draws a copy of the view as it was asked, on both backends. The engine changes its view in place
      (`Engine.zoomAt()`). A zoom out during the wait of an export asked for the coarse map of the trail, which the
      wait did not build, and `Renderer.capture()` threw. `Renderer.ready()` now also waits again when the level of the
-     trail map changed during its wait, as `Engine.prepareSteps()` hands it the view of the engine.
+     trail map changed during its wait, as `Engine.prepareSteps()` hands it the view of the engine. `Engine.capture()`
+     and `Engine.snapshot()` (the export button) copy the view and the size of the canvas at the call, before they wait
+     for the levels; before, the export button read the view after that wait.
    - WebGL2 builds the program of the coarse map of the trail beside the frames (`KHR_parallel_shader_compile`), as
      the film and the scent view. Until it is built, a frame zoomed out draws nothing and the canvas keeps what it
      shows, as on WebGPU while the pipeline `trailDown` is built. The export waits for it.
@@ -128,7 +130,10 @@ a test ran beside (a few % of the CPU). So all times are higher than above:
   settings (no scene), `maze`, `rival-networks`, `slime-everywhere`, `crown` and `three-networks`, the start of the
   app. A second test of the file zooms out by 8 right after it asks for an export, and expects the picture of the view
   as it was asked. Without the copy of the view and without the new check of `Renderer.ready()`, the export threw on
-  WebGPU; without the copy alone, it showed the view zoomed out, on both backends (tried, 2026-12-21).
+  WebGPU; without the copy alone, it showed the view zoomed out, on both backends (tried, 2026-12-21). On WebGL2 that
+  test finds the fault only while a program of the picture is still built. A third test asks for the export of the
+  button (`Engine.snapshot()`), which waits for the levels first, so a zoom right after the click always lands in the
+  wait. Without the copy in `Engine.snapshot()` it fails on both backends (tried, 2026-12-21).
 - The bytes of every scene stay: the digests of every scene after 500 steps on both backends equal those of `main`
   (68 of 68 runs, M3 Pro), also with the option `prepare` (a new switch `VITE_PREPARE=1` of
   `research/flow/engine/digest.gpu.test.ts`). With decision 6 they stay too: 68 of 68 without and 68 of 68 with
