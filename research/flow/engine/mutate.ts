@@ -5246,7 +5246,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     FAN,
     FRONT_SPEC,
   ],
-  // Less white in thin gel (ADR 0104): the range of the full colour and the white of the mild colour as before.
+  // Less white in thin gel (ADR 0107): the range of the full colour and the white of the mild colour as before.
   [
     'GW1 wgsl: gel has its full colour only from a thickness of 0.85 on, so young tubes are white',
     RENDER_WGSL,

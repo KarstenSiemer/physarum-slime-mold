@@ -129,7 +129,7 @@ export const LAYOUTS = ['mixed', 'bands', 'sectors', 'colonies', 'ring', 'center
 export const FOOD_START = 50;
 export const BOUNDARIES = ['wrap', 'box', 'dish'] as const;
 export const STYLES = ['glow', 'gel', 'paper', 'agents'] as const;
-/** How the gel style colours thin gel against thick gel (ADR 0009 of 2026-11-14, ADR 0104; GEL_FX in render.ts). */
+/** How the gel style colours thin gel against thick gel (ADR 0009 of 2026-11-14, ADR 0107; GEL_FX in render.ts). */
 export const GEL_COLORS = ['mild', 'strong'] as const;
 export const RESOLUTIONS = [256, 512, 768, 1024, 1536, 2048, 3072, 4096] as const;
 /**

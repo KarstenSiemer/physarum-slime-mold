@@ -7271,7 +7271,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       const frames: Uint8ClampedArray[] = [];
       // Both colours of the gel (the setting of the look, ADR 0009): the candidates B and C of its amendment of
       // 2026-11-14, as the white in the colour of the thinnest gel and the ground that it hides; the mild one holds
-      // less white since ADR 0104.
+      // less white since ADR 0107.
       expect(GEL_FX).toEqual({ mild: [0.2, 0.5], strong: [0.6, 0.35] });
       for (const gelColor of GEL_COLORS) {
         const chosen: Settings = { ...settings, gelColor };
@@ -7369,7 +7369,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
             [max, sum] = [Math.max(max, d), sum + d];
           }
           // Metal filters the height field a little differently from the reference. The gel takes its full colour
-          // over a short range of the thickness (ADR 0104), so there a few pixels are 4 of 255 from it (3 before,
+          // over a short range of the thickness (ADR 0107), so there a few pixels are 4 of 255 from it (3 before,
           // with the same mean). SwiftShader (CI) gives 1.
           expect(max, style).toBeLessThanOrEqual(style === 'gel' ? 4 : 3);
           expect(sum / ((ref.length / 4) * 3), style).toBeLessThan(0.75);

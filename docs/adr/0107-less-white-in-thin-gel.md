@@ -1,4 +1,4 @@
-# 0104: Less white in thin gel
+# 0107: Less white in thin gel
 
 - Status: accepted. Decided 2026-12-21 by the coordinator, an agent under the owner's delegation of 2026-11-12, on
   the owner's report of 2026-12-20. The owner judges the result from the pictures and can still reject it.
@@ -23,8 +23,8 @@ needs 83 % of the trail of the white level for the full colour, and most of a yo
 
 The start scene, seed 1, WebGPU, lattices of 1,024 × 1,024 and 384 × 384 cells, 2 steps per frame as in the app. A
 patched shader drew each option; the runner read the picture, the agents and the levels at each step. "Below full"
-counts the cells with an agent whose light is below the light of the full colour. "White mix" is `pale · (1 − full)`
-over those cells. "Darker" counts the pixels of the frame that are more than 20 levels darker than on `main`.
+counts the cells with an agent whose light is below the light of the full colour. "White mix" is `pale · (1 − full)`,
+the mean over all cells with an agent; a cell at full colour counts 0. "Darker" counts the pixels of the frame that are more than 20 levels darker than on `main`.
 
 | option | what it changes                                           | below full, 1,024 cells, steps 200 / 800 / 1,500 / 3,000 | white mix at 3,000 | darker than `main`, 1,024 cells |
 | ------ | --------------------------------------------------------- | -------------------------------------------------------- | ------------------ | ------------------------------- |
@@ -45,8 +45,8 @@ over those cells. "Darker" counts the pixels of the frame that are more than 20 
   to 9 % at step 400 and from 98 % to 74 % at step 1,500; 1.46 % of the frame at step 1,500 is darker than `main`.
 - **B2** gives a similar colour, but it changes the exposure of every scene: 55 to 59 % of the pixels change.
 
-The pictures of the study are not in the repository. The pull request of this record shows a pair of pictures before
-and after, on 1,024 cells at the steps 1,500 and 3,000.
+The pictures of the study are not in the repository. The coordinating agent sent them to the owner on 2026-12-21:
+the options side by side on 1,024 cells at the steps 1,500 and 3,000, and zooms of 3 times.
 
 ## Decision
 
@@ -61,7 +61,8 @@ Pull request #198 (option A) is rejected: it does not remove the white, and it a
 ## Consequences
 
 - Young tubes in the gel style have the colour of their strain. At step 3,000 on 1,024 cells, 58 % of the cells with an
-  agent are still below the full colour, but they hold little white: 4.1 % on the mean against 18.8 %.
+  agent are still below the full colour, but they hold little white: the white mix over all cells with an agent is 4.1 % against 18.8 %, and over the cells
+  below full about 7 % against 19 %.
 - The thinnest gel hides more of the ground, so a flake of food or the film of the slime shows less through a thin
   tube.
 - Display only: no pass of the simulation changes, and every scene keeps its bytes.

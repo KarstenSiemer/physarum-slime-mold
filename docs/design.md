@@ -295,7 +295,7 @@ the arrows.
 - Gel relief style: the trail as a wet gel on dark agar. A thick tube is higher than a thin one, has the full colour
   of its strain and hides the ground. Thin gel is pale and clear, a little with the mild gel color and much with the
   strong one, a setting of the look (ADR 0009, amendments of 2026-11-14). A tube has its full colour from a thickness
-  of 0.5 on, and the thinnest gel holds 0.2 of white with the mild color and 0.6 with the strong one (ADR 0104).
+  of 0.5 on, and the thinnest gel holds 0.2 of white with the mild color and 0.6 with the strong one (ADR 0107).
 - Paper style: dark trails on white, like the figures in Jones 2010.
 - Food and walls (ADR 0009): outlines rebuilt from distances with a smooth spline, one pixel of
   anti-aliasing at any zoom, every cell centre on the side of the outline that `env` holds. Food

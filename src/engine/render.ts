@@ -34,7 +34,7 @@ export interface Frame {
 /**
  * The colour of thin gel in the gel style (ADR 0009, amendment 2026-11-14): how much white the colour of the thinnest
  * gel holds, and how much of the ground the thinnest gel hides. Thick gel has the colour of its strain and hides the
- * ground. The mild colour holds less white since ADR 0104, so young tubes are not white.
+ * ground. The mild colour holds less white since ADR 0107, so young tubes are not white.
  */
 export const GEL_FX: Record<GelColor, [pale: number, film: number]> = { mild: [0.2, 0.5], strong: [0.6, 0.35] };
 
