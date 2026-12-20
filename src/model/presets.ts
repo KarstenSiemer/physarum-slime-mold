@@ -1416,7 +1416,8 @@ const km = (v: number) => (v >= 10 ? Math.round(v).toLocaleString('en-US') : v.t
 function mapScene(group: 'cities' | 'countries', t: MapText): Preset {
   const { map } = t;
   const across = 2 * 0.4725 * map.kmPerUnit;
-  const cell = map.kmPerUnit / 512;
+  // A unit is the short side of the grid.
+  const cell = map.kmPerUnit / map.grid;
   const places = map.places.length - 1;
   const hubName = map.places[0]?.[0] ?? '';
   return {
@@ -1428,8 +1429,9 @@ function mapScene(group: 'cities' | 'countries', t: MapText): Preset {
     watch: `The colony grows out from ${hubName} until it covers the map. Then the tubes without flow between places starve, and a network remains. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`,
     about: `In 2010, Atsushi Tero and colleagues fed a slime mold where the cities around Tokyo lie, and it built a network much like the railway. This scene asks the same of ${t.of ?? t.name}: food at ${t.places}. ${t.hub}`,
     strainRoles: ['Jones’ foraging agent, drawn to food'],
-    why: `The settings of the scene Tokyo rail network: Jones’ agents with growth and shrinkage, and Flow in the tubes with a strength of 2.8. The map is ${km(across)} km across on 512 × 512 cells, ${km(cell)} km per cell. The places are the largest by population, each at its main station where it has one, at least ${km(map.spacing * map.kmPerUnit)} km apart. ${t.sources}`,
-    settings: () => tokyo(),
+    why: `The settings of the scene Tokyo rail network: Jones’ agents with growth and shrinkage, and Flow in the tubes with a strength of 2.8. The map is ${km(across)} km across on ${String(map.grid)} × ${String(map.grid)} cells, ${km(cell)} km per cell. The places are the largest by population, each at its main station where it has one, at least ${km(map.spacing * map.kmPerUnit)} km apart. ${t.sources}`,
+    // A grid of 1024 cells keeps the tubes thin beside the map (owner, 2026-12-20).
+    settings: () => tokyo({ lattice: [map.grid, map.grid] }),
     // The start layout 'food' places the colony on the first food: the hub.
     env: mapShapes(map),
     rails: map.id,

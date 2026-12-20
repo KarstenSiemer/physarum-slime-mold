@@ -605,17 +605,17 @@ describe('presets', () => {
       'y-maze-blank': [129, 90], // and without slime
       'slime-everywhere': [169, 169], // a dish 8.6 cm wide at 0.537 mm per cell (ADR 0066)
       crown: [520, 340], // the box of the crown of the prototype (ADR 0084, ADR 0087)
-      'city-london': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'city-paris': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'city-berlin': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'city-madrid': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'city-rome': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'city-moscow': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'city-seoul': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'city-beijing': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'country-japan': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'country-germany': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
-      'country-usa': [512, 512], // the grid of Tokyo, so north stays up (ADR 0104)
+      'city-london': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-paris': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-berlin': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-madrid': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-rome': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-moscow': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-seoul': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-beijing': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'country-japan': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'country-germany': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'country-usa': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       network: [200, 200], // Fig. 4, p. 135
       hexagons: [200, 200], // Fig. 5, p. 136
       spots: [200, 200], // Fig. 16 top, p. 144

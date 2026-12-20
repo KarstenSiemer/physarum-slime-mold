@@ -266,8 +266,8 @@ export interface Taken {
 /**
  * The rule of the places (SPEC.md, "The places"): the candidates by population, largest first, ties by name; one is
  * taken if it lies inside PLACE_LIMIT, at least `hubApart` from the hub and `apart` from every place taken before,
- * until `maxPlaces`. `apart` is PLACE_APART or more; `hubApart` is HUB_APART for a hub of seven foods and `apart` for
- * a hub of one. `settle` moves a candidate away from the walls before the test, or gives the reason why it
+ * until `maxPlaces`. `apart` is PLACE_APART or more on 512 cells; `hubApart` is HUB_APART for a hub of seven foods
+ * and `apart` for a hub of one. On 1024 cells the caller halves PLACE_APART and HUB_APART. `settle` moves a candidate away from the walls before the test, or gives the reason why it
  * cannot stay; the distances are those of the place after the move.
  */
 export function choosePlaces(
@@ -287,6 +287,12 @@ export function choosePlaces(
     const skip = (reason: string) => skipped.push({ name: c.name, reason });
     if (taken.length >= maxPlaces) {
       skip(`the list is full (maxPlaces ${String(maxPlaces)})`);
+      continue;
+    }
+    // A candidate beyond the limit is skipped for that reason, before a move could give another one.
+    const r0 = Math.hypot(c.at[0], c.at[1]);
+    if (r0 > PLACE_LIMIT) {
+      skip(`${f(r0)} from the centre, beyond ${String(PLACE_LIMIT)}`);
       continue;
     }
     const at = settle(c.at);
@@ -468,7 +474,7 @@ export function countryScale(rings: readonly (readonly Point[])[], center: Point
   return Math.ceil((far / fit) * 1e4) / 1e4;
 }
 
-/** A value rounded to 4 decimals, the precision of the generated files (0.05 of a cell). */
+/** A value rounded to 4 decimals, the precision of the generated files (0.1 of a cell on 1024 cells). */
 export const round4 = (v: number) => Math.round(v * 1e4) / 1e4 || 0;
 
 /** A line rounded to 4 decimals without the points that rounding made equal to the one before. */

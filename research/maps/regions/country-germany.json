@@ -12,7 +12,7 @@
     "source": "Wikidata Q1097: P625 of the station",
     "why": "The capital. Berlin Hauptbahnhof is the main long-distance station of Berlin, where the north-south and the east-west lines cross (contract: the capital, Berlin Hauptbahnhof)."
   },
-  "maxPlaces": 90,
+  "maxPlaces": 150,
   "candidates": [
     {
       "name": "Hamburg",
@@ -1328,11 +1328,11 @@
     },
     {
       "name": "Sankt Augustin",
-      "lon": 7.18955,
-      "lat": 50.77528,
-      "at": "OSM place node Sankt Augustin",
+      "lon": 7.14975,
+      "lat": 50.77994,
+      "at": "station Bahnhof Menden (Rheinl)",
       "population": 56033,
-      "source": "OSM node 35879165: position of the place node; Wikidata Q4090: P1082 of the town (2025-12-31)"
+      "source": "Wikidata Q107145559: P625 of the station; Wikidata Q4090: P1082 of the town (2025-12-31)"
     },
     {
       "name": "Pulheim",
@@ -1592,11 +1592,11 @@
     },
     {
       "name": "Willich",
-      "lon": 6.5447,
-      "lat": 51.26414,
-      "at": "OSM place node Willich",
+      "lon": 6.45138,
+      "lat": 51.28594,
+      "at": "station Bahnhof Anrath",
       "population": 49374,
-      "source": "OSM node 601805037: position of the place node; Wikidata Q4171: P1082 of the town (2025-12-31)"
+      "source": "Wikidata Q15106343: P625 of the station; Wikidata Q4171: P1082 of the town (2025-12-31)"
     },
     {
       "name": "Bergkamen",
@@ -1712,11 +1712,11 @@
     },
     {
       "name": "Bornheim",
-      "lon": 6.98905,
-      "lat": 50.76279,
-      "at": "OSM place node Bornheim",
+      "lon": 7.01611,
+      "lat": 50.75299,
+      "at": "station Bahnhof Roisdorf",
       "population": 47890,
-      "source": "OSM node 240091533: position of the place node; Wikidata Q6852: P1082 of the town (2025-12-31)"
+      "source": "Wikidata Q7359885: P625 of the station; Wikidata Q6852: P1082 of the town (2025-12-31)"
     },
     {
       "name": "Dülmen",
@@ -1852,5 +1852,5 @@
     "Wikidata (CC0)",
     "© OpenStreetMap contributors (ODbL 1.0)"
   ],
-  "notes": "Centre: the middle of the bounding box of the mainland, which is also close to the centre of the smallest circle around it. The farthest land is south of Berchtesgaden and on the North Sea coast at the Danish border, 444 km away. So kmPerUnit is about 975 (444 / 0.455); the pipeline computes the exact value. At this scale one cell is 1.9 km, the least distance of two places (0.03) is 29 km, the least distance from the hub (0.05) is 49 km, and the least distance from a wall (0.016) is 16 km. Keep: the mainland polygon only. Rügen is a separate polygon in Natural Earth 10m (952 km²), but no municipality on it has 20,000 inhabitants, so the rule would take no place there. Rügen goes, and there is no corridor for the Rügendamm. Stralsund is on the mainland. Usedom, Fehmarn, Sylt, Föhr and the Frisian Islands go too. Lake Constance: the DEU polygon does not end at the shore. Its border crosses the Obersee from near Lindau to Konstanz, and 36 of the 65 points of the ring \"Bodensee\" lie inside it. So \"Bodensee\" is a lake wall, as far as it lies inside the land. The Untersee is a separate lake of ne_10m_lakes without a name (note \"_untitled_46\"), so a list of names cannot hold it; see the open points. Other lakes: the rule is lakes over 100 km² inside the land. The Müritz (117 km²) is one: its whole ring lies inside, and no candidate lies near it. The Schweriner See (about 60 km²) is not: its wall would also move Schwerin, whose station lies 1 km from the shore, by about 15 km. Candidates: the municipalities of Wikidata (P439 key, not dissolved) with P1082 of at least 46,000: 228; Berlin is the hub. Population: the best-rank P1082 with the latest P585. The pipeline (research/maps/build.ts, run in the verification of 2026-12-20) takes 90 places, the last Straubing (49,061); without the cap it takes 100, the last Kaufbeuren (46,282). So the floor of 46,000 leaves a margin of 10 places for changes of the positions. maxPlaces 90, the top of the range: with 90 the land lies at most 84 km from a place (Uckermark; Altmark 82 km, Werdenfels 75 km, Berchtesgaden 73 km). With 75 places the gaps reach 140 km (Vorpommern by the Stettin Lagoon) and 121 km (Bavarian Forest). Positions: the Hauptbahnhof or the main station of the town. By hand: München, Stuttgart and Leipzig Hauptbahnhof (not their tunnel stations), Essen, Bottrop and Heilbronn Hauptbahnhof (not a tram stop), Leverkusen Mitte, Jena Paradies, Villingen, Ratingen Ost, Marl Mitte, Dessau Hbf, Plauen ob Bf, Friedrichshafen Stadt, Hürth-Kalscheuren and others. Herne uses Wanne-Eickel Hauptbahnhof, which lies in Herne. Garbsen, Sankt Augustin, Willich, Bergkamen and Bornheim have no main-line station of their own and use their OSM place node. The Ruhr and the Rhine keep only Dortmund, Essen, Düsseldorf and Köln among the large towns: Duisburg, Bochum, Wuppertal, Bonn and the others lie within 29 km of them. Potsdam lies within 49 km of the hub. Wall distance: the pipeline moves 19 of the 90 places away from the coast, the border or Lake Constance, by 1 to 19 km (Wilhelmshaven 19.4 km; Passau and Görlitz 15 to 16 km). It skips two: Konstanz is not reachable from the hub, because its station lies 1 km outside the DEU polygon, between the lake and the Swiss border; Friedrichshafen lies on the Lake Constance wall and has no room to move."
+  "notes": "Centre: the middle of the bounding box of the mainland, which is also close to the centre of the smallest circle around it. The farthest land is south of Berchtesgaden and on the North Sea coast at the Danish border, 444 km away. So kmPerUnit is about 975 (444 / 0.455); the pipeline computes the exact value. The scene runs on 1024 cells (owner, 2026-12-20). One cell is 0.95 km, the least distance of two places and of a place from the hub (0.015 units) is 14.6 km, and the least distance from a wall (0.0065 units) is 6.3 km. Keep: the mainland polygon only. Rügen is a separate polygon in Natural Earth 10m (952 km²), but no municipality on it has 20,000 inhabitants, so the rule would take no place there. Rügen goes, and there is no corridor for the Rügendamm. Stralsund is on the mainland. Usedom, Fehmarn, Sylt, Föhr and the Frisian Islands go too. Lake Constance: the DEU polygon does not end at the shore. Its border crosses the Obersee from near Lindau to Konstanz, and 36 of the 65 points of the ring \"Bodensee\" lie inside it. So \"Bodensee\" is a lake wall, as far as it lies inside the land. The Untersee is a separate lake of ne_10m_lakes without a name (note \"_untitled_46\"), so a list of names cannot hold it; see the open points. Other lakes: the rule is lakes over 100 km² inside the land. The Müritz (117 km²) is one: its whole ring lies inside, and no candidate lies near it. The Schweriner See (about 60 km²) is not: its wall would also move Schwerin, whose station lies 1 km from the shore, by about 5 km. Candidates: the municipalities of Wikidata (P439 key, not dissolved) with P1082 of at least 46,000: 228; Berlin is the hub. Population: the best-rank P1082 with the latest P585. Check of 2026-12-20 for the 1024 grid: the same query gives 229 municipalities with at least 46,000, Berlin and the 228 candidates, with the same populations. So the list is complete above the floor. The pipeline takes 150 places, the cap and the top of the range of SPEC.md; the last is Goslar (47,454). The list is full before the floor: 10 candidates above 46,000 remain (Albstadt, Neunkirchen, Oberursel, Fellbach, Hof, Melle, Kaufbeuren, Filderstadt, Bünde, Falkensee). Without the cap the rule takes 157 places, the last Falkensee (46,213); it skips Oberursel (Frankfurt am Main), Fellbach and Filderstadt (Stuttgart) within 14.6 km of a larger place. No candidate was left out for its distance to the hub. Positions: the Hauptbahnhof or the main station of the town. By hand: München, Stuttgart and Leipzig Hauptbahnhof (not their tunnel stations), Essen, Bottrop and Heilbronn Hauptbahnhof (not a tram stop), Leverkusen Mitte, Jena Paradies, Villingen, Ratingen Ost, Marl Mitte, Dessau Hbf, Plauen ob Bf, Friedrichshafen Stadt, Hürth-Kalscheuren and others. Herne uses Wanne-Eickel Hauptbahnhof, which lies in Herne. Sankt Augustin, Willich and Bornheim have stations only outside their centres and use them: Menden (Rheinl), Anrath, and Roisdorf, the station closest to the centre of Bornheim. Garbsen and Bergkamen have no station and use their OSM place node. The pipeline skips 67 candidates within 14.6 km of a larger place, most of them in the Ruhr, by the Rhine and around Stuttgart: Gelsenkirchen, Oberhausen, Mülheim an der Ruhr, Herne, Bottrop, Mainz, Ludwigshafen am Rhein, Leverkusen, Neuss, Offenbach am Main, Fürth and others. Duisburg, Bochum, Wuppertal, Bonn and Potsdam are taken. It skips Lörrach, 0.4467 units from the centre, beyond 0.44. Wall distance: the pipeline moves 21 of the 150 places onto the land or away from the coast, the border or Lake Constance, by 0.2 to 15.0 km (Konstanz 15.0 km, Wilhelmshaven 7.2 km, Friedrichshafen 6.7 km; Passau and Görlitz 6.1 to 6.2 km). Two of them lie on a cell that the colony does not reach: the station of Konstanz lies 1 km outside the DEU polygon, between the lake and the Swiss border; Friedrichshafen Stadt lies 0.2 km inside the simplified ring of the Bodensee. The pipeline first moves each onto the nearest reached cell (SPEC.md rule 4), then away from the wall, and takes both. So it skips Singen (Hohentwiel), 0.0132 units from Konstanz, and Ravensburg, 0.0128 units from Friedrichshafen."
 }

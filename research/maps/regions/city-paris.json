@@ -195,6 +195,15 @@
       "source": "Wikidata Q3095703: P625 of the station; Q192773: P1082 of Aulnay-sous-Bois (2023)"
     },
     {
+      "name": "10e arrondissement (Château d'Eau)",
+      "lon": 2.35547,
+      "lat": 48.87259,
+      "at": "station Château d'Eau",
+      "population": 86522,
+      "source": "Wikidata Q1090753: P625 of the station; Q163948: P1082 of 10e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 10th, rue du Faubourg-Saint-Martin: metro Château d'Eau"
+    },
+    {
       "name": "Versailles",
       "lon": 2.13472,
       "lat": 48.80972,
@@ -376,6 +385,15 @@
       "why": "station named after it, nearest the Wikidata point of the commune; Maisons-Alfort - Alfortville stands for Alfortville; added by the verifier 2026-12-20: the filter on P1366 had dropped it, but its P1366 marks only a loss of land"
     },
     {
+      "name": "9e arrondissement (Richelieu – Drouot)",
+      "lon": 2.33861,
+      "lat": 48.87194,
+      "at": "station Richelieu – Drouot",
+      "population": 56384,
+      "source": "Wikidata Q1412692: P625 of the station; Q275118: P1082 of 9e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 9th, rue Drouot: metro Richelieu – Drouot"
+    },
+    {
       "name": "Chelles",
       "lon": 2.5825,
       "lat": 48.87417,
@@ -390,6 +408,15 @@
       "at": "station Corbeil-Essonnes",
       "population": 54471,
       "source": "Wikidata Q2489748: P625 of the station; Q208812: P1082 of Corbeil-Essonnes (2023)"
+    },
+    {
+      "name": "5e arrondissement (Gare du Luxembourg)",
+      "lon": 2.34028,
+      "lat": 48.84667,
+      "at": "station Gare du Luxembourg",
+      "population": 54119,
+      "source": "Wikidata Q1772325: P625 of the station; Q238723: P1082 of 5e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the station of its town hall: town hall of the 5th, place du Panthéon: RER Luxembourg, the nearest station (metro Cardinal Lemoine lies 0.54 km from the town hall)"
     },
     {
       "name": "Fontenay-sous-Bois",
@@ -473,6 +500,15 @@
       "at": "station Château de Vincennes",
       "population": 48193,
       "source": "Wikidata Q585752: P625 of the station; Q193819: P1082 of Vincennes (2023)"
+    },
+    {
+      "name": "7e arrondissement (Solférino)",
+      "lon": 2.32333,
+      "lat": 48.85833,
+      "at": "station Solférino",
+      "population": 47575,
+      "source": "Wikidata Q1368640: P625 of the station; Q259463: P1082 of 7e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 7th, rue de Grenelle: metro Solférino"
     },
     {
       "name": "Livry-Gargan",
@@ -613,6 +649,15 @@
       "source": "Wikidata Q2394458: P625 of the station; Q457: P1082 of Poissy (2023)"
     },
     {
+      "name": "6e arrondissement (Saint-Sulpice)",
+      "lon": 2.33087,
+      "lat": 48.8508,
+      "at": "station Saint-Sulpice",
+      "population": 40509,
+      "source": "Wikidata Q1783894: P625 of the station; Q245546: P1082 of 6e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 6th, place Saint-Sulpice: metro Saint-Sulpice"
+    },
+    {
       "name": "Neuilly-sur-Marne",
       "lon": 2.51361,
       "lat": 48.85333,
@@ -710,6 +755,15 @@
       "source": "Wikidata Q2293848: P625 of the station; Q244241: P1082 of Villeneuve-Saint-Georges (2023)"
     },
     {
+      "name": "8e arrondissement (Europe)",
+      "lon": 2.3225,
+      "lat": 48.87889,
+      "at": "station Europe",
+      "population": 35854,
+      "source": "Wikidata Q766618: P625 of the station; Q270230: P1082 of 8e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 8th, the Hôtel Cail, rue de Lisbonne: metro Europe"
+    },
+    {
       "name": "Châtenay-Malabry",
       "lon": 2.27806,
       "lat": 48.76528,
@@ -768,11 +822,12 @@
     },
     {
       "name": "Thiais",
-      "lon": 2.39139,
-      "lat": 48.76444,
-      "at": "place",
+      "lon": 2.373055555,
+      "lat": 48.7475,
+      "at": "station Thiais - Orly",
       "population": 32918,
-      "source": "Wikidata Q316452: P625 and P1082 (2023)"
+      "source": "Wikidata Q50724143: P625 of the station; Q316452: P1082 of Thiais (2023)",
+      "why": "station named after it (metro 14, open since 2024), 2.3 km from the Wikidata point of the commune; fixed by the verifier 2026-12-21: it stood at its own point before"
     },
     {
       "name": "Montigny-le-Bretonneux",
@@ -824,6 +879,15 @@
       "source": "Wikidata Q2703407: P625 of the station; Q842037: P1082 of Vigneux-sur-Seine (2023)"
     },
     {
+      "name": "3e arrondissement (Temple)",
+      "lon": 2.3606,
+      "lat": 48.86649,
+      "at": "station Temple",
+      "population": 31362,
+      "source": "Wikidata Q1660212: P625 of the station; Q223140: P1082 of 3e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: town hall of the 3rd, rue Eugène-Spuller, since 2020 the town hall of Paris Centre (1st to 4th): metro Temple"
+    },
+    {
       "name": "Goussainville",
       "lon": 2.46306,
       "lat": 49.02361,
@@ -841,11 +905,12 @@
     },
     {
       "name": "L'Haÿ-les-Roses",
-      "lon": 2.33722,
-      "lat": 48.77917,
-      "at": "place",
+      "lon": 2.354166666,
+      "lat": 48.775277777,
+      "at": "station L'Haÿ-les-Roses",
       "population": 31188,
-      "source": "Wikidata Q128643: P625 and P1082 (2023)"
+      "source": "Wikidata Q25478746: P625 of the station; Q128643: P1082 of L'Haÿ-les-Roses (2023)",
+      "why": "station named after it (metro 14, open since 2024), 1.3 km from the Wikidata point of the commune; fixed by the verifier 2026-12-21: it stood at its own point before"
     },
     {
       "name": "Savigny-le-Temple",
@@ -986,11 +1051,12 @@
     },
     {
       "name": "Charenton-le-Pont",
-      "lon": 2.41194,
+      "lon": 2.41361,
       "lat": 48.82139,
-      "at": "place",
+      "at": "station Charenton - Écoles",
       "population": 28830,
-      "source": "Wikidata Q212793: P625 and P1082 (2023)"
+      "source": "Wikidata Q1063134: P625 of the station; Q212793: P1082 of Charenton-le-Pont (2023)",
+      "why": "station named after it (metro 8), 0.1 km from the Wikidata point of the commune; fixed by the verifier 2026-12-21: it stood at its own point before"
     },
     {
       "name": "Montfermeil",
@@ -1106,6 +1172,15 @@
       "source": "Wikidata Q2209526: P625 of the station; Q837748: P1082 of Brétigny-sur-Orge (2023)"
     },
     {
+      "name": "4e arrondissement (Saint-Paul)",
+      "lon": 2.36065,
+      "lat": 48.85514,
+      "at": "station Saint-Paul",
+      "population": 26520,
+      "source": "Wikidata Q1535005: P625 of the station; Q230127: P1082 of 4e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: former town hall of the 4th, place Baudoyer (since 2020 the 1st to 4th share the town hall of Paris Centre in the 3rd): metro Saint-Paul"
+    },
+    {
       "name": "Élancourt",
       "lon": 1.94944,
       "lat": 48.76833,
@@ -1171,11 +1246,12 @@
     },
     {
       "name": "Le Kremlin-Bicêtre",
-      "lon": 2.35806,
+      "lon": 2.362,
       "lat": 48.81,
-      "at": "place",
+      "at": "station Le Kremlin-Bicêtre",
       "population": 24110,
-      "source": "Wikidata Q135104: P625 and P1082 (2023)"
+      "source": "Wikidata Q930284: P625 of the station; Q135104: P1082 of Le Kremlin-Bicêtre (2023)",
+      "why": "station named after it (metro 7), 0.3 km from the Wikidata point of the commune; fixed by the verifier 2026-12-21: it stood at its own point before"
     },
     {
       "name": "Fontenay-aux-Roses",
@@ -1235,11 +1311,12 @@
     },
     {
       "name": "Vélizy-Villacoublay",
-      "lon": 2.18833,
-      "lat": 48.78333,
-      "at": "place",
+      "lon": 2.183333,
+      "lat": 48.799444,
+      "at": "station Chaville - Vélizy",
       "population": 23011,
-      "source": "Wikidata Q387447: P625 and P1082 (2023)"
+      "source": "Wikidata Q2868815: P625 of the station; Q387447: P1082 of Vélizy-Villacoublay (2023)",
+      "why": "station named after it (Transilien L and N), 1.8 km from the Wikidata point of the commune; fixed by the verifier 2026-12-21: it stood at its own point before"
     },
     {
       "name": "Torcy",
@@ -1446,11 +1523,12 @@
     },
     {
       "name": "Mitry-Mory",
-      "lon": 2.61639,
-      "lat": 48.98389,
-      "at": "place",
+      "lon": 2.642,
+      "lat": 48.976,
+      "at": "station Mitry - Claye",
       "population": 20456,
-      "source": "Wikidata Q917734: P625 and P1082 (2023)"
+      "source": "Wikidata Q2285712: P625 of the station; Q917734: P1082 of Mitry-Mory (2023)",
+      "why": "station named after it (RER B), 2.1 km from the Wikidata point of the commune; fixed by the verifier 2026-12-21: it stood at its own point before"
     },
     {
       "name": "Chilly-Mazarin",
@@ -1459,6 +1537,24 @@
       "at": "station Chilly-Mazarin",
       "population": 20443,
       "source": "Wikidata Q2330216: P625 of the station; Q247241: P1082 of Chilly-Mazarin (2023)"
+    },
+    {
+      "name": "2e arrondissement (Bourse)",
+      "lon": 2.34137,
+      "lat": 48.86885,
+      "at": "station Bourse",
+      "population": 19121,
+      "source": "Wikidata Q895259: P625 of the station; Q209549: P1082 of 2e arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: former town hall of the 2nd, rue de la Banque (since 2020 the 1st to 4th share the town hall of Paris Centre in the 3rd): metro Bourse"
+    },
+    {
+      "name": "1er arrondissement (Louvre - Rivoli)",
+      "lon": 2.341,
+      "lat": 48.86054,
+      "at": "station Louvre - Rivoli",
+      "population": 14383,
+      "source": "Wikidata Q1461794: P625 of the station; Q161741: P1082 of 1er arrondissement de Paris (2025)",
+      "why": "arrondissement of Paris at the metro station of its town hall: former town hall of the 1st, place du Louvre (since 2020 the 1st to 4th share the town hall of Paris Centre in the 3rd): metro Louvre - Rivoli"
     }
   ],
   "walls": {
@@ -1471,5 +1567,5 @@
     "why": "The start filter of the contract for a city: rail, subway, light rail and monorail without service tracks, and no industrial, military, test or tourist lines. Trams stay out. The box is the bounding box of the circle."
   },
   "sources": ["Wikidata (CC0)", "© OpenStreetMap contributors (ODbL 1.0)"],
-  "notes": "Radius 35 km: the dense agglomeration and the new towns Cergy, Évry and Saint-Quentin-en-Yvelines (Trappes, Plaisir). The population rule takes the dense inner suburbs first. With 40 km the outer ring (0.33 to 0.44 units) held 6 places and with 45 km only 4; these counts are from before the 20 communes were added. Meaux and Melun (41 to 42 km) stay outside. Candidates: the arrondissements 11e to 20e, each at the metro station of its town hall (Wikidata P1082 of the arrondissement); the 1er to 10e lie within 3.7 km of the hub, inside the hub zone, and are left out. Then the communes of France with at least 20,000 people inside 36 km (Wikidata P1082). Merged communes count once, as the new commune: Saint-Denis 2025 (with Pierrefitte-sur-Seine), Évry-Courcouronnes, Saint-Germain-en-Laye, Le Chesnay-Rocquencourt. Former communes now in Paris (Belleville, La Villette, Vaugirard) and items with P576 are left out. Wikidata uses P1366 (replaced by) also for a loss of land to a new commune, so a filter on P1366 is wrong: it had dropped 20 living communes (Colombes, Aubervilliers, Saint-Maur-des-Fossés, Ivry-sur-Seine, Clichy, Pantin, Maisons-Alfort, Saint-Ouen-sur-Seine, Gennevilliers, Bondy, Montrouge, Bagnolet, Romainville, Villiers-sur-Marne, Nogent-sur-Marne, Chatou, Taverny, Montigny-lès-Cormeilles, Arcueil, Saint-Mandé). The verifier added them on 2026-12-20. A candidate stands at the station named after it where one lies within 3 km, else at the nearest station within 1 km, else at its own Wikidata point ('at': 'place'). Stations that Wikidata marks as closed, decommissioned or under construction (P5817, P576, P3999) are not used. Hand choices of stations: Boulogne-Billancourt at metro Boulogne - Jean Jaurès, Champigny at RER Champigny, Fontenay-sous-Bois at RER Fontenay-sous-Bois, Poissy at the main station, Livry-Gargan at Gargan (T4), Tremblay-en-France at Vert-Galant. Bezons has no station and stands at its own point. Greedy check (kmPerUnit 74.07, least distance 2.22 km, hub zone 3.70 km), with the 20 added communes: 60 places. The 11e, 13e and 14e lie in the hub zone; 20 candidates lie too near a place taken before; 2 lie outside 0.44 units; 92 come after the count is full. The last place is Bezons (36,434). Rings 0-0.11-0.22-0.33-0.44 hold 17/28/12/3 places: only Cergy, Évry-Courcouronnes and Corbeil-Essonnes lie in the outer ring. The outer ring is nearly empty: Saint-Quentin-en-Yvelines, Marne-la-Vallée, Pontoise and Poissy lose to the inner suburbs under the population rule. With 28 km the rings hold 10/29/17/4, with 30 km 12/31/15/2. This is open for the coordinator and the owner. No coast and no lake larger than 10 km2 inside the circle. Rails: 'out count' gave 10,409 ways in the box on 2026-12-20."
+  "notes": "Radius 35 km: the dense agglomeration and the new towns Cergy, Évry and Saint-Quentin-en-Yvelines (Trappes, Plaisir). The population rule takes the dense inner suburbs first. Meaux and Melun (41 to 42 km) stay outside. Candidates: the 20 arrondissements, each at the station nearest to its town hall (Wikidata P1082 of the arrondissement, 2025); the 5e stands at RER Luxembourg, the nearest station to its town hall. Since 2020 the 1er to 4e share one town hall, Paris Centre, in the former town hall of the 3e; the 1er, 2e and 4e stand at the stations of their former town halls. Most of the 1er to 10e lie in the hub zone, and the pipeline skips them there, but the list holds them all so that the rule decides. Then the communes of France with at least 20,000 people inside 36 km (Wikidata P1082). Merged communes count once, as the new commune: Saint-Denis 2025 (with Pierrefitte-sur-Seine), Évry-Courcouronnes, Saint-Germain-en-Laye, Le Chesnay-Rocquencourt. Former communes now in Paris (Belleville, La Villette, Vaugirard) and items with P576 are left out. Wikidata uses P1366 (replaced by) also for a loss of land to a new commune, so a filter on P1366 is wrong: it had dropped 20 living communes (Colombes, Aubervilliers, Saint-Maur-des-Fossés, Ivry-sur-Seine, Clichy, Pantin, Maisons-Alfort, Saint-Ouen-sur-Seine, Gennevilliers, Bondy, Montrouge, Bagnolet, Romainville, Villiers-sur-Marne, Nogent-sur-Marne, Chatou, Taverny, Montigny-lès-Cormeilles, Arcueil, Saint-Mandé). The verifier added them on 2026-12-20. A candidate stands at the station named after it where one lies within 3 km, else at the nearest station within 1 km, else at its own Wikidata point ('at': 'place'). Stations that Wikidata marks as closed, decommissioned or under construction (P5817, P576, P3999) are not used. Hand choices of stations: Boulogne-Billancourt at metro Boulogne - Jean Jaurès, Champigny at RER Champigny, Fontenay-sous-Bois at RER Fontenay-sous-Bois, Poissy at the main station, Livry-Gargan at Gargan (T4), Tremblay-en-France at Vert-Galant. Bezons has no station and stands at its own point (the tram T2 stops at Pont de Bezons; trams stay out, as in the overlay). The verifier on 2026-12-21 moved six communes from their own point to the station named after them: L'Haÿ-les-Roses and Thiais - Orly (metro 14, open since 2024), Charenton - Écoles, Le Kremlin-Bicêtre, Chaville - Vélizy for Vélizy-Villacoublay, and Mitry - Claye for Mitry-Mory. Greedy check on 1024 cells (kmPerUnit 74.07; least distance 0.04 units, 2.96 km; hub zone 0.04 units, 2.96 km): 60 places. Nine arrondissements lie in the hub zone (3e, 5e, 6e, 7e, 9e, 10e, 11e, 13e, 14e); 56 candidates lie too near a place taken before (the 8e, 12e, 17e and 19e among them); Savigny-le-Temple and Les Mureaux lie beyond 0.44 units (Les Mureaux 35.4 km from the hub, outside the dish); 60 come after the count is full, the 1er, 2e and 4e among them. The last place is Montfermeil (28,703), above the floor of 20,000. Without the cap 82 places would keep the distances. Rings 0-0.11-0.22-0.33-0.44 hold 11/25/18/6 places: Cergy, Pontoise, Plaisir, Corbeil-Essonnes, Trappes and Évry-Courcouronnes lie in the outer ring. With 28 km the rings hold 9/27/18/6, with 30 km 9/29/17/5, with 40 km 12/25/17/6 and with 45 km 13/26/18/3; these runs keep the candidates of 36 km, so at 40 and 45 km the towns beyond 36 km are missing. The outer ring stays thin: the population rule takes the dense inner suburbs first. This is open for the coordinator and the owner. No coast and no lake larger than 10 km2 inside the circle. Rails: 'out count' gave 10,409 ways in the box on 2026-12-20."
 }

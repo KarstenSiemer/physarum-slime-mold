@@ -15,6 +15,7 @@ import type { MapData } from '../maps';
 export const MAP: MapData = {
   id: 'city-berlin',
   kmPerUnit: 84.6561,
+  grid: 1024,
   hubFoods: 7,
   spacing: 0.04,
   places: [
@@ -24,12 +25,12 @@ export const MAP: MapData = {
     ['Charlottenburg', -0.083, 0.0178],
     ['Schöneberg', -0.0451, 0.0516],
     ['Marzahn', 0.1063, -0.033],
+    ['Gesundbrunnen', -0.0145, -0.0395],
     ['Lichterfelde', -0.0919, 0.0988],
     ['Moabit', -0.0631, -0.0208],
     ['Reinickendorf', -0.0456, -0.0777],
     ['Hellersdorf', 0.1585, -0.024],
     ['Köpenick', 0.1386, 0.0787],
-    ['Pankow', 0.0016, -0.0626],
     ['Friedrichsfelde', 0.0836, 0.0163],
     ['Lichtenrade', -0.0095, 0.1729],
     ['Weißensee', 0.0466, -0.0412],

@@ -14,7 +14,8 @@ ADR at the end. Every part keeps to the numbers here. A part that needs another 
 
 Each scene is built as the scene Tokyo rail network (`src/model/tokyo.ts`): food at the places, the colony starts on
 the hub, walls on the coast and on the border. The scenes run the settings of the scene Tokyo rail network
-(`tokyo()` in `src/model/presets.ts`): the extended model, 512 × 512 cells, a dish, growth, flow strength 2.8.
+(`tokyo()` in `src/model/presets.ts`): the extended model, a dish, growth, flow strength 2.8. They run on a grid of
+1024 × 1024 cells, Tokyo on 512 × 512: on 512 cells a map is small and its tubes are thick (owner, 2026-12-20).
 
 ## The frame
 
@@ -29,9 +30,14 @@ the hub, walls on the coast and on the border. The scenes run the settings of th
     the dish is the edge of the map. No walls on the edge.
   - A country: `kmPerUnit` is set so that the land that the scene keeps lies within **0.455** units of the centre
     (the walls on the border need room inside the dish). The pipeline computes it from the land.
-- One cell of the grid is 1/512 units, about 0.00195 units.
+- `grid`: the cells of the grid on a side, 1024 unless the config gives 512. One cell is 1/`grid` units: 0.00098
+  units on 1024 cells.
 
 ## The sizes (all in dish units)
+
+The values of the table hold on 512 cells. On 1024 cells each value is half as many units: the food, the walls and
+the distances keep their size in cells, as in Tokyo. The value of `spacing` that a config gives is in units on
+every grid; only its least value halves.
 
 | What                               | Value  | Why                                                                     |
 | ---------------------------------- | ------ | ----------------------------------------------------------------------- |
@@ -46,26 +52,28 @@ the hub, walls on the coast and on the border. The scenes run the settings of th
 
 ## The places (food)
 
-- The **hub** is the first food. A city's hub has seven dabs, as Tokyo. A country's hub has one: at a country's
-  scale seven dabs cover 50 to 270 km and leave no room for the cities near the capital. The colony starts on the
+- The **hub** is the first food. A city's hub has seven dabs, as Tokyo. A country's hub has one: at a country's scale
+  seven dabs cover 25 to 136 km on 1024 cells and leave no room for the cities near the capital. The colony starts on the
   hub (start layout `food`).
-  - A city: the official centre of the city, the point from which the city measures its roads where one exists
-    (London: Charing Cross; Paris: Point zéro, Notre-Dame; Madrid: Kilómetro cero, Puerta del Sol; Rome: Piazza
-    Venezia; Moscow: Kilometre zero, Manezhnaya; Seoul: Seoul City Hall; Beijing: Tiananmen). Berlin has no zero
-    point in use: the curator chooses the centre (the Rotes Rathaus or Berlin Hauptbahnhof) and writes the reason.
-  - A country: the capital (Tokyo station, Berlin Hauptbahnhof, Union Station Washington).
+- A city: the official centre of the city, the point from which the city measures its roads where one exists
+  (London: Charing Cross; Paris: Point zéro, Notre-Dame; Madrid: Kilómetro cero, Puerta del Sol; Rome: Piazza
+  Venezia; Moscow: Kilometre zero, Manezhnaya; Seoul: Seoul City Hall; Beijing: Tiananmen). Berlin has no zero
+  point in use: the curator chooses the centre (the Rotes Rathaus or Berlin Hauptbahnhof) and writes the reason.
+- A country: the capital (Tokyo station, Berlin Hauptbahnhof, Union Station Washington).
 - The other places are chosen by a **rule**, so that the choice can be checked and run again:
   1. The curator collects **candidates**: populated places with a population and a source for both position and
      population. A city: towns and the centres of the districts (boroughs, arrondissements, gu, municipi, okrugs,
      Bezirke) and the towns around the city inside the circle. A country: cities and towns.
   2. A candidate's position is its main railway station, where it has one (as Tero et al. 2010 placed the cities
      at their stations); else the OSM `place` node. The candidate says which.
-  3. The pipeline sorts the candidates by population (largest first; ties by name) and takes one if it lies at
-     least `spacing` (0.03 or more) from every place taken before and the distance of the table from the hub,
-     inside 0.44 units from the centre, until `maxPlaces` (the hub not counted). A place closer than 0.013 to a wall
-     is moved inland along the shortest way to 0.013, and the pipeline reports it. A place that no walk from the hub
-     reaches is skipped.
-- Counts: a city **35 to 60** places, a country **35 to 100** places. The curator sets `maxPlaces` and the circle so
+  3. The pipeline sorts the candidates by population (largest first; ties by name). It skips a candidate beyond 0.44
+     units from the centre. It takes one if it lies at least `spacing` (0.03 or more on 512 cells) from every place
+     taken before and the distance of the table from the hub, until `maxPlaces` (the hub not counted).
+  4. A place on a cell that no walk from the hub reaches (a station a little beyond the simplified coast, border or
+     shore) first goes to the nearest cell that the walk reaches, at most twice the wall clearance away. A place
+     closer than the wall clearance (0.013 on 512 cells) to a wall then moves along the shortest way to that
+     distance. The pipeline reports every move. A place that still lies on no reached cell is skipped.
+- Counts: a city **35 to 60** places, a country **35 to 150** places. The curator sets `maxPlaces` and the circle so
   that the count lies there and the places cover the whole map.
 
 ## The walls
@@ -79,19 +87,21 @@ the hub, walls on the coast and on the border. The scenes run the settings of th
   - `corridors`: the fixed links of rail over the sea between kept polygons (Seikan Tunnel, Kanmon Tunnel,
     Seto-Ōhashi Bridge; Rügendamm for Rügen if Rügen stays): `{ name, from: [lon, lat], to: [lon, lat], widthKm }`.
     Both ends lie on land, well inland. The pipeline removes the walls inside the rectangle of the corridor and adds
-    the parts of the rectangle that lie outside the land as walls. Width: at least 0.02 units (about 6 free cells
-    between the walls).
+    the parts of the rectangle that lie outside the land as walls. Width: at least 0.02 units on 512 cells (about 6 free
+    cells between the walls).
 - A **city**: the sea coast inside the circle, from OpenStreetMap `natural=coastline` (Open Database License 1.0), as
   in the Tokyo scene. Rivers are no walls: the rail crosses them on bridges. Optional: `lakes` as a list of large
   lakes (> 10 km²) whose shore is a wall, written `"way/<id>"` or `"relation/<id>"`. A country's `lakes` are the
   exact `name` fields of Natural Earth (`"Biwa Ko"`, `"Lake Superior"`), cut to the kept land. Optional `corridors` as for a country (a bridge to an island).
-- A wall line is simplified by Douglas–Peucker at 0.001 units, and a part of a line outside the dish goes.
+- A wall line is simplified by Douglas–Peucker at half a cell, and a part of a line outside the dish goes.
 
 ## The real rail (the overlay)
 
 - Source: OpenStreetMap through the Overpass API, `out geom`. Licence: Open Database License 1.0, attribution
   "© OpenStreetMap contributors".
 - The config holds the Overpass query (without the `[out:json]` header and without `out geom`), so it can run again.
+  The pipeline keeps only the ways of the query: a query that wants the member ways of relations selects them
+  itself, with its own area and tags.
   Filters, as a start (the curator checks the result and writes the reason for a change):
   - A city: `way["railway"~"^(rail|subway|light_rail|monorail)$"][!"service"]` in the circle's bounding box; no
     `usage` of `industrial|military|test|tourism`.
@@ -105,7 +115,7 @@ the hub, walls on the coast and on the border. The scenes run the settings of th
   (`https://overpass-api.de/api/interpreter`) answers 429 or 504, wait 60 s and try again, then try
   `https://overpass.openstreetmap.fr/api/interpreter` and `https://overpass.private.coffee/api/interpreter`. Cache every answer in `research/maps/out/cache/` (git ignores
   `out/`).
-- The pipeline projects the lines, keeps the parts inside the dish, simplifies them at 0.001 units and writes them
+- The pipeline projects the lines, keeps the parts inside the dish, simplifies them at half a cell and writes them
   rounded to 4 decimals.
 
 ## The files
@@ -121,6 +131,7 @@ the hub, walls on the coast and on the border. The scenes run the settings of th
     "radiusKm": 45,
     "hub": { "name": "Charing Cross", "lon": -0.1246, "lat": 51.508, "source": "…", "why": "…" },
     "maxPlaces": 50,
+    "spacing": 0.04,
     "candidates": [
       {
         "name": "Croydon",
@@ -153,9 +164,11 @@ the hub, walls on the coast and on the border. The scenes run the settings of th
       id: string;
       /** km per unit of the dish frame. */
       kmPerUnit: number;
+      /** The cells of the grid on a side. */
+      grid: 512 | 1024;
       /** The foods of the hub: 7 for a city, 1 for a country. */
       hubFoods: 1 | 7;
-      /** The least distance of two places: 0.04 for a city, 0.03 for a country. */
+      /** The least distance of two places: 0.04 for a city, 0.015 for a country on 1024 cells. */
       spacing: number;
       /** The places in the dish frame, the hub first: name, x, y. */
       places: readonly (readonly [string, number, number])[];

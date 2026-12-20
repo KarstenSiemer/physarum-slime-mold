@@ -39,6 +39,7 @@ describe('the shapes of a map', () => {
   const map: MapData = {
     id: 'test',
     kmPerUnit: 100,
+    grid: 512,
     hubFoods: 7,
     spacing: 0.03,
     places: [
@@ -59,6 +60,13 @@ describe('the shapes of a map', () => {
     expect(shapes[7]?.at).toEqual([0.2, 0]);
     expect(shapes[9]).toEqual({ kind: 'wall', at: [0.3, -0.3], to: [0.3, 0], r: MAP_WALL_RADIUS });
     expect(shapes[11]).toEqual({ kind: 'wall', at: [-0.3, 0.3], to: [-0.3, 0.3], r: MAP_WALL_RADIUS });
+  });
+
+  it('halves the sizes in units on a grid of 1024 cells, so that they keep their cells', () => {
+    const shapes = mapShapes({ ...map, grid: 1024 });
+    expect(shapes.slice(0, 7).map((s) => s.at)).toEqual(MAP_DABS.map(([x, y]) => [x / 2, y / 2]));
+    expect(shapes[0]?.r).toBe(MAP_FOOD_RADIUS / 2);
+    expect(shapes[9]).toEqual({ kind: 'wall', at: [0.3, -0.3], to: [0.3, 0], r: MAP_WALL_RADIUS / 2 });
   });
 
   it('puts the food of the starts first, in their order', () => {
@@ -84,10 +92,17 @@ describe.each(maps)('the map %s', (_, map) => {
     Array.from({ length: Math.max(0, line.length / 2 - 1) }, (_, i) => line.slice(2 * i, 2 * i + 4)),
   );
 
+  // The sizes of SPEC.md hold on 512 cells; on 1024 cells each is half as many units.
+  const cell = 512 / map.grid;
+
+  it('runs on a grid of 1024 cells (owner, 2026-12-20)', () => {
+    expect(map.grid).toBe(1024);
+  });
+
   it('has its places inside 0.44 of the centre, apart from each other and from the hub', () => {
-    // The dabs of a hub of seven foods reach 0.026 from its centre (research/maps/SPEC.md).
-    const hubApart = map.hubFoods === 7 ? Math.max(0.05, map.spacing) : map.spacing;
-    expect(map.spacing).toBeGreaterThanOrEqual(0.03);
+    // The dabs of a hub of seven foods reach 0.026 × cell from its centre (research/maps/SPEC.md).
+    const hubApart = map.hubFoods === 7 ? Math.max(0.05 * cell, map.spacing) : map.spacing;
+    expect(map.spacing).toBeGreaterThanOrEqual(0.03 * cell);
     expect(new Set(places.map(([name]) => name)).size).toBe(places.length);
     const [, hx, hy] = places[0] ?? ['', 0, 0];
     places.forEach(([name, x, y], i) => {
@@ -98,11 +113,11 @@ describe.each(maps)('the map %s', (_, map) => {
     });
   });
 
-  it('keeps every place 0.013 from every wall', () => {
+  it('keeps every place 0.013 × cell from every wall', () => {
     for (const [name, x, y] of places) {
       let near = Infinity;
       for (const [ax = 0, ay = 0, bx = 0, by = 0] of segments) near = Math.min(near, distance(x, y, ax, ay, bx, by));
-      expect(near, name).toBeGreaterThanOrEqual(0.013);
+      expect(near, name).toBeGreaterThanOrEqual(0.013 * cell);
     }
   });
 
@@ -114,8 +129,8 @@ describe.each(maps)('the map %s', (_, map) => {
     expect(far).toBeLessThanOrEqual(0.4725 + 1e-4);
   });
 
-  it('joins every place to the hub on a grid of 512 × 512 cells', () => {
-    const [w, h] = [512, 512];
+  it('joins every place to the hub on the grid of the map', () => {
+    const [w, h] = [map.grid, map.grid];
     const env = new Uint8Array(w * h * 4);
     for (const shape of mapShapes(map)) {
       const stroke = strokeOn(fromShape(shape, 'dish'), w, h);

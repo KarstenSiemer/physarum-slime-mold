@@ -92,7 +92,7 @@ for (const id of SCENES.filter((x) => !only || only.includes(x))) {
           let held = 0;
           for (let c = 0; c < cells; c++) if ((trail[c * 4] ?? 0) > 2 ** -10) held++;
           return (
-            `step ${String(e.sim.step)}: agents ${alive.join(', ')}; foods covered ${String(got.size)} of ` +
+            `step ${String(e.sim.step)}: grid ${String(w)} × ${String(h)}; agents ${alive.join(', ')}; foods covered ${String(got.size)} of ` +
             `${String(sites)}; trail on ${(held / cells).toFixed(2)} of the cells`
           );
         });

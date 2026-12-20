@@ -15,17 +15,6 @@
   "spacing": 0.04,
   "candidates": [
     {
-      "name": "Yanjiao",
-      "local": "燕郊镇",
-      "lon": 116.819777,
-      "lat": 39.940736,
-      "at": "station 燕郊",
-      "population": 363809,
-      "source": "population: Wikidata Q11168150: P1082 (2017); position: OSM node 8431451892 (station 燕郊, 1.41 km from P625 of Q11168150)",
-      "wikidata": "Q11168150",
-      "osm": "node/8431451892"
-    },
-    {
       "name": "Beiqijia",
       "local": "北七家镇",
       "lon": 116.41787,
@@ -220,6 +209,17 @@
       "wikidata": "Q6738499"
     },
     {
+      "name": "Yingbinbeilu (Yanjiao)",
+      "local": "迎宾北路街道",
+      "lon": 116.819777,
+      "lat": 39.940736,
+      "at": "station 燕郊",
+      "population": 166591,
+      "source": "population: Census 2020-11-01 (NBS), code 131082004, via citypopulation.de; unit Wikidata Q102026663; position: OSM node 8431451892 (station 燕郊, 1.2 km from the OSM place node 11743357958 of the subdistrict; the Wikidata P625 of the four subdistricts of Yanjiao are swapped or doubled); added by the verifier on 2026-12-21",
+      "wikidata": "Q102026663",
+      "osm": "node/8431451892"
+    },
+    {
       "name": "Huilongguan",
       "local": "回龙观街道",
       "lon": 116.329755,
@@ -392,6 +392,17 @@
       "source": "population: Census 2020-11-01 (NBS), code 110106009, via citypopulation.de; unit Wikidata Q10876896; position: OSM node 124205138 (station 北京丰台, 1.24 km from P625 of Q10876896)",
       "wikidata": "Q10876896",
       "osm": "node/124205138"
+    },
+    {
+      "name": "Xinggongdong (Yanjiao)",
+      "local": "行宫东街道",
+      "lon": 116.833801,
+      "lat": 39.951205,
+      "at": "place",
+      "population": 137021,
+      "source": "population: Census 2020-11-01 (NBS), code 131082003, via citypopulation.de; unit Wikidata Q102026293; position: OSM node 11743357960 (place 行宫东街道; no station within 1.5 km; the Wikidata P625 of the four subdistricts of Yanjiao are swapped or doubled); added by the verifier on 2026-12-21",
+      "wikidata": "Q102026293",
+      "osm": "node/11743357960"
     },
     {
       "name": "Balizhuang (Haidian)",
@@ -600,6 +611,17 @@
       "source": "population: Census 2020-11-01 (NBS), code 110105033, via citypopulation.de; unit Wikidata Q11060478; position: OSM node 7896877677 (station 黄渠, 1.16 km from P625 of Q11060478)",
       "wikidata": "Q11060478",
       "osm": "node/7896877677"
+    },
+    {
+      "name": "Yanshunlu (Yanjiao)",
+      "local": "燕顺路街道",
+      "lon": 116.787661,
+      "lat": 39.988892,
+      "at": "place",
+      "population": 113880,
+      "source": "population: Census 2020-11-01 (NBS), code 131082005, via citypopulation.de; unit Wikidata Q102027018; position: OSM node 11743357959 (place 燕顺路街道; no station within 1.5 km; the Wikidata P625 of the four subdistricts of Yanjiao are swapped or doubled); added by the verifier on 2026-12-21",
+      "wikidata": "Q102027018",
+      "osm": "node/11743357959"
     },
     {
       "name": "Lugouqiao",
@@ -960,6 +982,17 @@
       "wikidata": "Q10935186"
     },
     {
+      "name": "Yanjiao",
+      "local": "燕郊镇",
+      "lon": 116.819777,
+      "lat": 39.940736,
+      "at": "station 燕郊",
+      "population": 86978,
+      "source": "population: Census 2020-11-01 (NBS), code 131082109, via citypopulation.de; unit Wikidata Q11168150; position: OSM node 8431451892 (station 燕郊, 1.41 km from P625 of Q11168150); census figure set by the verifier on 2026-12-21",
+      "wikidata": "Q11168150",
+      "osm": "node/8431451892"
+    },
+    {
       "name": "Taiyanggong",
       "local": "太阳宫地区",
       "lon": 116.441186,
@@ -1144,6 +1177,17 @@
       "osm": "node/7860703074"
     },
     {
+      "name": "Kangcheng (Yanjiao)",
+      "local": "康城街道",
+      "lon": 116.820159,
+      "lat": 39.918155,
+      "at": "place",
+      "population": 79174,
+      "source": "population: Census 2020-11-01 (NBS), code 131082006, via citypopulation.de; unit Wikidata Q102027077; position: OSM node 11743392572 (place 康城街道; no station within 1.5 km; the Wikidata P625 of the four subdistricts of Yanjiao are swapped or doubled); added by the verifier on 2026-12-21",
+      "wikidata": "Q102027077",
+      "osm": "node/11743392572"
+    },
+    {
       "name": "Fatou",
       "local": "垡头街道",
       "lon": 116.505716,
@@ -1272,6 +1316,17 @@
       "population": 73163,
       "source": "population: Census 2020-11-01 (NBS), code 110113106, via citypopulation.de; unit Wikidata Q10907875; position: Wikidata Q10907875: P625",
       "wikidata": "Q10907875"
+    },
+    {
+      "name": "Wanzhuang",
+      "local": "万庄镇",
+      "lon": 116.589261,
+      "lat": 39.572606,
+      "at": "station 万庄",
+      "population": 72109,
+      "source": "population: Census 2020-11-01 (NBS), code 131003101, via citypopulation.de; unit Wikidata Q10865058; position: OSM node 8455171489 (station 万庄, 0.63 km from P625 of Q10865058); census figure set by the verifier on 2026-12-21",
+      "wikidata": "Q10865058",
+      "osm": "node/8455171489"
     },
     {
       "name": "Yufa",
@@ -1419,17 +1474,6 @@
       "source": "population: Census 2020-11-01 (NBS), code 110113003, via citypopulation.de; unit Wikidata Q10883738; position: OSM node 7798806784 (station 顺义, 1.1 km from P625 of Q10883738)",
       "wikidata": "Q10883738",
       "osm": "node/7798806784"
-    },
-    {
-      "name": "Wanzhuang",
-      "local": "万庄镇",
-      "lon": 116.589261,
-      "lat": 39.572606,
-      "at": "station 万庄",
-      "population": 67158,
-      "source": "population: Wikidata Q10865058: P1082; position: OSM node 8455171489 (station 万庄, 0.63 km from P625 of Q10865058)",
-      "wikidata": "Q10865058",
-      "osm": "node/8455171489"
     },
     {
       "name": "Shangdi",
@@ -2070,6 +2114,16 @@
       "osm": "node/13417518490"
     },
     {
+      "name": "Gaolou",
+      "local": "高楼镇",
+      "lon": 116.86136,
+      "lat": 39.99886,
+      "at": "place",
+      "population": 36363,
+      "source": "population: Census 2020-11-01 (NBS), code 131082107, via citypopulation.de; unit Wikidata Q13979366; position: Wikidata Q13979366: P625; census figure set by the verifier on 2026-12-21",
+      "wikidata": "Q13979366"
+    },
+    {
       "name": "Dongxinfang",
       "local": "东辛房街道",
       "lon": 116.06201,
@@ -2088,16 +2142,6 @@
       "population": 35391,
       "source": "population: Census 2020-11-01 (NBS), code 110115109, via citypopulation.de; unit Wikidata Q10903869; position: Wikidata Q10903869: P625",
       "wikidata": "Q10903869"
-    },
-    {
-      "name": "Gaolou",
-      "local": "高楼镇",
-      "lon": 116.86136,
-      "lat": 39.99886,
-      "at": "place",
-      "population": 35062,
-      "source": "population: Wikidata Q13979366: P1082; position: Wikidata Q13979366: P625",
-      "wikidata": "Q13979366"
     },
     {
       "name": "Yujiawu Hui",
@@ -2216,17 +2260,6 @@
       "wikidata": "Q10940608"
     },
     {
-      "name": "Xiadian",
-      "local": "夏垫镇",
-      "lon": 116.916193,
-      "lat": 39.951495,
-      "at": "station 大厂县",
-      "population": 32686,
-      "source": "population: Wikidata Q10931911: P1082; position: OSM node 8410936838 (station 大厂县, 0.96 km from P625 of Q10931911)",
-      "wikidata": "Q10931911",
-      "osm": "node/8410936838"
-    },
-    {
       "name": "Sanlitun",
       "local": "三里屯街道",
       "lon": 116.455607,
@@ -2280,6 +2313,17 @@
       "source": "population: Census 2020-11-01 (NBS), code 110101003, via citypopulation.de; unit Wikidata Q10883036; position: OSM node 6497773831 (station 南锣鼓巷, 0.35 km from P625 of Q10883036)",
       "wikidata": "Q10883036",
       "osm": "node/6497773831"
+    },
+    {
+      "name": "Xiadian",
+      "local": "夏垫镇",
+      "lon": 116.916193,
+      "lat": 39.951495,
+      "at": "station 大厂县",
+      "population": 31768,
+      "source": "population: Census 2020-11-01 (NBS), code 131028101, via citypopulation.de; unit Wikidata Q10931911; position: OSM node 8410936838 (station 大厂县, 0.96 km from P625 of Q10931911); census figure set by the verifier on 2026-12-21",
+      "wikidata": "Q10931911",
+      "osm": "node/8410936838"
     },
     {
       "name": "Sunhe",
@@ -2444,6 +2488,16 @@
       "wikidata": "Q31854971"
     },
     {
+      "name": "Qigezhuang",
+      "local": "祁各庄镇",
+      "lon": 116.89122,
+      "lat": 39.86806,
+      "at": "place",
+      "population": 22453,
+      "source": "population: Census 2020-11-01 (NBS), code 131028102, via citypopulation.de; unit Wikidata Q13973998; position: Wikidata Q13973998: P625; census figure set by the verifier on 2026-12-21",
+      "wikidata": "Q13973998"
+    },
+    {
       "name": "Xingcheng",
       "local": "星城街道",
       "lon": 116.055139,
@@ -2453,16 +2507,6 @@
       "source": "population: Census 2020-11-01 (NBS), code 110111007, via citypopulation.de; unit Wikidata Q11088438; position: OSM node 9153343831 (station 星城, 0.24 km from P625 of Q11088438)",
       "wikidata": "Q11088438",
       "osm": "node/9153343831"
-    },
-    {
-      "name": "Qigezhuang",
-      "local": "祁各庄镇",
-      "lon": 116.89122,
-      "lat": 39.86806,
-      "at": "place",
-      "population": 20641,
-      "source": "population: Wikidata Q13973998: P1082; position: Wikidata Q13973998: P625",
-      "wikidata": "Q13973998"
     },
     {
       "name": "Xiangyang",
@@ -2549,6 +2593,17 @@
       "wikidata": "Q10902543"
     },
     {
+      "name": "Shaofu",
+      "local": "邵府镇",
+      "lon": 116.89756,
+      "lat": 39.888561,
+      "at": "station 大厂",
+      "population": 12737,
+      "source": "population: Census 2020-11-01 (NBS), code 131028103, via citypopulation.de; unit Wikidata Q7489159; position: OSM node 10293210794 (station 大厂, 0.94 km from P625 of Q7489159); census figure set by the verifier on 2026-12-21",
+      "wikidata": "Q7489159",
+      "osm": "node/10293210794"
+    },
+    {
       "name": "Tanzhesi",
       "local": "潭柘寺镇",
       "lon": 116.02386,
@@ -2612,17 +2667,6 @@
       "source": "population: Census 2020-11-01 (NBS), code 110101011, via citypopulation.de; unit Wikidata Q10899090; position: OSM node 6724644886 (station 前门, 1.35 km from P625 of Q10899090)",
       "wikidata": "Q10899090",
       "osm": "node/6724644886"
-    },
-    {
-      "name": "Shaofu",
-      "local": "邵府镇",
-      "lon": 116.89756,
-      "lat": 39.888561,
-      "at": "station 大厂",
-      "population": 8697,
-      "source": "population: Wikidata Q7489159: P1082; position: OSM node 10293210794 (station 大厂, 0.94 km from P625 of Q7489159)",
-      "wikidata": "Q7489159",
-      "osm": "node/10293210794"
     },
     {
       "name": "Luyuan",
@@ -2701,5 +2745,5 @@
     "© OpenStreetMap contributors (ODbL 1.0)",
     "National Bureau of Statistics of China, Census 2020, through citypopulation.de"
   ],
-  "notes": "Centre and hub: Tiananmen. Radius 45 km: the circle holds the city inside the 6th Ring Road and the new towns at the ends of the subway: Changping, Shunyi, Tongzhou, Yizhuang, Daxing, Liangxiang and Fangshan, and Yanjiao in Hebei. Daxing Airport (Wikidata Q1139574, 44 km) lies beyond 0.44 units, at the edge of the dish. kmPerUnit 95.24: two places lie at least 2.86 km apart, a place at least 4.76 km from the hub and at most 41.9 km from the centre. Candidates: the townships (subdistricts, towns, areas) of Beijing inside the circle, and the towns of Hebei inside the circle that have a P1082 on Wikidata (Yanjiao and others). Population: the Census 2020-11-01 of the National Bureau of Statistics, through citypopulation.de, by the 9-digit division code. Wikidata has P1082 only for the 16 districts of Beijing, and OSM has no population of the townships: districts alone give 14 places, far below 35. Position: the Wikidata item of each township, found by its division code (P442), gives the P625; then the station whose name holds the name of the township within 4 km (townships are large), else the nearest station within 1.5 km, else the P625. Nanyuan (an area abolished in 2021, no P625) is placed at the station Nanyuan; the Capital Airport subdistrict has the code 110105020 in Wikidata and 110105400 in the census. maxPlaces 60: the rule takes 60 places; 118 would keep the distances. Walls: no coast, and no lake over 10 km² inside the circle (the largest, the Shahe reservoir, OSM relation 7101869, has 3.3 km² by its OSM polygon)."
+  "notes": "Centre and hub: Tiananmen. Radius 45 km: the circle holds the city inside the 6th Ring Road and the new towns at the ends of the subway: Changping, Shunyi, Tongzhou, Yizhuang, Daxing, Liangxiang and Fangshan, and Yanjiao in Hebei. Daxing Airport (Wikidata Q1139574, 44 km) lies beyond 0.44 units, at the edge of the dish. kmPerUnit 95.24: on 1024 cells two places lie at least 0.04 units (3.81 km) apart, a place at least 0.04 units (3.81 km) from the hub and at most 0.44 units (41.9 km) from the centre. Candidates: the townships (subdistricts, towns, areas) of Beijing inside the circle, and the townships of Hebei inside the circle (in Sanhe, Dachang and Guangyang of Langfang). Population: the Census 2020-11-01 of the National Bureau of Statistics, through citypopulation.de, by the 9-digit division code, for Beijing and Hebei alike. Wikidata has P1082 only for the 16 districts of Beijing, and OSM has no population of the townships: districts alone give 14 places, far below 35. Position: the Wikidata item of each township, found by its division code (P442), gives the P625; then the station whose name holds the name of the township within 4 km (townships are large), else the nearest station within 1.5 km, else the P625. Nanyuan (an area abolished in 2021, no P625) is placed at the station Nanyuan; the Capital Airport subdistrict has the code 110105020 in Wikidata and 110105400 in the census. At the census Yanjiao was a town and four subdistricts (Yingbinbeilu, Xinggongdong, Yanshunlu, Kangcheng); the Wikidata P625 of the four subdistricts are swapped or doubled, so each starts from its OSM place node, then the station rule. Their names carry '(Yanjiao)'. The Yanjiao development zone (9,547) has no position of its own and is left out; it lies far below the last place. maxPlaces 60: the rule takes 60 places, the cap; 103 would keep the distances. Shichahai lies in the hub zone; 54 candidates lie too near a place taken before; Nankou lies beyond 0.44 units; 136 come after the list is full. The last place is Panggezhuang (74,912). Rings 0-0.11-0.22-0.33-0.44 hold 10/22/22/6 places. The candidates hold every township of Beijing inside the circle, the inner ones next to the hub too (all 17 of Dongcheng and 15 of Xicheng): no candidate was ever left out for its distance to the hub or to another place. Xinggongdong (Yanjiao), Yanjiao and Kangcheng (Yanjiao) lie too near Yingbinbeilu (Yanjiao). The largest township of Hebei that comes after the list is full is Wanzhuang (72,109), below the last place. Verifier, 2026-12-21: the Hebei towns had stood with Wikidata figures (Yanjiao 363,809 of 2017); they now carry the census figures, and the four subdistricts of Yanjiao were added. Yingbinbeilu (Yanjiao) at the station Yanjiao and Yanshunlu (Yanjiao) are taken, and Nancai drops out. Walls: no coast, and no lake over 10 km² inside the circle (the largest, the Shahe reservoir, OSM relation 7101869, has 3.3 km² by its OSM polygon)."
 }

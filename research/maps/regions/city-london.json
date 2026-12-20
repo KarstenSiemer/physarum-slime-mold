@@ -93,7 +93,7 @@
       "at": "station Canary Wharf railway station",
       "population": 325789,
       "source": "Wikidata Q5031204: P625 of the station; Q208152: P1082 of London Borough of Tower Hamlets (2022)",
-      "why": "London borough at its main centre: Canary Wharf, main centre of Tower Hamlets outside the hub zone"
+      "why": "London borough at its main centre: Canary Wharf, metropolitan centre of Tower Hamlets"
     },
     {
       "name": "Brixton",
@@ -105,13 +105,13 @@
       "why": "London borough at its main centre: Brixton, seat of Lambeth council"
     },
     {
-      "name": "Peckham",
-      "lon": -0.06886,
-      "lat": 51.46989,
-      "at": "station Peckham Rye railway station",
+      "name": "Southwark",
+      "lon": -0.093889,
+      "lat": 51.501111,
+      "at": "station Borough tube station",
       "population": 311913,
-      "source": "Wikidata Q2154508: P625 of the station; Q730706: P1082 of London Borough of Southwark (2022)",
-      "why": "London borough at its main centre: Peckham, main centre of Southwark outside the hub zone"
+      "source": "Wikidata Q894073: P625 of the station; Q730706: P1082 of London Borough of Southwark (2022)",
+      "why": "London borough at its main centre: Southwark, the town that names the borough (Wikidata P36 of the borough, Q5273898); Borough, the station nearest to its Wikidata point (0.37 km)"
     },
     {
       "name": "Ilford",
@@ -496,11 +496,12 @@
     },
     {
       "name": "Hoddesdon",
-      "lon": 0.006,
-      "lat": 51.769,
-      "at": "station Rye House railway station",
+      "lon": -0.015,
+      "lat": 51.759,
+      "at": "place",
       "population": 42253,
-      "source": "Wikidata Q1976943: P625 of the station; Q1477061: P1082 of Hoddesdon"
+      "source": "Wikidata Q1477061: P625 and P1082",
+      "why": "no station is named after it; the nearest stations, Broxbourne (1.4 km) and Rye House (1.8 km), lie more than 1 km from its Wikidata point, so it stands at that point (fixed by the verifier 2026-12-21; it stood at Rye House before)"
     },
     {
       "name": "Bishop's Stortford",
@@ -869,6 +870,15 @@
       "at": "place",
       "population": 15152,
       "source": "Wikidata Q961072: P625 and P1082 (2021)"
+    },
+    {
+      "name": "City of London",
+      "lon": -0.0889,
+      "lat": 51.51336,
+      "at": "station Bank tube station",
+      "population": 10847,
+      "source": "Wikidata Q140030077: P625 of the station; Q23311: P1082 of City of London (2022)",
+      "why": "the City of London, a district of London beside the boroughs, at its main centre: the Guildhall, seat of the City of London Corporation; Bank, the station nearest to the Guildhall (0.35 km)"
     }
   ],
   "walls": {
@@ -881,5 +891,5 @@
     "why": "The start filter of the contract for a city: rail, subway, light rail and monorail without service tracks, and no industrial, military, test or tourist lines. Trams stay out. The box is the bounding box of the circle."
   },
   "sources": ["Wikidata (CC0)", "© OpenStreetMap contributors (ODbL 1.0)"],
-  "notes": "Radius 50 km. The places must lie inside 0.44 units, that is 46.6 km. With 45 km (41.9 km for places) Luton, Stevenage, Crawley, Guildford, High Wycombe, Bracknell and Basildon fall out; they are the ends of the main commuter lines, so the circle is 50 km. Candidates: 31 London boroughs and the towns outside Greater London with at least 15,000 people inside 48 km. A borough has the population of the borough (Wikidata P1082, 2022) and stands at the station of its main centre (metropolitan centre, the town that names it, or the seat of its council); 'why' names the choice. Westminster is the borough of the hub and the City of London has 8,600 people and lies in the hub zone; both are left out. Towns outside London have the population of the town item in Wikidata (census years 2001 to 2021). Parishes that double a town (Waltham Abbey, Elstree and Borehamwood, Watford Rural, Garston) are left out. A candidate stands at the station named after it where one lies within 3 km, else at the nearest station within 1 km, else at its own Wikidata point ('at': 'place'). Stations that Wikidata marks as closed, decommissioned or under construction (P5817, P576, P3999) are not used. Greedy check (kmPerUnit 105.82, least distance 3.17 km, hub zone 5.29 km): 60 places. Brixton, Islington, Camden Town and Kensington lie in the hub zone; 4 candidates lie too near a place taken before (Barking, Strood, Epsom, Northfleet); 4 lie outside 0.44 units; 31 come after the count is full. The last place is Billericay (28,562). Rings 0-0.11-0.22-0.33-0.44 hold 10/20/13/17 places. Walls: coast true. The OSM coastline starts at 0.503 E in the Thames (near Coryton) and at 0.516 E in the Medway (Upnor), 43.7 km and more from the hub. So the coast walls lie only at the east edge of the dish: the Thames estuary between Canvey Island and the Hoo peninsula, and the Medway estuary. Upstream the Thames is a river in OSM and has no wall. The rail bridge Strood-Rochester lies west of the end of the coastline and stays open. Rochester station lies 0.98 km (0.009 units) from the Medway coastline: the pipeline moves it inland. No lake inside the circle is larger than 10 km2. Rails: 'out count' gave 16,958 ways in the box on 2026-12-20. Many British lines are mapped with one way per track, so parallel tracks repeat; the overlay may want a merge or a check of the file size. Verifier 2026-12-20: Cheshunt (43,680, ONS Census 2021) was added: Wikidata Q19790 has no P1082, so the search had missed it. Basildon had the population of the borough (185,900); it now has the town's 114,308 (Wikidata 2016 statement). Slough still has its Wikidata value of 2001 (119,070); the town is larger now, but it is taken either way. Meco stands at its station 3.2 km from the town, the only station it has."
+  "notes": "Radius 50 km. The places must lie inside 0.44 units, that is 46.6 km. With 45 km (41.9 km for places) Luton, Stevenage, Crawley, Guildford, High Wycombe, Bracknell and Basildon fall out; they are the ends of the main commuter lines, so the circle is 50 km. Candidates: 31 London boroughs, the City of London, and the towns outside Greater London with at least 15,000 people inside 48 km. A borough has the population of the borough (Wikidata P1082, 2022) and stands at the station of its main centre (metropolitan centre, the town that names it, or the seat of its council); 'why' names the choice. Westminster is the borough of the hub and is left out on purpose. The City of London (10,847 people, Wikidata 2022) stands at Bank, the station nearest to the Guildhall, the seat of its corporation; it lies in the hub zone and comes after the count is full; the list holds it so that the rule decides. Tower Hamlets stands at Canary Wharf, its metropolitan centre; its town hall in Whitechapel lies about 4.9 km from the hub, now outside the hub zone, and there it would be taken (about 4.6 km from Stratford). Southwark stands at Borough, the station nearest to Southwark, the town that names the borough (Wikidata P36 of the borough); it lies in the hub zone. Before 2026-12-21 it stood at Peckham, chosen as 'outside the hub zone': a distance argument, which the rule does not allow, so the verifier moved it. Wandsworth stands at Clapham Junction, its largest centre and rail hub; Wandsworth Town, the town that names it, lies 6.6 km from the hub, and both lie outside the hub zone. Islington stands at Highbury & Islington, the station named after it, 0.5 km from its town hall on Upper Street. Towns outside London have the population of the town item in Wikidata (census years 2001 to 2021). Parishes that double a town (Waltham Abbey, Elstree and Borehamwood, Watford Rural, Garston) are left out. A candidate stands at the station named after it where one lies within 3 km, else at the nearest station within 1 km, else at its own Wikidata point ('at': 'place'). Stations that Wikidata marks as closed, decommissioned or under construction (P5817, P576, P3999) are not used. Greedy check on 1024 cells (kmPerUnit 105.82; least distance 0.04 units, 4.23 km; hub zone 0.04 units, 4.23 km; wall clearance 0.0065 units): 60 places. Southwark and Camden Town lie in the hub zone; 11 candidates lie too near a place taken before (Wembley, Canary Wharf, Brixton, Hackney, Barking, Kensington, Hatfield, Strood, Epsom, Northfleet, Bushey); Chatham and Camberley lie outside 0.44 units; 29 come after the count is full, the City of London among them. The last place is Ashford (27,382), above the floor of 15,000. Without the cap 72 places would keep the distances. Rings 0-0.11-0.22-0.33-0.44 hold 8/19/13/20 places. Walls: coast true. The OSM coastline starts at 0.503 E in the Thames (near Coryton) and at 0.516 E in the Medway (Upnor), 43.7 km and more from the hub. So the coast walls lie only at the east edge of the dish: the Thames estuary between Canvey Island and the Hoo peninsula, and the Medway estuary. Upstream the Thames is a river in OSM and has no wall. The rail bridge Strood-Rochester lies west of the end of the coastline and stays open. Rochester station lies 0.98 km from the Medway coastline: the pipeline moves it inland by 0.11 km. No lake inside the circle is larger than 10 km2. Rails: 'out count' gave 16,958 ways in the box on 2026-12-20. Many British lines are mapped with one way per track, so parallel tracks repeat; the overlay may want a merge or a check of the file size. Verifier 2026-12-20: Cheshunt (43,680, ONS Census 2021) was added: Wikidata Q19790 has no P1082, so the search had missed it. Basildon had the population of the borough (185,900); it now has the town's 114,308 (Wikidata 2016 statement). Slough still has its Wikidata value of 2001 (119,070); the town is larger now, but it is taken either way. Verifier 2026-12-21: Hoddesdon stood at Rye House, 1.8 km from its Wikidata point; no station carries its name and none lies within 1 km, so it now stands at its own point."
 }

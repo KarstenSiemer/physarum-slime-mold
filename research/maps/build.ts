@@ -68,12 +68,14 @@ const OVERPASS = [
 /** How often the pipeline tries both endpoints before it gives up. */
 const ROUNDS = 10;
 /** The counts of places that SPEC.md asks for, the hub not counted. */
-const COUNTS = { city: [35, 60], country: [35, 100] } as const;
+const COUNTS = { city: [35, 60], country: [35, 150] } as const;
 /**
  * A moved place goes this much beyond WALL_CLEARANCE: its position is rounded to 4 decimals afterwards, and the
  * rounded place must still lie WALL_CLEARANCE from every wall.
  */
 const ROUNDING_MARGIN = 0.0001;
+/** The cells of the grid of a map on a side, unless its config gives another (owner, 2026-12-20, ADR 0104). */
+const MAP_GRID = 1024;
 
 // The config of a map (SPEC.md, "The files").
 interface Place {
@@ -103,7 +105,9 @@ interface Region {
   keep?: [number, number][];
   hub?: Place;
   maxPlaces?: number;
-  /** The least distance of two places, PLACE_APART or more (SPEC.md). */
+  /** The cells of the grid on a side: 1024 (the default) or 512 (SPEC.md). */
+  grid?: number;
+  /** The least distance of two places in units, PLACE_APART × 512 / grid or more (SPEC.md). */
   spacing?: number;
   candidates?: CandidateConfig[];
   walls?: { coast?: boolean; lakes?: (string | number)[]; corridors?: CorridorConfig[] };
@@ -286,10 +290,14 @@ function bbox(points: readonly Point[]): string {
 }
 
 /** The lines of a map after the cuts: inside the dish, simplified, rounded, without lines of one point. */
-function finish(lines: readonly (readonly Point[])[], clip: (l: readonly Point[]) => Point[][]): Point[][] {
+function finish(
+  lines: readonly (readonly Point[])[],
+  clip: (l: readonly Point[]) => Point[][],
+  cell: number,
+): Point[][] {
   return lines
     .flatMap(clip)
-    .map((l) => roundLine(simplify(l, SIMPLIFY_TOLERANCE)))
+    .map((l) => roundLine(simplify(l, SIMPLIFY_TOLERANCE * cell)))
     .filter((l) => l.length >= 2);
 }
 
@@ -313,13 +321,17 @@ async function format(text: string, file: string): Promise<string> {
   return prettier.format(text, { ...config, filepath: file });
 }
 
-/** The free cells that a walk from the hub reaches over the sides of the cells, on a 512 × 512 dish, and the cell of a point. */
-function reachable(walls: readonly (readonly Point[])[], hub: Point) {
-  const [w, h] = [512, 512];
+/**
+ * The free cells that a walk from the hub reaches over the sides of the cells, on the dish of the map's grid: whether
+ * a point lies on one, and the centre of the nearest one within `within` units of a point.
+ */
+function reachable(walls: readonly (readonly Point[])[], hub: Point, grid: 512 | 1024) {
+  const [w, h] = [grid, grid];
   const env = new Uint8Array(w * h * 4);
   const map: MapData = {
     id: 'reach',
     kmPerUnit: 1,
+    grid,
     // Only the walls block a walk: one food at the hub, as the build ran it.
     hubFoods: 1,
     spacing: 0.03,
@@ -357,9 +369,22 @@ function reachable(walls: readonly (readonly Point[])[], hub: Point) {
       todo.push([nx, ny]);
     }
   }
-  return (p: Point) => {
-    const [x, y] = cell(p);
-    return x >= 0 && y >= 0 && x < w && y < h && seen[y * w + x] === 1;
+  const has = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && seen[y * w + x] === 1;
+  return {
+    has: (p: Point) => has(...cell(p)),
+    nearest(p: Point, within: number): Point | undefined {
+      const [px, py] = [w / 2 + p[0] * w, h / 2 + p[1] * h];
+      const span = Math.ceil(within * w) + 1;
+      let best: { q: Point; d: number } | undefined;
+      const [cx, cy] = cell(p);
+      for (let y = cy - span; y <= cy + span; y++)
+        for (let x = cx - span; x <= cx + span; x++) {
+          if (!has(x, y)) continue;
+          const d = Math.hypot(x + 0.5 - px, y + 0.5 - py) / w;
+          if (d <= within && (!best || d < best.d)) best = { q: [(x + 0.5 - w / 2) / w, (y + 0.5 - h / 2) / h], d };
+        }
+      return best?.q;
+    },
   };
 }
 
@@ -404,14 +429,23 @@ function readRegion(arg: string): { region: Region; file: string; command: strin
 }
 
 /** The rails of a query in a frame: its ways (and the ways of its relations, without platforms), cut and simplified. */
-async function rails(r: Region, box: string, frame: (p: Point) => Point, clip: (l: readonly Point[]) => Point[][]) {
+async function rails(
+  r: Region,
+  box: string,
+  frame: (p: Point) => Point,
+  clip: (l: readonly Point[]) => Point[][],
+  cell: number,
+) {
   const query = r.rails.query.replaceAll('{{bbox}}', box).trim();
-  // The ways of the query, and the member ways of its relations (the routes of Amtrak).
-  const { ways, fetched } = await overpass(`(\n${query}\n)->.found;\n(way.found; way(r.found););`);
+  // The ways of the query only. A query that wants the member ways of relations (the routes of Amtrak) selects them
+  // itself, with its own filters: the member ways of every relation in the result would bypass the area and the tags
+  // of the query (the lines of Amtrak in Canada).
+  const { ways, fetched } = await overpass(`(\n${query}\n)->.found;\nway.found;`);
   const tracks = ways.filter((w) => w.tags?.railway !== 'platform' && w.tags?.public_transport !== 'platform');
   const lines = finish(
     waysToLines(tracks).map((l) => l.map(frame)),
     clip,
+    cell,
   );
   const text = JSON.stringify({ attribution: ATTRIBUTION, fetched, lines: lines.map((l) => l.flat()) });
   return { text, ways: tracks.length, lines: lines.length, points: lines.reduce((n, l) => n + l.length, 0) };
@@ -507,6 +541,12 @@ async function countryWalls(r: Region, center: Point, report: string[]) {
 /** The map and the rails of a city or a country, and their report. */
 async function buildMap(r: Region, file: string, command: string) {
   const report: string[] = [`== ${r.id} (${r.kind}, ${r.name ?? r.id})`];
+  // The sizes of SPEC.md are those of a grid of 512 cells: on 1024 cells each is half as many units, the same cells.
+  const grid = r.grid ?? MAP_GRID;
+  if (grid !== 512 && grid !== 1024) fail(`${r.id}: grid ${String(grid)} is neither 512 nor 1024`);
+  const cell = 512 / grid;
+  const clearance = WALL_CLEARANCE * cell;
+  report.push(`grid: ${String(grid)} × ${String(grid)} cells`);
   const center = r.center as Point;
   const hub = r.hub!;
   let kmPerUnit: number;
@@ -531,15 +571,15 @@ async function buildMap(r: Region, file: string, command: string) {
   const corridors: string[] = [];
   for (const c of r.walls?.corridors ?? []) {
     const width = c.widthKm / kmPerUnit;
-    const used = Math.max(width, CORRIDOR_MIN_WIDTH);
+    const used = Math.max(width, CORRIDOR_MIN_WIDTH * cell);
     if (used > width)
       report.push(
-        `corridor ${c.name}: ${String(c.widthKm)} km is ${width.toFixed(4)} units; widened to ${String(CORRIDOR_MIN_WIDTH)} (${(used * kmPerUnit).toFixed(1)} km)`,
+        `corridor ${c.name}: ${String(c.widthKm)} km is ${width.toFixed(4)} units; widened to ${String(CORRIDOR_MIN_WIDTH * cell)} (${(used * kmPerUnit).toFixed(1)} km)`,
       );
     lines = cutCorridor(lines, { name: c.name, from: toDish(c.from), to: toDish(c.to), width: used }, land);
     corridors.push(`${c.name} (${(used * kmPerUnit).toFixed(1)} km wide)`);
   }
-  const walls = finish(lines, (l) => clipToCircle(l, DISH_RADIUS));
+  const walls = finish(lines, (l) => clipToCircle(l, DISH_RADIUS), cell);
   const segments = walls.reduce((n, l) => n + l.length - 1, 0);
   report.push(`walls: ${String(walls.length)} lines, ${String(segments)} segments`);
 
@@ -547,22 +587,28 @@ async function buildMap(r: Region, file: string, command: string) {
   const rounded = (p: Point): Point => [round4(p[0]), round4(p[1])];
   const awayFromWalls = (p: Point): Point | string => {
     const near = nearestWall(p, walls).d;
-    if (near >= WALL_CLEARANCE) return p;
-    const moved = moveInland(p, walls, WALL_CLEARANCE + ROUNDING_MARGIN);
+    if (near >= clearance) return p;
+    const moved = moveInland(p, walls, clearance + ROUNDING_MARGIN);
     const q = moved && rounded(moved);
-    if (!q || nearestWall(q, walls).d < WALL_CLEARANCE)
-      return `${near.toFixed(4)} from a wall, and no room to move it to ${String(WALL_CLEARANCE)}`;
+    if (!q || nearestWall(q, walls).d < clearance)
+      return `${near.toFixed(4)} from a wall, and no room to move it to ${String(clearance)}`;
     return q;
   };
   const hubFrom = rounded(toDish([hub.lon, hub.lat]));
   const hubAt = awayFromWalls(hubFrom);
   if (typeof hubAt === 'string') fail(`the hub ${hub.name}: ${hubAt}`);
   if (Math.hypot(...hubAt) > PLACE_LIMIT) report.push(`WARNING: the hub lies beyond ${String(PLACE_LIMIT)}`);
-  const reached = reachable(walls, hubAt);
+  const reached = reachable(walls, hubAt, grid);
+  const unreached = `not reachable from the hub on a grid of ${String(grid)}: in the sea, or shut in by walls`;
   const settle = (p: Point): Point | string => {
-    const q = awayFromWalls(p);
+    // A station can lie a little on the far side of a simplified coast, border or shore: in the sea, in a lake or
+    // abroad (Penn Station on Manhattan, Konstanz, Friedrichshafen). Such a place goes first to the nearest cell
+    // that the colony reaches, as far as a move away from a wall may go, and then away from the walls.
+    const onLand = reached.has(p) ? p : reached.nearest(p, 2 * clearance);
+    if (!onLand) return unreached;
+    const q = awayFromWalls(onLand);
     if (typeof q === 'string') return q;
-    return reached(q) ? q : 'not reachable from the hub on a 512 grid: in the sea, or shut in by walls';
+    return reached.has(q) ? q : unreached;
   };
   const candidates = (r.candidates ?? []).map((c) => ({
     name: c.name,
@@ -570,11 +616,11 @@ async function buildMap(r: Region, file: string, command: string) {
     population: c.population,
   }));
   const hubFoods = r.kind === 'city' ? 7 : 1;
-  const apart = r.spacing ?? PLACE_APART;
-  if (apart < PLACE_APART) fail(`${r.id}: spacing ${String(apart)} is below ${String(PLACE_APART)}`);
+  const apart = r.spacing ?? PLACE_APART * cell;
+  if (apart < PLACE_APART * cell) fail(`${r.id}: spacing ${String(apart)} is below ${String(PLACE_APART * cell)}`);
   const { taken, skipped } = choosePlaces(hubAt, candidates, r.maxPlaces ?? 0, settle, {
     apart,
-    hubApart: hubFoods === 7 ? Math.max(HUB_APART, apart) : apart,
+    hubApart: hubFoods === 7 ? Math.max(HUB_APART * cell, apart) : apart,
   });
   const km = (a: Point, b: Point) => (Math.hypot(a[0] - b[0], a[1] - b[1]) * kmPerUnit).toFixed(2);
   report.push(`hub: ${hub.name} at ${hubAt.join(', ')}${hubAt === hubFrom ? '' : `, moved ${km(hubAt, hubFrom)} km`}`);
@@ -583,7 +629,7 @@ async function buildMap(r: Region, file: string, command: string) {
   const moved = [...(hubAt === hubFrom ? [] : [{ name: hub.name, at: hubAt, from: hubFrom }]), ...taken].filter(
     (t) => t.at !== t.from,
   );
-  for (const m of moved) report.push(`  moved: ${m.name} by ${km(m.at, m.from)} km, away from a wall`);
+  for (const m of moved) report.push(`  moved: ${m.name} by ${km(m.at, m.from)} km, onto the land or away from a wall`);
   for (const s of skipped) report.push(`  - ${s.name}: ${s.reason}`);
   const [low, high] = COUNTS[r.kind === 'city' ? 'city' : 'country'];
   if (taken.length < low || taken.length > high)
@@ -593,6 +639,7 @@ async function buildMap(r: Region, file: string, command: string) {
   const map: MapData = {
     id: r.id,
     kmPerUnit,
+    grid,
     hubFoods,
     spacing: apart,
     places: [[hub.name, hubAt[0], hubAt[1]], ...taken.map((t) => [t.name, t.at[0], t.at[1]] as const)],
@@ -626,6 +673,7 @@ async function buildMap(r: Region, file: string, command: string) {
     'export const MAP: MapData = {',
     `  id: ${JSON.stringify(map.id)},`,
     `  kmPerUnit: ${String(map.kmPerUnit)},`,
+    `  grid: ${String(map.grid)},`,
     `  hubFoods: ${String(map.hubFoods)},`,
     `  spacing: ${String(map.spacing)},`,
     `  places: [${map.places.map(tuple).join(', ')}],`,
@@ -639,6 +687,7 @@ async function buildMap(r: Region, file: string, command: string) {
   return {
     mapText,
     report,
+    cell,
     frame: toDish,
     clip: (l: readonly Point[]) => clipToCircle(l, DISH_RADIUS),
     center,
@@ -674,7 +723,8 @@ async function build(arg: string) {
       [west, north],
     ];
     report = [`== ${r.id} (the rails of the Tokyo scenes, in the frame of src/model/tokyo.ts)`];
-    railsText = await rails(r, bbox(rect.map(fromTokyo)), toTokyo, (l) => clipToRings(l, [rect], 'inside'));
+    // The Tokyo scenes run on 512 cells.
+    railsText = await rails(r, bbox(rect.map(fromTokyo)), toTokyo, (l) => clipToRings(l, [rect], 'inside'), 1);
   } else {
     const m = await buildMap(r, file, command);
     report = m.report;
@@ -685,7 +735,7 @@ async function build(arg: string) {
         return unproject([DISH_RADIUS * Math.cos(a), DISH_RADIUS * Math.sin(a)], m.center, m.kmPerUnit);
       }),
     );
-    railsText = await rails(r, box, m.frame, m.clip);
+    railsText = await rails(r, box, m.frame, m.clip, m.cell);
   }
   report.push(
     `rails: ${String(railsText.ways)} ways, ${String(railsText.lines)} lines, ${String(railsText.points)} points`,

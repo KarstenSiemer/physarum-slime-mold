@@ -10,12 +10,13 @@
 //
 // The frame: azimuthal equidistant around lon 2.348785°, lat 48.853402° on a sphere of radius 6,371.0088 km, 74.0741 km
 // per unit; x to the east, y to the south, the unit the short side of the grid. 60 places and the hub, chosen by the
-// rule of SPEC.md from 177 candidates. The walls: 0 lines, 0 segments.
+// rule of SPEC.md from 187 candidates. The walls: 0 lines, 0 segments.
 import type { MapData } from '../maps';
 
 export const MAP: MapData = {
   id: 'city-paris',
   kmPerUnit: 74.0741,
+  grid: 1024,
   hubFoods: 7,
   spacing: 0.04,
   places: [
@@ -68,18 +69,18 @@ export const MAP: MapData = {
     ['Sainte-Geneviève-des-Bois', -0.0352, 0.3007],
     ['Le Perreux-sur-Marne', 0.1436, 0.0221],
     ['Trappes', -0.3385, 0.1169],
+    ['Thiais', 0.024, 0.159],
     ['Pontoise', -0.2497, -0.2895],
     ['Plaisir', -0.4006, 0.0313],
     ['Herblay-sur-Seine', -0.1841, -0.2058],
     ['Goussainville', 0.1125, -0.2556],
     ['Ris-Orangis', 0.0651, 0.2915],
-    ["L'Haÿ-les-Roses", -0.0114, 0.1114],
+    ["L'Haÿ-les-Roses", 0.0053, 0.1173],
     ['Chatou', -0.1902, -0.0481],
     ['Villiers-le-Bel', 0.0666, -0.2105],
     ['Guyancourt', -0.2728, 0.1239],
     ['Le Plessis-Robinson', -0.0842, 0.1051],
     ['Montfermeil', 0.2131, -0.0677],
-    ['Yerres', 0.1336, 0.2206],
   ],
   walls: [],
 };

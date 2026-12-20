@@ -10,17 +10,17 @@
 //
 // The frame: azimuthal equidistant around lon 116.39122°, lat 39.907354° on a sphere of radius 6,371.0088 km, 95.2381
 // km per unit; x to the east, y to the south, the unit the short side of the grid. 60 places and the hub, chosen by the
-// rule of SPEC.md from 248 candidates. The walls: 0 lines, 0 segments.
+// rule of SPEC.md from 252 candidates. The walls: 0 lines, 0 segments.
 import type { MapData } from '../maps';
 
 export const MAP: MapData = {
   id: 'city-beijing',
   kmPerUnit: 95.2381,
+  grid: 1024,
   hubFoods: 7,
   spacing: 0.04,
   places: [
     ['Tiananmen', 0, 0],
-    ['Yanjiao', 0.3836, -0.0399],
     ['Beiqijia', 0.0238, -0.2442],
     ['Yongshun', 0.2367, -0.0122],
     ['Shahe', -0.118, -0.2531],
@@ -38,6 +38,7 @@ export const MAP: MapData = {
     ['Dahongmen', 0.0029, 0.0752],
     ['Huangcun', -0.0596, 0.2195],
     ['Majuqiao', 0.1468, 0.1854],
+    ['Yingbinbeilu (Yanjiao)', 0.3836, -0.0399],
     ['Xibeiwang', -0.1244, -0.1642],
     ['Laiguangying', 0.033, -0.1568],
     ['Sijiqing', -0.1025, -0.0567],
@@ -57,6 +58,7 @@ export const MAP: MapData = {
     ['Desheng', -0.0216, -0.0467],
     ['Yuqiao', 0.2677, 0.015],
     ['Changying', 0.1628, -0.0182],
+    ['Yanshunlu (Yanjiao)', 0.3546, -0.096],
     ['Bajiao', -0.1852, 0.0012],
     ['Gaobeidian', 0.1203, -0.0011],
     ['Yongding', -0.2466, 0.0039],
@@ -79,7 +81,6 @@ export const MAP: MapData = {
     ['Liulitun', 0.0728, -0.0292],
     ['Fangzhuang', 0.0383, 0.0499],
     ['Panggezhuang', -0.066, 0.3195],
-    ['Nancai', 0.2803, -0.2636],
   ],
   walls: [],
 };

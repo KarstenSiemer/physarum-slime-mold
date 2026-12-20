@@ -476,6 +476,16 @@
       "osm": "node/6418693116"
     },
     {
+      "name": "Troitsk District",
+      "local": "Троицк (район)",
+      "lon": 37.307222,
+      "lat": 55.485,
+      "at": "place",
+      "population": 127378,
+      "source": "population: Wikidata Q133693969: P1082 (2025); position: Wikidata Q196691: P625 of the town Troitsk (the district item has no P625; no railway station within 4 km)",
+      "wikidata": "Q133693969"
+    },
+    {
       "name": "Ochakovo-Matveyevskoye",
       "local": "Очаково-Матвеевское",
       "lon": 37.451495,
@@ -1288,16 +1298,6 @@
       "osm": "node/2001755300"
     },
     {
-      "name": "Troitsk",
-      "local": "Троицк",
-      "lon": 37.307222,
-      "lat": 55.485,
-      "at": "place",
-      "population": 71615,
-      "source": "population: Wikidata Q196691: P1082 (2024); position: Wikidata Q196691: P625",
-      "wikidata": "Q196691"
-    },
-    {
       "name": "Pokrovskoye-Streshnevo",
       "local": "Покровское-Стрешнево",
       "lon": 37.48698,
@@ -1428,6 +1428,17 @@
       "wikidata": "Q135189"
     },
     {
+      "name": "Nakhabino",
+      "local": "Нахабино",
+      "lon": 37.184911,
+      "lat": 55.841588,
+      "at": "station Нахабино",
+      "population": 56608,
+      "source": "population: Wikidata Q1018392: P1082 (2025); position: OSM node 2001755276 (station Нахабино, 1.46 km from P625 of Q1018392); added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q1018392",
+      "osm": "node/2001755276"
+    },
+    {
       "name": "Levoberezhny",
       "local": "Левобережный",
       "lon": 37.476213,
@@ -1521,8 +1532,8 @@
       "lon": 37.656762,
       "lat": 55.778404,
       "at": "station Москва-Пассажирская-Ярославская",
-      "population": 45851,
-      "source": "population: Wikidata Q2626343: P1082 (2024); position: OSM node 473887668 (station Москва-Пассажирская-Ярославская, 0.03 km from P625 of Q2626343)",
+      "population": 46340,
+      "source": "population: Wikidata Q2626343: P1082 (2025); position: OSM node 473887668 (station Москва-Пассажирская-Ярославская, 0.03 km from P625 of Q2626343)",
       "wikidata": "Q2626343",
       "osm": "node/473887668"
     },
@@ -1622,13 +1633,23 @@
       "osm": "node/13408658381"
     },
     {
+      "name": "Drozhzhino",
+      "local": "Дрожжино",
+      "lon": 37.593822,
+      "lat": 55.528122,
+      "at": "place",
+      "population": 37311,
+      "source": "population: Wikidata Q4168396: P1082 (2025); position: Wikidata Q4168396: P625; added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q4168396"
+    },
+    {
       "name": "Arbat",
       "local": "Арбат",
       "lon": 37.582721,
       "lat": 55.748808,
       "at": "station Смоленская",
-      "population": 36246,
-      "source": "population: Wikidata Q626920: P1082 (2024); position: OSM node 291687197 (station Смоленская, 0.52 km from P625 of Q626920)",
+      "population": 36942,
+      "source": "population: Wikidata Q626920: P1082 (2025); position: OSM node 291687197 (station Смоленская, 0.52 km from P625 of Q626920)",
       "wikidata": "Q626920",
       "osm": "node/291687197"
     },
@@ -1653,6 +1674,17 @@
       "wikidata": "Q1963403"
     },
     {
+      "name": "Tomilino",
+      "local": "Томилино",
+      "lon": 37.955041,
+      "lat": 55.655075,
+      "at": "station Томилино",
+      "population": 30811,
+      "source": "population: Wikidata Q1025836: P1082 (2025); position: OSM node 1994609821 (station Томилино, 0.65 km from P625 of Q1025836); added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q1025836",
+      "osm": "node/1994609821"
+    },
+    {
       "name": "Dedovsk",
       "local": "Дедовск",
       "lon": 37.125681,
@@ -1674,6 +1706,37 @@
       "wikidata": "Q157723"
     },
     {
+      "name": "Vlasikha",
+      "local": "Власиха",
+      "lon": 37.191667,
+      "lat": 55.685,
+      "at": "place",
+      "population": 28556,
+      "source": "population: Wikidata Q1009953: P1082 (2025); position: Wikidata Q1009953: P625; added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q1009953"
+    },
+    {
+      "name": "Kraskovo",
+      "local": "Красково",
+      "lon": 37.982269,
+      "lat": 55.649872,
+      "at": "station Красково",
+      "population": 28195,
+      "source": "population: Wikidata Q9174369: P1082 (2025); position: OSM node 1994609645 (station Красково, 1.02 km from P625 of Q9174369); added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q9174369",
+      "osm": "node/1994609645"
+    },
+    {
+      "name": "Sverdlovsky",
+      "local": "Свердловский",
+      "lon": 38.131667,
+      "lat": 55.898333,
+      "at": "place",
+      "population": 27482,
+      "source": "population: Wikidata Q3978485: P1082 (2025); position: Wikidata Q3978485: P625; added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q3978485"
+    },
+    {
       "name": "Yakimanka",
       "local": "Якиманка",
       "lon": 37.609399,
@@ -1683,6 +1746,47 @@
       "source": "population: Wikidata Q2704875: P1082 (2025); position: OSM node 291686160 (station Октябрьская, 0.39 km from P625 of Q2704875)",
       "wikidata": "Q2704875",
       "osm": "node/291686160"
+    },
+    {
+      "name": "Misailovo",
+      "local": "Мисайлово",
+      "lon": 37.821803,
+      "lat": 55.563453,
+      "at": "place",
+      "population": 27093,
+      "source": "population: Wikidata Q4296362: P1082 (2021); position: Wikidata Q4296362: P625; added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q4296362"
+    },
+    {
+      "name": "Putilkovo",
+      "local": "Путилково",
+      "lon": 37.390766,
+      "lat": 55.86405,
+      "at": "place",
+      "population": 27081,
+      "source": "population: Wikidata Q4384304: P1082 (2021); position: Wikidata Q4384304: P625; added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q4384304"
+    },
+    {
+      "name": "Oktyabrsky",
+      "local": "Октябрьский",
+      "lon": 37.973889,
+      "lat": 55.61,
+      "at": "place",
+      "population": 26352,
+      "source": "population: Wikidata Q986585: P1082 (2025); position: Wikidata Q986585: P625; added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q986585"
+    },
+    {
+      "name": "Malakhovka",
+      "local": "Малаховка",
+      "lon": 38.007434,
+      "lat": 55.645406,
+      "at": "station Малаховка",
+      "population": 25898,
+      "source": "population: Wikidata Q1886651: P1082 (2025); position: OSM node 1994609663 (station Малаховка, 0.26 km from P625 of Q1886651); added by the verifier on 2026-12-21: a settlement above the floor of 25,000",
+      "wikidata": "Q1886651",
+      "osm": "node/1994609663"
     },
     {
       "name": "Staraya Kupavna",
@@ -1733,8 +1837,8 @@
       "lon": 37.866389,
       "lat": 55.818889,
       "at": "place",
-      "population": 12454,
-      "source": "population: Wikidata Q2626858: P1082 (2024); position: Wikidata Q2626858: P625",
+      "population": 12611,
+      "source": "population: Wikidata Q2626858: P1082 (2025); position: Wikidata Q2626858: P625",
       "wikidata": "Q2626858"
     }
   ],
@@ -1748,5 +1852,5 @@
     "why": "The filter of the contract for a city: rail, subway, light rail and monorail, no service tracks, no industrial, military, test or tourist lines, in the bounding box of the circle (and 0.005° more). Count of ways on 2026-12-20: 4061. The overlay shows the urban rail and the main lines together, as a rider of the city sees them."
   },
   "sources": ["Wikidata (CC0)", "© OpenStreetMap contributors (ODbL 1.0)"],
-  "notes": "Centre and hub: Kilometre zero (OSM node 583204619). Radius 45 km: the circle holds Moscow inside the MKAD, Zelenograd (37 km), the north of New Moscow with Troitsk (36 km), and the large towns of the oblast around it (Podolsk 36 km, Domodedovo 37 km, Lyubertsy, Zhukovsky, Pushkino, Shchyolkovo). kmPerUnit 95.24: two places lie at least 2.86 km apart, a place at least 4.76 km from the hub and at most 41.9 km from the centre. Candidates: the districts (raions) of Moscow, typed 'district of Moscow' or 'municipal okrug' in Wikidata (some districts carry only the second type), the districts made in New Moscow in 2024 (Kommunarka, Vnukovo, Filimonkovsky, Shcherbinka), the town of Troitsk, and the towns of Moscow Oblast inside the circle; latest P1082 (mostly 2025-01-01). Left out: the settlements (poseleniya) of New Moscow, abolished in 2024; the towns Moskovsky and Shcherbinka, which lie inside the 2024 districts; Kuntsevo (a town until 1960) and Klimovsk (part of Podolsk since 2015); the okrugs, which hold the districts. The district Shcherbinka has no P625: it is placed at the station Shcherbinka, found from the P625 of the town Q198388. Position: the station whose name holds the name of the district or town, within 4 km; a suburban rail station wins over a metro station by 1 km. For Orekhovo-Borisovo North and South, Fili-Davydkovo and Lomonosovsky the name rule found the station of another district, so they take the nearest station. Else the station nearest to the P625 within 1.5 km, else the P625. maxPlaces 60: the rule takes 60 places; 91 would keep the distances. The districts of about 100,000 people fill the list, so towns under about 99,000 (Lobnya, Ivanteevka, Troitsk) stay out; the west, the north and the east beyond 22 km get few places. Walls: no coast. Lakes: the Uchinskoye (OSM relation 571915, 18.3 km²) and the Pestovskoye (relation 571914, 11.2 km²) reservoirs, by the area of their OSM polygons; the Pyalovskoye reservoir (4.3 km²) is smaller than 10 km² and stays open. The Klyazma reservoir is one water body of 16.2 km² (the list of the reservoirs of Moscow Oblast, znanierussia.ru, 'Klyazminskoye (Pirogovskoye)'); OSM maps it as two touching polygons, relation 1528602 (Klyazminskoye, 6.6 km²) and relation 1926721 (Pirogovskoye, 6.9 km², by Nominatim polygons), together 13.5 km²: both are walls (verifier, 2026-12-20; the curator had treated the two parts apart). Verifier, 2026-12-20: Lyubertsy (Wikidata Q141358, P1082 238,534 in 2025) was missing from the candidates; it is added at the station Lyubertsy I (OSM node 1994609655). With it the rule still takes 60 places and the last one taken has 99,398 people (Yaroslavsky)."
+  "notes": "Centre and hub: Kilometre zero (OSM node 583204619). Radius 45 km: the circle holds Moscow inside the MKAD, Zelenograd (37 km), the north of New Moscow with Troitsk (36 km), and the large towns of the oblast around it (Podolsk 36 km, Domodedovo 37 km, Lyubertsy, Zhukovsky, Pushkino, Shchyolkovo). kmPerUnit 95.24: on 1024 cells two places lie at least 0.04 units (3.81 km) apart, a place at least 0.04 units (3.81 km) from the hub and at most 0.44 units (41.9 km) from the centre. Candidates: the districts (raions) of Moscow, typed 'district of Moscow' or 'municipal okrug' in Wikidata (some districts carry only the second type), the districts made in New Moscow in 2024 inside the circle (Kommunarka, Vnukovo, Filimonkovsky, Shcherbinka, Troitsk; OSM has the same boundaries), the towns (cities) of Moscow Oblast inside the circle, and its other settlements inside the circle with at least 25,000 people (work settlements such as Nakhabino, Drozhzhino and Tomilino, and the villages Misailovo and Putilkovo; OSM tags most of them place=town); latest P1082 (mostly 2025-01-01). Left out: the settlements (poseleniya) of New Moscow, abolished in 2024; the towns Moskovsky, Shcherbinka and Troitsk, which lie inside the 2024 districts; Kuntsevo (a town until 1960), Klimovsk (part of Podolsk since 2015), Zheleznodorozhny (part of Balashikha since 2015), Yubileyny (part of Korolyov since 2014), Skhodnya and Novokurkino (parts of Khimki); the okrugs, which hold the districts. The districts Shcherbinka and Troitsk have no P625: Shcherbinka is placed at the station Shcherbinka, found from the P625 of the town Q198388; Troitsk at the P625 of the town Q196691, which has no station within 4 km (Overpass, 2026-12-21). Position: the station whose name holds the name of the district or town, within 4 km; a suburban rail station wins over a metro station by 1 km. For Orekhovo-Borisovo North and South, Fili-Davydkovo and Lomonosovsky the name rule found the station of another district, so they take the nearest station. Else the station nearest to the P625 within 1.5 km, else the P625. maxPlaces 60: the rule takes 60 places, the cap; 69 would keep the distances. The hub zone holds Tverskoy, Zamoskvorechye, Meshchansky, Arbat, Tagansky, Basmanny, Begovoy and Krasnoselsky; 84 candidates lie too near a place taken before; Ramenskoye lies beyond 0.44 units; 15 come after the list is full. The last place is Tomilino (30,811), above the floor of 25,000: the list is complete above the floor. Rings 0-0.11-0.22-0.33-0.44 hold 10/26/14/10 places. No candidate was ever left out for its distance to the hub or to another place. Walls: no coast. Lakes: the Uchinskoye (OSM relation 571915, 18.3 km²) and the Pestovskoye (relation 571914, 11.2 km²) reservoirs, by the area of their OSM polygons; the Pyalovskoye reservoir (4.3 km²) is smaller than 10 km² and stays open. The Klyazma reservoir is one water body of 16.2 km² (the list of the reservoirs of Moscow Oblast, znanierussia.ru, 'Klyazminskoye (Pirogovskoye)'); OSM maps it as two touching polygons, relation 1528602 (Klyazminskoye, 6.6 km²) and relation 1926721 (Pirogovskoye, 6.9 km², by Nominatim polygons), together 13.5 km²: both are walls (verifier, 2026-12-20; the curator had treated the two parts apart). Verifier, 2026-12-20: Lyubertsy (Wikidata Q141358, P1082 238,534 in 2025) was missing from the candidates; it is added at the station Lyubertsy I (OSM node 1994609655). Audit, 2026-12-21: the district Troitsk (Wikidata Q133693969, 127,378 in 2025) replaces the town Troitsk (71,615), as the 2024 districts stand for the towns Moskovsky and Shcherbinka; the place keeps its position. Verifier, 2026-12-21: on 1024 cells the list reached down to 29,831, so the ten settlements of 25,000 and more that were no towns by type (Nakhabino 56,608 to Malakhovka 25,898) became candidates; Nakhabino and Tomilino are taken, and Dedovsk and Losino-Petrovsky drop out. Krasnoselsky, Arbat and Vostochny now carry their 2025 figures."
 }

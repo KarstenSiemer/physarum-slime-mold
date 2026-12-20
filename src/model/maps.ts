@@ -10,11 +10,19 @@ export interface MapData {
   /** km per unit of the dish frame. */
   kmPerUnit: number;
   /**
+   * The cells of the grid on a side. The sizes of the food and the walls are those of Tokyo in cells, so on 1024 cells
+   * they are half as many units as on 512.
+   */
+  grid: 512 | 1024;
+  /**
    * The foods of the hub. A city's hub is seven foods, as Tokyo in the model of Tero et al. 2010. A country's hub is
-   * one: at its scale seven would cover 50 to 270 km and leave no room for the cities near the capital.
+   * one: at its scale seven would cover 25 to 136 km on 1024 cells and leave no room for the cities near the capital.
    */
   hubFoods: 1 | 7;
-  /** The least distance of two places in the dish frame (research/maps/SPEC.md): 0.04 for a city, 0.03 for a country. */
+  /**
+   * The least distance of two places in the dish frame (research/maps/SPEC.md): 0.04 for a city, 0.015 for a country on
+   * 1024 cells.
+   */
   spacing: number;
   /** The places in the dish frame, the hub first: name, x, y. */
   places: readonly (readonly [string, number, number])[];
@@ -47,11 +55,12 @@ export const MAP_DABS = [
  * the hub the one at its centre). The start layout on food puts the colony of a strain on each of them (ADR 0032).
  */
 export function mapShapes(map: MapData, starts: readonly string[] = []): EnvShape[] {
+  const cell = 512 / map.grid;
   const first: (EnvShape | undefined)[] = starts.map(() => undefined);
   const rest: EnvShape[] = [];
   map.places.forEach(([name, x, y], place) => {
     (place === 0 && map.hubFoods === 7 ? MAP_DABS : [[0, 0] as const]).forEach(([dx, dy], dab) => {
-      const food: EnvShape = { kind: 'food', at: [x + dx, y + dy], r: MAP_FOOD_RADIUS };
+      const food: EnvShape = { kind: 'food', at: [x + dx * cell, y + dy * cell], r: MAP_FOOD_RADIUS * cell };
       const start = dab === 0 ? starts.indexOf(name) : -1;
       if (start < 0) rest.push(food);
       else first[start] = food;
@@ -64,7 +73,7 @@ export function mapShapes(map: MapData, starts: readonly string[] = []): EnvShap
         kind: 'wall',
         at: [line[i] ?? 0, line[i + 1] ?? 0],
         to: [line[i + 2] ?? 0, line[i + 3] ?? 0],
-        r: MAP_WALL_RADIUS,
+        r: MAP_WALL_RADIUS * cell,
       });
   return shapes;
 }

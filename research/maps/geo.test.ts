@@ -235,6 +235,17 @@ describe('the choice of places', () => {
     });
     expect(skipped.find((s) => s.name === 'Small')?.reason).toBe('no room');
   });
+
+  it('skips a candidate beyond the limit for that reason, before settle() sees it', () => {
+    const seen: string[] = [];
+    const settle = (at: Point): Point | string => {
+      seen.push(at.join());
+      return 'not reachable';
+    };
+    const { skipped } = choosePlaces([0, 0], candidates, 10, settle);
+    expect(skipped.find((s) => s.name === 'Far away')?.reason).toBe('0.4500 from the centre, beyond 0.44');
+    expect(seen).not.toContain('0.45,0');
+  });
 });
 
 describe('the move of a place away from a wall', () => {
