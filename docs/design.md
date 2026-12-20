@@ -384,7 +384,9 @@ the arrows.
   The plasm lies on the film (ADR 0060; `plasmCover`): the film does not show through a tube, in any style. The
   plasm hides its ground from the light 0.02 on, and all of it from 0.14 on, the levels at which the gel begins. The
   light of the plasm is its summed trail above the black level times the exposure. So a dim tube hides the film too,
-  and the film comes back only where the light of a tube fades out at its edge.
+  and the film comes back only where the light of a tube fades out at its edge. While the picture of the tubes shows,
+  it draws a cell that no tube reaches at a quarter of its trail; there the plasm hides the film by its whole trail,
+  as the model holds it (ADR 0104).
 
   The film has one colour for all strains. The scent view lies over the picture and hides nothing of it, so it shows
   the film too (ADR 0060, decision 11). The switch changes nothing in the

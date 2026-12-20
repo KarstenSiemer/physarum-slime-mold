@@ -38,6 +38,7 @@ import {
   type Rgb,
   type SlimeField,
 } from './slime-reference';
+import { TUBES } from './tubes';
 import { changesSlime, SHAPE_RANGE, type Backend, type EnvTool, type Sim, type Stroke, type View } from './types';
 import { WebGpuBackend } from './webgpu';
 
@@ -126,7 +127,7 @@ const WGSL_WET = `  // The film of the slime lies on the ground, the skirt of th
   let filmy = SLIME && (V.slime.z & 1u) != 0u;
   let skirted = FRONT && (V.slime.z & 2u) != 0u && V.style != 3u;
   if (filmy || skirted) {
-    let hidden = plasmCover(select(v, dots, V.style == 3u));
+    let hidden = plasmCover(select(plasmLight(v, raw, grainGain), dots.x + dots.y + dots.z + dots.w, V.style == 3u));
     if (hidden < 1.0) {
       var under = base;
       if (filmy) { under = slimed(under, p); }
@@ -156,7 +157,7 @@ const GLSL_WET = `#ifdef SLIME
   bool skirted = false;
 #endif
   if (filmy || skirted) {
-    float hidden = plasmCover(V.style == 3u ? dots : v);
+    float hidden = plasmCover(V.style == 3u ? dots.x + dots.y + dots.z + dots.w : plasmLight(v, raw, grainGain));
     if (hidden < 1.0) {
       vec3 under = base;
       if (filmy) under = slimed(under, p);
@@ -2158,6 +2159,52 @@ describe.each(Object.entries(BACKENDS))('the slime field on %s', (kind, create) 
       expect([before.steps <= 1, before.apart <= 2]).toEqual([true, true]);
       expect([after.steps <= 1, after.apart <= 2]).toEqual([true, true]);
       expect(after.changed).toBeGreaterThan(50);
+    });
+
+    // ADR 0104: the picture of the tubes draws a cell that no tube reaches at TUBES.sheet of its trail. The plasm there
+    // hides the film as its trail in the model does: by the light of the trail, not by the light of the picture.
+    it('hides the film below plasm without a tube by the trail of the model', async () => {
+      const s = pictured({ slimeLife: 144, flow: true, showTubes: true });
+      const sim = await make(s, PW, PH);
+      sim.paint([everywhere(sim)]);
+      // A step makes the state of the flow. No cell had trail, so no cell holds a tube.
+      sim.run(1);
+      const exposure = 0.4 / equilibrium(s);
+      const trail = new Float32Array(PW * PH * 4);
+      // A block whose light in the model is 0.2: the picture draws it at a quarter of that, where a cover by the light
+      // of the picture would let 84 % of the film through. And a faint block between the two levels of FILM_HIDES.
+      const [THIN, FAINT] = [0.2, 0.08];
+      for (let y = 30; y < 44; y++) for (let x = 20; x < 48; x++) trail[(y * PW + x) * 4] = THIN / exposure;
+      for (let y = 21; y < 28; y++) for (let x = 22; x < 40; x++) trail[(y * PW + x) * 4] = FAINT / exposure;
+      sim.writeTrail(trail);
+      // No tube, and the picture holds the sheet of the trail in every cell.
+      expect((await sim.readTubeRoots()).every((r) => r === 0)).toBe(true);
+      const drawn = await sim.readPicture();
+      expect(Math.max(...drawn.map((v, k) => Math.abs(v - TUBES.sheet * (trail[k] ?? 0))))).toBeLessThan(1e-6);
+      const held = await frame(sim, s, CLOSE, BIG);
+      const plain = await backend.capture(sim, { ...s, showSlime: false }, CLOSE, BIG[0], BIG[1]);
+      const bg = groundOf(s.style);
+      const both = (x: number, y: number) => {
+        const [a, b] = [pixel(held.img, 8 * x, 8 * y), pixel(plain, 8 * x, 8 * y)];
+        const ground = slimed(bg, slimeLook(s.style), { h: 1, g: [0, 0] }, [x + 0.5, y + 0.5], [PW, PH], CLOSE.scale);
+        return { on: a, plain: b, linear: b.map(fromByte) as Rgb, ground };
+      };
+      // The film shows on bare ground.
+      const bare = both(58, 40);
+      expect(off(bare.on, bare.plain)).toBeGreaterThanOrEqual(12);
+      // The thin block hides all of the film: two captures, each with a dither of 1 and its rounding.
+      const thin = both(34, 37);
+      expect(off(thin.plain, bytes(bg)), 'thin trail').toBeGreaterThan(2);
+      expect(off(thin.on, thin.plain), 'thin trail').toBeLessThanOrEqual(3);
+      // The faint block hides a half of the film, by the light of its trail in the model. On the ground that is left,
+      // the glow adds light to what the ground leaves dark.
+      const faint = both(30, 24);
+      const hidden = smoothstep(FILM_HIDES[0], FILM_HIDES[1], FAINT);
+      expect(hidden).toBeCloseTo(0.5, 6);
+      const under = faint.ground.map((g, k) => g + ((bg[k] ?? 0) - g) * hidden) as Rgb;
+      const lightOf = (k: number) => ((faint.linear[k] ?? 0) - (bg[k] ?? 0)) / (1 - (bg[k] ?? 0));
+      const want = under.map((g, k) => g + (1 - g) * lightOf(k)) as Rgb;
+      expect(off(faint.on, bytes(want)), 'faint trail').toBeLessThanOrEqual(3);
     });
 
     /**

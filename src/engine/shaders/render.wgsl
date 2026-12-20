@@ -235,6 +235,9 @@ const VEIN_DARK = 0.8;  // the deep shade: the colour of the strain squared, whi
 const VEIN_LOW = 0.2;   // the strength of a vein at which the shade begins
 const VEIN_HIGH = 0.7;  // and at which it is whole
 const VEIN_RISE = 1.0;  // gel style: the height of the ridge of a whole vein, in cells
+// The share of its trail at which the picture of the tubes draws a cell that no tube reaches (TUBES.sheet, tubes.wgsl
+// SHEET). plasmLight() takes it back out.
+const TUBE_SHEET = 0.25;
 
 struct Veins {
   deep: vec4f,  // per strain: how far the colour goes to the deep shade, 0 to VEIN_DEEP
@@ -1248,12 +1251,25 @@ fn wallAt(c: vec2i) -> f32 {
   return (f32(shape[shapeIndex(c)] & 0xffu) / 255.0 - 0.5) * 2.0 * SHAPE_RANGE;
 }
 
-// How much of the ground the plasm `v` hides, 0 to 1: the film of the slime does not show through a tube, in any
-// style. The plasm hides its ground from the light 0.02 on, and all of it from 0.14 on: the levels at which the gel
-// begins (see gel). So a dim tube hides the film too, and the film comes back only where the light of a tube fades
+// How much of the ground the plasm hides, 0 to 1, by its light: the film of the slime does not show through a tube,
+// in any style. The plasm hides its ground from the light 0.02 on, and all of it from 0.14 on: the levels at which the
+// gel begins (see gel). So a dim tube hides the film too, and the film comes back only where the light of a tube fades
 // out at its edge.
-fn plasmCover(v: vec4f) -> f32 {
-  return smoothstep(0.02, 0.14, (v.x + v.y + v.z + v.w) * V.exposure);
+fn plasmCover(light: f32) -> f32 {
+  return smoothstep(0.02, 0.14, light * V.exposure);
+}
+
+// The light of the plasm for plasmCover(): `v`, the trail that the frame draws after the levels and the grains, summed
+// over the strains. `raw` is that trail before the levels, and `grainGain` the factor of the grains. The picture of the
+// tubes (V.gelFx.z) draws a cell that no tube reaches at TUBE_SHEET of its trail. There the plasm of the model hides
+// the film as its whole trail does: the light takes `raw` over TUBE_SHEET (ADR 0104). A cell that a tube reaches holds
+// more than TUBE_SHEET of its trail in the picture, so it hides at least as much as its trail in the model does.
+fn plasmLight(v: vec4f, raw: vec4f, grainGain: f32) -> f32 {
+  let drawn = v.x + v.y + v.z + v.w;
+  if (V.gelFx.z == 0.0) { return drawn; }
+  let t = raw.x + raw.y + raw.z + raw.w;
+  // levels() keeps max(t - black, 0) of the trail; the model keeps max(t / TUBE_SHEET - black, 0).
+  return drawn + (max(t / TUBE_SHEET - V.fx.y, 0.0) - max(t - V.fx.y, 0.0)) * grainGain;
 }
 
 // The arena at grid position p: the styled trail on its substrate, then light and walls on top.
@@ -1278,7 +1294,8 @@ fn scene(p: vec2f, s: vec2f) -> vec3f {
   var grain = 0.0;
   if (V.streamFx.x != 0.0) { grain = streaming(p); }
   // A grain is more plasm: more trail in the glow and on paper, a darker gel.
-  v *= 1.0 + STREAM_GAIN * grain;
+  let grainGain = 1.0 + STREAM_GAIN * grain;
+  v *= grainGain;
   let halo = textureSampleLevel(bloom, bloomSampler, p / s, 0.0);
   var e: Env;
   var f: Flake;
@@ -1296,7 +1313,7 @@ fn scene(p: vec2f, s: vec2f) -> vec3f {
   let filmy = SLIME && (V.slime.z & 1u) != 0u;
   let skirted = FRONT && (V.slime.z & 2u) != 0u && V.style != 3u;
   if (filmy || skirted) {
-    let hidden = plasmCover(select(v, dots, V.style == 3u));
+    let hidden = plasmCover(select(plasmLight(v, raw, grainGain), dots.x + dots.y + dots.z + dots.w, V.style == 3u));
     if (hidden < 1.0) {
       var under = base;
       if (filmy) { under = slimed(under, p); }

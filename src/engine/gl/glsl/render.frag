@@ -96,6 +96,8 @@ const float VEIN_DARK = 0.8;  // the deep shade: the colour of the strain square
 const float VEIN_LOW = 0.2;   // the strength of a vein at which the shade begins
 const float VEIN_HIGH = 0.7;  // and at which it is whole
 const float VEIN_RISE = 1.0;  // gel style: the height of the ridge of a whole vein, in cells
+// The share of its trail at which the picture of the tubes draws a cell that no tube reaches (TUBES.sheet).
+const float TUBE_SHEET = 0.25;
 
 struct Veins {
   vec4 deep;  // per strain: how far the colour goes to the deep shade, 0 to VEIN_DEEP
@@ -873,10 +875,20 @@ float skirtOpen(vec2 p, vec2 up) {
 #endif
 #endif
 
-// How much of the ground the plasm `v` hides, 0 to 1 (plasmCover in render.wgsl): the film of the slime does not show
-// through a tube, in any style. The plasm hides its ground from the light 0.02 on, and all of it from 0.14 on.
-float plasmCover(vec4 v) {
-  return smoothstep(0.02, 0.14, (v.x + v.y + v.z + v.w) * V.exposure);
+// How much of the ground the plasm hides, 0 to 1, by its light (plasmCover in render.wgsl): the film of the slime does
+// not show through a tube, in any style. The plasm hides its ground from the light 0.02 on, and all of it from 0.14 on.
+float plasmCover(float light) {
+  return smoothstep(0.02, 0.14, light * V.exposure);
+}
+
+// The light of the plasm for plasmCover() (plasmLight in render.wgsl): the picture of the tubes draws a cell that no
+// tube reaches at TUBE_SHEET of its trail, and there the light takes `raw` over TUBE_SHEET (ADR 0104).
+float plasmLight(vec4 v, vec4 raw, float grainGain) {
+  float drawn = v.x + v.y + v.z + v.w;
+  if (V.gelFx.z == 0.0) return drawn;
+  float t = raw.x + raw.y + raw.z + raw.w;
+  // levels() keeps max(t - black, 0) of the trail; the model keeps max(t / TUBE_SHEET - black, 0).
+  return drawn + (max(t / TUBE_SHEET - V.fx.y, 0.0) - max(t - V.fx.y, 0.0)) * grainGain;
 }
 #endif
 
@@ -1108,7 +1120,8 @@ vec3 scene(vec2 p, vec2 s) {
 #endif
   vec4 v = levels(raw);
   float grain = V.streamFx.x != 0.0 ? streaming(p) : 0.0;
-  v *= 1.0 + STREAM_GAIN * grain;
+  float grainGain = 1.0 + STREAM_GAIN * grain;
+  v *= grainGain;
   vec4 halo = texture(bloom, p / s);
   Flake f = Flake(vec3(0.0), vec3(0.0), 0.0, 0.0);
 #if ENV
@@ -1132,7 +1145,7 @@ vec3 scene(vec2 p, vec2 s) {
   bool skirted = false;
 #endif
   if (filmy || skirted) {
-    float hidden = plasmCover(V.style == 3u ? dots : v);
+    float hidden = plasmCover(V.style == 3u ? dots.x + dots.y + dots.z + dots.w : plasmLight(v, raw, grainGain));
     if (hidden < 1.0) {
       vec3 under = base;
       if (filmy) under = slimed(under, p);

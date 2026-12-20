@@ -5153,7 +5153,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'GF15 wgsl: the film of the slime shows through the plasm',
     RENDER_WGSL,
-    '  return smoothstep(0.02, 0.14, (v.x + v.y + v.z + v.w) * V.exposure);',
+    '  return smoothstep(0.02, 0.14, light * V.exposure);',
     '  return 0.0;',
     PICTURE_GPU,
     SLIME_SPEC,
@@ -5161,7 +5161,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'GF16 glsl: the film of the slime shows through the plasm',
     RENDER_FRAG,
-    '  return smoothstep(0.02, 0.14, (v.x + v.y + v.z + v.w) * V.exposure);',
+    '  return smoothstep(0.02, 0.14, light * V.exposure);',
     '  return 0.0;',
     PICTURE_GL,
     SLIME_SPEC,
@@ -5245,6 +5245,22 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '  float soft = V.slimeLight.y * k.h * shine.y;',
     FAN,
     FRONT_SPEC,
+  ],
+  [
+    'GF27 wgsl: plasm without a tube hides the film by the light of the picture of the tubes, a quarter of its trail',
+    RENDER_WGSL,
+    '  return drawn + (max(t / TUBE_SHEET - V.fx.y, 0.0) - max(t - V.fx.y, 0.0)) * grainGain;',
+    '  return drawn;',
+    PICTURE_GPU,
+    SLIME_SPEC,
+  ],
+  [
+    'GF28 glsl: plasm without a tube hides the film by the light of the picture of the tubes, a quarter of its trail',
+    RENDER_FRAG,
+    '  return drawn + (max(t / TUBE_SHEET - V.fx.y, 0.0) - max(t - V.fx.y, 0.0)) * grainGain;',
+    '  return drawn;',
+    PICTURE_GL,
+    SLIME_SPEC,
   ],
   [
     'BL1 ts: the black level may lie at the whole median trail under the agents',

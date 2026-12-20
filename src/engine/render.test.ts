@@ -4,7 +4,7 @@ import { hexToLinear } from '../model/color';
 import { defaultSettings, STYLES, type Settings } from '../model/params';
 import { BACKGROUND, packView, SLIME_BEAD, SLIME_LOOK, SLIME_RELIEF, VIEW_BYTES } from './render';
 import { slimeSteps } from './slime';
-import { VEINS } from './tubes';
+import { TUBES, VEINS } from './tubes';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -189,6 +189,19 @@ describe('the veins in the uniform of the view and in the render passes', () => 
         const m = new RegExp(`${decl} ${name} = ([0-9.]+);`).exec(source);
         expect(Number(m?.[1]), `${name} in ${path}`).toBe(value);
       }
+    }
+  });
+});
+
+describe('the cover of the film under the picture of the tubes', () => {
+  // ADR 0104: the render passes take the sheet of the picture back out of the light of the plasm (plasmLight).
+  it('takes the share of the sheet of TUBES on both backends', () => {
+    for (const [path, decl] of [
+      ['./shaders/render.wgsl', 'const'],
+      ['./gl/glsl/render.frag', 'const float'],
+    ] as const) {
+      const m = new RegExp(`${decl} TUBE_SHEET = ([0-9.]+);`).exec(read(path));
+      expect(Number(m?.[1]), path).toBe(TUBES.sheet);
     }
   });
 });

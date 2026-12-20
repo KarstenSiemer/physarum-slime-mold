@@ -38,7 +38,8 @@ export const SLIME_RIM = 4;
  * The light of the plasm from which it hides the film of the slime below it, and from which it hides all of it
  * (ADR 0060): the levels at which the gel begins, in every style. The light of a trail is its sum above the black
  * level times the exposure. Between the two levels the hidden share rises as smoothstep does. `plasmCover` in
- * render.wgsl and render.frag.
+ * render.wgsl and render.frag. While the picture of the tubes shows, a cell that no tube reaches hides the film by its
+ * whole trail, not by the quarter of it that the picture draws (`plasmLight`, ADR 0104).
  */
 export const FILM_HIDES = [0.02, 0.14] as const;
 

@@ -506,7 +506,10 @@ Also open for the owner:
 
 - The plasm of a large colony is drawn paler than its brightest strands. From about 2 % of the grid on, the 99th
   percentile sets the white level (ADR 0009), and ADR 0094 left that as it was. The owner says whether that look is
-  right.
+  right. ADR 0104 measured it in the start scene (the owner's report of 2026-12-20): from step 800 on
+  384 × 384 cells, 89 to 98 % of the cells with an agent are drawn below the light at which the gel has its full
+  colour, and the dish turns pastel. ADR 0104 also draws a dark line at the edge of the tubes where the film showed
+  before: the owner says whether that look is right.
 - The description of pull request #126 keeps an old revision with a `Signed-off-by:` line in its edit history. GitHub
   keeps every edit of a description, so only a deletion of that revision on GitHub removes it.
 
