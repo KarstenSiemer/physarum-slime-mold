@@ -308,8 +308,12 @@ export interface Programs {
    * food, light and walls, once it is built, else undefined, as `slimed`. A frame builds only the one that it draws.
    */
   viewed: (below: 0 | 1 | 2) => [Program, Program] | undefined;
-  /** The pass that fills the trail's coarse map for a view zoomed out (trail-down.frag), compiled at its first use. */
-  trailDown: () => Program;
+  /**
+   * The pass that fills the trail's coarse map for a view zoomed out (trail-down.frag), once it is built, else
+   * undefined. The first call starts its build, without blocking (ADR 0105): a frame draws nothing zoomed out until
+   * then, as on WebGPU.
+   */
+  trailDown: () => Program | undefined;
   height: [Program, Program];
   bloom: Program;
   sample: Program;
@@ -549,6 +553,7 @@ export function compile(gl: GL): Programs {
   let fronted: FrontPrograms | undefined;
   const viewedStarted: (ReturnType<typeof startProgram>[] | undefined)[] = [undefined, undefined, undefined];
   const viewed: ([Program, Program] | undefined)[] = [undefined, undefined, undefined];
+  let trailDownStarted: ReturnType<typeof startProgram> | undefined;
   let trailDown: Program | undefined;
   let walled: Walled | undefined;
   const sim = simSource;
@@ -759,7 +764,15 @@ export function compile(gl: GL): Programs {
       if (!off || !on) return undefined;
       return (viewed[below] = [off, on]);
     },
-    trailDown: () => (trailDown ??= plainProgram(gl, '#define ENV 0\n' + viewGlsl + trailDownFrag)),
+    trailDown: () => {
+      // A lost context builds nothing: the frames draw nothing zoomed out, and the app reports the loss.
+      if (trailDown || gl.isContextLost()) return trailDown;
+      const [vertex, fragment] = plainSource('#define ENV 0\n' + viewGlsl + trailDownFrag);
+      trailDownStarted ??= startProgram(gl, vertex, fragment);
+      if (!trailDownStarted.done()) return undefined;
+      trailDownStarted.check();
+      return (trailDown = wrap(gl, trailDownStarted.program));
+    },
     height: [one('height0'), one('height1')],
     bloom: one('bloom'),
     sample: one('sample'),

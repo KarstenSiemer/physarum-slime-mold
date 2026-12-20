@@ -1075,7 +1075,11 @@ describe.each(Object.keys(BACKENDS) as Kind[])('%s: paused frames (ADR 0028)', (
     // the picture then holds it.
     const drawn = engine.backend.draw.bind(engine.backend);
     let shownAsAsked = true;
-    engine.backend.draw = (...args) => (shownAsAsked = drawn(...args));
+    engine.backend.draw = (...args) => {
+      const d = drawn(...args);
+      shownAsAsked = d === 'whole';
+      return d;
+    };
     await engine.apply({ ...engine.settings, showScent: true });
     expect(await frame(), 'after the switch').toBe(true);
     await rest();

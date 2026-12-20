@@ -6,7 +6,7 @@ import renderWgsl from './shaders/render.wgsl?raw';
 import type { Simulation } from './sim';
 import { frontShown, slimeShown, slimeSteps } from './slime';
 import { STREAM } from './tubes';
-import type { View } from './types';
+import type { Drawn, View } from './types';
 
 export const BACKGROUND: Record<Settings['style'], string> = {
   glow: '#05060a',
@@ -517,15 +517,15 @@ export class Renderer {
   }
 
   /**
-   * Draws one frame to the canvas. False while a pipeline that the frame asks for is still being built: the render
-   * pass itself (then it draws nothing), the scent view, the film or the skirt.
+   * Draws one frame to the canvas, and says what it drew: nothing while the base of the picture is still being built,
+   * a part of it while the scent view, the film or the skirt is.
    */
-  draw(f: Frame): boolean {
+  draw(f: Frame): Drawn {
     // The canvas keeps what it shows until the render pass is built. The frame starts the build of the other
     // pipelines that it draws meanwhile.
     if (!this.passesOf(f)) {
       void this.ready(f.sim, f.settings, f.view, false).catch(() => undefined);
-      return false;
+      return 'none';
     }
     const { width, height } = this.context.canvas;
     return this.encode(this.context.getCurrentTexture(), width, height, f);
@@ -553,26 +553,29 @@ export class Renderer {
    * (ADR 0105), and resolves when they are built. The base of the picture: the render pass of its variant, the height
    * pass of the gel and the pass of the coarse map of the trail. `whole`: also the film, the skirt and the scent view
    * when the frame shows them; a frame starts their build once it draws the base (encode()). All builds start at once.
-   * A paint during the wait can change what the frame draws (the variant with the environment, the film): then it
-   * waits again, until nothing changed meanwhile.
+   * A paint during the wait can change what the frame draws (the variant with the environment, the film), and so can
+   * a zoom: the engine changes its view in place (Engine.zoomAt()), and a view zoomed out reads the coarse map of the
+   * trail. Then it waits again, until nothing changed meanwhile.
    */
   async ready(sim: Simulation, settings: Settings, view: View, whole = true): Promise<void> {
     const parts = whole && this.fixed === undefined;
     const drawn = () => {
       const variant: 0 | 1 = sim.hasEnvironment ? 1 : 0;
-      return { variant, ...(parts ? this.slimeParts(sim, settings) : { filmy: false, fanned: false }) };
+      const down = trailLevel(view.scale) > 0;
+      return { variant, down, ...(parts ? this.slimeParts(sim, settings) : { filmy: false, fanned: false }) };
     };
     for (;;) {
-      const { variant, filmy, fanned } = drawn();
+      const { variant, down, filmy, fanned } = drawn();
       const builds: Promise<unknown>[] = [this.pipelines[variant].wait()];
       if (settings.style === 'gel') builds.push(this.heightPipelines[variant].wait());
-      if (trailLevel(view.scale) > 0) builds.push(this.trailDown.wait());
+      if (down) builds.push(this.trailDown.wait());
       if (filmy) builds.push(this.slimeNow(true));
       if (fanned) builds.push(this.frontNow(true));
       if (parts && settings.showScent) builds.push(this.scentNow(true), this.viewNow(fanned ? 2 : filmy ? 1 : 0, true));
       await Promise.all(builds);
       const now = drawn();
-      if (sim.destroyed || (now.variant === variant && now.filmy === filmy && now.fanned === fanned)) return;
+      const same = now.variant === variant && now.down === down && now.filmy === filmy && now.fanned === fanned;
+      if (sim.destroyed || same) return;
     }
   }
 
@@ -601,7 +604,7 @@ export class Renderer {
       format: this.format,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
-    if (!this.encode(texture, width, height, f)) {
+    if (this.encode(texture, width, height, f) !== 'whole') {
       texture.destroy();
       throw new Error('A pipeline of the captured frame is not built yet (Renderer.ready()).');
     }
@@ -614,13 +617,13 @@ export class Renderer {
   }
 
   /**
-   * False while the frame draws without the scent view or without the film of the slime that it asks for: their
-   * pipelines are still being built.
+   * What the frame drew (Drawn): a part while it draws without the scent view, the film or the skirt that it asks for,
+   * as their pipelines are still being built.
    */
-  private encode(target: GPUTexture, width: number, height: number, f: Frame): boolean {
+  private encode(target: GPUTexture, width: number, height: number, f: Frame): Drawn {
     const { sim } = f;
     const passes = this.passesOf(f);
-    if (!passes) return false;
+    if (!passes) return 'none';
     const { base, gel, down: trailDown } = passes;
     const variant = sim.hasEnvironment ? 1 : 0;
     sim.syncShape();
@@ -899,7 +902,7 @@ export class Renderer {
     pass.draw(3);
     pass.end();
     this.device.queue.submit([enc.finish()]);
-    return !(scented && !top) && !(filmy && !wet) && !(fanned && !grown);
+    return !(scented && !top) && !(filmy && !wet) && !(fanned && !grown) ? 'whole' : 'part';
   }
 
   /**

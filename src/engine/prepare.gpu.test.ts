@@ -1,6 +1,6 @@
 // ADR 0105: an engine with `prepare` builds the passes of the steps and of the picture beside the frames, and holds the
-// steps back until they are built. It asks for the picture first, and a frame shows before the first step. The steps
-// and frames after that build nothing more. A build at the first use blocked a start of the app for seconds.
+// steps back until they are built. It asks for the picture first, and a frame shows the dish before the first step. The
+// steps and frames after that build nothing more. A build at the first use blocked a start of the app for seconds.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings } from '../model/params';
 import { presetById } from '../model/presets';
@@ -15,8 +15,8 @@ const BACKENDS = {
 };
 
 /**
- * The start of the app (no scene: the default settings) and scenes with other passes: walls, the territories of
- * stage 4, the slime field, growth, and a scene of Jones that senses first.
+ * The default settings (no scene, ''), the start of the app (three-networks, a scene of Jones that senses first) and
+ * scenes with other passes: walls, the territories of stage 4, the slime field and growth.
  */
 const SCENES = ['', 'maze', 'rival-networks', 'slime-everywhere', 'crown', 'three-networks'];
 
@@ -76,9 +76,12 @@ describe.each(Object.entries(BACKENDS))('%s: the passes before the first step', 
         const sources = vi.spyOn(gl, 'shaderSource');
         asks = () => sources.mock.calls.map(([, s]) => s.split('\n').find((l) => l.startsWith('#define')) ?? s);
       }
-      // The steps at which a frame drew the dish: on WebGPU a frame takes the texture of the canvas only when it draws.
+      // The steps at which a frame drew the dish: on WebGPU a frame takes the texture of the canvas only when it draws,
+      // and on WebGL2 a draw that drew more than nothing. During the build the frames draw nothing here, as on a device
+      // that builds the base of the picture last: the steps must then still wait for a frame that draws the dish.
       const shown: number[] = [];
       const made: { engine?: Engine } = {};
+      const hidden = { now: true };
       const context = canvas.getContext(kind === 'webgpu' ? 'webgpu' : 'webgl2');
       if (context instanceof GPUCanvasContext) {
         const texture = context.getCurrentTexture.bind(context);
@@ -86,13 +89,14 @@ describe.each(Object.entries(BACKENDS))('%s: the passes before the first step', 
           shown.push(made.engine?.sim.step ?? -1);
           return texture();
         });
-      } else {
-        const draw = backend.draw.bind(backend);
-        vi.spyOn(backend, 'draw').mockImplementation((sim, s, view, measure) => {
-          shown.push(sim.step);
-          return draw(sim, s, view, measure);
-        });
       }
+      const draw = backend.draw.bind(backend);
+      vi.spyOn(backend, 'draw').mockImplementation((sim, s, view, measure) => {
+        if (hidden.now) return 'none';
+        const drawn = draw(sim, s, view, measure);
+        if (kind !== 'webgpu' && drawn !== 'none') shown.push(sim.step);
+        return drawn;
+      });
 
       const engine = await Engine.create(canvas, settings, undefined, backend, { prepare: true });
       made.engine = engine;
@@ -106,11 +110,17 @@ describe.each(Object.entries(BACKENDS))('%s: the passes before the first step', 
         expect(engine.sim.step).toBe(0);
         await new Promise((r) => setTimeout(r, 4));
       }
-      // A frame shows the dish before the first step: a frame during the build, or one at its end.
-      if (!shown.includes(0)) backend.draw(engine.sim, engine.settings, engine.view, false);
-      expect(shown, `${kind}: a frame before the first step`).toContain(0);
+      hidden.now = false;
+      expect(shown, `${kind}: no frame drew during the build`).toEqual([]);
+      // The first frame after the build stands for a long interval, so the budget gives it steps (budget.ts). It draws
+      // the dish and runs none of them. A sort in a turn of its own would take the one step of the budget.
+      engine.sortOwnTurn = false;
+      engine.frame(performance.now() + 100);
+      expect(shown[0], `${kind}: a frame before the first step`).toBe(0);
+      expect(engine.sim.step, `${kind}: no step before the dish shows`).toBe(0);
 
-      // The seed at the food, then the steps, each with its frame.
+      // The seed at the food, then the steps, each with its frame. On WebGL2 the first frame that drew started the
+      // build of the rest of the picture.
       const before = asks().length;
       engine.frame(performance.now());
       for (let i = 0; i < STEPS; i++) engine.frame(performance.now(), 1);

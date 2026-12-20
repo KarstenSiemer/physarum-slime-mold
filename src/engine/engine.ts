@@ -205,6 +205,11 @@ export class Engine {
    */
   private seedDue = false;
   /**
+   * With `prepare`: a start of the simulation shows the dish before its first step (ADR 0105, decision 3). Its steps
+   * wait, beyond the build, until a frame has drawn the dish (Backend.draw() drew more than nothing).
+   */
+  private shownDue = false;
+  /**
    * The build of the passes of a new start begins at the next frame (startSteps()): the app loads its scene after the
    * engine exists, and the frame then asks for the pipelines of the picture first, for the variant with the food.
    */
@@ -390,7 +395,7 @@ export class Engine {
 
   /**
    * Resolves when no build of passes holds the steps back (prepareSteps(), ADR 0105): the next frame then places the
-   * colonies of a start and runs its steps. At once without `prepare`.
+   * colonies of a start and runs its steps, once a frame has drawn the dish (shownDue). At once without `prepare`.
    */
   async prepared(): Promise<void> {
     for (;;) {
@@ -514,8 +519,10 @@ export class Engine {
     if (this.prepares && this.sim.prepare) {
       this.prepareDue = true;
       this.seedDue = true;
+      this.shownDue = true;
     } else {
       this.seedDue = false;
+      this.shownDue = false;
       this.seedAtFood();
     }
   }
@@ -531,9 +538,11 @@ export class Engine {
    * With `prepare`: builds the base of the picture and the passes of the next steps beside the frames
    * (Backend.prepare(), Sim.prepare(), ADR 0105). The picture comes first, also when a paint asks before the first
    * frame: the compiler then takes it before the passes of the steps. Until both are built, frames run no step of
-   * their own, so a frame shows the dish before the first step. The rest of the picture (the film, the skirt, the
-   * scent view) comes after the passes of the steps, and the steps do not wait for it. Forced steps run at once and
-   * build what they lack. A failed build leaves the steps to their first use, which reports the error as before.
+   * their own. After a start the steps also wait until a frame has drawn the dish (shownDue), so a frame shows the
+   * dish before the first step, also when no frame drew it during the build. The rest of the picture (the film, the
+   * skirt, the scent view) comes after the passes of the steps, and the steps do not wait for it. Forced steps run at
+   * once and build what they lack. A failed build leaves the steps to their first use, which reports the error as
+   * before.
    */
   private prepareSteps() {
     const { sim, settings, view } = this;
@@ -863,9 +872,10 @@ export class Engine {
   private frameOf(now: number, forceSteps?: number) {
     if (this.rebuilding) return;
     this.prepareStart();
-    // While the passes of the steps are built (prepareSteps()), the frame draws and runs no step of its own. Steps
-    // asked for by hand run at once. The colonies of a start come first, before any new stroke.
-    const waits = this.preparing !== undefined && forceSteps === undefined;
+    // While the passes of the steps are built (prepareSteps()), and after a start until a frame has drawn the dish,
+    // the frame draws and runs no step of its own. Steps asked for by hand run at once. The colonies of a start come
+    // first, before any new stroke.
+    const waits = (this.preparing !== undefined || this.shownDue) && forceSteps === undefined;
     if (this.seedDue && !waits) {
       this.seedDue = false;
       this.seedAtFood();
@@ -923,7 +933,9 @@ export class Engine {
     this.settling--;
     this.shown = { sim, step: sim.step, revision: sim.revision, settings, x, y, scale, width, height, levels };
     // A picture that is still being built is not the one to keep.
-    this.stale = !this.backend.draw(sim, settings, this.view, true);
+    const drawn = this.backend.draw(sim, settings, this.view, true);
+    this.stale = drawn !== 'whole';
+    if (drawn !== 'none') this.shownDue = false;
     this.draws++;
     this.budget.submitted();
     const done = () => {

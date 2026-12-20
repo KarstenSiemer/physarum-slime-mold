@@ -6,7 +6,7 @@ import { initGpu, OutOfMemoryError, type Gpu } from './gpu';
 import { Renderer, type Frame } from './render';
 import { Simulation } from './sim';
 import { BYTES_PER_AGENT, BYTES_PER_CELL, equilibrium, SINK_BYTES_PER_CELL } from './sizing';
-import type { Backend, Levels, View } from './types';
+import type { Backend, Drawn, Levels, View } from './types';
 
 // The agent id has 24 bits (ADR 0005, shaders/common.wgsl).
 const MAX_AGENTS = 2 ** 24;
@@ -98,10 +98,11 @@ export class WebGpuBackend implements Backend<Simulation> {
     return sim;
   }
 
-  draw(sim: Simulation, settings: Settings, view: View, measure: boolean) {
+  draw(sim: Simulation, settings: Settings, view: View, measure: boolean): Drawn {
     // Until the passes of the bloom are built, the frame draws without it, and the engine draws it again.
     const bloomed = !glows(settings) || this.bloom.ready();
-    return this.renderer.draw(this.frame(sim, settings, view, measure)) && bloomed;
+    const drawn = this.renderer.draw(this.frame(sim, settings, view, measure));
+    return drawn === 'whole' && !bloomed ? 'part' : drawn;
   }
 
   /**
@@ -116,13 +117,15 @@ export class WebGpuBackend implements Backend<Simulation> {
 
   async capture(sim: Simulation, settings: Settings, view: View, width: number, height: number, levels?: Levels) {
     // An export shows the view as asked: its pipelines are built first, the bloom before the render passes. The
-    // renderer waits last, until no paint changed its variant meanwhile, and the frame follows without a wait. A
-    // rebuild can destroy the simulation in that time. Then nothing is left to draw, and the engine asks again for
-    // the new one (Engine.ofRun()).
+    // renderer waits last, until no paint changed its variant meanwhile, and the frame follows without a wait. The
+    // engine changes its view in place (a zoom), so the export keeps a copy of it as asked: the wait and the frame
+    // see the same view. A rebuild can destroy the simulation in that time. Then nothing is left to draw, and the
+    // engine asks again for the new one (Engine.ofRun()).
+    const asked: View = { center: [view.center[0], view.center[1]], scale: view.scale };
     if (glows(settings)) await this.bloom.wait();
-    await this.renderer.ready(sim, settings, view);
+    await this.renderer.ready(sim, settings, asked);
     if (sim.destroyed) return new ImageData(width, height);
-    return this.renderer.capture(this.frame(sim, settings, view, false, levels), width, height);
+    return this.renderer.capture(this.frame(sim, settings, asked, false, levels), width, height);
   }
 
   /**

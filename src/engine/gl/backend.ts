@@ -15,7 +15,7 @@ import {
   SINK_BYTES_PER_CELL_GL,
   TUBE_MAP_BYTES_PER_CELL_GL,
 } from '../sizing';
-import type { Backend, Levels, View } from '../types';
+import type { Backend, Drawn, Levels, View } from '../types';
 import {
   allOrNothing,
   clear,
@@ -186,7 +186,7 @@ export class WebGl2Backend implements Backend<GlSim> {
     return fanned && sim.slimeFrontTexture ? 2 : filmy ? 1 : 0;
   }
 
-  draw(sim: GlSim, settings: Settings, view: View, measure: boolean) {
+  draw(sim: GlSim, settings: Settings, view: View, measure: boolean): Drawn {
     const gl = this.gl;
     if (measure) {
       // As on WebGPU (exposure.ts AutoExposure.update()): the frames start from the fixed gain until the first
@@ -213,18 +213,23 @@ export class WebGl2Backend implements Backend<GlSim> {
     levels?: Levels,
   ): Promise<ImageData> {
     const gl = this.gl;
-    // An export shows the scent view and the film of the slime as asked: wait for their programs, unless the context
-    // is lost.
-    const built = () =>
-      (!slimeShown(settings) || this.prog.slimed()) &&
-      (!frontShown(settings) || this.prog.fronted()) &&
-      (!settings.showScent || (this.prog.scent() && this.prog.viewed(this.below(sim, settings))));
-    while (!this.fixed && !built() && !gl.isContextLost()) await new Promise((r) => setTimeout(r, 2));
+    // The engine changes its view in place (a zoom), so the export keeps a copy of it as asked: the wait and the frame
+    // see the same view.
+    const asked: View = { center: [view.center[0], view.center[1]], scale: view.scale };
+    // An export shows the view as asked, with the scent view and the film of the slime: wait for their programs and,
+    // zoomed out, for the one of the coarse map of the trail, unless the context is lost.
+    const parts = () =>
+      this.fixed !== undefined ||
+      ((!slimeShown(settings) || this.prog.slimed()) &&
+        (!frontShown(settings) || this.prog.fronted()) &&
+        (!settings.showScent || (this.prog.scent() && this.prog.viewed(this.below(sim, settings)))));
+    const built = () => (trailLevel(asked.scale) === 0 || this.prog.trailDown()) && parts();
+    while (!built() && !gl.isContextLost()) await new Promise((r) => setTimeout(r, 2));
     // A rebuild can destroy the simulation during that wait. Then nothing is left to draw, and the engine asks
     // again for the new one (Engine.ofRun()).
     if (sim.destroyed) return new ImageData(width, height);
     const t = target(gl, width, height, gl.RGBA8);
-    this.encode(sim, settings, view, width, height, t, levels);
+    this.encode(sim, settings, asked, width, height, t, levels);
     const pixels = new Uint8ClampedArray(width * height * 4);
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     destroyTarget(gl, t);
@@ -383,9 +388,10 @@ export class WebGl2Backend implements Backend<GlSim> {
   }
 
   /**
-   * `given`: levels measured for this frame alone (an export), in place of those of the frames. False while the frame
-   * draws without the scent view or without the film of the slime that it asks for: their programs are still being
-   * built.
+   * `given`: levels measured for this frame alone (an export), in place of those of the frames. Says what the frame
+   * drew (Drawn): nothing while the view is zoomed out and the program of the coarse map of the trail is still being
+   * built, a part while the frame draws without the scent view, the film or the skirt that it asks for, as their
+   * programs are.
    */
   private encode(
     sim: GlSim,
@@ -395,8 +401,14 @@ export class WebGl2Backend implements Backend<GlSim> {
     height: number,
     dst?: Target,
     given?: Levels,
-  ): boolean {
+  ): Drawn {
     const gl = this.gl;
+    // Zoomed out, a pixel reads the trail from a coarser map (trail-down.frag). Its program is built beside the frames
+    // (KHR_parallel_shader_compile, ADR 0105): until then the frame draws nothing, and the canvas keeps what it shows,
+    // as on WebGPU while the pipeline of that map is built.
+    const trailMap = trailLevel(view.scale);
+    const fill = trailMap > 0 ? this.prog.trailDown() : undefined;
+    if (trailMap > 0 && !fill) return 'none';
     sim.syncShape();
     // The map after the step's diffusion in either order of a step, trail and scent alike (ADR 0027), made before any
     // target is bound: the view's passes (gl/sim.ts viewTargets()) bind their own. The trail is the picture of the tubes
@@ -463,12 +475,11 @@ export class WebGl2Backend implements Backend<GlSim> {
       textures(gl, h.program, cells);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    // Zoomed out, a pixel reads the trail from a coarser map (trail-down.frag), filled when the trail or the level
-    // changed.
-    const trailMap = trailLevel(view.scale);
-    const trailCoarse = trailMap > 0 ? this.trailCoarseFor(sim) : undefined;
+    // Zoomed out, the coarse map of the trail is filled when the trail or the level changed.
+    const trailCoarse = fill ? this.trailCoarseFor(sim) : undefined;
     const kept = this.trailHolds;
     if (
+      fill &&
       trailCoarse &&
       !(
         kept?.sim === sim &&
@@ -479,7 +490,6 @@ export class WebGl2Backend implements Backend<GlSim> {
       )
     ) {
       this.trailHolds = { sim, trail, step: sim.step, revision: sim.revision, level: trailMap };
-      const fill = this.prog.trailDown();
       gl.bindFramebuffer(gl.FRAMEBUFFER, trailCoarse.fbo);
       gl.viewport(0, 0, levelSize(sim.width, trailMap), levelSize(sim.height, trailMap));
       gl.useProgram(fill.program);
@@ -598,7 +608,8 @@ export class WebGl2Backend implements Backend<GlSim> {
     const more = { ...(top ? { scent: viewScent, scentLevels } : {}), ...maps };
     textures(gl, p.program, { ...all, ...more });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return !(s.showScent && !this.fixed && !top) && !(stamps && filmy && !wet) && !(fronts && !grown);
+    const whole = !(s.showScent && !this.fixed && !top) && !(stamps && filmy && !wet) && !(fronts && !grown);
+    return whole ? 'whole' : 'part';
   }
 
   /** The scent view's coarse map for this grid size, made anew when the size changes. */
