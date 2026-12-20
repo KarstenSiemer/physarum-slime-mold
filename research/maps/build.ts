@@ -306,6 +306,9 @@ function reachable(walls: readonly (readonly Point[])[], hub: Point) {
   const map: MapData = {
     id: 'reach',
     kmPerUnit: 1,
+    // Only the walls block a walk: one food at the hub, as the build ran it.
+    hubFoods: 1,
+    spacing: 0.03,
     places: [['hub', hub[0], hub[1]]],
     walls: walls.map((l) => l.flat()),
   };
