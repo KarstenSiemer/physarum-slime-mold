@@ -1,0 +1,91 @@
+<script lang="ts">
+  import { presetById } from '../model/presets';
+  import { drawRails, frameToCanvas, loadRails, RAILS_ATTRIBUTION, railsKey, type Rails } from './rails';
+  import { app, getEngine } from './state.svelte';
+
+  /**
+   * The real rail network of the scene over the simulation, see-through (app.rails, app.railsOpacity). A view option:
+   * it stays when the UI is hidden, since it is part of the picture, and it goes into no link.
+   */
+  const preset = $derived(presetById(app.scene));
+  const id = $derived(app.rails ? preset?.rails : undefined);
+  /** The scene's shapes are painted in the preset's own arena (Engine.load()): the rails follow them there. */
+  const arena = $derived(preset?.settings().boundary ?? 'dish');
+  const rails = $derived(id === undefined ? undefined : loadRails(id));
+
+  /**
+   * Keeps the overlay over the simulation: once per animation frame it compares what the picture depends on (the
+   * view, the size of the canvas, the grid on screen) and draws again only when that changed. The engine is not
+   * reactive, so it is read in the frame.
+   */
+  function follow(data: Rails) {
+    return (overlay: HTMLCanvasElement) => {
+      const ctx = overlay.getContext('2d');
+      let key = '';
+      let raf = 0;
+      const tick = () => {
+        raf = requestAnimationFrame(tick);
+        const engine = getEngine();
+        if (!ctx || !engine) return;
+        const next = railsKey(engine, arena);
+        if (next === key) return;
+        key = next;
+        const { width, height, clientWidth } = engine.canvas;
+        if (overlay.width !== width || overlay.height !== height) [overlay.width, overlay.height] = [width, height];
+        const toCanvas = frameToCanvas(engine, arena);
+        if (toCanvas) drawRails(ctx, data, toCanvas, width / Math.max(1, clientWidth));
+        else ctx.clearRect(0, 0, width, height);
+      };
+      tick();
+      return () => {
+        cancelAnimationFrame(raf);
+      };
+    };
+  }
+</script>
+
+{#if rails}
+  {#await rails}
+    <p class="credit">{RAILS_ATTRIBUTION}</p>
+  {:then data}
+    <canvas class="rails" aria-hidden="true" style:opacity={app.railsOpacity} {@attach follow(data)}></canvas>
+    <p class="credit">{data.attribution}</p>
+  {:catch}
+    <p class="credit">The rail network did not load.</p>
+  {/await}
+{/if}
+
+<style>
+  .rails {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  /* On glass like the stats: readable over bright trails and over the white paper style. Above the toolbar, right. */
+  .credit {
+    position: absolute;
+    right: 10px;
+    bottom: calc(4px + var(--toolbar-height));
+    margin: 0;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--glass);
+    color: var(--fg);
+    font-size: 11px;
+    line-height: 1.4;
+    pointer-events: none;
+  }
+  /* Beside the open panel on a wide screen: the panel reaches down to 68 px above the bottom. */
+  @media (min-width: 721px) {
+    :global(.with-panel) .credit {
+      right: 364px;
+    }
+  }
+  /* With the UI hidden the toolbar is gone: the credit goes to the corner. */
+  :global(.hide) .credit {
+    bottom: 10px;
+    right: 10px;
+  }
+</style>
