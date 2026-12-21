@@ -18,7 +18,7 @@ const median = (a: (number | null | undefined)[]): number | undefined => {
   const v = a.filter((x): x is number => x !== null && x !== undefined).sort((p, q) => p - q);
   return v[Math.floor(v.length / 2)];
 };
-const show = (v: number | undefined) => (v === undefined ? '–' : v.toFixed(1).replace('.', ','));
+const show = (v: number | undefined) => (v === undefined ? '–' : v.toFixed(1));
 const figures = cells.map((cell) => {
   const [run = '', label = '', own = step] = cell.split('|');
   const lines = readFileSync(`${dir}${run}/margin.jsonl`, 'utf8').trim().split('\n');
@@ -27,7 +27,7 @@ const figures = cells.map((cell) => {
   const veins = median(at.map((r) => r.near?.fine?.rhoOut));
   const png = readFileSync(`${dir}${run}/${own.padStart(6, '0')}-app.png`).toString('base64');
   return `<figure><div style="height:${height}px;background:url(data:image/png;base64,${png}) 0 ${top}px/${W}px"></div>
-<figcaption><b>${label}</b><br><span>Rand ${show(median(at.map((r) => r.Wmedian)))} Zellen · Adern dahinter ${show(veins === undefined ? undefined : veins * 1000)}</span></figcaption></figure>`;
+<figcaption><b>${label}</b><br><span>Sheet ${show(median(at.map((r) => r.Wmedian)))} cells · veins behind it ${show(veins === undefined ? undefined : veins * 1000)}</span></figcaption></figure>`;
 });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: Number(cols) * (W + 12) + 12, height: 400 } });

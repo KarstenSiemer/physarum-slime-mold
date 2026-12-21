@@ -1,0 +1,101 @@
+# How the closed rim forms, and what each rule gives
+
+This page tells the story of the study of 2026-12-21. The decision is
+[ADR 0108](../../docs/adr/0108-rules-by-the-trail-for-a-closed-rim.md). The numbers are in
+[margin-rules-numbers.md](margin-rules-numbers.md). The levers are in [margin-rules.ts](margin-rules.ts). The commands
+are in [README.md](README.md), The study of the closed rim.
+
+**In one sentence:** agents that share cells, creep on thin trail and run and look far on thick trail build a round
+colony with thick tubes, large holes and a rim of filled heads, if they read the trail a few cells ahead and a crowd in
+one cell leaves little more trail than a few agents do.
+
+## The aim
+
+The owner gave a video of a simulation. It is not in this repository, and nobody knows its source. It shows the window
+of a program. A full disc opens into a net. Thick tubes run through it with large holes between them, single bright
+points lie in the holes, and the tubes end in filled fans. The fans join to a closed rim with a sharp, lobed edge.
+
+The video is no picture of the organism. So this study asks for a look, and it says nothing about _Physarum_.
+
+## What we tried, in order
+
+1. **The rules of the growth front** (Crown of veins, one agent per cell). 40 changes, most with 2 seeds: the sinks,
+   the drift, the births, the memory of the tubes, the speed of the front, a cap of the trail. The sheet behind the
+   rim stayed 8.5 to 19 cells deep at step 16,000 (12.5 to 13.9 without a change). This leaves out a drift of 0 and a
+   push of 2 and 4 times, which break the colony or fill the box. No change gave a thin margin with many fine veins.
+   So we left this path.
+2. **Agents that share cells, with fixed settings and a cap of the trail.** They gave a net or a cloud, with no fans.
+3. **Sensors and steps that grow with the trail** (lists v to z). An agent reads the trail in its own cell. On thin
+   trail it looks near and creeps, on thick trail it looks far and runs. Now thick tubes feed fans at their ends. With
+   more agents, all trail went into a few tubes. The deposit by the root of the count ended that.
+4. **A finer grid, uneven steps and powers of the trail** (aa to ee). 2,048 × 2,048 cells gave a closed film with a
+   fine mesh, but its edge was dim and its holes were small.
+5. **Random searches** (ra, rb, rc). We drew 196 sets of values. rb added the look ahead: an agent reads the trail some
+   cells ahead of itself, so it slows before it leaves its tube.
+6. **Checks** (rd, ab, fi). We ran six good sets again with a second seed, left out one rule at a time, and ran four
+   simple forms with 3 seeds.
+7. **The rules in the app.** All runs up to here used levers that rewrite the shaders, on WebGPU only. Then the rules
+   came into the app on a branch of their own, as settings on both backends. There we left out the look ahead alone,
+   compared the backends, looked at the four styles and ran one colony to step 16,000.
+
+## What gives which part of the picture
+
+| Part of the picture                             | What gives it                                                    | How sure                                             |
+| ----------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
+| Fans at the ends of the tubes                   | Steps and sensors that grow with the trail                       | 1 seed, one rule left out (list z)                   |
+| An even net out to the rim                      | The deposit by the root of the count                             | 2 seeds, 2 starts: the score and by eye              |
+| A round colony, not a diamond                   | Steps of uneven length                                           | 2 seeds, 2 starts: by eye                            |
+| Filled heads, a sharp edge, points in the holes | The look ahead                                                   | 3 seeds, this rule alone left out: score and by eye  |
+| Slow and even growth                            | The look ahead                                                   | The same runs: the size of the colony at equal steps |
+| A sharp mesh                                    | One blur pass and Sensor distance 1 to 2 on ground without trail | By eye, 1 seed                                       |
+
+The form that we took, "A", in the words of the settings: Sensor distance 1.5 and 30 cells more by the cube of the
+trail share, a step of 0.45 cells and 4.55 more by the plain share, Thick trail 40, Look ahead 4 cells, Uneven steps
+0.5, Crowd limit 16. The ADR holds the reasons.
+
+## What the look ahead does
+
+We ran form A in the app with a look ahead of 4 cells and of 0, 3 seeds each. The total of the score at steps 400 and
+700 is 1.31 to 1.53 with it and 1.98 to 2.08 without it. The gap is far larger than the spread of the seeds. Without
+it, at step 1,000:
+
+- The thick tubes stay in the middle. A wide fringe of fine, pale net lies around them, and its edge is dim and frayed.
+- There are no heads at the rim and no points in the holes.
+- The colony is lopsided and much larger: 24.4 to 25.5 % of the cells hold trail (above 0.5), against 12.5 to 12.7 %.
+
+So the look ahead is a rule of the form, and not a detail. Too much of it stops the colony (next part).
+
+## What failed
+
+- **A cap of the trail.** In one start it never acted: the cap was 60 there, and the trail ends at
+  5 · √16 / 0.4 = 50. The runs with and without it are equal byte for byte. In the other start a cap of 45 made the
+  score worse in both seeds (1.41 to 1.80).
+- **Sensors that read between the cells.** They made the colony more square in five of six sets.
+- **Long steps.** With a step of 6 cells on thick trail, single long tubes shot out of the colony (rb-10, rb-19 and
+  rb-45, by eye).
+- **A look ahead of 12 cells.** The colony did not grow out of its disc within 400 steps in 18 of 18 runs. At 6 cells
+  that was 13 of 17.
+- **Angles that change with the trail.** They are not needed for the look. Without them the score is 0.07 to 0.09 worse,
+  which is within the noise, but the group of the fans is worse in both starts. We gave them up to keep the form small.
+
+## How it looks in the app, and for how long
+
+- **Both backends give the same run.** The trail map of WebGL2 is equal to that of WebGPU byte for byte: seeds 1 to 6
+  at steps 400 and 1,000, and seeds 1, 4, 5 and 6 at step 1,500 (one machine, an M3 Pro).
+- **The four styles show the look.** Glow, gel, paper and agents only all show the fine veins and the heads at step
+  1,000 (seed 1).
+- **The closed rim lasts for about the first 4,000 steps.** One colony ran to step 16,000 (seed 1). It comes to the
+  edges of the grid near step 8,000. Its thick tubes get thinner on the way. At step 16,000 the grid is full: an even
+  net of polygons with points in its holes, and no rim.
+- **A grey layer.** From step 4,000 on, gel and glow draw the thin dust in the holes as a grey layer.
+
+## What is open
+
+- **The look of the video is not reached.** The branches are coarser and softer than in the video. The groups for the
+  spectrum and the dust are 2.4 and 2.9 or worse in every run of fi. The owner wants the research to go on until the
+  look is there.
+- **What keeps the thick tubes and the rim after step 4,000.** We ran one seed that long, and we changed nothing in it.
+- **The grey layer** of gel and glow in the holes.
+- **A wall.** The grid of these runs has no edges, so a colony that crosses one side comes in on the other. Nobody ran
+  form A in a box or a dish.
+- The score cannot choose between good runs. The owner must choose by the picture.
