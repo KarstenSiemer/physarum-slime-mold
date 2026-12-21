@@ -1343,13 +1343,13 @@ SCENES.push(
     name: 'Closed rim',
     group: 'shared',
     source: 'Made for this app',
-    summary: 'A net of thick tubes with round holes grows behind a closed rim.',
+    summary: 'A net of thick tubes with round holes grows behind an almost closed rim.',
     watch:
-      'From step 400 to 1,500, at full speed 7 to 25 seconds after the start, round heads push out at the ends of the tubes, and a fine fringe closes the rim between them. Later thin twigs reach the edges, and from step 8,000 on an even net fills the grid. Press Reset to see the rim again.',
+      'From step 400 to 1,500, at 60 steps per second 7 to 25 seconds after the start, round heads push out at the ends of the tubes, and a fine fringe closes most of the rim between them. Later thin twigs reach the edges, and from step 8,000 on an even net fills the grid. Press Reset to see the rim again.',
     about:
       'Agents creep and look near on thin trail, and run and look far on thick trail. That gives a rim that fixed settings did not give in this app’s tests. It is a look, not a claim about the slime mold. The ideas come from “36 Points” by Sage Jenson and the notes of Etienne Jacob, without their code or numbers.',
     strainRoles: ['Runs in thick tubes, creeps at the rim'],
-    why: 'Chosen by eye for this app. 1.2 agents per cell give thick tubes and round holes. A Rotation angle of 35°, just below the Sensor angle of 37°, gives round heads and a closed fringe. At 45° thin twigs stand there. The grid of 1536 × 1536 cells leaves the rim room to grow. The speed is half the usual one, so that you can watch the rim.',
+    why: 'Chosen by eye for this app. 1.2 agents per cell give thick tubes and round holes. A Rotation angle of 35°, just below the Sensor angle of 37°, gives round heads and a fringe that closes most of the rim. At 45° thin twigs stand there. The grid of 1536 × 1536 cells leaves the rim room to grow. The speed is half the usual one, so that you can watch the rim.',
     settings: () =>
       settings({
         lattice: L1536(),

@@ -45,9 +45,9 @@ twice). A fifth round held the best kind and its neighbours: 3 Rotation angles, 
 measure ordered them: the score of ADR 0108 does not order good runs. What each change did, by eye:
 
 - **More agents** give thick tubes and round holes: 0.8 to 1.2 per cell. Forms A and B have 0.6 and 0.4.
-- **A Rotation angle just below the Sensor angle** gives round filled heads and a closed fringe. With 45°, above the
-  Sensor angle of 37°, thin branched twigs stand there, and with 60° a few bare branches.
-- **Too low a Rotation angle** lets one long arm shoot out over the edge. At step 700, over both densities:
+- **A Rotation angle just below the Sensor angle** gives round filled heads and a fringe that closes most of the rim.
+  With 45°, above the Sensor angle of 37°, thin branched twigs stand there, and with 60° a few bare branches.
+- **Too low a Rotation angle** lets one long arm shoot out of the colony. At step 700, over both densities:
 
   | Rotation angle | Runs with a long arm |
   | -------------- | -------------------- |
@@ -55,10 +55,12 @@ measure ordered them: the score of ADR 0108 does not order good runs. What each 
   | 35°            | 0 of 12              |
   | 36°            | 1 of 12              |
 
-  At 27°, 30° and 33° one of 2 seeds each has such an arm. A second reading of the pictures gave the same counts. An arm
-  counts when it reaches the edge of the grid. At 34° two more runs have an arm that stands out but does not reach it.
-  With 12 runs each, the three angles do not differ for sure: 35° is the choice with the best count, not a proven
-  optimum.
+  An arm counts when the colony reaches more than 500 cells from the middle of the grid, to the left, right, up or
+  down. The counts come from the whole pictures (style Agents, 1,200 px for the 1,536 cells). The four arms reach 556,
+  727 and 730 cells and, in one run at 34°, over the edge of the grid (768). The other 32 runs reach 360 to 439 cells,
+  so the limit is not critical. At 27°, 30° and 33° one of 2 seeds each has such an arm (735, 764 and 635 cells); the
+  other seeds reach 431 to 480. With 12 runs each, the three angles do not differ for sure: 35° is the choice with the
+  best count, not a proven optimum.
 
 - **Look ahead** 5 and 6 slow the colony and thin its fringe. **Extra sensor distance** 40 gives fewer, larger holes, and
   20 a fine net. **Decay** 0.4 gives thinner tubes and many twigs.
@@ -70,7 +72,7 @@ values of the scene.
 
 ## Results
 
-- **Over time** (seed 1): the heads and the closed rim stand at steps 400 to about 1,500. At step 2,500 thin twigs reach
+- **Over time** (seed 1): the heads and the rim stand at steps 400 to about 1,500. At step 2,500 thin twigs reach
   the edges. From step 8,000 on an even net fills the grid.
 - **Both backends agree.** The sum of the trail, its largest value and the share of the cells above 0.5 are equal to the
   last digit on WebGPU and WebGL2, for 6 seeds at steps 700 and 1,500 (M3 Pro).
@@ -83,15 +85,31 @@ values of the scene.
 - **Memory.** The scene needs 350 MiB on WebGPU, 409 MiB on WebGL2 and 454 MiB on WebGL2 without float blending. The
   budget is 512 MiB without a memory hint or with one of 4 GB, so the lattice fits there on every backend.
 - **A hint of 2 GB or less** loses the lattice. The scene then runs on the largest grid shaped like the screen that fits
-  (ADR 0026), with 1.2 agents per cell, and a notice says so. `Engine.fit()` gives up to 1,536 cells on the long side at
-  2 GB (1,024 on a square window, and on WebGL2 without float blending on a window of 1,600 × 1,000), 1,024 at 1 GB and
-  768 at 0.5 GB (768 and 512 on a square window). The scene keeps the resolution of 1,536 for that case: a larger grid
-  leaves the rim more room.
+  (ADR 0026), with 1.2 agents per cell, and a notice says so. The scene keeps the resolution of 1,536 for that case: a
+  larger grid leaves the rim more room. `Engine.fit()` gives these cells on the long side. Where a field has three
+  values, they are for WebGPU, WebGL2 and WebGL2 without float blending:
+
+  | Window         | 2 GB                | 1 GB            | 0.5 GB        |
+  | -------------- | ------------------- | --------------- | ------------- |
+  | 16:9           | 1,536               | 1,024           | 768           |
+  | 16:10          | 1,536, 1,536, 1,024 | 1,024           | 768, 768, 512 |
+  | 4:3            | 1,024               | 1,024, 768, 768 | 512           |
+  | Square         | 1,024               | 768             | 512           |
+  | Phone, 390:844 | 1,536               | 1,024           | 768           |
+
 - **The startup check** (`autoTune()` in `src/ui/state.svelte.ts`) never lowers a scene's own lattice (ADR 0026). A slow
-  GPU then keeps its frames and makes fewer steps per second (`src/engine/budget.ts`), so the rim comes later, but it
-  looks the same. On a grid shaped like the screen the check lowers the grid when it runs fewer than 45 steps per second,
-  75 % of the speed. That is 22 ms per step, 8 times the time of the M3 Pro on WebGPU and 2.8 times on WebGL2, on the
-  whole lattice. Each lowering starts the run again.
+  GPU then runs fewer steps per second, so the rim comes later, but it looks the same. The frames drop with the steps:
+  at 60 steps per second the scene asks for one step per frame on a display of 60 Hz, and the frame budget
+  (`src/engine/budget.ts`) never goes below one. In a model of that budget with 3 ms for the picture, a step of 14 ms
+  still gives 59 frames per second, 22 ms gives 40, 30 ms gives 30 and 60 ms gives 16. Pan and zoom lag as much, and no
+  notice says why.
+- **This is accepted** (2026-12-21, an agent under the delegation), as for the start scene (ADR 0106). The rule of ADR 0026
+  was made for lattices of at most 300 × 300 cells, so its reason that they are small does not hold here. Its other
+  reason does: the scene needs its lattice, because a smaller grid takes the room of the rim. A budget below one step
+  would add only frames that show the same state, and a pan would still wait for each step. A user of a slow GPU can
+  pick a smaller grid.
+- **On a grid shaped like the screen** the check lowers the grid when it runs fewer than 45 steps per second, 75 % of the
+  speed. A step and its picture then take more than 22 ms. Each lowering starts the run again.
 - Not measured: a weak device.
 
 ## Consequences

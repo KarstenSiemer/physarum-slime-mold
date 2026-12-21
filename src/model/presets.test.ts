@@ -872,6 +872,7 @@ describe('presets', () => {
       for (const v of all(/(\d+(?:\.\d+)?) agents per cell per strain/g))
         expect(num(v), p.id).toBeCloseTo(s.density / s.strains.length, 2);
       for (const v of all(/\b(one|two|three) blur pass/g)) expect(words[v], p.id).toBe(s.diffusion);
+      for (const v of all(/(\d+) steps per second/g)) expect(num(v), p.id).toBe(s.speed);
       for (const v of all(/[Ff]ood weight (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.foodStrength);
       for (const v of all(/(?:removal chance|shrinkage) of (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.shrink);
       for (const v of all(/repellent with strength (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.lightStrength);

@@ -42,7 +42,7 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   rim (below).
 - Let agents that share cells follow **thick trail**: they look and step farther on it, make uneven
   steps, and leave less trail each in a crowd. The scene Closed rim runs these rules: thick tubes
-  with round holes grow behind a closed rim. The switch One agent per cell must be off
+  with round holes grow behind an almost closed rim. The switch One agent per cell must be off
   ([ADR 0109](docs/adr/0109-rules-of-agents-that-share-cells.md),
   [ADR 0110](docs/adr/0110-the-scene-closed-rim.md)).
 - See the **slime** that a colony leaves behind: a wet film on the ground shows where the colony
