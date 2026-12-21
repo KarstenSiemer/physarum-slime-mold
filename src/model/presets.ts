@@ -393,6 +393,11 @@ function voronoiShapes(): EnvShape[] {
 
 /** The lattice of the dish scenes with the flow (ADR 0032): the same picture on every screen. */
 const L384 = (): Lattice => [384, 384];
+/**
+ * The lattice of the start scene Three strains (the owner, 2026-12-20; ADR 0106): a finer network than on 384 × 384
+ * cells, and still 512 MiB or less on both backends.
+ */
+const L1024 = (): Lattice => [1024, 1024];
 
 /**
  * `count` foods on a ring of radius `radius` around the middle. The first one lies on the right, or `turn` degrees
@@ -628,7 +633,7 @@ const SCENES: Preset[] = [
     source: 'Made for this app',
     summary: 'Three rival strains grow from three foods, and each weaves a network of its own.',
     watch:
-      'Three small colonies grow from the foods in the middle. After about 800 steps their meshes fill the dish and push into each other. Then the flow thins each mesh. From about step 8,000 three networks remain on the same foods, one of each strain, wound around each other.',
+      'Three small colonies grow from the foods in the middle. Their meshes meet after about 1,000 steps, fill the dish by about step 2,700 and push into each other. Then the flow thins each mesh. By step 9,000 each strain’s largest network reaches all twelve foods; small pieces break off and join again.',
     about:
       'The start scene. Twelve food sources in a dish, and three strains that flee each other’s trail. Each strain is a slime mold of its own and has its own flow: its flux runs only through its own tubes, between the foods that it covers. So each strain keeps the tubes that it needs, and the three networks wind around each other.',
     strainRoles: [
@@ -636,8 +641,10 @@ const SCENES: Preset[] = [
       'The same settings as A, starts at the upper left',
       'The same settings as A, starts at the upper right',
     ],
-    why: 'Jones’ foraging agent with growth and shrinkage, three times. A weight of −1 on the other strains’ trails keeps the tubes apart. The start layout puts each strain on a food of its own. Flow in the tubes is on with a strength of 8, the Maze’s, for each strain. The dish has 384 × 384 cells on every screen. Sensor distance 7 and food weight 0.03 are the Maze’s.',
-    settings: () => forager({ lattice: L384() }, 3),
+    why: 'Jones’ foraging agent with growth and shrinkage, three times. A weight of −1 on the other strains’ trails keeps the tubes apart. The start layout puts each strain on a food of its own. Flow in the tubes is on with a strength of 8, the Maze’s, for each strain. The dish has 1024 × 1024 cells where the device holds them, for a fine network. Sensor distance 7 and food weight 0.03 are the Maze’s.',
+    // The resolution counts only on a device that cannot hold the lattice: it then runs the largest grid shaped like
+    // the screen that fits, up to 1024 cells on the long side (ADR 0106).
+    settings: () => forager({ lattice: L1024(), resolution: 1024 }, 3),
     // The start layout 'food' places strain A on the first food, B on the second and C on the third: the three in the
     // middle. The nine on the ring are for all.
     env: [...ring(3, 0.13, 0.014, 90), ...ring(9, 0.33, 0.014, 30)],

@@ -597,7 +597,7 @@ describe('presets', () => {
       'snail-maze': [384, 384], // this app's choice: the rings stay round on every screen (ADR 0051)
       'corn-maze': [480, 320], // 12 × 8 rooms of 40 cells (ADR 0051)
       'tokyo-rivals': [512, 512], // the map of the Tokyo scene
-      'three-networks': [384, 384], // this app's choice: the same dish on every screen (ADR 0064)
+      'three-networks': [1024, 1024], // the owner's choice: a fine network, the same dish on every screen (ADR 0106)
       'two-networks': [480, 320], // this app's choice: the same box on every screen (ADR 0064)
       light: [384, 384], // the dish of Food ring (ADR 0064)
       'y-maze': [129, 90], // the Y-maze of ADR 0056 at 0.537 mm per cell (ADR 0066)
@@ -629,12 +629,15 @@ describe('presets', () => {
     expect(defaultSettings().lattice).toBeNull();
     // Each call gives its own array: a change to the settings of one load cannot reach the next.
     expect(settingsOf('network').lattice).not.toBe(settingsOf('network').lattice);
-    // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()).
-    for (const id of Object.keys(lattices)) expect(settingsOf(id).resolution, id).toBe(512);
+    // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). The
+    // start scene gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
+    // a grid shaped like the screen, and the largest that fits (ADR 0106).
+    for (const id of Object.keys(lattices))
+      expect(settingsOf(id).resolution, id).toBe(id === 'three-networks' ? 1024 : 512);
     // Without glow the holes of the networks stay dark (decided 2026-11-09).
     for (const id of ['network', 'hexagons']) expect(settingsOf(id).bloom, id).toBe(0);
     for (const id of ['spots', 'stripes', 'shrinking', 'wound', 'light', 'maze', 'three-networks']) {
-      expect(settingsOf(id).resolution, id).toBe(512);
+      expect(settingsOf(id).resolution, id).toBe(id === 'three-networks' ? 1024 : 512);
       expect(settingsOf(id).bloom, id).toBe(1);
     }
     // Jones' %p 50 on 300 × 300 is 45,000 agents (p. 147); the dish counts the square around it (sizing.ts).

@@ -12,6 +12,10 @@
   [`research/electrode/README.md`](../../research/electrode/README.md), part "The look of the electrodes".
 - Extended by ADR 0064 (2026-11-19): with two more scenes the fit of the grid has more cases (Results, "The fit of
   the grid").
+- Extended by [ADR 0106](0106-the-start-scene-on-1024-cells.md) (2026-12-20): the start scene Three strains runs on
+  1,024 × 1,024 cells. The 4 B now change three grids of 3,672 cases, not eight: a hint of 0.5 GB loses the new lattice
+  with the 4 B and without them, and on WebGL2 with a hint of 2 GB on a canvas of 1,000 × 1,000 pixels the scene's grid
+  shaped like the screen goes from 768 to 512 cells (`research/electrode/README.md`).
 
 ## Context
 
