@@ -13,10 +13,17 @@ to a closed rim. The rules of the app with fixed settings do not give it (ADR 01
 that share cells, creep and look near on thin trail, run and look far on thick trail, and leave little more trail in a
 crowd than a few agents do.
 
-The idea that settings of an agent depend on the trail is known from "36 Points" by Sage Jenson
-(<https://www.sagejenson.com/36points>) and from the notes of Etienne Jacob (Bleuje,
-<https://github.com/Bleuje/interactive-physarum>), both CC BY-NC-SA 3.0. This project takes the idea only. No code and
-no numbers come from there.
+Three of the ideas are known from others, and this project takes the ideas only. No code and no numbers come from there:
+
+- **Settings of an agent depend on the trail**: "36 Points" by Sage Jenson (<https://www.sagejenson.com/36points>), and
+  the notes of Etienne Jacob (Bleuje, <https://bleuje.com/physarum-explanation/> and
+  <https://github.com/Bleuje/interactive-physarum>).
+- **The agent reads that trail at a point ahead of it** (Look ahead): the same notes describe an offset along the
+  heading, among the parameters of "36 Points".
+- **A crowd leaves the root of its deposits, up to a largest number of agents** (Crowd limit): the same notes describe
+  this deposit as an idea of their author.
+
+Both sources are CC BY-NC-SA 3.0. The notes have no uneven steps (read on 2026-12-21).
 
 ## Decision
 
@@ -35,6 +42,8 @@ T is the trail of the agent's own strain, and dir(h) the direction of a heading 
 2. **Only in the extended model, and only without One agent per cell** (`sharesCells()`). With that rule a cell holds
    at most one agent, so the limit of a crowd does nothing. Thick trail would need the same k in the claim passes and
    in the rules of the growth front, and no run tested it there. The settings keep their values while the gate is shut.
+   Only a browser that cannot run One agent per cell drops them with the rule (`withoutRule()`): otherwise they would
+   act there alone, in a link whose sender never ran them.
 3. **The cube and the plain share are constants.** The study found no need for two more settings.
 4. **The look ahead does not look for walls.** It changes only the speed and the reach of an agent. Walls still stop
    the move and block the sensors. A walk to the point would cost time and would change little.
@@ -54,7 +63,7 @@ T is the trail of the agent's own strain, and dir(h) the direction of a heading 
 - The app can show a look that Jones' rules with fixed settings do not give. It is a look, not a claim about
   _Physarum_ ([fidelity.md](../fidelity.md)).
 - `Params` has six more lanes (544 bytes) for every pass.
-- `thick.gpu.test.ts` holds both backends to a CPU copy (`thick-reference.ts`). 72 wrong rules (TH, CR and SH in
+- `thick.gpu.test.ts` holds both backends to a CPU copy (`thick-reference.ts`). 80 wrong rules (TH, CR and SH in
   `mutate.ts`) each fail at least one test. The cosine of SwiftShader, the GPU of CI, is up to 0.00019 off, so the
   tests allow 0.00025 cells for each cell of a step.
 - **Every scene keeps its bytes.** The digests of 44 scenes and the default settings after 500 steps, on both backends,
@@ -63,6 +72,7 @@ T is the trail of the agent's own strain, and dir(h) the direction of a heading 
   and WebGL2: Three strains 3.01 to 3.04 ms and 10.05 to 10.16 ms, Cyclones 2.76 to 2.78 ms and 9.57 to 9.62 ms.
 - With all six rules on, 1,415,578 agents on 1,536 × 1,536 cells take 2.36 ms per step on WebGPU and 5.85 ms on WebGL2.
   With the same settings and the rules off they take 2.08 and 5.40 ms (steps 300 to 850, seed 1, two runs each).
+  Part 37 of `research/flow/README.md` has the settings and the commands.
 - Thick trail is in units of trail. A change of Deposit, Decay or the order of a step moves the point where a tube
   counts as thick.
 - A step can be shorter than a cell. The agent then stays in its cell and still leaves its deposit.

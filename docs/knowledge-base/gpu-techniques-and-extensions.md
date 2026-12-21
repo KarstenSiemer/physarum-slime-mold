@@ -55,8 +55,9 @@ primary source.
 Built since this list was made: growth and death (Jones 2011; ADR 0025), covered food (ADR 0022) and the flux model of
 Tero et al. on the grid cells (ADR 0029). [model.md](../model.md) states the rules as they are now.
 The idea of the first row, settings that depend on the trail, is built in a form of this app's own: sensors by the cube
-of the trail ahead of the agent, and steps by its plain share (ADR 0109; model.md, section 7.8). No code and no numbers
-come from the sources of that row.
+of the trail ahead of the agent, and steps by its plain share (ADR 0109; model.md, section 7.8). The read ahead and the
+root of the deposits of a crowd are ideas of the notes of Bleuje too ([variants.md](variants.md), Agents that share
+cells). No code and no numbers come from the sources of that row.
 
 | Extension                             | Mechanism                                                                                                                      | Cost on GPU                    | Source                                                                                                                                                                 |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

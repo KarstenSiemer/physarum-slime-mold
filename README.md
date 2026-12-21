@@ -235,9 +235,11 @@ GitHub Actions builds, tests and deploys to GitHub Pages from `main`
   ([free PDF](https://web.archive.org/web/20260923011704/https://uwe-repository.worktribe.com/preview/980585/artl.2010.16.2.pdf)).
 - GPU approach and inspiration: [Sage Jenson](https://cargocollective.com/sagejenson/physarum).
 - The idea that settings of an agent depend on the trail: "36 Points" by
-  [Sage Jenson](https://www.sagejenson.com/36points) and the notes of Etienne Jacob
-  ([Bleuje](https://github.com/Bleuje/interactive-physarum)), CC BY-NC-SA 3.0. No code and no
-  numbers come from there.
+  [Sage Jenson](https://www.sagejenson.com/36points) and the notes of Etienne Jacob (Bleuje;
+  [explanation](https://bleuje.com/physarum-explanation/),
+  [code](https://github.com/Bleuje/interactive-physarum)). His notes also describe a read of the
+  trail ahead of the agent, and a crowd that leaves the root of its deposits up to a largest number
+  of agents. Both are CC BY-NC-SA 3.0. No code and no numbers come from there.
 - Multiple species and the presets Cyclones, Dunes and Dot grid:
   [Michael Fogleman](https://github.com/fogleman/physarum) (MIT).
 - Flow in the tubes: A. Tero, R. Kobayashi, T. Nakagaki, _A mathematical model for adaptive

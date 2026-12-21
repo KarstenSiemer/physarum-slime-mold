@@ -3,11 +3,12 @@
 // against the CPU copy (thick-reference.ts).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultSettings, defaultStrain, type Settings, type Strain } from '../model/params';
+import { cellIndex } from './brush';
 import { WebGl2Backend } from './gl/backend';
 import { compile } from './gl/programs';
 import { GlSim } from './gl/sim';
 import { instance } from './instance';
-import { trailSaturation } from './pack';
+import { AgentToolKind, trailSaturation, type AgentTool } from './pack';
 import {
   crowdDeposit,
   packLanes,
@@ -120,6 +121,7 @@ describe.each(Object.entries(BACKENDS))('the rules of shared cells on %s', LIMIT
     trail: Float32Array,
     agents: AgentState[],
     prepare: (sim: Sim) => void = () => undefined,
+    tool?: AgentTool,
   ) {
     const sim = await make(s, w, h, agents.length);
     prepare(sim);
@@ -129,7 +131,7 @@ describe.each(Object.entries(BACKENDS))('the rules of shared cells on %s', LIMIT
       agents.forEach((a, i) => {
         sim.writeAgent(i, a);
       });
-      sim.run(1);
+      sim.run(1, tool);
     });
     return { sim, after: await sim.readAgents() };
   }
@@ -239,7 +241,7 @@ describe.each(Object.entries(BACKENDS))('the rules of shared cells on %s', LIMIT
       if (!b || !p || !st || !(b.bits & ALIVE)) return;
       const points: [number, number][] = [];
       const reads: number[] = [];
-      const outside = (x: number, y: number) => s.boundary === 'box' && (x < 0 || y < 0 || x >= w || y >= h);
+      const outside = (x: number, y: number) => cellIndex(Math.floor(x), Math.floor(y), w, h, s.boundary) < 0;
       const sense = (x: number, y: number) => {
         points.push([x, y]);
         let v = 0;
@@ -287,32 +289,62 @@ describe.each(Object.entries(BACKENDS))('the rules of shared cells on %s', LIMIT
       ...{ sensorAdd: 9, stepAdd: 5.5, thickTrail: 500, lookAhead: 2.5, stepNoise: 1, attraction: [-0.5, 1, 0, 0] },
     },
   ];
-  const randomTrail = (w: number, h: number, rnd: () => number) =>
-    Float32Array.from({ length: w * h * 4 }, (_, i) => (i % 4 < 2 ? Math.fround(1 + 2000 * rnd() ** 2) : 0));
-  const randomAgents = (n: number, w: number, h: number, rnd: () => number): AgentState[] =>
+  /** RIVALS and two more: every strain has numbers of its own for every rule, and weighs every trail. */
+  const FOUR: Partial<Strain>[] = [
+    ...RIVALS.map((st, i) => ({
+      ...st,
+      attraction: i ? [-0.5, 1, 0.2, -0.3] : [1, 0.6, -0.4, 0.3],
+      crowdLimit: 3 - i,
+    })),
+    {
+      ...{ sensorAngle: 30, rotationAngle: 40, sensorOffset: 2, stepSize: 0.5, randomTurn: 0.1, crowdLimit: 0 },
+      ...{ sensorAdd: 24, stepAdd: 2, thickTrail: 300, lookAhead: 7, stepNoise: 0.25, attraction: [0.4, -0.6, 1, 0.5] },
+    },
+    {
+      ...{ sensorAngle: 75, rotationAngle: 20, sensorOffset: 7, stepSize: 1.5, randomTurn: 0.15, crowdLimit: 1 },
+      ...{
+        sensorAdd: 12,
+        stepAdd: 4.5,
+        thickTrail: 700,
+        lookAhead: 1,
+        stepNoise: 0.75,
+        attraction: [-0.2, 0.7, 0.3, 1],
+      },
+    },
+  ];
+  /** The first `strains` lanes hold trail. */
+  const randomTrail = (w: number, h: number, rnd: () => number, strains = 2) =>
+    Float32Array.from({ length: w * h * 4 }, (_, i) => (i % 4 < strains ? Math.fround(1 + 2000 * rnd() ** 2) : 0));
+  const randomAgents = (n: number, w: number, h: number, rnd: () => number, strains = 2): AgentState[] =>
     Array.from({ length: n }, (_, i) => ({
       x: Math.fround(rnd() * w * 0.999),
       y: Math.fround(rnd() * h * 0.999),
       heading: Math.fround(rnd() * 2 * Math.PI),
-      bits: ALIVE | (i % 2),
+      bits: ALIVE | (i % strains),
     }));
 
   const wall = { x: 30, y: 30, r: 2 };
   it.each([
-    ['as it is', {}, false],
-    ['with walls', {}, true],
-    ['with saturated sensors', { trailSaturation: 120 }, false],
-    ['with saturated sensors and walls', { trailSaturation: 120 }, true],
-    ['in a box', { boundary: 'box' }, false],
-    ['sensing first', { stepOrder: 'sense-first' }, false],
-  ] as [string, Partial<Settings>, boolean][])(
+    ['as it is', {}, false, RIVALS],
+    ['with walls', {}, true, RIVALS],
+    ['with saturated sensors', { trailSaturation: 120 }, false, RIVALS],
+    ['with saturated sensors and walls', { trailSaturation: 120 }, true, RIVALS],
+    ['in a box', { boundary: 'box' }, false, RIVALS],
+    // The trail map holds trail in the corners too, outside the dish.
+    ['in the dish', { boundary: 'dish' }, false, RIVALS],
+    ['with four strains', {}, false, FOUR],
+    ['sensing first', { stepOrder: 'sense-first' }, false, RIVALS],
+  ] as [string, Partial<Settings>, boolean, Partial<Strain>[]][])(
     'turn and move every agent as the CPU copy does, %s',
-    async (_, patch, walls) => {
+    async (_, patch, walls, strains) => {
       const size = [72, 64] as const;
       const rnd = random(99);
-      const trail = randomTrail(...size, rnd);
-      const agents = randomAgents(500, ...size, rnd);
-      const s = shared(RIVALS, patch);
+      const trail = randomTrail(...size, rnd, strains.length);
+      let agents = randomAgents(patch.boundary === 'dish' ? 800 : 500, ...size, rnd, strains.length);
+      // An agent outside the dish does not move.
+      if (patch.boundary === 'dish')
+        agents = agents.filter((a) => cellIndex(Math.floor(a.x), Math.floor(a.y), ...size, 'dish') >= 0);
+      const s = shared(strains, patch);
       const { after } = await step(s, size, trail, agents, (sim) => {
         if (walls) sim.paint([{ kind: 'wall', from: [wall.x, wall.y], to: [wall.x, wall.y], radius: wall.r }]);
       });
@@ -327,6 +359,51 @@ describe.each(Object.entries(BACKENDS))('the rules of shared cells on %s', LIMIT
       expect(new Set(steps).size).toBeGreaterThan(0.9 * steps.length);
     },
   );
+
+  // A tool puts an agent into a cell instead of its move, and such an agent leaves no trail (model.md, section 7.2).
+  it.each([
+    ['the Cut tool', AgentToolKind.cut],
+    ['the inoculate tool', AgentToolKind.inoculate],
+  ] as const)('let %s place agents without a deposit, and move and count the others', async (_, kind_) => {
+    const size = [72, 64] as const;
+    const [w, h] = size;
+    const rnd = random(17);
+    const trail = randomTrail(...size, rnd, 4).map((v) => v / 50);
+    const tool: AgentTool = { kind: kind_, x: 20.5, y: 18.5, radius: 9, strain: 2, revive: 1 };
+    const cut = kind_ === AgentToolKind.cut;
+    const held = (x: number, y: number) => Math.hypot(wrapped(x - tool.x, w), wrapped(y - tool.y, h)) < tool.radius;
+    // The agents stand in a part of the grid, so that many cells get a crowd. Every fifth is dead for the inoculation.
+    const agents = randomAgents(3000, 28, 26, rnd, 4).map((a, i) => (cut || i % 5 ? a : { ...a, bits: a.bits & 3 }));
+    const s = shared(FOUR, { diffusion: 0 });
+    const { sim, after } = await step(s, size, trail, agents, undefined, tool);
+    const placed = (a: AgentState) => (cut ? held(a.x, a.y) : !(a.bits & ALIVE));
+    expect(compare(s, size, trail, agents, after, placed).checked).toBeGreaterThan(1500);
+    const counts = new Float64Array(w * h * 4);
+    const count = (i: number) => (counts[i] = (counts[i] ?? 0) + 1);
+    let put = 0;
+    after.forEach((b, i) => {
+      const a = agents[i];
+      if (!a || !(b.bits & ALIVE)) return;
+      if (!placed(a)) count(cellIndex(Math.floor(b.x), Math.floor(b.y), w, h, 'wrap') * 4 + (b.bits & 3));
+      else {
+        put++;
+        expect(held(b.x, b.y), `agent ${i}`).toBe(!cut);
+      }
+    });
+    expect(put).toBeGreaterThan(cut ? 400 : 100);
+    // Crowds above the limit of each strain that has one.
+    for (const [k, st] of s.strains.entries())
+      expect(counts.filter((n, i) => i % 4 === k && n > st.crowdLimit).length, `strain ${k}`).toBeGreaterThan(5);
+    // The wound of a cut holds no trail. Elsewhere the old trail decays, and the agents that moved add theirs.
+    const lanes = s.strains.map((_, k) => packLanes(s, k));
+    const want = counts.map((n, i) => {
+      const [c, k] = [i >> 2, i % 4];
+      const [p, st] = [lanes[k], s.strains[k]];
+      if (!p || !st || (cut && held((c % w) + 0.5, Math.floor(c / w) + 0.5))) return 0;
+      return (trail[i] ?? 0) * (1 - st.decay) + crowdDeposit(p, n);
+    });
+    expect(error(await sim.readTrail(), want)).toBeLessThan(1e-5);
+  });
 
   it('starve agents by the flow in the tubes, and move the others as the CPU copy does', async () => {
     const size = [72, 64] as const;
@@ -539,6 +616,8 @@ describe.each(Object.entries(BACKENDS))('the rules of shared cells on %s', LIMIT
   // sanitize(): the engine then runs none of the rules (params.ts sharesCells()).
   it.each([
     ['with One agent per cell', { collisions: true }],
+    // Here the passes without the gate are not those of the flow, so this case also fails on WebGPU without it.
+    ['with One agent per cell and the flow in the tubes', { collisions: true, flow: true }],
     ['in the Jones model', { model: 'jones' }],
   ] as [string, Partial<Settings>][])('change no byte %s', async (_, patch) => {
     const run = async (rules: Partial<Strain>) => {

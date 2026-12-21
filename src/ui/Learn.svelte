@@ -179,8 +179,8 @@
         Like the paper, the app imitates the plasmodium with many tiny agents on a grid. Each agent stands for a bit of
         the cell. The agents leave a chemical trail and follow it. Every step has six parts. In Jones 2010 all agents
         move, then all agents sense, then the trail spreads. In his later papers and in Fogleman’s version all agents
-        sense first, then move, then the trail spreads. A scene from a paper uses the order of its paper (the setting
-        Step order). The picture always shows the trail after it spread in the step.
+        sense first, then move, then the trail spreads. Each scene uses the order of its paper (the setting Step order).
+        The picture always shows the trail after it spread in the step.
       </p>
       <ol>
         <li>
@@ -408,8 +408,11 @@
         The idea that settings of an agent depend on the trail (Extra sensor distance, Extra step): “36 Points” by Sage
         Jenson, <a href="https://www.sagejenson.com/36points" rel="noreferrer">sagejenson.com/36points</a>, and the
         notes of Etienne Jacob (Bleuje),
-        <a href="https://github.com/Bleuje/interactive-physarum" rel="noreferrer">interactive-physarum</a>, both CC
-        BY-NC-SA 3.0. This app takes the idea only: no code and no numbers come from there.
+        <a href="https://bleuje.com/physarum-explanation/" rel="noreferrer">physarum explanation</a> and
+        <a href="https://github.com/Bleuje/interactive-physarum" rel="noreferrer">interactive-physarum</a>. The notes
+        also describe two more ideas: an agent reads that trail at a point ahead of it (Look ahead), and a crowd in a
+        cell leaves the root of its deposits, up to a largest number of agents (Crowd limit). Both sources are CC
+        BY-NC-SA 3.0. This app takes the ideas only: no code and no numbers come from there.
       </p>
       <p>
         Flow in the tubes: after A. Tero, R. Kobayashi and T. Nakagaki, “A mathematical model for adaptive transport

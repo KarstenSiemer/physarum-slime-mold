@@ -108,7 +108,7 @@ export const strainSpec = {
   crowdLimit: {
     label: 'Crowd limit',
     unit: 'agents',
-    help: 'Only the extended model has this setting, and only without One agent per cell. Agents of a strain that move into the same cell leave less trail each: 4 agents together leave the deposit of 2, and 64 that of 8. Agents above this limit add no more trail. Without it the trail of a crowd grows with every agent. At 1 a cell with a crowd gets the deposit of one agent. 0 turns it off.',
+    help: 'Only the extended model has this setting, and only without One agent per cell. Agents of a strain that move into the same cell leave less trail each. With a limit of 16, for example, 4 agents together leave the deposit of 2, and 16 agents or more leave that of 4: agents above the limit add no more trail. Without a limit the trail of a crowd grows with every agent. At 1 a cell with a crowd gets the deposit of one agent. 0 turns it off.',
     min: 0,
     max: 1000,
     step: 1,
@@ -540,7 +540,7 @@ export const modelHelp = {
 /** Help for the choice "Step order" (ADR 0027); Learn → Controls lists it with the sliders. */
 export const stepOrderHelp = {
   label: 'Step order',
-  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. A scene from a paper uses the order of its paper: the scenes of Jones 2010 move first, and those of the later papers sense first. The default settings sense first.',
+  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. Each scene uses the order of its paper: the scenes of Jones 2010 move first, all other scenes and the default settings sense first.',
   ref: 'Jones 2010, p. 133; Jones 2011, p. 1350; Fogleman 2020',
 } as const;
 
@@ -1159,6 +1159,22 @@ export const JONES_DENSITY = 0.15;
 export function withRule(s: Settings): Settings {
   if (s.collisions) return s;
   return { ...s, collisions: true, density: s.density >= 1 ? JONES_DENSITY : s.density };
+}
+
+/**
+ * The settings as a browser runs them that cannot run one agent per cell (ADR 0008). A strain can hold rules of shared
+ * cells that rest behind that rule (SHARED_CELL_KEYS). They go back to their defaults with it: otherwise they would act
+ * in this browser alone, in a scene or a link that never ran them (ADR 0109). Settings without the rule keep theirs.
+ */
+export function withoutRule(s: Settings): Settings {
+  if (!s.collisions) return constrain(s);
+  const plain = defaultStrain(0);
+  const strains = s.strains.map((st) => {
+    const next = { ...st };
+    for (const k of SHARED_CELL_KEYS) next[k] = plain[k];
+    return next;
+  });
+  return constrain({ ...s, collisions: false, strains });
 }
 
 /**

@@ -433,6 +433,23 @@ describe('the current scene', () => {
     expect(app.notice).toMatch(/cannot run one agent per cell/);
   });
 
+  // The rules of shared cells rest behind the rule. Here they would act for the first time (ADR 0109).
+  it('drops the resting rules of shared cells of a link with the rule, and that is no change of the link', async () => {
+    const { app, linkUnchanged, openLink, ruleUnavailable } = await fresh();
+    const s = defaultSettings();
+    for (const st of s.strains) Object.assign(st, { crowdLimit: 16, stepAdd: 4 });
+    openLink({ settings: { ...structuredClone(s), collisions: true } });
+    ruleUnavailable();
+    expect(app.settings.collisions).toBe(false);
+    expect(app.settings.strains.map((st) => [st.crowdLimit, st.stepAdd])).toEqual(s.strains.map(() => [0, 0]));
+    expect(linkUnchanged()).toBe(true);
+    // The agents of this link shared their cells already, so its rules act here as they did there.
+    const { app: other, openLink: open, ruleUnavailable: missing } = await fresh();
+    open({ settings: structuredClone(s) });
+    missing();
+    expect(other.settings.strains.map((st) => [st.crowdLimit, st.stepAdd])).toEqual(s.strains.map(() => [16, 4]));
+  });
+
   it('points the inoculate tool at a strain the new scene has', async () => {
     const { app, loadPreset } = await fresh();
     loadPreset('dot-grid');

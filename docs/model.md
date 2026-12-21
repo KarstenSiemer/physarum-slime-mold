@@ -448,10 +448,10 @@ deposit of q_l(n) agents: E_l^k(x) = 1_O(x) · depT_l · q_l(n), with
 - q_l(n) = √min(n, c_l) for n > 1, and q_l(n) = n for n ≤ 1;
 - q_l(n) = n for every n while c_l = 0.
 
-Each strain counts its own agents only. A crowd of 4 leaves the deposit of 2 agents, and agents above c_l add nothing.
-At c_l = 1 a crowd leaves the deposit of one agent. Food, light and electrodes do not change. Only the pass that adds the
-sources has the rule (`laid` in `diffuse.wgsl` and `diffuse.frag`, `//#if CROWD`). With one agent per cell n is 0 or 1,
-so there the rule would change nothing.
+Each strain counts its own agents only. With c_l ≥ 4 a crowd of 4 leaves the deposit of 2 agents. Agents above c_l add
+nothing. At c_l = 1 a crowd leaves the deposit of one agent. Food, light and electrodes do not change. Only the pass
+that adds the sources has the rule (`laid` in `diffuse.wgsl` and `diffuse.frag`, `//#if CROWD`). With one agent per cell
+n is 0 or 1, so there the rule would change nothing.
 
 ## 7. The agents
 

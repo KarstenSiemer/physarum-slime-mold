@@ -29,6 +29,7 @@ import {
   thickAdds,
   thickOn,
   toJones,
+  withoutRule,
   withRule,
   type Settings,
   type Spec,
@@ -827,6 +828,20 @@ describe('the rules of shared cells', () => {
     expect(shared(back)).toEqual(rules);
     // A strain added to such a scene takes them from strain A.
     expect(strainLike({ ...defaultStrain(0), ...rules }, 1)).toMatchObject(rules);
+  });
+
+  it('go with One agent per cell in a browser that cannot run it, and stay without it (withoutRule)', () => {
+    const resting = constrain({ ...withRules(rules), collisions: true, density: 0.5 });
+    resting.strains.push({ ...defaultStrain(1), ...rules });
+    const s = withoutRule(resting);
+    expect([s.collisions, s.density, thickOn(s), crowdOn(s)]).toEqual([false, 0.5, false, false]);
+    expect([shared(s, 0), shared(s, 1)]).toEqual([off, off]);
+    expect(shared(resting)).toEqual(rules);
+    // Agents shared their cells for the sender too: the rules acted there and act here.
+    const acting = constrain(withRules(rules));
+    expect(withoutRule(acting)).toEqual(acting);
+    // Growth needs the rule and goes with it (constrain()).
+    expect(withoutRule({ ...resting, growth: true }).growth).toBe(false);
   });
 
   it('are no settings of the Jones model: the model binds them to their defaults', () => {
