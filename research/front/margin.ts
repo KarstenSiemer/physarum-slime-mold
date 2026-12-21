@@ -42,20 +42,59 @@
 // 0.15 to 0.20 on lines of 1 to 15 cells, mostly along the rim, within 9 cells of the front (the Crown at steps 4,001
 // and 8,001, the start scene at 3,001). 2 · SPAN = 8 let 6 of them pass at d = 2 and 4 at step 8,001. The row counts
 // the short parts apart (`short`, `ridges`). A probe that changes the fresh D or a wider fringe can make longer lines:
-// look at `short` and at the overlay then. n(d) is the number of 8-connected parts of the long V on the contour |r − d|
-// < 0.5 (e2n.ts partSizes()), and ρ_v(d) = n(d) / the length of the contour in cells. The length is not the count of
-// the cells of the contour, which is off by up to 41 % along a diagonal (contourLength()); that count gives ρ_v per
-// cell as a check. H = ρ_v(W + 2) / ρ_v(32), with W the median over the arcs.
+// look at `short` and at the overlay then. The ridges compare D only with ground of the strain: the ground of a rival
+// holds no D of this strain, so a flat sheet beside it would read as one long ridge (margin.test.ts).
+//
+// n(d) is the number of 8-connected parts of the long V on the contour d − 0.5 ≤ r < d + 0.5 (e2n.ts partSizes()), and
+// ρ_v(d) = n(d) / the length of the contour in cells. The length is not the count of the cells of the contour, which is
+// off by up to 41 % along a diagonal (contourLength()); that count gives ρ_v per cell as a check. H = ρ_v(W + 2) /
+// ρ_v(32), with W the median over the arcs. ρ_v is null where the contour has no cells, H where the contour 32 is
+// shorter than LEAST_CONTOUR.
+//
+// n(d) also counts the tip of a vein that ends on the contour and a ridge that runs along the rim. So `through` counts
+// only the parts that cross: the piece of the ridge around the part, within |r − d| ≤ THROUGH + 1, reaches both
+// r ≤ d − THROUGH and r ≥ d + THROUGH, with THROUGH = 3 cells. r is at least 1, so near the rim the reach shrinks to
+// d / 2: 1 cell at d = 2, 2 cells at d = 4 (throughReach()). The way through the piece from the one side to the other
+// is at most WINDING = 2 times the straight way: a ridge of 103 cells along the rim of the start scene (step 3,001)
+// drifts from r 5 to 11 and takes 14 steps for 6 cells, while the veins of the Crown at d = 32 and 64 take 5 to 7.
+// `rhoThrough` is ρ_v of these parts. A piece counts as a whole: a tip that a ridge along the rim joins to a crossing
+// vein counts too. A broad patch of high D counts as one crossing: `perPart` and the overlay show it (69 cells in the
+// start scene at d = 8, step 3,001).
+//
+// `through` is blind to the veins that the study looks for, those that start right behind the sheet: at W + 2 it asks
+// for a ridge at r ≤ W − 1, inside the sheet. A comb of veins that starts 1 row behind a sheet of 12 rows has 9 parts
+// on W + 2 and none through (margin.test.ts), and so have 4 veins of the Crown at step 8,001 that run 6 to 16 cells
+// inward. At d = 16 it is blind in the same way as soon as W passes 13. So `out` counts the parts that lead inward,
+// away from the rim, and asks nothing on the side of the rim: from the cells of the part on the contour a way through
+// the ridge, at r ≥ d − 0.5, reaches r ≥ d + OUT, over at most WINDING · OUT steps. OUT = 2 · THROUGH = 6 cells, as
+// long as the way of `through`. With 3 cells a ring of high D along the rim and a step of D at the edge of the sheet
+// would count: such ridges are several cells wide, because ridgeCells() compares with ground 4 cells away. With 6 cells
+// a ring of up to 6 rows never counts (margin.test.ts); a ring of 7 rows or more can count once. HfineOut and HveinOut
+// are H of these parts on both contours. A vein that starts more than 2 rows behind W does not meet the contour W + 2
+// at all: read `out` at 16 then. And where the sheet of an arc is deeper than the median, the contour lies in the
+// sheet.
+//
+// Both rates are null, not 0, where a crossing has no room: on a contour shorter than LEAST_CONTOUR, or when fewer than
+// half of its cells have ground of the strain at the depth that a crossing must reach (roomAt()).
 //
 // Both measures also against the age of the ground, step − F with F the front stamp, in bands of about one cell of
-// distance at the measured front speed v: the slope of the median r over the age, up to FIT_AGE steps.
+// distance at the measured front speed v: the slope of the median r over the age (frontSpeed()). v is the speed of the
+// moving parts of the rim: a part that stands has no young ground and gives no point. So the row holds `moving`, the
+// share of the rim cells younger than FIT_AGE: read v with it. In a small colony, or in one that grows on one side
+// only, r of the older ground stops to grow at the depth of the colony. So the fit takes the young ground alone, up to
+// FIT_AGE steps, and ends where r reaches half of the deepest r or no longer grows.
 //
 // Usage, on a folder of dumps of margin.gpu.test.ts:
 //   node --import ./research/flow/register.mjs research/front/margin.ts research/front/out/margin/<name>
 // It writes margin.jsonl (one line per dump and strain) and <k>-overlay.png per dump into the folder, and prints a
-// table.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+// table. And over many runs:
+//   node --import ./research/flow/register.mjs research/front/margin.ts table <name> <name> ... | '<prefix>*'
+// It prints one line per case and step: the runs whose names differ only in the suffix -s<seed> are one case, and each
+// column is the median and the range over its seeds and strains (tableOf()). It reads the margin.jsonl of each run, and
+// measures a run first when that file is missing, older than these rules (MEASURES) or short of a dump.
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { writePng } from '../flow/prototype/world';
 import { OUTSIDE } from './e2m';
 import { partSizes } from './e2n';
@@ -77,10 +116,25 @@ export const LONG_VEIN = 4 * SPAN;
 export const CONTOURS = [2, 4, 8, 16, 32, 64] as const;
 /** The contour of the reference of the hierarchy H. */
 export const DEEP = 32;
-/** The front speed: bins of FIT_BIN steps of age up to FIT_AGE, each with at least FIT_LEAST cells. */
-export const FIT_AGE = 2000;
+/** The reach of a crossing vein on both sides of its contour, in cells (throughReach()). */
+export const THROUGH = 3;
+/** The reach of a vein that leads inward from its contour, in cells (outParts()): as long as the way of `through`. */
+export const OUT = 2 * THROUGH;
+/** The longest way of a crossing vein over its reach, as a multiple of the straight way: 2, about 60° off the normal. */
+export const WINDING = 2;
+/** The least length of a contour, in cells, for a rate of crossings: the Crown has about one vein per 25 cells. */
+export const LEAST_CONTOUR = 40;
+/**
+ * The front speed (frontSpeed()): bins of FIT_BIN steps of age up to FIT_AGE, each with at least FIT_LEAST cells. The
+ * fit ends where the median r passes FIT_DEPTH of the deepest r, and where it lags by FIT_STALL cells.
+ */
+export const FIT_AGE = 800;
 export const FIT_BIN = 50;
 export const FIT_LEAST = 20;
+export const FIT_DEPTH = 0.5;
+export const FIT_STALL = 2;
+/** The version of the rules of the measures, in each row: `table` measures a run with another version again. */
+export const MEASURES = 3;
 /** The owner of a cell that no strain holds (ownerOf()). */
 export const NONE = 255;
 
@@ -453,13 +507,33 @@ export interface Crossings {
   cells: number;
   length: number;
   parts: number;
-  /** ρ_v = parts / length, and parts / cells as a check. */
-  rho: number;
-  rhoCells: number;
+  /** ρ_v = parts / length, and parts / cells as a check; null without cells. */
+  rho: number | null;
+  rhoCells: number | null;
   /** The mean cells of V per part on the contour: the width of a vein where it crosses. */
   perPart: number;
   /** The parts of the short ridges (fewer than LONG_VEIN cells over the own ground) on the contour: no veins. */
   short: number;
+}
+
+/** The veins on a contour of r, with those that cross it apart. */
+export interface ContourCrossings extends Crossings {
+  /** The parts whose piece of ridge crosses the contour (throughParts()), and those / length; null without room. */
+  through: number;
+  rhoThrough: number | null;
+  /** The parts that lead inward from the contour (outParts()), and those / length; null without room. */
+  out: number;
+  rhoOut: number | null;
+}
+
+/** The front speed: r = r0 + v · age over `bins` bins of FIT_BIN steps, on ground of the ages `from` to `to`. */
+export interface Speed {
+  v: number;
+  r0: number;
+  bins: number;
+  from: number;
+  to: number;
+  mmPerHour: number;
 }
 
 /** One line of margin.jsonl: the measures of one strain at one dump. Distances in cells unless named mm. */
@@ -523,18 +597,42 @@ export interface MarginRow {
   /** The parts of the ridges on the own ground, long (veins) and short, and their cells, for both levels of D. */
   ridges: { fine: Ridges; vein: Ridges };
   /** The veins on the contours of CONTOURS and on W + 2, for D ≥ FINE_D (fine) and D ≥ VEIN_D (vein). */
-  veins: { d: number; dMm: number; fine: Crossings; vein: Crossings; finePerMm: number; veinPerMm: number }[];
-  /** The veins on the contour W + 2, with W the median over the arcs; null without it. */
+  veins: {
+    d: number;
+    dMm: number;
+    fine: ContourCrossings;
+    vein: ContourCrossings;
+    finePerMm: number | null;
+    veinPerMm: number | null;
+  }[];
+  /**
+   * The veins on the contour W + 2, with W the median over the arcs; null without it. Read `out` here: `through` asks
+   * for a ridge inside the sheet.
+   */
   near: MarginRow['veins'][number] | null;
-  /** H = ρ_v(W + 2) / ρ_v(DEEP) for both levels; null without a W or without veins at DEEP. */
+  /** H = ρ_v(W + 2) / ρ_v(DEEP) for both levels; null without a W, without veins at DEEP or on a short contour. */
   Hfine: number | null;
   Hvein: number | null;
-  /** The front speed: r = r0 + v · age over the bins of FIT_BIN steps up to FIT_AGE; null with fewer than 3 bins. */
-  speed: { v: number; r0: number; bins: number; mmPerHour: number } | null;
+  /** The same with the veins that lead inward from both contours (`rhoOut`). */
+  HfineOut: number | null;
+  HveinOut: number | null;
+  /**
+   * The cells of the strain behind the band (r ≥ the median W over the arcs), and the share of them without an agent of
+   * the strain; null without a W, and without such cells.
+   */
+  behind: number | null;
+  emptyBehind: number | null;
+  /** The front speed (frontSpeed()); null with fewer than 3 bins, as when the front has stopped. */
+  speed: Speed | null;
+  /** The share of the rim cells with a front stamp that are younger than FIT_AGE: the part of the rim that v is of. */
+  moving: number | null;
   /** The bands of age, `band` steps wide (about one cell at the speed v; 100 without a speed). */
   band: number;
   age: { from: number; cells: number; r: number; phi: number; fine: Crossings; vein: Crossings }[];
-  /** The age at which φ falls below 0.5, in steps, and as cells at the speed v. */
+  /**
+   * The age at which φ falls below 0.5, in steps, and as cells: r0 + v · Wage. Beyond the ages of the fit (`speed.to`)
+   * the cells take the front as steady.
+   */
   Wage: number | null;
   WageCells: number | null;
 }
@@ -585,6 +683,152 @@ export function crownFields(f: MarginFields): CrownFields {
   };
 }
 
+const inContour = (r: number, d: number) => r >= d - 0.5 && r < d + 0.5;
+
+/** The cells that a crossing vein must reach on both sides of the contour d: THROUGH, less near the rim (r ≥ 1). */
+export const throughReach = (d: number) => Math.min(THROUGH, d / 2);
+
+/**
+ * The parts of the ridges V on the contour `on` of r = d that cross it. The 8-connected piece of V within
+ * throughReach() + 1 of d that holds the part must reach throughReach() to both sides, and the shortest way through the
+ * piece from the one side to the other must be at most WINDING times that distance, in steps to one of the 8 neighbours.
+ */
+function throughParts(V: Uint8Array, r: Float64Array, on: number[], d: number, w: number, h: number): number {
+  const reach = throughReach(d);
+  // The cells of V within the window that touch the cells of `list`, breadth first; the steps to each cell of `way`.
+  const spread = (list: number[], way: Map<number, number>) => {
+    // The iterator of an array also visits the cells that the loop appends.
+    for (const c of list) {
+      const [x, y] = [c % w, Math.floor(c / w)];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const [xx, yy] = [x + dx, y + dy];
+          const m = yy * w + xx;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h || !V[m] || way.has(m)) continue;
+          if (Math.abs(r[m]! - d) > reach + 1) continue;
+          way.set(m, way.get(c)! + 1);
+          list.push(m);
+        }
+    }
+    return list;
+  };
+  const seen = new Map<number, number>();
+  const crossing = new Set<number>();
+  for (const start of on) {
+    if (!V[start] || seen.has(start)) continue;
+    seen.set(start, 0);
+    const piece = spread([start], seen);
+    const low = piece.filter((c) => r[c]! <= d - reach);
+    const way = new Map(low.map((c) => [c, 0]));
+    const over = spread(low, way).some((c) => r[c]! >= d + reach && way.get(c)! <= WINDING * 2 * reach);
+    if (over) for (const c of piece) if (inContour(r[c]!, d)) crossing.add(c);
+  }
+  return partSizes(crossing, w, h).length;
+}
+
+/**
+ * The parts of the ridges V on the contour `on` of r = d that lead inward: from the cells of the part a way through V,
+ * in steps to one of the 8 neighbours and never at r < d − 0.5, reaches r ≥ d + OUT within WINDING · OUT steps.
+ */
+export function outParts(V: Uint8Array, r: Float64Array, on: number[], d: number, w: number, h: number): number {
+  const line = new Uint8Array(w * h);
+  for (const c of on) line[c] = V[c]!;
+  const { part, sizes } = components(line, w, h);
+  const starts = sizes.map((): number[] => []);
+  for (const c of on) if (line[c]) starts[part[c]!]!.push(c);
+  let out = 0;
+  for (const start of starts) {
+    const way = new Map(start.map((c) => [c, 0]));
+    const list = [...start];
+    // The iterator of an array also visits the cells that the loop appends.
+    for (const c of list) {
+      if (r[c]! >= d + OUT) {
+        out++;
+        break;
+      }
+      const steps = way.get(c)!;
+      if (steps >= WINDING * OUT) continue;
+      const [x, y] = [c % w, Math.floor(c / w)];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const [xx, yy] = [x + dx, y + dy];
+          const m = yy * w + xx;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h || !V[m] || way.has(m) || r[m]! < d - 0.5) continue;
+          way.set(m, steps + 1);
+          list.push(m);
+        }
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether the ground behind the contour `on` of r = d leaves room for a rate of crossings that reach `reach` cells
+ * inward: at least half of the cells of the contour have own ground at r ≥ d + reach within WINDING · reach cells. In a
+ * colony that is hardly deeper than d no vein can cross, and 0 crossings would read as a colony without veins.
+ */
+export function roomAt(r: Float64Array, own: Uint8Array, on: number[], d: number, reach: number, w: number, h: number) {
+  const behind = Uint8Array.from(own, (o, c) => (o && r[c]! >= d + reach ? 1 : 0));
+  const { d2 } = edt(behind, w, h);
+  const most = (WINDING * reach) ** 2;
+  return on.length > 0 && 2 * on.filter((c) => d2[c]! <= most).length >= on.length;
+}
+
+/**
+ * The front speed from pairs of the age of a cell and its r. The points are the medians of r over bins of FIT_BIN steps
+ * with at least FIT_LEAST cells, up to the age FIT_AGE. r of the older ground saturates at the depth of the colony: in a
+ * strip that grows at its end, the median over the strip stops at a quarter of its height, half of the deepest r. So
+ * the fit ends before the first point beyond FIT_DEPTH of the deepest r. It also ends at the highest point when the
+ * line through the points so far expects FIT_STALL cells more than that point and none came: a narrow arm of a colony
+ * with a deep body. A slow front does not stall by this rule, because the line expects little of it too.
+ */
+export function frontSpeed(ages: ArrayLike<number>, r: ArrayLike<number>, deepest: number): Speed | null {
+  const bins = new Map<number, number[]>();
+  for (let i = 0; i < ages.length; i++) {
+    if (ages[i]! < 0 || ages[i]! >= FIT_AGE) continue;
+    const b = Math.floor(ages[i]! / FIT_BIN);
+    const list = bins.get(b) ?? [];
+    list.push(r[i]!);
+    bins.set(b, list);
+  }
+  const all = [...bins.entries()]
+    .filter(([, l]) => l.length >= FIT_LEAST)
+    .sort((a, b) => a[0] - b[0])
+    .map(([b, l]) => [(b + 0.5) * FIT_BIN, median(l)] as const);
+  const line = (points: (readonly [number, number])[]) => {
+    const n = points.length;
+    const mx = points.reduce((s, p) => s + p[0], 0) / n;
+    const my = points.reduce((s, p) => s + p[1], 0) / n;
+    let [sxy, sxx] = [0, 0];
+    for (const [x, y] of points) [sxy, sxx] = [sxy + (x - mx) * (y - my), sxx + (x - mx) ** 2];
+    const v = sxx > 0 ? sxy / sxx : 0;
+    return { v, r0: my - v * mx };
+  };
+  let points = all;
+  let top = 0;
+  for (let i = 0; i < all.length; i++) {
+    if (all[i]![1] > FIT_DEPTH * deepest) {
+      points = all.slice(0, i);
+      break;
+    }
+    if (all[i]![1] > all[top]![1]) top = i;
+    else if (top >= 2 && line(all.slice(0, top + 1)).v * (all[i]![0] - all[top]![0]) >= FIT_STALL) {
+      points = all.slice(0, top + 1);
+      break;
+    }
+  }
+  if (points.length < 3) return null;
+  const { v, r0 } = line(points);
+  return {
+    v: round(v, 6),
+    r0: round(r0, 3),
+    bins: points.length,
+    from: points[0]![0] - FIT_BIN / 2,
+    to: points[points.length - 1]![0] + FIT_BIN / 2,
+    mmPerHour: round(v * STEPS_PER_HOUR * MM_PER_CELL, 3),
+  };
+}
+
 /**
  * The veins of a set V on the cells `on` (a contour or a band), whose length is `length` cells; `short` holds the
  * short ridges, counted apart.
@@ -609,8 +853,8 @@ function crossings(
     cells: on.length,
     length: round(length, 1),
     parts,
-    rho: length > 0 ? round(parts / length, 5) : 0,
-    rhoCells: on.length > 0 ? round(parts / on.length, 5) : 0,
+    rho: on.length > 0 && length > 0 ? round(parts / length, 5) : null,
+    rhoCells: on.length > 0 ? round(parts / on.length, 5) : null,
     perPart: parts > 0 ? round(set.size / parts, 2) : 0,
     short: partSizes(rest, w, h).length,
   };
@@ -621,7 +865,7 @@ export const TENT = 2;
 
 /**
  * The length of the contour r = d in cells: the cells of the strain, each weighed with a tent of half width TENT
- * around d and area 1. The cells of the contour |r − d| < 0.5 are a poor count of its length: r of the cells takes
+ * around d and area 1. The cells of the contour, d − 0.5 ≤ r < d + 0.5, are a poor count of its length: r of the cells takes
  * only discrete values, so along a diagonal the contour holds 1 or 2 lines of cells 0.71 apart, 0.71 or 1.41 cells
  * per cell of length (−29 % to +41 %, by d). The tent of half width 2 sums to 1 over rows 1 apart and to within about
  * 1 % over lines 0.71 apart. Its part below r = 0.5, the edge of the free ground, has no cells, so the sum is divided
@@ -761,9 +1005,11 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
   const onOwn = widths(full);
   const onOpen = widths(fullOf(thickness(cf)));
   const { W, Wmedian, Wp90, arcsWith, arcsDeep, arcsThin, arcsShallow } = onOwn;
-  // The veins on the contours: the long parts of the ridges on the own ground; the short parts apart.
+  // The veins on the contours: the long parts of the ridges on the own ground; the short parts apart. A side of a ridge
+  // counts only on the own ground: on the ground of a rival this strain has no D.
+  const ownStamps = { ...cf, F: cf.F.map((v, c) => (own[c] ? v : 0)) };
   const parts = (minD: number) => {
-    const V = ridgeCells(cf, 1.5, SPAN, minD);
+    const V = ridgeCells(ownStamps, 1.5, SPAN, minD);
     for (let c = 0; c < cells; c++) if (!own[c]) V[c] = 0;
     const { part, sizes } = components(V, w, h);
     const short = new Uint8Array(cells);
@@ -787,69 +1033,76 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
   const [fine, vein] = [fineParts.V, veinParts.V];
   const contour = (d: number) => {
     const on: number[] = [];
-    for (let c = 0; c < cells; c++) if (own[c] && Math.abs(r[c]! - d) < 0.5) on.push(c);
+    for (let c = 0; c < cells; c++) if (own[c] && inContour(r[c]!, d)) on.push(c);
     return on;
   };
   const veinsAt = (d: number) => {
     const on = contour(d);
     const length = contourLength(r, own, d);
-    const [a, b] = [
-      crossings(fine, fineParts.short, on, w, h, length),
-      crossings(vein, veinParts.short, on, w, h, length),
-    ];
+    const long = length >= LEAST_CONTOUR;
+    const [roomThrough, roomOut] = [throughReach(d), OUT].map((reach) => long && roomAt(r, own, on, d, reach, w, h));
+    const at = (V: Uint8Array, short: Uint8Array): ContourCrossings => {
+      const x = crossings(V, short, on, w, h, length);
+      const through = throughParts(V, r, on, d, w, h);
+      const out = outParts(V, r, on, d, w, h);
+      return {
+        ...x,
+        through,
+        rhoThrough: roomThrough ? round(through / length, 5) : null,
+        out,
+        rhoOut: roomOut ? round(out / length, 5) : null,
+      };
+    };
+    const [a, b] = [at(fine, fineParts.short), at(vein, veinParts.short)];
     return {
       d: round(d, 2),
       dMm: round(d * MM_PER_CELL, 2),
       fine: a,
       vein: b,
-      finePerMm: round(a.rho / MM_PER_CELL, 5),
-      veinPerMm: round(b.rho / MM_PER_CELL, 5),
+      finePerMm: a.rho === null ? null : round(a.rho / MM_PER_CELL, 5),
+      veinPerMm: b.rho === null ? null : round(b.rho / MM_PER_CELL, 5),
     };
   };
   const veins = CONTOURS.map(veinsAt);
   const deep = veins.find((v) => v.d === DEEP)!;
+  const longDeep = deep.fine.length >= LEAST_CONTOUR;
   let near: MarginRow['near'] = null;
-  let Hfine: number | null = null;
-  let Hvein: number | null = null;
+  if (Number.isFinite(Wmedian)) near = veinsAt(Wmedian + 2);
+  const ratio = (a: number | null | undefined, b: number | null) =>
+    a === null || a === undefined || b === null || b === 0 ? null : round(a / b, 3);
+  // The ground behind the band.
+  let behind: number | null = null;
+  let emptyBehind: number | null = null;
   if (Number.isFinite(Wmedian)) {
-    near = veinsAt(Wmedian + 2);
-    Hfine = deep.fine.rho > 0 ? round(near.fine.rho / deep.fine.rho, 3) : null;
-    Hvein = deep.vein.rho > 0 ? round(near.vein.rho / deep.vein.rho, 3) : null;
+    let empty = 0;
+    behind = 0;
+    for (let c = 0; c < cells; c++) {
+      if (!own[c] || !Number.isFinite(r[c]!) || r[c]! < Wmedian) continue;
+      behind++;
+      if (!f.occ[c]) empty++;
+    }
+    if (behind > 0) emptyBehind = round(empty / behind);
   }
   // The age of the ground and the front speed.
   const ages: number[] = [];
   const cellsAged: number[] = [];
+  let deepestR = 0;
+  let [stamped, young] = [0, 0];
   for (let c = 0; c < cells; c++) {
-    if (!own[c] || !Number.isFinite(r[c]!) || (f.F[c] ?? 0) === 0) continue;
+    if (!own[c] || !Number.isFinite(r[c]!)) continue;
+    deepestR = Math.max(deepestR, r[c]!);
+    if ((f.F[c] ?? 0) === 0) continue;
     ages.push(f.step - f.F[c]!);
     cellsAged.push(c);
+    if (!rim[c]) continue;
+    stamped++;
+    if (f.step - f.F[c]! < FIT_AGE) young++;
   }
-  const bins = new Map<number, number[]>();
-  for (let i = 0; i < ages.length; i++) {
-    if (ages[i]! < 0 || ages[i]! > FIT_AGE) continue;
-    const b = Math.floor(ages[i]! / FIT_BIN);
-    const list = bins.get(b) ?? [];
-    list.push(r[cellsAged[i]!]!);
-    bins.set(b, list);
-  }
-  const points = [...bins.entries()]
-    .filter(([, l]) => l.length >= FIT_LEAST)
-    .map(([b, l]) => [(b + 0.5) * FIT_BIN, median(l)] as const);
-  let speed: MarginRow['speed'] = null;
-  if (points.length >= 3) {
-    const n = points.length;
-    const mx = points.reduce((s, p) => s + p[0], 0) / n;
-    const my = points.reduce((s, p) => s + p[1], 0) / n;
-    let [sxy, sxx] = [0, 0];
-    for (const [x, y] of points) [sxy, sxx] = [sxy + (x - mx) * (y - my), sxx + (x - mx) ** 2];
-    const v = sxx > 0 ? sxy / sxx : 0;
-    speed = {
-      v: round(v, 6),
-      r0: round(my - v * mx, 3),
-      bins: n,
-      mmPerHour: round(v * STEPS_PER_HOUR * MM_PER_CELL, 3),
-    };
-  }
+  const speed = frontSpeed(
+    ages,
+    cellsAged.map((c) => r[c]!),
+    deepestR,
+  );
   const band = speed && speed.v > 0 ? Math.min(1000, Math.max(10, Math.round(1 / speed.v))) : 100;
   const byBand = new Map<number, number[]>();
   for (let i = 0; i < ages.length; i++) {
@@ -919,13 +1172,18 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
     ridges: { fine: fineParts.count, vein: veinParts.count },
     veins,
     near,
-    Hfine,
-    Hvein,
+    Hfine: longDeep ? ratio(near?.fine.rho, deep.fine.rho) : null,
+    Hvein: longDeep ? ratio(near?.vein.rho, deep.vein.rho) : null,
+    HfineOut: ratio(near?.fine.rhoOut, deep.fine.rhoOut),
+    HveinOut: ratio(near?.vein.rhoOut, deep.vein.rhoOut),
+    behind,
+    emptyBehind,
     speed,
+    moving: stamped > 0 ? round(young / stamped) : null,
     band,
     age,
     Wage: orNull(Wage),
-    WageCells: Wage !== null && speed ? orNull(Wage * speed.v) : null,
+    WageCells: Wage !== null && speed ? orNull(speed.r0 + speed.v * Wage) : null,
   };
   return { row, maps: { own, r, free, rim, full, fine } };
 }
@@ -944,6 +1202,37 @@ interface Header {
   slimeSteps: number;
   fresh: number;
   tau: number;
+  /** The name of a variant of the shaders; absent in dumps from before the runner had variants. */
+  variant?: unknown;
+  /** The alive agents per strain. */
+  alive?: number[];
+}
+
+/** A row of margin.jsonl: the measures and the case of its run, from the header of the dump. */
+export interface RunRow extends MarginRow {
+  name: string;
+  scene: string;
+  backend: string;
+  seed: number;
+  step: number;
+  /** The rules of the growth front as the switch of the panel sets them, the patch of settings, and the probes. */
+  rules: boolean;
+  patch: unknown;
+  fresh: number;
+  tau: number;
+  variant: unknown;
+  /** The alive agents of the strain. */
+  alive: number | null;
+  /** MEASURES at the time of the measure. */
+  measures: number;
+}
+
+/** The fields of the headers of one run that differ, `step` and `alive` aside. */
+function differing(a: object, b: object): string[] {
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(
+    (k) => k !== 'step' && k !== 'alive' && !isDeepStrictEqual(x[k], y[k]),
+  );
 }
 
 const readAs = <T>(file: string, Type: new (b: ArrayBuffer) => T) => {
@@ -991,21 +1280,35 @@ function overlay(path: string, head: Header, trail: Float32Array, open: Uint8Arr
     for (let c = 0; c < cells; c++) {
       if (m.fine[c]) paint(c, [255, 220, 0]);
       if (!m.own[c]) continue;
-      for (const [d, colour] of marks) if (Math.abs(m.r[c]! - d) < 0.5) paint(c, colour);
+      for (const [d, colour] of marks) if (inContour(m.r[c]!, d)) paint(c, colour);
     }
   for (const m of maps) for (let c = 0; c < cells; c++) if (m.rim[c]) paint(c, [255, 40, 40]);
   writePng(path, w, h, rgb, w <= 600 ? 2 : 1);
 }
 
-/** Measures every dump of a folder of margin.gpu.test.ts. */
-export function measureFolder(dir: string): (MarginRow & Record<string, unknown>)[] {
-  const steps = readdirSync(dir)
+/** The dumps of a folder: their steps in 6 digits. */
+const dumpsOf = (dir: string) =>
+  readdirSync(dir)
     .filter((f) => /^\d{6}\.json$/.test(f))
     .map((f) => f.slice(0, 6))
     .sort();
-  const rows: (MarginRow & Record<string, unknown>)[] = [];
-  for (const k of steps) {
-    const head = JSON.parse(readFileSync(join(dir, `${k}.json`), 'utf8')) as Header;
+
+/**
+ * Measures every dump of a folder of margin.gpu.test.ts. The dumps must be of one run: it throws when their headers
+ * differ in more than the step and the alive agents.
+ */
+export function measureFolder(dir: string): RunRow[] {
+  const heads = dumpsOf(dir).map((k) => ({
+    k,
+    head: JSON.parse(readFileSync(join(dir, `${k}.json`), 'utf8')) as Header,
+  }));
+  for (const { k, head } of heads) {
+    const others = differing(heads[0]!.head, head);
+    if (others.length > 0)
+      throw new Error(`${dir}: the dumps ${heads[0]!.k} and ${k} are of two runs, they differ in ${others.join(', ')}`);
+  }
+  const rows: RunRow[] = [];
+  for (const { k, head } of heads) {
     const { w, h, strains, step } = head;
     const cells = w * h;
     const at = (name: string) => join(dir, `${k}-${name}`);
@@ -1040,16 +1343,21 @@ export function measureFolder(dir: string): (MarginRow & Record<string, unknown>
       };
       const { row, maps: m } = margin(fields);
       maps.push(m);
-      row.strain = s;
       rows.push({
         name: basename(dir),
         scene: head.scene,
         backend: head.backend,
         seed: head.seed,
         step,
+        rules: head.rules,
+        patch: head.patch,
         fresh: head.fresh,
         tau: head.tau,
+        variant: head.variant ?? null,
+        alive: head.alive?.[s] ?? null,
+        measures: MEASURES,
         ...row,
+        strain: s,
       });
     }
     overlay(at('overlay.png'), head, trail, open, maps);
@@ -1057,29 +1365,154 @@ export function measureFolder(dir: string): (MarginRow & Record<string, unknown>
   return rows;
 }
 
+/** Measures a folder and writes its margin.jsonl. */
+function measureAndWrite(dir: string): RunRow[] {
+  const rows = measureFolder(dir);
+  writeFileSync(join(dir, 'margin.jsonl'), rows.map((r) => JSON.stringify(r) + '\n').join(''));
+  return rows;
+}
+
+const num = (x: number | null, d = 1) => (x === null ? '-' : x.toFixed(d));
+
 /**
- * One line of the table: the arcs by kind, W (all, median, p90 over the measured arcs), ρ_v of the long fine veins at
- * the contours, H, the speed.
+ * One line of the table of one run: the arcs by kind, W (all, median, p90 over the measured arcs), ρ_v of the long fine
+ * veins at the contours and of those that cross them, the veins that lead inward from W + 2, H of all parts and of
+ * those that lead inward, the speed, the ages of its fit and the share of the rim that moves.
  */
-export function marginLine(r: MarginRow & Record<string, unknown>): string {
-  const f = (x: number | null, d = 1) => (x === null ? '-' : x.toFixed(d));
-  const rho = r.veins.map((v) => `${String(v.d)}:${v.fine.rho.toFixed(3)}`).join(' ');
+export function marginLine(r: RunRow): string {
+  const rho = r.veins.map((v) => `${String(v.d)}:${num(v.fine.rho, 3)}/${num(v.fine.rhoThrough, 3)}`).join(' ');
+  const v = r.speed ? `${r.speed.v.toFixed(4)} (age ${String(r.speed.from)}-${String(r.speed.to)})` : '-';
   return [
     `${String(r.step).padStart(6)} s${String(r.strain)}`,
     `own ${String(r.own).padStart(7)} rim ${String(r.rim).padStart(5)} arcs ${String(r.arcs).padStart(4)}`,
     `with/deep/thin/shallow ${[r.arcsWith, r.arcsDeep, r.arcsThin, r.arcsShallow].join('/')}`,
-    `W ${f(r.W)} med ${f(r.Wmedian)} p90 ${f(r.Wp90)} (${f(r.WmedianMm, 2)} mm)`,
-    `rho ${rho}`,
-    `H ${f(r.Hfine, 2)}/${f(r.Hvein, 2)}`,
-    `v ${r.speed ? r.speed.v.toFixed(4) : '-'} Wage ${f(r.Wage, 0)}`,
+    `W ${num(r.W)} med ${num(r.Wmedian)} p90 ${num(r.Wp90)} (${num(r.WmedianMm, 2)} mm)`,
+    `rho all/through ${rho}`,
+    `W+2 all/out ${num(r.near?.fine.rho ?? null, 3)}/${num(r.near?.fine.rhoOut ?? null, 3)}`,
+    `H ${num(r.Hfine, 2)} out ${num(r.HfineOut, 2)}`,
+    `v ${v} moving ${num(r.moving, 2)} Wage ${num(r.Wage, 0)} (${num(r.WageCells)})`,
   ].join(' | ');
+}
+
+/** The case of a run: its name without the suffix -s<seed>. */
+export const caseOf = (name: string) => name.replace(/-s\d+$/, '');
+
+// A quantile of W is null in the row when it falls on a deep arc: it then counts as infinite. Without a measured arc it
+// has no value.
+const wide = (r: RunRow, w: number | null) => (w === null && r.arcsMeasured > 0 ? Infinity : w);
+const arcShare = (r: RunRow, n: number) => (r.arcsMeasured > 0 ? n / r.arcsMeasured : null);
+const perThousand = (rho: number | null | undefined) => (rho === null || rho === undefined ? null : 1000 * rho);
+const rateAt = (d: number, k: 'rhoThrough' | 'rhoOut') => (r: RunRow) =>
+  perThousand(r.veins.find((v) => v.d === d)?.fine[k]);
+/** The columns of the table over many runs: the title, the digits, and the value of a row. */
+const COLUMNS: [string, number, (r: RunRow) => number | null][] = [
+  ['alive', 0, (r) => r.alive],
+  ['W med', 1, (r) => wide(r, r.Wmedian)],
+  ['W p90', 1, (r) => wide(r, r.Wp90)],
+  ['deep arcs', 2, (r) => arcShare(r, r.arcsDeep)],
+  ['thin arcs', 2, (r) => arcShare(r, r.arcsThin)],
+  ['cross 4', 1, rateAt(4, 'rhoThrough')],
+  ['cross 8', 1, rateAt(8, 'rhoThrough')],
+  ['cross 16', 1, rateAt(16, 'rhoThrough')],
+  ['cross 32', 1, rateAt(32, 'rhoThrough')],
+  ['out W+2', 1, (r) => perThousand(r.near?.fine.rhoOut)],
+  ['out 16', 1, rateAt(16, 'rhoOut')],
+  ['H out', 2, (r) => r.HfineOut],
+  ['v', 4, (r) => r.speed?.v ?? null],
+  ['moving', 2, (r) => r.moving],
+  ['own', 0, (r) => r.own],
+  ['empty', 2, (r) => r.emptyBehind],
+];
+
+/**
+ * One table over many runs: a line per case (caseOf()) and step, and per column the median and the range over the seeds
+ * and the strains of the case. `n` is the number of seeds x strains; a column with fewer values says so as :k. It throws
+ * when the runs of a case differ in more than the seed.
+ */
+export function tableOf(rows: RunRow[]): string {
+  const groups = new Map<string, RunRow[]>();
+  const first = new Map<string, RunRow>();
+  for (const r of rows) {
+    const name = caseOf(r.name);
+    const one = first.get(name) ?? r;
+    first.set(name, one);
+    for (const k of ['scene', 'backend', 'rules', 'patch', 'fresh', 'tau', 'variant'] as const)
+      if (!isDeepStrictEqual(one[k], r[k]))
+        throw new Error(`${one.name} and ${r.name} are one case but differ in ${k}`);
+    const key = `${name} ${String(r.step)}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const lines = [['case', 'step', 'n', ...COLUMNS.map(([title]) => title)]];
+  for (const g of groups.values()) {
+    const cell = ([, digits, value]: (typeof COLUMNS)[number]) => {
+      const v = g.map(value).filter((x) => x !== null);
+      if (v.length === 0) return '-';
+      const f = (x: number) => (x === Infinity ? 'inf' : x.toFixed(digits));
+      const range = v.length > 1 ? ` (${f(Math.min(...v))}-${f(Math.max(...v))})` : '';
+      return `${f(median(v))}${range}${v.length < g.length ? `:${String(v.length)}` : ''}`;
+    };
+    const count = (k: 'seed' | 'strain') => String(new Set(g.map((r) => r[k])).size);
+    lines.push([caseOf(g[0]!.name), String(g[0]!.step), `${count('seed')}x${count('strain')}`, ...COLUMNS.map(cell)]);
+  }
+  const width = lines[0]!.map((_, i) => Math.max(...lines.map((l) => l[i]!.length)));
+  return [
+    'Median (range) over seeds x strains (n); :k = only k values. W in cells, inf = the band never ends. deep, thin:',
+    'share of the measured arcs. cross d: fine veins that cross the contour d, per 1,000 cells of its length; not those',
+    'that start less than 3 cells before d. out d: fine veins that lead inward from d, wherever they start; W+2 is',
+    'W med + 2. H out: out(W + 2) / out(32). v: the moving rim, cells per step; moving: its share of the rim. own:',
+    'cells. empty: share of the own cells behind W med without an agent.',
+    ...lines.map((l) =>
+      l
+        .map((x, i) => x.padEnd(width[i]!))
+        .join('  ')
+        .trimEnd(),
+    ),
+  ].join('\n');
+}
+
+/** The rows of a run: from its margin.jsonl when that is of these rules and holds every dump, else measured again. */
+export function rowsOf(dir: string): RunRow[] {
+  const file = join(dir, 'margin.jsonl');
+  if (existsSync(file)) {
+    const rows = readFileSync(file, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as RunRow);
+    const steps = new Set(rows.map((r) => r.step));
+    if (rows.every((r) => r.measures === MEASURES) && dumpsOf(dir).every((k) => steps.has(Number(k)))) return rows;
+  }
+  console.error(`measures ${dir}`);
+  return measureAndWrite(dir);
+}
+
+/** The folders of the runs of the names under `root`: a name (or its path), or a prefix that ends with *. */
+export function runsOf(root: string, names: string[]): string[] {
+  const isRun = (n: string) => statSync(join(root, n)).isDirectory() && dumpsOf(join(root, n)).length > 0;
+  const out = new Set<string>();
+  for (const arg of names) {
+    const name = basename(arg);
+    const found = name.endsWith('*')
+      ? readdirSync(root).filter((n) => n.startsWith(name.slice(0, -1)) && isRun(n))
+      : existsSync(join(root, name)) && isRun(name)
+        ? [name]
+        : [];
+    if (found.length === 0) throw new Error(`no run with dumps: ${join(root, name)}`);
+    // By name, with the numbers in their order: -s2 before -s10.
+    for (const n of found.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) out.add(join(root, n));
+  }
+  return [...out];
 }
 
 const isMain = process.argv[1]?.endsWith('margin.ts');
 if (isMain) {
-  const dir = process.argv[2];
-  if (!dir || !existsSync(dir)) throw new Error('usage: margin.ts <folder of dumps of margin.gpu.test.ts>');
-  const rows = measureFolder(dir);
-  writeFileSync(join(dir, 'margin.jsonl'), rows.map((r) => JSON.stringify(r) + '\n').join(''));
-  for (const r of rows) console.log(marginLine(r));
+  const [what, ...names] = process.argv.slice(2);
+  if (what === 'table' && names.length > 0) {
+    console.log(tableOf(runsOf('research/front/out/margin', names).flatMap(rowsOf)));
+  } else {
+    if (!what || !existsSync(what))
+      throw new Error(
+        "usage: margin.ts <folder of dumps of margin.gpu.test.ts> | table <name> ... | table '<prefix>*'",
+      );
+    for (const r of measureAndWrite(what)) console.log(marginLine(r));
+  }
 }

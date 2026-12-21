@@ -16,6 +16,8 @@
 //                death per step is about 15 times that at 0.2, at 0.02 about 80 times, and at 0.01 and below no child is
 //                born on fresh ground (agents.wgsl, growth.wgsl). So read the alive agents beside the margin.
 //   VITE_TAU     a probe: other steps of the mean of the sink rate (SINKS.tau, 100 in the app)
+//   VITE_VARIANT levers of rules as <name>[:<number>[x<number>...]][,<name>...], WebGPU only: margin-rules.ts has the
+//                list. They rewrite the WGSL on its way to the GPU. The run stops when one does not reach its pass.
 // FLOW.fresh and SINKS.tau change no file of the app: this runner sets them in the page before Engine.create. Both reach
 // the passes of both backends. FLOW.fresh: packFlow() writes it to the uniform block of the flow (flow.ts), and both
 // backends clear the memory to it (sim.ts, gl/sim.ts). SINKS.tau: packSinks() writes it to the slot FLOW_SINK_SLOT of
@@ -25,7 +27,8 @@
 //
 // Each dump writes, with k the step in 6 digits:
 //   <k>.json         the header: scene, settings after constrain(), seed, step, grid, backend, strains, the life of
-//                    the slime in steps, FLOW.fresh, SINKS.tau, and the names and the formats of the fields
+//                    the slime in steps, FLOW.fresh, SINKS.tau, the variant if there is one, and the names and the
+//                    formats of the fields
 //   <k>-trail.f32    the trail, one plane of w · h per strain
 //   <k>-D.f32        the flow memory D, one plane per strain (zeros for a strain without flow)
 //   <k>-B.f32        the tube body B, one plane per strain
@@ -49,6 +52,7 @@ import { WebGpuBackend } from '../../src/engine/webgpu';
 import { WebGl2Backend } from '../../src/engine/gl/backend';
 import { constrain, crownLevers, type Settings } from '../../src/model/params';
 import { presetById } from '../../src/model/presets';
+import { installRules } from './margin-rules';
 
 const env = (import.meta as unknown as { env: Record<string, string | undefined> }).env;
 const NAME = env.VITE_NAME ?? 'smoke';
@@ -65,6 +69,7 @@ const DUMPS = (env.VITE_DUMP ?? '')
 const BACKEND = env.VITE_BACKEND === 'webgl2' ? 'webgl2' : 'webgpu';
 const FRESH = env.VITE_FRESH ? Number(env.VITE_FRESH) : undefined;
 const TAU = env.VITE_TAU ? Number(env.VITE_TAU) : undefined;
+const VARIANT = env.VITE_VARIANT === '' ? undefined : env.VITE_VARIANT;
 const OUT = `research/front/out/margin/${NAME}`;
 /** The side of the canvas: the picture of the app at this size. */
 const SIDE = 1000;
@@ -97,6 +102,8 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
   const rules: Partial<Settings> = RULES ? { territory: true, ...crownLevers(base) } : {};
   const seed: Partial<Settings> = SEED === undefined ? {} : { seed: SEED };
   const settings = constrain({ ...base, ...rules, ...PATCH, ...seed });
+  if (VARIANT !== undefined && BACKEND === 'webgl2') throw new Error('VITE_VARIANT runs on WebGPU only');
+  const checkRules = VARIANT === undefined ? undefined : installRules(VARIANT, GPUDevice.prototype);
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [SIDE, SIDE];
   const backend = BACKEND === 'webgl2' ? WebGl2Backend.create(canvas) : await WebGpuBackend.create(canvas);
@@ -112,6 +119,7 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
   let now = 0;
   let stepping = 0;
   let from = { step: sim.step, ms: 0 };
+  let checked = false;
   while (sim.step < STEPS) {
     const t0 = performance.now();
     now += 1000 / 60;
@@ -120,6 +128,11 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
     await new Promise((r) => setTimeout(r, 0));
     stepping += performance.now() - t0;
     const k = sim.step;
+    // Every pass of a step was made by now: a lever that does not reach its pass stops the run here, not hours later.
+    if (!checked && k >= 100) {
+      await checkRules?.();
+      checked = true;
+    }
     if (dumps.length === 0 || k < dumps[0]!) continue;
     while (dumps.length > 0 && k >= dumps[0]!) dumps.shift();
     const name = String(k).padStart(6, '0');
@@ -166,6 +179,7 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
       territory: settings.territory,
       fresh: FLOW.fresh,
       tau: SINKS.tau,
+      variant: VARIANT,
       alive,
       occupancy: 'readAgents',
       fields: {
@@ -201,5 +215,6 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
     from = { step: k, ms: stepping };
     await commands.writeFile(`${OUT}/record.jsonl`, lines.join('\n') + '\n');
   }
+  await checkRules?.();
   await commands.writeFile(`${OUT}/record.jsonl`, lines.join('\n') + '\n');
 });

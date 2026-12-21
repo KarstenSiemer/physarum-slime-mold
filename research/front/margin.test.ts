@@ -1,23 +1,34 @@
 // The measures of the margin of the growth front (margin.ts) on synthetic fields with known answers: the exact distance,
 // the width W of a full rim, the vein crossings ρ_v of radial ridges, the front speed, and a rim that ignores the
 // ground of a rival and a wall. A unit test has 5 s and CI is about five times slower: each one stays small.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   arcsOf,
+  caseOf,
   components,
   edt,
   freeGround,
+  frontSpeed,
   fullBand,
   margin,
   measureFolder,
+  outParts,
   ownerOf,
   quantile,
   rimOf,
+  roomAt,
+  rowsOf,
+  runsOf,
+  tableOf,
+  FIT_AGE,
+  LEAST_CONTOUR,
+  MEASURES,
   NONE,
   type MarginFields,
+  type RunRow,
 } from './margin';
 
 /** A square grid with a disc of reached ground of radius R in its middle, everything open, one strain. */
@@ -149,21 +160,287 @@ describe('margin of the growth front', () => {
       const at = row.veins.find((v) => v.d === d)!;
       expect(at.fine.parts).toBe(N);
       expect(at.vein.parts).toBe(N);
+      // Each ridge crosses the contour.
+      expect(at.fine.through).toBe(N);
+      expect(at.vein.through).toBe(N);
       // The contour lies about R + 0.5 − d from the middle: the free cells start half a cell beyond R.
       const spacing = (2 * Math.PI * (R + 0.5 - d)) / N;
-      expect(Math.abs(at.fine.rho * spacing - 1)).toBeLessThan(0.1);
+      expect(Math.abs(at.fine.rho! * spacing - 1)).toBeLessThan(0.1);
+      expect(at.fine.rhoThrough).toBe(at.fine.rho);
     }
   });
 
-  it('measures the front speed from the age of the ground', () => {
-    const [R, v, step] = [70, 0.02, 10_000];
+  // Radial ridges that end 1 cell behind the contour d = 16, and a ring of high D along the rim at r = 7 to 9: both lie
+  // on a contour, neither crosses it. A spiral ridge drifts from r 4 to 12 over 60 cells and does not cross either.
+  it('counts tips and ridges along the rim as parts, but not as crossings', () => {
+    const [R, N] = [90, 12];
+    const { f, rho, angle } = disc(200, R);
+    const draw = (high: (r: number, c: number) => boolean) => {
+      for (let c = 0; c < f.D.length; c++) {
+        if (!f.own[c]) continue;
+        f.B[c] = 1;
+        f.D[c] = high(R + 0.5 - rho[c]!, c) ? 0.3 : 0.02;
+      }
+      return margin(f).row;
+    };
+    const at = (row: ReturnType<typeof draw>, d: number) => row.veins.find((v) => v.d === d)!.fine;
+    const ring = draw((r) => Math.abs(r - 8) < 1);
+    expect(at(ring, 8).parts).toBeGreaterThan(0);
+    for (const v of ring.veins) expect(v.fine.through).toBe(0);
+    expect(at(ring, 8).rhoThrough).toBe(0);
+    const tips = draw((r, c) => {
+      const k = Math.round((angle[c]! * N) / (2 * Math.PI));
+      return r > 15 && Math.abs(angle[c]! - (2 * Math.PI * k) / N) * rho[c]! < 1;
+    });
+    expect(at(tips, 16).parts).toBe(N);
+    expect(at(tips, 16).through).toBe(0);
+    expect(at(tips, 32).through).toBe(N);
+    const spiral = draw((r, c) => {
+      const along = angle[c]! * rho[c]!;
+      return along > 0 && along < 60 && Math.abs(r - (4 + (8 * along) / 60)) < 1.2;
+    });
+    expect(at(spiral, 8).parts).toBeGreaterThan(0);
+    expect(at(spiral, 8).through).toBe(0);
+  });
+
+  // Ground with a straight rim, along a row or along a diagonal, a full sheet of 12 rows and one agent on ten cells
+  // behind it. `high` says by r and the place along the rim where D is 0.3 and not 0.02.
+  const straight = (diagonal: boolean, high: (r: number, along: number) => boolean) => {
+    const side = 170;
+    const { f } = disc(side, 0);
+    const at = (c: number) => [c % side, Math.floor(c / side)] as const;
+    for (let c = 0; c < f.own.length; c++) {
+      const [x, y] = at(c);
+      const inside = diagonal ? x + y < 220 : y < 120;
+      [f.reached[c], f.own[c], f.F[c], f.B[c]] = inside ? [1, 1, 1, 1] : [0, 0, 0, 0];
+    }
+    const { r } = margin(f).maps;
+    for (let c = 0; c < f.own.length; c++) {
+      if (!f.own[c]) continue;
+      const [x, y] = at(c);
+      f.occ[c] = r[c]! <= 12 || c % 10 === 3 ? 1 : 0;
+      f.D[c] = high(r[c]!, diagonal ? (x - y) / Math.SQRT2 + 200 : x) ? 0.3 : 0.02;
+    }
+    return margin(f).row;
+  };
+
+  // The pattern that the study looks for: a comb of veins, 3 cells wide and one every 20 cells, that starts right
+  // behind the sheet. No vein crosses W + 2 on both sides, because the sheet holds none, but each leads inward.
+  it.each([
+    [false, 13],
+    [false, 14],
+    [true, 13],
+    [true, 14],
+  ])('counts the veins that start right behind the sheet (diagonal rim %s, from r > %i)', (diagonal, from) => {
+    const row = straight(diagonal, (r, along) => r > from && along % 20 < 3);
+    const { fine, vein } = row.near!;
+    expect(fine.parts).toBeGreaterThanOrEqual(8);
+    expect([fine.through, fine.out, vein.out]).toEqual([0, fine.parts, fine.parts]);
+    expect(Math.abs(row.HfineOut! - 1)).toBeLessThan(0.15);
+    expect(Math.abs(row.HveinOut! - 1)).toBeLessThan(0.15);
+  });
+
+  // A ridge along the rim of up to 6 rows, wherever it lies on the contour W + 2, and a step of D at the edge of the
+  // sheet, which reads as a ridge of a few rows: neither leads inward.
+  it.each([false, true])('counts no ridge along the rim as a vein that leads inward (diagonal rim %s)', (diagonal) => {
+    for (const [from, rows] of [
+      [11, 6],
+      [13, 6],
+      [14, 3],
+    ] as const) {
+      const ring = straight(diagonal, (r) => r >= from && r < from + rows).near!.fine;
+      expect(ring.parts).toBeGreaterThan(0);
+      expect([ring.out, ring.rhoOut]).toEqual([0, 0]);
+    }
+    for (const edge of [11, 12, 13, 14]) {
+      expect(straight(diagonal, (r) => r > edge).near!.fine.out).toBe(0);
+      expect(straight(diagonal, (r) => r <= edge).near!.fine.out).toBe(0);
+    }
+  });
+
+  // Ridges drawn on a grid whose row is r, on the contour d = 10: a vein; a tip that a short bar on the side of the rim
+  // joins to the vein; a ridge that slants to r = 20 over 40 cells; and a vein with a kink of 5 cells.
+  it('follows a ridge from its contour inward, neither back to the rim nor along it', () => {
+    const [w, h, d] = [120, 40, 10];
+    const V = new Uint8Array(w * h);
+    const r = Float64Array.from(V, (_, c) => Math.floor(c / w));
+    const on = Array.from({ length: w }, (_, x) => d * w + x);
+    const column = (x: number, from: number, to: number) => {
+      for (let y = from; y <= to; y++) V[y * w + x] = 1;
+    };
+    column(10, 8, 30);
+    expect(outParts(V, r, on, d, w, h)).toBe(1);
+    V[9 * w + 11] = 1;
+    column(12, 9, 10);
+    expect(outParts(V, r, on, d, w, h)).toBe(1);
+    for (let x = 0; x < 48; x++) V[(8 + Math.floor(x / 4)) * w + 40 + x] = 1;
+    expect(outParts(V, r, on, d, w, h)).toBe(1);
+    column(100, 8, 12);
+    for (let x = 100; x <= 105; x++) V[12 * w + x] = 1;
+    column(105, 12, 30);
+    expect(outParts(V, r, on, d, w, h)).toBe(2);
+  });
+
+  // The ground is deep only under the first `deep` of 100 columns; under the others r ends at 33.
+  it.each([
+    [30, false],
+    [60, true],
+  ])('has room for crossings when at least half of the contour has deep ground (%i columns: %s)', (deep, room) => {
+    const [w, h] = [100, 60];
+    const own = new Uint8Array(w * h).fill(1);
+    const r = Float64Array.from(own, (_, c) => (c % w < deep ? Math.floor(c / w) : Math.min(33, Math.floor(c / w))));
+    const on = Array.from({ length: w }, (_, x) => 32 * w + x);
+    expect(roomAt(r, own, on, 32, 3, w, h)).toBe(room);
+    expect(roomAt(r, own, [], 32, 3, w, h)).toBe(false);
+  });
+
+  it('gives no H on a short contour 32', () => {
+    const { f, rho, angle } = disc(100, 37);
+    for (let c = 0; c < f.own.length; c++) {
+      if (!f.own[c]) continue;
+      const off = Math.abs(angle[c]! - (Math.round((angle[c]! * 2) / Math.PI) * Math.PI) / 2) * rho[c]!;
+      [f.B[c], f.D[c], f.occ[c]] = [1, off < 1 ? 0.3 : 0.02, rho[c]! > 31 || c % 10 === 3 ? 1 : 0];
+    }
+    const { row } = margin(f);
+    expect(row.near!.fine.out).toBe(4);
+    expect(row.veins.find((v) => v.d === 32)!.fine.parts).toBeGreaterThan(0);
+    expect([row.Hfine, row.Hvein, row.HfineOut]).toEqual([null, null, null]);
+  });
+
+  // Where no vein has room to cross, 0 crossings are no measure: a strip of 68 rows with a rim on both sides reaches
+  // r = 34, so its contour 32 is long but nothing lies at r ≥ 35. A disc of radius 37 reaches 37 on a contour of about
+  // 35 cells, too short for a rate.
+  it('gives no rate of crossings where they have no room', () => {
+    const { f: strip } = disc(140, 0);
+    for (let c = 0; c < strip.own.length; c++) {
+      const y = Math.floor(c / 140);
+      const inside = y >= 30 && y < 98;
+      [strip.reached[c], strip.own[c], strip.F[c]] = inside ? [1, 1, 1] : [0, 0, 0];
+    }
+    const at = (f: MarginFields, d: number) => margin(f).row.veins.find((v) => v.d === d)!.fine;
+    const thin = at(strip, 32);
+    expect(thin.length).toBeGreaterThan(LEAST_CONTOUR);
+    expect([thin.rho, thin.rhoThrough, thin.rhoOut]).toEqual([0, null, null]);
+    // At d = 16 there is room for both.
+    expect([at(strip, 16).rhoThrough, at(strip, 16).rhoOut]).toEqual([0, 0]);
+    const small = at(disc(100, 37).f, 32);
+    expect(small.length).toBeLessThan(LEAST_CONTOUR);
+    expect(small.length).toBeGreaterThan(30);
+    expect([small.rho, small.rhoThrough]).toEqual([0, null]);
+  });
+
+  // `lead` rows at the rim are as young as the front itself, as in the start scene, where the line meets r = 2 to 3 at
+  // the age 0. WageCells must hold that part too.
+  it.each([0, 4])('measures the front speed from the age of the ground (a lead of %i rows)', (lead) => {
+    const [R, v, step, n] = [70, 0.02, 10_000, 10];
     const { f, rho } = disc(160, R, step);
-    for (let c = 0; c < f.F.length; c++) if (f.own[c]) f.F[c] = step - Math.round((R - rho[c]!) / v);
+    for (let c = 0; c < f.F.length; c++) {
+      if (!f.own[c]) continue;
+      f.F[c] = step - Math.round(Math.max(0, R - lead - rho[c]!) / v);
+      f.occ[c] = rho[c]! > R - n || c % 10 === 3 ? 1 : 0;
+    }
     const { row } = margin(f);
     expect(row.speed).not.toBeNull();
-    expect(Math.abs(row.speed!.v / v - 1)).toBeLessThan(0.05);
+    expect(Math.abs(row.speed!.v / v - 1)).toBeLessThan(0.06);
+    expect(Math.abs(row.speed!.r0 - lead)).toBeLessThan(1);
+    expect(row.moving).toBe(1);
+    expect([row.speed!.from, row.speed!.to]).toEqual([0, FIT_AGE]);
     // About one cell of distance per band of age.
-    expect(row.band).toBe(50);
+    expect(Math.abs(row.band - 50)).toBeLessThan(4);
+    // The width by age, as cells, is the width by distance.
+    expect(Math.abs(row.WageCells! - row.W!)).toBeLessThan(1);
+  });
+
+  // A strip of 40 rows whose right end moves at v = 0.02, and whose long sides stand: r saturates at the distance to the
+  // sides, with a median of 10 cells at the age 500. A fit over the older ground too reads far below v.
+  const strip = (body: number) => {
+    const [w, h, step, v, end] = [200, 120, 10_000, 0.02, 180];
+    const cells = w * h;
+    const f: MarginFields = {
+      w,
+      h,
+      step,
+      open: new Uint8Array(cells).fill(1),
+      reached: new Uint8Array(cells),
+      F: new Uint32Array(cells),
+      own: new Uint8Array(cells),
+      occ: new Uint8Array(cells),
+      trail: new Float32Array(cells),
+      B: new Float32Array(cells),
+      D: new Float32Array(cells),
+    };
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < end; x++) {
+        if (!(y >= 40 && y < 80) && !(x < body && y >= 5 && y < 115)) continue;
+        const c = y * w + x;
+        [f.reached[c], f.own[c]] = [1, 1];
+        f.F[c] = Math.max(1, step - Math.round((end - 0.5 - x) / v));
+      }
+    return margin(f).row;
+  };
+
+  // `body` is the length of a body of 110 rows at the left end: with it the deepest r lies far beyond that of the strip,
+  // and the fit must see by itself that r no longer grows.
+  it.each([0, 90])('fits the front speed only where r still grows (a body of %i columns)', (body) => {
+    const row = strip(body);
+    expect(Math.abs(row.speed!.v / 0.02 - 1)).toBeLessThan(0.1);
+    expect(row.speed!.from).toBe(0);
+    expect(row.speed!.to).toBeGreaterThanOrEqual(400);
+    expect(row.speed!.to).toBeLessThanOrEqual(650);
+    // The speed is that of the end alone. Of the rim of the strip, 38 cells of the end and 16 of each long side are
+    // young, of 398; the body adds a rim that stands.
+    if (body === 0) expect(row.moving).toBeCloseTo(70 / 398, 3);
+    else expect(row.moving!).toBeLessThan(70 / 398);
+  });
+
+  it('gives no front speed with fewer than 3 bins, and follows a slow front to the end', () => {
+    const ages = Array.from({ length: 1600 }, (_, i) => i / 2);
+    expect(
+      frontSpeed(
+        ages,
+        ages.map((a) => 1 + 0.02 * a),
+        5,
+      ),
+    ).toBeNull();
+    // r in whole cells: the median stands for up to 500 steps between two values.
+    const slow = frontSpeed(
+      ages,
+      ages.map((a) => Math.round(1 + 0.002 * a)),
+      40,
+    );
+    expect(slow!.to).toBe(FIT_AGE);
+    expect(slow!.v).toBeGreaterThan(0.001);
+    expect(slow!.v).toBeLessThan(0.004);
+  });
+
+  // A flat sheet of D beside a rival, 110 rows deep: the rival's ground holds no D of this strain, and no ridge may
+  // stand on the border.
+  it('finds no veins in a flat sheet beside a rival', () => {
+    const [w, h] = [140, 130];
+    const cells = w * h;
+    const f: MarginFields = {
+      w,
+      h,
+      step: 100,
+      open: new Uint8Array(cells).fill(1),
+      reached: new Uint8Array(cells),
+      F: new Uint32Array(cells),
+      own: new Uint8Array(cells),
+      occ: new Uint8Array(cells),
+      trail: new Float32Array(cells),
+      B: new Float32Array(cells),
+      D: new Float32Array(cells),
+    };
+    for (let c = 0; c < w * 110; c++) {
+      [f.reached[c], f.F[c]] = [1, 1];
+      if (c % w >= 70) continue;
+      [f.own[c], f.B[c], f.D[c]] = [1, 1, 0.06];
+    }
+    const { row } = margin(f);
+    for (const k of ['fine', 'vein'] as const) {
+      expect(row.ridges[k]).toEqual({ long: 0, short: 0, longCells: 0, shortCells: 0 });
+      for (const v of row.veins) expect([v[k].cells, v[k].parts, v[k].rho]).toEqual([70, 0, 0]);
+    }
   });
 
   it('takes no rim at the ground of a rival, at a wall or at a small pocket', () => {
@@ -283,6 +560,21 @@ describe('margin of the growth front', () => {
     expect(Math.abs(row.W! - (n + 1.5))).toBeLessThan(1);
     expect(Math.abs(row.Wmedian! - (n + 1.5))).toBeLessThan(1);
     expect(row.arcsShallow).toBe(0);
+    // W lies halfway between two rows here, and so does the contour W + 2: it holds one row all the same.
+    expect(row.Wmedian! % 1).toBe(0.5);
+    expect(row.near!.fine.cells).toBe(w);
+    expect(row.near!.fine.rho).toBe(0);
+    // Behind the band one cell in ten holds an agent.
+    expect(row.emptyBehind!).toBeCloseTo(0.9, 1);
+  });
+
+  it('gives no ρ_v on a contour deeper than the colony', () => {
+    const { f } = disc(100, 30);
+    const { row } = margin(f);
+    const deep = row.veins.find((v) => v.d === 64)!;
+    expect(deep.fine.cells).toBe(0);
+    expect([deep.fine.rho, deep.fine.rhoCells, deep.fine.rhoThrough, deep.finePerMm]).toEqual([null, null, null, null]);
+    expect(row.veins.find((v) => v.d === 16)!.fine.rho).toBe(0);
   });
 
   it('cuts the rim of a disc into connected arcs of about ARC cells', () => {
@@ -385,12 +677,52 @@ describe('margin of the growth front', () => {
     expect([...ownerOf(reached, trail, territory, 2, cells)]).toEqual([1, 0, 0, 1, NONE]);
   });
 
-  // A dump folder of margin.gpu.test.ts: the front stamp counts only where the cell has slime that has not expired.
-  it('takes only the ground with live slime as reached in a dump', () => {
-    const [w, h, step, slimeSteps] = [100, 100, 1000, 500];
-    const cells = w * h;
+  /** Writes a dump of one strain into `dir`; fields that are not given are zeros, and the ground is all open. */
+  const dump = (dir: string, k: string, head: object, fields: Record<string, ArrayBufferView> = {}) => {
+    const cells = 100 * 100;
+    const all: Record<string, ArrayBufferView> = {
+      'trail.f32': new Float32Array(cells),
+      'D.f32': new Float32Array(cells),
+      'B.f32': new Float32Array(cells),
+      'F.u32': new Uint32Array(cells),
+      'S.u32': new Uint32Array(cells),
+      'terr.u8': new Uint8Array(cells),
+      'occ.u8': new Uint8Array(cells),
+      'open.u8': new Uint8Array(cells).fill(1),
+      ...fields,
+    };
+    for (const [name, a] of Object.entries(all))
+      writeFileSync(join(dir, `${k}-${name}`), new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+    const base = {
+      scene: 'test',
+      rules: false,
+      patch: {},
+      seed: 1,
+      step: Number(k),
+      w: 100,
+      h: 100,
+      backend: 'none',
+      strains: 1,
+      slimeSteps: 500,
+      fresh: 0.2,
+      tau: 100,
+    };
+    writeFileSync(join(dir, `${k}.json`), JSON.stringify({ ...base, ...head }));
+  };
+  const inFolder = (run: (dir: string) => void) => {
     const dir = mkdtempSync(join(tmpdir(), 'margin-'));
     try {
+      run(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  // A dump folder of margin.gpu.test.ts: the front stamp counts only where the cell has slime that has not expired.
+  it('takes only the ground with live slime as reached in a dump', () => {
+    const [w, h, step] = [100, 100, 1000];
+    const cells = w * h;
+    inFolder((dir) => {
       const F = new Uint32Array(cells);
       const S = new Uint32Array(cells);
       let disc = 0;
@@ -405,42 +737,125 @@ describe('margin of the growth front', () => {
           S[c] = pocket ? 0 : r <= 30 ? step - 100 : 100;
           if (r <= 30 && !pocket) disc++;
         }
-      const write = (name: string, a: ArrayBufferView) => {
-        writeFileSync(join(dir, `001000-${name}`), new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
-      };
-      writeFileSync(
-        join(dir, '001000.json'),
-        JSON.stringify({
-          scene: 'test',
-          rules: false,
-          patch: {},
-          seed: 1,
-          step,
-          w,
-          h,
-          backend: 'none',
-          strains: 1,
-          slimeSteps,
-          fresh: 0.2,
-          tau: 100,
-        }),
-      );
-      write('trail.f32', new Float32Array(cells));
-      write('D.f32', new Float32Array(cells));
-      write('B.f32', new Float32Array(cells));
-      write('F.u32', F);
-      write('S.u32', S);
-      write('terr.u8', new Uint8Array(cells));
-      write('occ.u8', new Uint8Array(cells));
-      write('open.u8', new Uint8Array(cells).fill(1));
+      dump(dir, '001000', {}, { 'F.u32': F, 'S.u32': S });
       const [row] = measureFolder(dir);
       expect(row!.own).toBe(disc);
       // The rim lies at the edge of the live slime: the expired slime is free ground, the pocket without slime is not.
       const live = Uint8Array.from(S, (v) => (v === step - 100 ? 1 : 0));
       const free = freeGround(new Uint8Array(cells).fill(1), live, w, h);
       expect(row!.rim).toBe(rimOf(live, free, w, h).reduce((a, x) => a + x, 0));
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
+  });
+
+  it('copies the case of a run into its rows and refuses dumps of two runs in one folder', () => {
+    inFolder((dir) => {
+      const head = { rules: true, patch: { drift: 0 }, fresh: 0.05, tau: 5 };
+      dump(dir, '001000', { ...head, alive: [7] });
+      dump(dir, '002000', { ...head, alive: [9] });
+      const rows = measureFolder(dir);
+      expect(rows.map((r) => [r.step, r.alive])).toEqual([
+        [1000, 7],
+        [2000, 9],
+      ]);
+      for (const r of rows) expect(r).toMatchObject({ ...head, variant: null, strain: 0, measures: MEASURES });
+      dump(dir, '002000', { ...head, patch: { drift: 1 }, variant: 'even' });
+      expect(() => measureFolder(dir)).toThrow(/differ in patch, variant/);
+      dump(dir, '001000', { ...head, variant: 'even' });
+      dump(dir, '002000', { ...head, variant: 'even' });
+      expect(measureFolder(dir)[0]!.variant).toBe('even');
+    });
+  });
+
+  it('reads the rows of a run again and measures a run whose rows are old or short of a dump', () => {
+    inFolder((root) => {
+      for (const name of ['a-s10', 'a-s2', 'ab-s1']) {
+        mkdirSync(join(root, name));
+        dump(join(root, name), '001000', {});
+      }
+      mkdirSync(join(root, 'a-empty'));
+      writeFileSync(join(root, 'a-s2.log'), '');
+      const names = (args: string[]) => runsOf(root, args).map((d) => basename(d));
+      expect(names(['a-*'])).toEqual(['a-s2', 'a-s10']);
+      expect(names(['x/ab-s1', 'a*'])).toEqual(['ab-s1', 'a-s2', 'a-s10']);
+      expect(() => runsOf(root, ['a-s3'])).toThrow(/no run/);
+      expect(() => runsOf(root, ['b*'])).toThrow(/no run/);
+      const dir = join(root, 'a-s2');
+      const file = join(dir, 'margin.jsonl');
+      const stored = (change: object) => {
+        writeFileSync(file, JSON.stringify({ ...measureFolder(dir)[0]!, own: 5, ...change }) + '\n');
+      };
+      stored({});
+      expect(rowsOf(dir)[0]!.own).toBe(5);
+      stored({ measures: MEASURES - 1 });
+      expect(rowsOf(dir)[0]!.own).toBe(0);
+      stored({});
+      dump(dir, '002000', {});
+      expect(rowsOf(dir).map((r) => [r.step, r.own])).toEqual([
+        [1000, 0],
+        [2000, 0],
+      ]);
+    });
+  });
+
+  it('prints the median and the range over the seeds and the strains of a case', () => {
+    const { f } = disc(100, 30);
+    const { row } = margin(f);
+    const one = row.veins[0]!;
+    const near = { ...one, fine: { ...one.fine, rhoOut: 0.02 } };
+    const run = (name: string, strain: number, change: Partial<RunRow> = {}): RunRow => ({
+      ...row,
+      name,
+      scene: 'test',
+      backend: 'none',
+      seed: Number(name.split('-s')[1]),
+      step: 1000,
+      rules: false,
+      patch: {},
+      fresh: 0.2,
+      tau: 100,
+      variant: null,
+      alive: 100,
+      measures: MEASURES,
+      strain,
+      arcsMeasured: 10,
+      arcsDeep: 0,
+      Wmedian: 10,
+      Wp90: 12,
+      near,
+      veins: row.veins.map((v) => (v.d === 16 ? { ...v, fine: { ...v.fine, rhoThrough: 0, rhoOut: 0.01 } } : v)),
+      HfineOut: 0.5,
+      moving: 1,
+      ...change,
+    });
+    expect(caseOf('no-births-s12')).toBe('no-births');
+    expect(caseOf('no-births')).toBe('no-births');
+    const table = tableOf([
+      run('x-s1', 0),
+      run('x-s1', 1, { alive: 300, Wmedian: 14, arcsDeep: 5, Wp90: null }),
+      run('x-s2', 0, { alive: 200, Wmedian: 11, speed: null, near: null, HfineOut: null, moving: 0.4 }),
+      run('x-s2', 1, { alive: 400, arcsMeasured: 0, Wmedian: null, Wp90: null }),
+      run('y-s1', 0, { patch: { drift: 0 } }),
+    ]);
+    const lines = table.split('\n').filter((l) => /^[xy] /.test(l));
+    expect(lines.length).toBe(2);
+    const cells = lines[0]!.split(/ {2,}/);
+    // The median W of 10, 14 and 11: the strain without a measured arc has none. A p90 on a deep arc is infinite.
+    expect(cells.slice(0, 7)).toEqual([
+      'x',
+      '1000',
+      '2x2',
+      '250 (100-400)',
+      '11.0 (10.0-14.0):3',
+      '12.0 (12.0-inf):3',
+      '0.00 (0.00-0.50):3',
+    ]);
+    const title = table.split('\n').find((l) => l.startsWith('case'))!;
+    const column = (name: string) => cells[title.split(/ {2,}/).indexOf(name)];
+    expect(column('out W+2')).toBe('20.0 (20.0-20.0):3');
+    expect([column('cross 16'), column('out 16')]).toEqual(['0.0 (0.0-0.0)', '10.0 (10.0-10.0)']);
+    expect(column('H out')).toBe('0.50 (0.50-0.50):3');
+    expect(column('moving')).toBe('1.00 (0.40-1.00)');
+    expect(lines[1]!.split(/ {2,}/).slice(0, 5)).toEqual(['y', '1000', '1x1', '100', '10.0']);
+    expect(() => tableOf([run('x-s1', 0), run('x-s2', 0, { tau: 5 })])).toThrow(/differ in tau/);
   });
 });

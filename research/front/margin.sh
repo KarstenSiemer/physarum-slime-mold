@@ -8,6 +8,7 @@
 #                                               VITE_PATCH holds JSON in single quotes. A line with # first is a comment.
 #   bash research/front/margin.sh measure <name> measures one run again
 # A run deletes the old dumps and measures of its name first. With RUN_ONLY=1 a list only runs; measure later.
+# A case that fails does not stop the list.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 RUN="npx vitest run --config research/vitest.config.ts research/front/margin.gpu.test.ts"
@@ -46,7 +47,7 @@ case "${1:-}" in
   *)
     while IFS= read -r line || [ -n "$line" ]; do
       [[ -z "${line// /}" || "$line" == \#* ]] && continue
-      one "$line"
+      one "$line" || echo "FAILED: $line"
     done < "$1"
     ;;
 esac
