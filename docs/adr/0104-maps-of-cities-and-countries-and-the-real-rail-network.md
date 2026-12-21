@@ -2,7 +2,8 @@
 
 - Status: accepted. The owner asked for the scenes and the overlay on 2026-12-20; the decisions below are an agent's,
   under the owner's delegation of 2026-11-12, except decision 7: the owner chose 1024 cells on 2026-12-20, after the
-  first build on 512.
+  first build on 512. On 2026-12-21 the owner asked to keep the cache without trusting its downloads blindly:
+  decision 10.
 - Date: 2026-12-20
 - Extends [ADR 0024](0024-scenes-from-later-papers.md) (the Tokyo scene) and
   [ADR 0064](0064-the-scenes-run-the-rules-of-the-organism.md) (the groups of scenes).
@@ -49,7 +50,8 @@ step.
 5. Option 2 for the rail network. `Preset.rails` names a file of lines; the panel offers **Show the real rail
    network** and its opacity for a scene that has one, the three Tokyo scenes too. It is a view option: no setting
    and no part of a link. The UI loads the file only when the overlay is on, and shows the credit while it draws.
-6. The pipeline `research/maps/build.ts` makes the maps and the lines again from the configs and a cache.
+6. The pipeline `research/maps/build.ts` makes the maps and the lines again from the configs and the downloads that
+   `research/maps/sources.lock.json` pins (decision 10).
 7. Every city and country runs on 1024 × 1024 cells (the owner, 2026-12-20): on 512 cells a map was mostly too small,
    and its tubes too thick. The sizes of SPEC.md halve in units and keep their cells. A country takes up to 150
    places. A city keeps its least distance of 0.04 units, a distance on the ground. The three Tokyo scenes stay on
@@ -62,6 +64,19 @@ step.
    reaches (SPEC.md, rule 4). Before, the move away from the wall pushed it further out, and New York, San Diego,
    El Paso, Konstanz and Friedrichshafen fell off their maps. A rail query keeps only its own ways: the pipeline had
    added every member way of the Amtrak routes, the lines in Canada too.
+
+10. The pipeline trusts a download only after a check of its shape and of its pin (the owner, 2026-12-21; the design
+    is an agent's). CodeQL had marked the cache: it writes data from the network to a file (`js/http-to-file-access`).
+    The write itself was not the danger. The danger was what the pipeline trusted: Natural Earth from the branch
+    `master`, answers of third-party mirrors of Overpass, and a copy in the cache that nothing checked. Their data
+    goes into `src/model/`, and the app serves it. Now `research/maps/sources.lock.json` pins a SHA-256 of every
+    download: all bytes of Natural Earth, which comes from a fixed commit, and the elements of an Overpass answer,
+    whose other bytes change with the server and the minute. `research/maps/sources.ts` checks the shape before the
+    data counts. A pin never changes by itself: new data needs a deleted pin, `--update`, and a review of the diff.
+    Two reviews of the design found that `--update` first changed pins, and that a pin of all bytes of an Overpass
+    answer could never match a new download; both are fixed. The rule of CodeQL still marks the write, because it
+    does not see a check of a pin. The alert is of medium severity and does not block a merge; it stays open for the
+    owner.
 
 ## Measurements
 

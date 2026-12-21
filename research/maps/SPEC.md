@@ -111,12 +111,37 @@ every grid; only its least value halves.
   - Japan: `way["railway"="rail"][!"service"]` with `usage` not `industrial|military|tourism`, or a narrower filter if
     the curator finds it clearer (Shinkansen plus JR lines).
   - USA: the ways of the route relations of Amtrak (`relation["route"="train"]["operator"~"Amtrak"]`).
-- Overpass: one query at a time, a `[timeout:600]`, the User-Agent `physarum-research-script`. If the main endpoint
-  (`https://overpass-api.de/api/interpreter`) answers 429 or 504, wait 60 s and try again, then try
-  `https://overpass.openstreetmap.fr/api/interpreter` and `https://overpass.private.coffee/api/interpreter`. Cache every answer in `research/maps/out/cache/` (git ignores
-  `out/`).
+- Overpass: one query at a time, a `[timeout:600]`, the User-Agent `physarum-research-script`. The pipeline asks
+  `https://overpass.openstreetmap.fr/api/interpreter` first, then `https://overpass-api.de/api/interpreter` and
+  `https://overpass.private.coffee/api/interpreter`. On 429, 502, 503, 504, an answer without ways or no answer it
+  waits 60 s and asks the next one, for 10 rounds. An answer with an error remark stops the build.
 - The pipeline projects the lines, keeps the parts inside the dish, simplifies them at half a cell and writes them
   rounded to 4 decimals.
+
+## The downloads
+
+A download is data from a server that the repository does not control: a mirror of Overpass, or a file of Natural
+Earth on GitHub. The pipeline writes it into `src/model/`, and the app serves it. So the pipeline trusts a download
+only after two checks (`research/maps/sources.ts`):
+
+1. Its shape. Natural Earth must be a GeoJSON FeatureCollection of polygons; Overpass must be an answer whose ways
+   have integer ids and nodes, text tags and points of lon, lat in their range. An answer with an error remark fails.
+2. Its pin. `research/maps/sources.lock.json` holds a SHA-256 and the day of every download, by its name in the
+   cache; git keeps it. For Natural Earth the SHA-256 is of all bytes: the file comes from a fixed commit of
+   `nvkelso/natural-earth-vector`, not from a branch, and the pipeline refuses a redirect. For Overpass it is of the
+   elements only, and the pin also names the time of the data of OpenStreetMap (`osmBase`). An answer names its
+   server and the minute of its data too, so two downloads of the same ways differ in those bytes; their elements
+   do not.
+
+A download or a copy in the cache with other data stops the build. A pin never changes by itself, with `--update`
+neither: `--update` only pins a download that has no pin. So new data from OpenStreetMap takes three steps: delete
+the pin and the copy in the cache, build with `--update`, and review the diff of the lock and of `src/model/`. The
+diff of `src/model/` shows what the new data changes on the map; the diff of the lock shows the day and the time of
+the data.
+
+The cache in `research/maps/out/cache/` (git ignores `out/`) holds the downloads that passed both checks. The same
+config and the same lock give the same bytes, with or without the cache, as long as OpenStreetMap still has the same
+ways. Each file goes into the cache or the lock whole, through a rename, so a build that stops leaves no half file.
 
 ## The files
 
@@ -155,7 +180,8 @@ every grid; only its least value halves.
   285 km per unit, `TOKYO_SCALE` 0.965 to the dish).
 
 - `research/maps/build.ts`: the pipeline. `node --import ./research/flow/register.mjs research/maps/build.ts <id>…`
-  reads the configs, downloads (or reads from the cache) Natural Earth and Overpass, and writes:
+  reads the configs, downloads (or reads from the cache) Natural Earth and Overpass, checks them against the lock
+  (`--update` pins new downloads), and writes:
   - `src/model/maps/<id>.ts` (not for Tokyo): a generated file with a header of its sources and the command, and
     `export const MAP: MapData`, the type of `src/model/maps.ts`:
 

@@ -27,5 +27,6 @@ extend-ignore-re = [
 ]
 
 [files]
-# The names of places of the map scenes, in their own languages (research/maps/SPEC.md): data, not English text.
-extend-exclude = ["research/maps/regions/*.json", "src/model/maps/*.ts"]
+# The names of places of the map scenes, in their own languages (research/maps/SPEC.md), and the hex digests of the
+# lock of the downloads: data, not English text.
+extend-exclude = ["research/maps/regions/*.json", "research/maps/sources.lock.json", "src/model/maps/*.ts"]

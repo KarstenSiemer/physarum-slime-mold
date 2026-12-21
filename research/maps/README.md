@@ -57,7 +57,10 @@ node --import ./research/flow/register.mjs research/maps/build.ts tokyo city-lon
 ```
 
 The pipeline caches every download in `research/maps/out/cache/`, which git ignores. Without the cache it downloads
-Natural Earth from GitHub and queries Overpass, one query at a time. On 2026-12-20 overpass-api.de refused
+Natural Earth from a fixed commit on GitHub and queries Overpass, one query at a time. It takes a download or a copy in
+the cache only with the data that `research/maps/sources.lock.json` pins: a mirror of Overpass or a changed file
+cannot change a map by itself. To take new data, delete its pin and its copy in the cache, build with `--update`, and
+review the diff (`SPEC.md`, "The downloads"). On 2026-12-20 overpass-api.de refused
 connections after the queries of the curators, and two mirrors answered with an error page; the instance of
 OpenStreetMap France had the data of that day. The same inputs give the same bytes. The report on stdout names every
 place taken and every place skipped with its reason, and every place moved away from a wall.

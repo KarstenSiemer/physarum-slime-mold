@@ -7,6 +7,7 @@
 //   --out <dir>      writes <dir>/maps/<id>.ts and <dir>/rails/<id>.json; the default is src/model.
 //   --date <day>     the day of the build in the header, YYYY-MM-DD; the default is today.
 //   --cache <dir>    the downloads; the default is research/maps/out/cache (git ignores out/).
+//   --update         pins a download that research/maps/sources.lock.json has no pin for; it never changes a pin.
 //
 // It writes, for each config:
 // - <out>/maps/<id>.ts: `export const MAP: MapData` (src/model/maps.ts), not for the kind "tokyo";
@@ -14,10 +15,11 @@
 // - a report on stdout: the places taken and skipped with the reason, the places moved, the walls, the rails and the
 //   size of the files.
 //
-// The same config and the same cache give the same bytes: the downloads are cached with the day they were made, the
-// ways come in the order of their ids, and prettier formats both files as the repository does.
+// The same config and the same lock give the same bytes: a download counts only with the bytes and the day that
+// research/maps/sources.lock.json pins (research/maps/sources.ts), the ways come in the order of their ids, and
+// prettier formats both files as the repository does.
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,12 +53,17 @@ import {
   unproject,
   WALL_CLEARANCE,
 } from './geo.ts';
+import { type Lock, lockText, type OsmWay, parseLock, pinOf, readGeoJson, readOverpass, verdict } from './sources.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const REGIONS = join(ROOT, 'research', 'maps', 'regions');
 const USER_AGENT = 'physarum-research-script';
 const ATTRIBUTION = 'Rails: © OpenStreetMap contributors (ODbL 1.0)';
-const NATURAL_EARTH = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/';
+// A commit, not a branch: a push to the branch cannot change the land. The files of this commit are the files of
+// master on 2026-12-20 (the git blobs 5ebc66e2 of the countries and e48ec603 of the lakes).
+const NATURAL_EARTH =
+  'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/';
+const LOCK = join(ROOT, 'research', 'maps', 'sources.lock.json');
 // On 2026-12-20 overpass-api.de refused connections after the curators' queries, and the mirrors of private.coffee and
 // kumi.systems answered with an error page. The instance of OpenStreetMap France had the data of that day: it comes
 // first.
@@ -117,19 +124,6 @@ interface Region {
 }
 
 // GeoJSON of Natural Earth, as far as the pipeline reads it.
-interface Feature {
-  properties: Record<string, unknown>;
-  geometry: { type: 'Polygon'; coordinates: Point[][] } | { type: 'MultiPolygon'; coordinates: Point[][][] } | null;
-}
-// A way of an Overpass answer with `out geom`.
-interface OsmWay {
-  type: 'way';
-  id: number;
-  nodes: number[];
-  geometry: ({ lat: number; lon: number } | null)[];
-  tags?: Record<string, string>;
-}
-
 function fail(message: string): never {
   throw new Error(message);
 }
@@ -147,9 +141,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 const out = resolve(option('--out') ?? join(ROOT, 'src', 'model'));
 const date = option('--date') ?? today();
 const cacheDir = resolve(option('--cache') ?? join(ROOT, 'research', 'maps', 'out', 'cache'));
+const update = args.includes('--update');
+if (update) args.splice(args.indexOf('--update'), 1);
 if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(`--date ${date}: give YYYY-MM-DD`);
 if (args.length === 0 || args.some((a) => a.startsWith('--')))
-  fail('usage: build.ts <id or path of a config>… [--out <dir>] [--date YYYY-MM-DD] [--cache <dir>]');
+  fail('usage: build.ts <id or path of a config>… [--out <dir>] [--date YYYY-MM-DD] [--cache <dir>] [--update]');
 
 /** The text of a file, or undefined if there is none: one read, with no test before it that could go stale. */
 function readIfThere(file: string): string | undefined {
@@ -161,36 +157,63 @@ function readIfThere(file: string): string | undefined {
   }
 }
 
+const lock: Lock = (() => {
+  const text = readIfThere(LOCK);
+  if (text === undefined) return {};
+  const read = parseLock(text);
+  return typeof read === 'string' ? fail(`${LOCK}: ${read}`) : read;
+})();
+
+/** Writes a file whole or not at all: a build that stops halfway leaves no half file behind. */
+function writeWhole(file: string, text: string) {
+  const part = `${file}.part`;
+  writeFileSync(part, text);
+  renameSync(part, file);
+}
+
 /**
- * A download, or the copy in the cache, with the day it was downloaded (in a file beside it). Every download is JSON
- * (GeoJSON or an answer of Overpass): text that does not parse never goes into the cache.
+ * A download, or the copy in the cache, with the day of its pin (research/maps/sources.ts). `read` checks the shape
+ * of the text and gives its data, or the reason it is broken. The copy in the cache and a download count only with
+ * the data that the lock pins; `--update` pins a download that has no pin. A download goes into the cache only after
+ * both checks.
  */
-async function cached(name: string, download: () => Promise<string>): Promise<{ text: string; fetched: string }> {
+async function cached<T>(
+  name: string,
+  read: (text: string) => T | string,
+  download: () => Promise<string>,
+): Promise<{ data: T; fetched: string }> {
   const file = join(cacheDir, name);
   const known = readIfThere(file);
-  if (known !== undefined) return { text: known, fetched: readIfThere(`${file}.date`)?.trim() ?? today() };
-  const text = await download();
-  try {
-    JSON.parse(text);
-  } catch {
-    fail(`${name}: the download is not JSON`);
+  const text = known ?? (await download());
+  const data = read(text);
+  if (typeof data === 'string') fail(`${name}: ${data}`);
+  const check = verdict(name, text, known !== undefined, lock[name], update);
+  if ('stop' in check) fail(`${check.stop} (the cache: ${cacheDir})`);
+  if (check.take === 'pin') {
+    lock[name] = pinOf(name, text, today());
+    writeWhole(LOCK, lockText(lock));
+    console.log(`  pinned ${name} in ${relative(ROOT, LOCK)}`);
   }
-  mkdirSync(cacheDir, { recursive: true });
-  writeFileSync(file, text);
-  const fetched = today();
-  writeFileSync(`${file}.date`, `${fetched}\n`);
-  return { text, fetched };
+  if (known === undefined) {
+    mkdirSync(cacheDir, { recursive: true });
+    writeWhole(file, text);
+  }
+  return { data, fetched: lock[name]?.fetched ?? fail(`${name}: no pin`) };
 }
 
 /** A layer of Natural Earth 10m as GeoJSON. */
 async function naturalEarth(layer: string) {
-  const { text, fetched } = await cached(`${layer}.geojson`, async () => {
+  const { data, fetched } = await cached(`${layer}.geojson`, readGeoJson, async () => {
     console.log(`  downloading ${layer} from Natural Earth`);
-    const answer = await fetch(`${NATURAL_EARTH}${layer}.geojson`, { headers: { 'User-Agent': USER_AGENT } });
+    // The file of a fixed commit needs no redirect: a redirect to another host is an error.
+    const answer = await fetch(`${NATURAL_EARTH}${layer}.geojson`, {
+      headers: { 'User-Agent': USER_AGENT },
+      redirect: 'error',
+    });
     if (!answer.ok) fail(`Natural Earth ${layer}: HTTP ${String(answer.status)}`);
     return answer.text();
   });
-  return { features: (JSON.parse(text) as { features: Feature[] }).features, fetched };
+  return { features: data, fetched };
 }
 
 /** A POST without the time limits of fetch(): an Overpass query may run for 600 s. */
@@ -226,7 +249,7 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function overpass(body: string): Promise<{ ways: OsmWay[]; fetched: string }> {
   const query = `[out:json][timeout:600];\n${body}\nout geom;`;
   const key = createHash('sha256').update(query).digest('hex').slice(0, 16);
-  const { text, fetched } = await cached(`overpass-${key}.json`, async () => {
+  const { data: ways, fetched } = await cached(`overpass-${key}.json`, readOverpass, async () => {
     mkdirSync(cacheDir, { recursive: true });
     writeFileSync(join(cacheDir, `overpass-${key}.query`), `${query}\n`);
     // Rounds over the endpoints, the main one first; a busy or broken endpoint costs a wait of 60 s.
@@ -250,23 +273,16 @@ async function overpass(body: string): Promise<{ ways: OsmWay[]; fetched: string
           continue;
         }
         if (answer.status !== 200) fail(`Overpass: HTTP ${String(answer.status)}: ${answer.text.slice(0, 300)}`);
-        let remark: string | undefined;
-        try {
-          remark = (JSON.parse(answer.text) as { remark?: string }).remark;
-        } catch {
-          // An endpoint whose database is down answers 200 with a page of HTML that names the error.
-          const error = /Error<\/strong>: ([^<]*)/.exec(answer.text)?.[1] ?? answer.text.slice(0, 100);
-          await busy(`no JSON: ${error.trim()}`);
-          continue;
-        }
+        const read = readOverpass(answer.text);
+        if (typeof read !== 'string') return answer.text;
         // A query that ran out of time or memory answers 200 with a remark and a part of the data.
-        if (remark && /error/i.test(remark)) fail(`Overpass: ${remark}`);
-        return answer.text;
+        if (read.startsWith('Overpass:')) fail(read);
+        // An endpoint whose database is down answers 200 with a page of HTML that names the error.
+        const error = /Error<\/strong>: ([^<]*)/.exec(answer.text)?.[1] ?? read;
+        await busy(`no answer of ways: ${error.trim()}`);
       }
     return fail('Overpass: no endpoint answered');
   });
-  const elements = (JSON.parse(text) as { elements: { type: string }[] }).elements;
-  const ways = elements.filter((e): e is OsmWay => e.type === 'way');
   return { ways, fetched };
 }
 
