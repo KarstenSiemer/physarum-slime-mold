@@ -1,8 +1,24 @@
 // The measures of the margin of the growth front (margin.ts) on synthetic fields with known answers: the exact distance,
 // the width W of a full rim, the vein crossings ρ_v of radial ridges, the front speed, and a rim that ignores the
 // ground of a rival and a wall. A unit test has 5 s and CI is about five times slower: each one stays small.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { edt, freeGround, margin, ownerOf, rimOf, NONE, type MarginFields } from './margin';
+import {
+  arcsOf,
+  components,
+  edt,
+  freeGround,
+  fullBand,
+  margin,
+  measureFolder,
+  ownerOf,
+  quantile,
+  rimOf,
+  NONE,
+  type MarginFields,
+} from './margin';
 
 /** A square grid with a disc of reached ground of radius R in its middle, everything open, one strain. */
 function disc(side: number, R: number, step = 10_000) {
@@ -206,5 +222,225 @@ describe('margin of the growth front', () => {
     expect(maps.r[30 * w + 59]).toBe(40);
     expect(maps.r[5 * w + 10]).toBe(65);
     expect(maps.r[30 * w + 19]).toBe(40);
+  });
+
+  // A strain behind the ground of a rival: A holds x < 60, y < 80, B holds 60 ≤ x < 80, y < 80, the rest is free. A's
+  // rim is row 79 alone, and r counts to the free ground below it, not to the free ground beyond B (x ≥ 80).
+  it('measures r to the own front of a strain behind a rival', () => {
+    const [w, h] = [120, 110];
+    const cells = w * h;
+    const f: MarginFields = {
+      w,
+      h,
+      step: 100,
+      open: new Uint8Array(cells).fill(1),
+      reached: new Uint8Array(cells),
+      F: new Uint32Array(cells),
+      own: new Uint8Array(cells),
+      occ: new Uint8Array(cells),
+      trail: new Float32Array(cells),
+      B: new Float32Array(cells),
+      D: new Float32Array(cells),
+    };
+    for (let y = 0; y < 80; y++)
+      for (let x = 0; x < 80; x++) {
+        const c = y * w + x;
+        f.reached[c] = 1;
+        f.F[c] = 1;
+        f.own[c] = x < 60 ? 1 : 0;
+      }
+    const { row, maps } = margin(f);
+    expect(row.rim).toBe(60);
+    expect(maps.r[10 * w + 59]).toBe(70);
+    // Each shell holds one row of A, 60 cells: the strip of A beside B joins no shell twice.
+    for (let d = 1; d <= 80; d++) expect(row.shell[d]).toBe(60);
+  });
+
+  // A straight edge: the 5 × 5 square at THICK 0.4 counts the row beyond a full sheet of n rows as full (margin.ts, the
+  // note on W), so W reads n + 1.5.
+  it.each([4, 8])('finds the width of a straight full band of %i rows at n + 1.5', (n) => {
+    const [w, h, edge] = [120, 90, 70];
+    const cells = w * h;
+    const f: MarginFields = {
+      w,
+      h,
+      step: 100,
+      open: new Uint8Array(cells).fill(1),
+      reached: new Uint8Array(cells),
+      F: new Uint32Array(cells),
+      own: new Uint8Array(cells),
+      occ: new Uint8Array(cells),
+      trail: new Float32Array(cells),
+      B: new Float32Array(cells),
+      D: new Float32Array(cells),
+    };
+    for (let c = 0; c < w * edge; c++) {
+      [f.reached[c], f.F[c], f.own[c]] = [1, 1, 1];
+      f.occ[c] = Math.floor(c / w) >= edge - n ? 1 : c % 10 === 3 ? 1 : 0;
+    }
+    const { row } = margin(f);
+    expect(row.rim).toBe(w);
+    expect(Math.abs(row.W! - (n + 1.5))).toBeLessThan(1);
+    expect(Math.abs(row.Wmedian! - (n + 1.5))).toBeLessThan(1);
+    expect(row.arcsShallow).toBe(0);
+  });
+
+  it('cuts the rim of a disc into connected arcs of about ARC cells', () => {
+    const { f } = disc(160, 70);
+    const free = freeGround(f.open, f.reached, 160, 160);
+    const rim = rimOf(f.own, free, 160, 160);
+    const { arc, arcs } = arcsOf(rim, 160, 160);
+    expect(arcs).toBeGreaterThan(15);
+    for (let a = 0; a < arcs; a++) {
+      const mine = Uint8Array.from(arc, (x) => (x === a ? 1 : 0));
+      const { sizes } = components(mine, 160, 160);
+      // One connected piece of 10 to 30 rim cells.
+      expect(sizes.length).toBe(1);
+      expect(sizes[0]).toBeGreaterThanOrEqual(10);
+      expect(sizes[0]).toBeLessThanOrEqual(30);
+    }
+    for (let c = 0; c < rim.length; c++) expect(arc[c]! >= 0).toBe(rim[c] === 1);
+  });
+
+  // A lobed rim: a disc with 12 small lobes. Each cell goes to the arc of its nearest rim cell, so the arcs on a lobe
+  // keep a region of few shells. They are shallow, not deep, and stay out of the quantiles.
+  it('leaves the shallow arcs of a lobed rim out of the quantiles', () => {
+    const [side, R, n] = [160, 50, 6];
+    const { f, rho, angle } = disc(side, R);
+    for (let c = 0; c < f.own.length; c++) {
+      for (let k = 0; k < 12; k++) {
+        const a = (2 * Math.PI * k) / 12;
+        const [x, y] = [rho[c]! * Math.cos(angle[c]!), rho[c]! * Math.sin(angle[c]!)];
+        if (Math.hypot(x - (R + 3) * Math.cos(a), y - (R + 3) * Math.sin(a)) > 6) continue;
+        [f.reached[c], f.own[c], f.F[c]] = [1, 1, 1];
+      }
+    }
+    const outside = Uint8Array.from(f.own, (o) => 1 - o);
+    const depth = edt(outside, side, side).d2;
+    for (let c = 0; c < f.own.length; c++) if (f.own[c]) f.occ[c] = depth[c]! <= n * n ? 1 : c % 10 === 3 ? 1 : 0;
+    const { row } = margin(f);
+    expect(row.arcsShallow).toBeGreaterThan(0);
+    expect(row.arcsDeep).toBe(0);
+    expect(row.arcsMeasured).toBe(row.arcs - row.arcsShallow);
+    expect(Math.abs(row.Wmedian! - (n + 0.5))).toBeLessThan(1);
+    expect(row.Wp90).not.toBeNull();
+    expect(row.Wp90!).toBeLessThan(n + 2.5);
+  });
+
+  // A profile with a dip of one shell inside the band and one at its inner edge: the band must last 2 shells to start
+  // and to end.
+  it('takes a lasting band over a dip of one shell', () => {
+    const phi = [0.2, 0.6, 0.3, 0.9, 0.9, 0.4, 0.9, 0.9, 0.2, 0.1, 0.1, 0.1];
+    const pos = phi.map((_, i) => i + 1);
+    const all = phi.map(() => 10);
+    const band = fullBand(
+      pos,
+      phi.map((p) => p * 10),
+      all,
+    );
+    expect(band.from).toBeCloseTo(3 + 0.2 / 0.6, 6);
+    expect(band.to).toBeCloseTo(8 + 0.4 / 0.7, 6);
+    expect(band.ends).toBe(true);
+    expect(band.plain).toBeCloseTo(2 + 0.1 / 0.3, 6);
+    expect(band.first).toBe(0);
+    // A fall at the last shell is no seen end; one shell at 0.5 is no band.
+    expect(fullBand([1, 2, 3, 4], [9, 9, 9, 1], [10, 10, 10, 10]).ends).toBe(false);
+    expect(fullBand([1, 2, 3, 4], [1, 9, 1, 1], [10, 10, 10, 10]).to).toBe(0);
+  });
+
+  it('interpolates the quantiles', () => {
+    expect(quantile([4, 1, 3, 2], 0.5)).toBe(2.5);
+    expect(quantile([1, 2, 3, 4], 0.9)).toBeCloseTo(3.7, 9);
+    expect(quantile([1, 2, Infinity], 0.5)).toBe(2);
+    expect(quantile([1, 2, Infinity], 0.9)).toBe(Infinity);
+    expect(quantile([Infinity, Infinity], 0.5)).toBe(Infinity);
+    expect(quantile([], 0.5)).toBeNaN();
+  });
+
+  // The fresh D of the thin fringe at the rim, as the Crown shows it at step 8,001: a body on 65 % of the cells of the
+  // first 4 rows, with D from 0 to 0.2, and an even D behind. Its ridges are parts of up to 10 cells. They count as short,
+  // not as veins.
+  it('counts no veins in the speckle of fresh D at the rim', () => {
+    const R = 70;
+    const { f, rho } = disc(160, R);
+    for (let c = 0; c < f.own.length; c++) {
+      if (!f.own[c]) continue;
+      const r = R + 0.5 - rho[c]!;
+      const hash = (Math.imul(c, 2654435761) >>> 0) / 2 ** 32;
+      const noise = (Math.imul(c ^ 0x5bd1e995, 2246822519) >>> 0) / 2 ** 32;
+      f.B[c] = r > 4 || hash < 0.65 ? 1 : 0;
+      f.D[c] = r > 4 ? 0.02 : 0.2 * noise ** 2;
+    }
+    const { row } = margin(f);
+    for (const v of row.veins) expect(v.fine.parts).toBe(0);
+    expect(row.ridges.fine.long).toBe(0);
+    for (const d of [2, 4]) expect(row.veins.find((v) => v.d === d)!.fine.short).toBeGreaterThan(20);
+  });
+
+  it('gives a cell of two territories to the strain with the most trail', () => {
+    const cells = 5;
+    const reached = Uint8Array.from([1, 1, 1, 1, 0]);
+    const territory = Uint8Array.from([3, 3, 3, 0, 3]);
+    const trail = Float32Array.from([1, 3, 0, 0, 9, 2, 2, 0, 1, 9]);
+    expect([...ownerOf(reached, trail, territory, 2, cells)]).toEqual([1, 0, 0, 1, NONE]);
+  });
+
+  // A dump folder of margin.gpu.test.ts: the front stamp counts only where the cell has slime that has not expired.
+  it('takes only the ground with live slime as reached in a dump', () => {
+    const [w, h, step, slimeSteps] = [100, 100, 1000, 500];
+    const cells = w * h;
+    const dir = mkdtempSync(join(tmpdir(), 'margin-'));
+    try {
+      const F = new Uint32Array(cells);
+      const S = new Uint32Array(cells);
+      let disc = 0;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const c = y * w + x;
+          const r = Math.hypot(x + 0.5 - 50, y + 0.5 - 50);
+          if (r > 40) continue;
+          F[c] = 10;
+          // Live slime inside radius 30; expired slime from 30 to 40; a pocket of 5 × 5 cells with a stamp but no slime.
+          const pocket = x >= 45 && x < 50 && y >= 45 && y < 50;
+          S[c] = pocket ? 0 : r <= 30 ? step - 100 : 100;
+          if (r <= 30 && !pocket) disc++;
+        }
+      const write = (name: string, a: ArrayBufferView) => {
+        writeFileSync(join(dir, `001000-${name}`), new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+      };
+      writeFileSync(
+        join(dir, '001000.json'),
+        JSON.stringify({
+          scene: 'test',
+          rules: false,
+          patch: {},
+          seed: 1,
+          step,
+          w,
+          h,
+          backend: 'none',
+          strains: 1,
+          slimeSteps,
+          fresh: 0.2,
+          tau: 100,
+        }),
+      );
+      write('trail.f32', new Float32Array(cells));
+      write('D.f32', new Float32Array(cells));
+      write('B.f32', new Float32Array(cells));
+      write('F.u32', F);
+      write('S.u32', S);
+      write('terr.u8', new Uint8Array(cells));
+      write('occ.u8', new Uint8Array(cells));
+      write('open.u8', new Uint8Array(cells).fill(1));
+      const [row] = measureFolder(dir);
+      expect(row!.own).toBe(disc);
+      // The rim lies at the edge of the live slime: the expired slime is free ground, the pocket without slime is not.
+      const live = Uint8Array.from(S, (v) => (v === step - 100 ? 1 : 0));
+      const free = freeGround(new Uint8Array(cells).fill(1), live, w, h);
+      expect(row!.rim).toBe(rimOf(live, free, w, h).reduce((a, x) => a + x, 0));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

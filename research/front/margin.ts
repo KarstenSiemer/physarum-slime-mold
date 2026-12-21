@@ -5,26 +5,47 @@
 // least OUTSIDE cells (e2m.ts). A border with the ground of a rival strain or with a wall is no rim.
 //
 // Measure 1, the margin width W. r(c) is the exact Euclidean distance from a cell of the strain to the centre of the
-// nearest cell of free ground (edt()). A cell is full when its thickness is at least THICK = 0.4 (measure.ts): the share
-// of the cells of the strain's own ground in the 5 × 5 square that hold an agent of the strain (thicknessOn()). φ(d) is
-// the share of full cells in the shell d ≤ r < d + 1. A growing rim is ragged: the first shells behind it hold few
-// agents, then comes the full sheet. So W is the outer edge of the full band: the first d with φ(d) < 0.5 after φ first
-// reached 0.5, interpolated linearly from the shell before (fullBand()); 0 when φ never reaches 0.5. W is computed per
-// arc of about ARC rim cells (each cell goes to the arc of its nearest rim cell), and over all cells. The row keeps the inner edge (`fringe`) and the first d with φ(d) < 0.5 (`first`, which reads 0
-// at the ragged rim of the Crown at step 8,000). It keeps W with the thickness of measure.ts too (`open`), which counts
-// all open cells of the square: at the rim it counts the free ground as empty, and a sheet with agents on less than
-// 2/3 of its cells reads thin in the first shell (margin.test.ts).
+// nearest cell of its own front: the free ground beside its rim (frontOf(), edt()). A strain behind the ground of a
+// rival thus measures to its own rim, not to the free ground beyond the rival (margin.test.ts). A cell is full when its
+// thickness is at least THICK = 0.4 (measure.ts): the share of the cells of the strain's own ground in the 5 × 5 square
+// that hold an agent of the strain (thicknessOn()). φ(d) is the share of full cells in the shell d ≤ r < d + 1. A
+// growing rim is ragged: the first shells behind it hold few agents, then comes the full sheet. So W is the outer edge
+// of the full band (fullBand()). The band must last: it starts at the first of 2 shells in a row with φ ≥ 0.5 and ends
+// at the first fall below 0.5 after which φ stays below 0.5 for the next shell too; the edge is interpolated linearly
+// from the shell before. W is 0 when φ never holds 0.5 for 2 shells. A shell counts only with cells in it (per arc: at
+// least LEAST_SHELL cells). The row keeps the plain edge too (`Wplain`: the first fall after the first shell with
+// φ ≥ 0.5), the inner edge (`fringe`) and the first d with φ(d) < 0.5 (`first`, which reads 0 at the ragged rim of the
+// Crown at step 8,000).
+//
+// W is computed over all cells and per arc of about ARC rim cells: each cell goes to the arc of its nearest rim cell.
+// An arc counts only when its cells reach deep enough to show the end of its band (arcWidth()): 2 populated shells
+// below 0.5 after the fall when the band ends; to the overall W + 2 when it has no band (a thin arc, W 0); to the
+// overall W + 3 when its band does not end (a deep arc, W infinite in the quantiles). A lobe of the rim keeps a region
+// of few shells behind it; such an arc counts as shallow and stays out of the quantiles (`arcsShallow`). The quantiles
+// interpolate (type 7).
+//
+// The row keeps W with the thickness of measure.ts too (`open`), which counts all open cells of the square: at the rim
+// it counts the free ground as empty, and a sheet with agents on less than 2/3 of its cells reads thin in the first
+// shell (margin.test.ts).
+//
 // Note: r counts from the centre of the free cell, so the edge of a sheet of n rows of agents lies at r = n + 0.5. W
 // reads n − 0.6 to n + 1.1 on a disc of radius 70 (n = 3 to 12, agents on 55 % to 100 % of the sheet; margin.test.ts),
 // and n + 1.5 on a full straight edge along a row, where the 5 × 5 square at THICK 0.4 counts the row beyond the sheet
-// as full (2 of its 5 rows hold agents).
+// as full (2 of its 5 rows hold agents). So the resolution of W between scenes with other shapes of the rim (the
+// nearly straight front of the Crown, the small round colonies of the start scene) is ±1 cell (0.54 mm): compare W
+// across the causes within one scene.
 //
-// Measure 2, the vein crossings ρ_v(d). V are the ridges of D with a body (measure.ts ridgeCells(), rise 1.5, span 4)
-// with D at least FINE_D = 0.01, and with D at least VEIN_D = 0.05 as a check (still.ts). n(d) is the number of
-// 8-connected parts of V on the contour |r − d| < 0.5 (e2n.ts partSizes()), and ρ_v(d) = n(d) / the length of the
-// contour in cells. The length is not the count of the cells of the contour, which is off by up to 41 % along a
-// diagonal (contourLength()); that count gives ρ_v per cell as a check. H = ρ_v(W + 2) / ρ_v(32), with W the median
-// over the arcs.
+// Measure 2, the vein crossings ρ_v(d). V are the ridges of D with a body (measure.ts ridgeCells(), rise 1.5, span
+// SPAN) with D at least FINE_D = 0.01, and with D at least VEIN_D = 0.05 as a check (still.ts), on the strain's own
+// ground. A vein is a long ridge: only the 8-connected parts of V with at least LONG_VEIN = 4 · SPAN = 16 cells count,
+// taken over the whole own ground. The shorter parts at the rim are the speckle of the fresh D in the thin fringe: D of
+// 0.15 to 0.20 on lines of 1 to 15 cells, mostly along the rim, within 9 cells of the front (the Crown at steps 4,001
+// and 8,001, the start scene at 3,001). 2 · SPAN = 8 let 6 of them pass at d = 2 and 4 at step 8,001. The row counts
+// the short parts apart (`short`, `ridges`). A probe that changes the fresh D or a wider fringe can make longer lines:
+// look at `short` and at the overlay then. n(d) is the number of 8-connected parts of the long V on the contour |r − d|
+// < 0.5 (e2n.ts partSizes()), and ρ_v(d) = n(d) / the length of the contour in cells. The length is not the count of
+// the cells of the contour, which is off by up to 41 % along a diagonal (contourLength()); that count gives ρ_v per
+// cell as a check. H = ρ_v(W + 2) / ρ_v(32), with W the median over the arcs.
 //
 // Both measures also against the age of the ground, step − F with F the front stamp, in bands of about one cell of
 // distance at the measured front speed v: the slope of the median r over the age, up to FIT_AGE steps.
@@ -49,6 +70,9 @@ const STEPS_PER_HOUR = 1800;
 export const ARC = 20;
 /** A shell of an arc counts in its profile only with at least this many cells. */
 export const LEAST_SHELL = 5;
+/** The span of the ridges of D (measure.ts ridgeCells()), and the least cells of a part of the ridges that is a vein. */
+export const SPAN = 4;
+export const LONG_VEIN = 4 * SPAN;
 /** The distances behind the rim of the contours of the veins, in cells. */
 export const CONTOURS = [2, 4, 8, 16, 32, 64] as const;
 /** The contour of the reference of the hierarchy H. */
@@ -180,6 +204,53 @@ export function rimOf(own: Uint8Array, free: Uint8Array, w: number, h: number): 
 }
 
 /**
+ * The front of a strain: the cells of free ground beside its rim (8 neighbours). r counts to these cells, so a cell of
+ * the strain beside the ground of a rival does not measure to the free ground beyond the rival.
+ */
+export function frontOf(rim: Uint8Array, free: Uint8Array, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!rim[y * w + x]) continue;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const [xx, yy] = [x + dx, y + dy];
+          if (xx >= 0 && yy >= 0 && xx < w && yy < h && free[yy * w + xx]) out[yy * w + xx] = 1;
+        }
+    }
+  return out;
+}
+
+/** The 8-connected parts of a mask: the part of each cell (−1 off the mask) and the cells of each part. */
+export function components(mask: Uint8Array, w: number, h: number): { part: Int32Array; sizes: number[] } {
+  const part = new Int32Array(w * h).fill(-1);
+  const sizes: number[] = [];
+  const stack: number[] = [];
+  for (let c = 0; c < w * h; c++) {
+    if (!mask[c] || part[c]! >= 0) continue;
+    const k = sizes.length;
+    let size = 0;
+    part[c] = k;
+    stack.push(c);
+    while (stack.length > 0) {
+      const a = stack.pop()!;
+      size++;
+      const [x, y] = [a % w, Math.floor(a / w)];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const [xx, yy] = [x + dx, y + dy];
+          const m = yy * w + xx;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h || !mask[m] || part[m]! >= 0) continue;
+          part[m] = k;
+          stack.push(m);
+        }
+    }
+    sizes.push(size);
+  }
+  return { part, sizes };
+}
+
+/**
  * The strain that holds each reached cell. With one strain, that strain. Else the strain of the territory when exactly
  * one territory holds the cell; else the strain with the most trail among those of the territories that hold it (all
  * strains when none does); NONE when that trail is 0 everywhere and no territory holds the cell. The trail decides at
@@ -284,36 +355,74 @@ export function arcsOf(rim: Uint8Array, w: number, h: number, len = ARC): { arc:
 /** The full band of a profile (fullBand()): its inner and outer edge, and the first fall below 0.5. */
 export interface Band {
   /**
-   * The outer edge: the first fall of the share below 0.5 after it first reached 0.5, interpolated linearly from the
-   * position before. 0 when the share never reaches 0.5 (no full sheet); null when it never falls again (the sheet
-   * reaches as deep as the profile).
+   * The outer edge of the lasting band: the first fall of the share below 0.5 after which it stays below 0.5 for the
+   * next position too (or the profile ends), interpolated linearly from the position before. 0 when the share never
+   * holds 0.5 for 2 positions in a row (no full sheet); null when the band never ends (the sheet reaches as deep as
+   * the profile).
    */
   to: number | null;
-  /** The inner edge: where the share first reaches 0.5, interpolated; 0 when the first position is full already. */
+  /**
+   * The inner edge of the lasting band: the first of 2 positions in a row with a share of at least 0.5, interpolated
+   * from the position before; 0 when it is the first position.
+   */
   from: number | null;
+  /** The plain outer edge: the first fall below 0.5 after the first position with 0.5; 0 and null as `to`. */
+  plain: number | null;
   /** The rule of 2026-12-21 as written: the first position below 0.5, interpolated; 0 when the first is below 0.5. */
   first: number | null;
+  /** The deepest position with at least `least` cells; −Infinity when none has. */
+  reach: number;
+  /**
+   * True when a second position below 0.5 follows the fall at `to`: the end of the band is seen. False when the
+   * profile ends after the fall, and when `to` is 0 or null.
+   */
+  ends: boolean;
 }
 
 /**
  * The full band of a profile, the share full / all over the positions `pos` that hold at least `least` cells. The rim
  * of a growing colony is ragged: the first shells behind it hold few agents, then comes the full sheet, then the
  * network. So W is the outer edge of the band (`to`), and `first`, the first fall below 0.5, reads 0 at a ragged rim
- * (the Crown at step 8,000, 2026-12-21).
+ * (the Crown at step 8,000, 2026-12-21). With 5 to 40 cells per shell of an arc a single shell is noisy, so the band
+ * must last 2 positions to start and to end (the Crown at step 8,001: a profile 0.5 0.4 0.9 0.9 1.0 1.0 0.8 0.6 0.4
+ * read 1.0 with the plain rule).
  */
 export function fullBand(pos: ArrayLike<number>, full: ArrayLike<number>, all: ArrayLike<number>, least = 1): Band {
-  let prev: [number, number] | undefined;
-  let [from, first]: [number | null, number | null] = [null, null];
-  const between = (p: [number, number], x: number, phi: number) => p[0] + ((p[1] - 0.5) / (p[1] - phi)) * (x - p[0]);
-  for (let i = 0; i < all.length; i++) {
-    if (all[i]! < least) continue;
-    const [x, phi] = [pos[i]!, full[i]! / all[i]!];
-    if (first === null && phi < 0.5) first = prev ? between(prev, x, phi) : 0;
-    if (from === null && phi >= 0.5) from = prev ? between(prev, x, phi) : 0;
-    else if (from !== null && phi < 0.5) return { to: between(prev!, x, phi), from, first };
-    prev = [x, phi];
-  }
-  return { to: from === null ? 0 : null, from, first };
+  const pts: [number, number][] = [];
+  for (let i = 0; i < all.length; i++) if (all[i]! >= least) pts.push([pos[i]!, full[i]! / all[i]!]);
+  const reach = pts.length > 0 ? pts[pts.length - 1]![0] : -Infinity;
+  // The position where the share crosses 0.5 between the point before (i − 1) and the point i.
+  const at = (i: number) => {
+    const [p, q] = [pts[i - 1]!, pts[i]!];
+    return p[0] + ((p[1] - 0.5) / (p[1] - q[1])) * (q[0] - p[0]);
+  };
+  const high = (i: number) => pts[i]![1] >= 0.5;
+  let first: number | null = null;
+  for (let i = 0; i < pts.length && first === null; i++) if (!high(i)) first = i === 0 ? 0 : at(i);
+  let plain: number | null = null;
+  const up = pts.findIndex((_, i) => high(i));
+  if (up < 0) plain = 0;
+  else for (let i = up + 1; i < pts.length && plain === null; i++) if (!high(i)) plain = at(i);
+  const start = pts.findIndex((_, i) => i + 1 < pts.length && high(i) && high(i + 1));
+  if (start < 0) return { to: 0, from: null, plain, first, reach, ends: false };
+  const from = start === 0 ? 0 : at(start);
+  for (let i = start + 2; i < pts.length; i++)
+    if (!high(i) && (i + 1 === pts.length || !high(i + 1)))
+      return { to: at(i), from, plain, first, reach, ends: i + 1 < pts.length };
+  return { to: null, from, plain, first, reach, ends: false };
+}
+
+/**
+ * The width of an arc from its band, or null when its cells do not reach deep enough to show the end of its band
+ * (a shallow arc). A band that ends must show 2 populated shells below 0.5 after the fall (Band `ends`), so the arc
+ * reaches at least to its W + 1. An arc without a band (W 0) must reach the overall W `ref` + 2, and an arc whose band
+ * does not end (W infinite) must reach `ref` + 3. The arcs of a lobe of the rim keep regions of few shells (the Crown at
+ * step 8,001: 6 arcs of 58 to 106 cells, populated 5 to 8 shells deep, on the curved front).
+ */
+export function arcWidth(band: Band, ref: number): number | null {
+  if (band.to === null) return band.reach >= ref + 3 ? Infinity : null;
+  if (band.to === 0) return band.reach >= ref + 2 ? 0 : null;
+  return band.ends ? band.to : null;
 }
 
 /** The fields of one strain that margin() reads. Every array has one value per cell, rows from y = 0. */
@@ -349,6 +458,8 @@ export interface Crossings {
   rhoCells: number;
   /** The mean cells of V per part on the contour: the width of a vein where it crosses. */
   perPart: number;
+  /** The parts of the short ridges (fewer than LONG_VEIN cells over the own ground) on the contour: no veins. */
+  short: number;
 }
 
 /** One line of margin.jsonl: the measures of one strain at one dump. Distances in cells unless named mm. */
@@ -359,19 +470,28 @@ export interface MarginRow {
   measured: number;
   rim: number;
   arcs: number;
-  /** W over all cells, and the median and p90 over the arcs; null where φ never falls below 0.5. */
+  /**
+   * W over all cells, and the median and p90 over the measured arcs (arcsMeasured: arcsWith + arcsDeep + arcsThin);
+   * null where the band never ends, or where p90 falls on a deep arc. The quantiles interpolate (type 7).
+   */
   W: number | null;
   Wmedian: number | null;
   Wp90: number | null;
-  /** The p90 over the arcs with an outer edge of their band (neither deep nor thin). */
+  /** The p90 over the arcsWith arcs only: thin arcs (W 0) and deep arcs are left out, which raises it. */
   Wp90With: number | null;
+  /** W with the plain band (fullBand() `plain`), over all cells and the median over the measured arcs. */
+  Wplain: number | null;
+  WplainMedian: number | null;
   /**
-   * The arcs with a full band, those whose band reaches as deep as their cells (their W counts as infinite in the
-   * quantiles), and those without a full band (W 0).
+   * The arcs with a full band that ends, those whose band reaches as deep as their cells (their W counts as infinite
+   * in the quantiles), those without a full band (W 0), and those too shallow to show the end of the band (arcWidth();
+   * left out of the quantiles). arcsMeasured = arcsWith + arcsDeep + arcsThin.
    */
   arcsWith: number;
   arcsDeep: number;
   arcsThin: number;
+  arcsShallow: number;
+  arcsMeasured: number;
   /** The inner edge of the full band (fullBand() `from`): the ragged fringe at the rim, over all cells and per arc. */
   fringe: number | null;
   fringeMedian: number | null;
@@ -396,9 +516,12 @@ export interface MarginRow {
     Wp90: number | null;
     arcsWith: number;
     arcsDeep: number;
+    arcsShallow: number;
     first: number | null;
     phi: number[];
   };
+  /** The parts of the ridges on the own ground, long (veins) and short, and their cells, for both levels of D. */
+  ridges: { fine: Ridges; vein: Ridges };
   /** The veins on the contours of CONTOURS and on W + 2, for D ≥ FINE_D (fine) and D ≥ VEIN_D (vein). */
   veins: { d: number; dMm: number; fine: Crossings; vein: Crossings; finePerMm: number; veinPerMm: number }[];
   /** The veins on the contour W + 2, with W the median over the arcs; null without it. */
@@ -422,16 +545,26 @@ const round = (x: number, digits = 4) => {
   return Math.round(x * k) / k;
 };
 const orNull = (x: number | null, k = 1) => (x === null || !Number.isFinite(x) ? null : round(x * k));
-const median = (v: number[]) => {
+/** The parts of the ridges on the own ground. */
+export interface Ridges {
+  long: number;
+  short: number;
+  longCells: number;
+  shortCells: number;
+}
+
+/** The quantile q of v, interpolated between the order statistics (type 7); Infinity counts above every number. */
+export function quantile(v: number[], q: number): number {
   if (v.length === 0) return NaN;
   const s = [...v].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)]!;
-};
-const quantile = (v: number[], q: number) => {
-  if (v.length === 0) return NaN;
-  const s = [...v].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.floor(q * s.length))]!;
-};
+  const x = (s.length - 1) * q;
+  const lo = Math.floor(x);
+  const [a, b] = [s[lo]!, s[Math.min(s.length - 1, lo + 1)]!];
+  if (x === lo || a === b) return a;
+  if (b === Infinity) return Infinity;
+  return a + (x - lo) * (b - a);
+}
+const median = (v: number[]) => quantile(v, 0.5);
 
 /** The fields as measure.ts reads them. */
 export function crownFields(f: MarginFields): CrownFields {
@@ -452,10 +585,24 @@ export function crownFields(f: MarginFields): CrownFields {
   };
 }
 
-/** The veins of a set V on the cells `on` (a contour or a band), whose length is `length` cells. */
-function crossings(V: Uint8Array, on: number[], w: number, h: number, length = on.length): Crossings {
+/**
+ * The veins of a set V on the cells `on` (a contour or a band), whose length is `length` cells; `short` holds the
+ * short ridges, counted apart.
+ */
+function crossings(
+  V: Uint8Array,
+  short: Uint8Array,
+  on: number[],
+  w: number,
+  h: number,
+  length = on.length,
+): Crossings {
   const set = new Set<number>();
-  for (const c of on) if (V[c]) set.add(c);
+  const rest = new Set<number>();
+  for (const c of on) {
+    if (V[c]) set.add(c);
+    if (short[c]) rest.add(c);
+  }
   const sizes = partSizes(set, w, h);
   const parts = sizes.length;
   return {
@@ -465,6 +612,7 @@ function crossings(V: Uint8Array, on: number[], w: number, h: number, length = o
     rho: length > 0 ? round(parts / length, 5) : 0,
     rhoCells: on.length > 0 ? round(parts / on.length, 5) : 0,
     perPart: parts > 0 ? round(set.size / parts, 2) : 0,
+    short: partSizes(rest, w, h).length,
   };
 }
 
@@ -528,9 +676,10 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
   const { w, h, own } = f;
   const cells = w * h;
   const free = freeGround(f.open, f.reached, w, h);
-  const r = edt(free, w, h).d2.map(Math.sqrt);
-  const cf = crownFields(f);
   const rim = rimOf(own, free, w, h);
+  // The distance to the strain's own front, not to any free ground (a strain behind a rival, margin.test.ts).
+  const r = edt(frontOf(rim, free, w, h), w, h).d2.map(Math.sqrt);
+  const cf = crownFields(f);
   const { arc, arcs } = arcsOf(rim, w, h);
   const toRim = edt(rim, w, h).near;
   let [count, measured, deepest] = [0, 0, 0];
@@ -561,40 +710,47 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
       arcFull[a * D1 + d]! += full[c]!;
     }
     const all = fullBand(pos, shellFull.subarray(1), shell.subarray(1));
+    // The depth an arc must reach to count (arcWidth()): from the overall W, 0 when the overall band does not end.
+    const ref = all.to ?? 0;
     const perArc: number[] = [];
+    const plains: number[] = [];
     const fringes: number[] = [];
     const firsts: number[] = [];
-    let [arcsWith, arcsDeep, arcsThin] = [0, 0, 0];
+    let [arcsWith, arcsDeep, arcsThin, arcsShallow] = [0, 0, 0, 0];
     for (let a = 0; a < arcs; a++) {
       const shells = arcAll.subarray(a * D1 + 1, (a + 1) * D1);
-      if (shells.every((n) => n < LEAST_SHELL)) continue;
       const x = fullBand(pos, arcFull.subarray(a * D1 + 1, (a + 1) * D1), shells, LEAST_SHELL);
+      const width = arcWidth(x, ref);
+      if (width === null) {
+        arcsShallow++;
+        continue;
+      }
+      if (width === Infinity) arcsDeep++;
+      else if (width === 0) arcsThin++;
+      else arcsWith++;
+      perArc.push(width);
+      plains.push(x.plain ?? Infinity);
       if (x.first !== null) firsts.push(x.first);
       if (x.from !== null) fringes.push(x.from);
-      if (x.to === null) {
-        arcsDeep++;
-        perArc.push(Infinity);
-      } else {
-        if (x.to === 0) arcsThin++;
-        else arcsWith++;
-        perArc.push(x.to);
-      }
     }
     return {
       W: all.to,
-      Wmedian: perArc.length > 0 ? median(perArc) : NaN,
-      Wp90: perArc.length > 0 ? quantile(perArc, 0.9) : NaN,
+      Wmedian: median(perArc),
+      Wp90: quantile(perArc, 0.9),
       Wp90With: quantile(
         perArc.filter((x) => Number.isFinite(x) && x > 0),
         0.9,
       ),
+      Wplain: all.plain,
+      WplainMedian: median(plains),
       arcsWith,
       arcsDeep,
       arcsThin,
+      arcsShallow,
       fringe: all.from,
-      fringeMedian: fringes.length > 0 ? median(fringes) : NaN,
+      fringeMedian: median(fringes),
       first: all.first,
-      firstMedian: firsts.length > 0 ? median(firsts) : NaN,
+      firstMedian: median(firsts),
       phi: Array.from(shell, (n, d) => (n > 0 ? round(shellFull[d]! / n, 3) : 0)),
       shell: Array.from(shell),
     };
@@ -604,10 +760,31 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
   const full = fullOf(thicknessOn(f.occ, own, w, h));
   const onOwn = widths(full);
   const onOpen = widths(fullOf(thickness(cf)));
-  const { W, Wmedian, Wp90, arcsWith, arcsDeep, arcsThin } = onOwn;
-  // The veins on the contours.
-  const fine = ridgeCells(cf, 1.5, 4, FINE_D);
-  const vein = ridgeCells(cf, 1.5, 4, VEIN_D);
+  const { W, Wmedian, Wp90, arcsWith, arcsDeep, arcsThin, arcsShallow } = onOwn;
+  // The veins on the contours: the long parts of the ridges on the own ground; the short parts apart.
+  const parts = (minD: number) => {
+    const V = ridgeCells(cf, 1.5, SPAN, minD);
+    for (let c = 0; c < cells; c++) if (!own[c]) V[c] = 0;
+    const { part, sizes } = components(V, w, h);
+    const short = new Uint8Array(cells);
+    for (let c = 0; c < cells; c++)
+      if (V[c] && sizes[part[c]!]! < LONG_VEIN) {
+        V[c] = 0;
+        short[c] = 1;
+      }
+    const longs = sizes.filter((n) => n >= LONG_VEIN);
+    const shorts = sizes.filter((n) => n < LONG_VEIN);
+    const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+    const count: Ridges = {
+      long: longs.length,
+      short: shorts.length,
+      longCells: sum(longs),
+      shortCells: sum(shorts),
+    };
+    return { V, short, count };
+  };
+  const [fineParts, veinParts] = [parts(FINE_D), parts(VEIN_D)];
+  const [fine, vein] = [fineParts.V, veinParts.V];
   const contour = (d: number) => {
     const on: number[] = [];
     for (let c = 0; c < cells; c++) if (own[c] && Math.abs(r[c]! - d) < 0.5) on.push(c);
@@ -616,7 +793,10 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
   const veinsAt = (d: number) => {
     const on = contour(d);
     const length = contourLength(r, own, d);
-    const [a, b] = [crossings(fine, on, w, h, length), crossings(vein, on, w, h, length)];
+    const [a, b] = [
+      crossings(fine, fineParts.short, on, w, h, length),
+      crossings(vein, veinParts.short, on, w, h, length),
+    ];
     return {
       d: round(d, 2),
       dMm: round(d * MM_PER_CELL, 2),
@@ -690,8 +870,8 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
         cells: on.length,
         r: round(median(on.map((c) => r[c]!)), 2),
         phi: round(fulls / on.length, 3),
-        fine: crossings(fine, on, w, h),
-        vein: crossings(vein, on, w, h),
+        fine: crossings(fine, fineParts.short, on, w, h),
+        vein: crossings(vein, veinParts.short, on, w, h),
       };
     });
   const Wage = fullBand(
@@ -710,9 +890,13 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
     Wmedian: orNull(Wmedian),
     Wp90: orNull(Wp90),
     Wp90With: orNull(onOwn.Wp90With),
+    Wplain: orNull(onOwn.Wplain),
+    WplainMedian: orNull(onOwn.WplainMedian),
     arcsWith,
     arcsDeep,
     arcsThin,
+    arcsShallow,
+    arcsMeasured: arcsWith + arcsDeep + arcsThin,
     fringe: orNull(onOwn.fringe),
     fringeMedian: orNull(onOwn.fringeMedian),
     first: orNull(onOwn.first),
@@ -728,9 +912,11 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
       Wp90: orNull(onOpen.Wp90),
       arcsWith: onOpen.arcsWith,
       arcsDeep: onOpen.arcsDeep,
+      arcsShallow: onOpen.arcsShallow,
       first: orNull(onOpen.first),
       phi: onOpen.phi,
     },
+    ridges: { fine: fineParts.count, vein: veinParts.count },
     veins,
     near,
     Hfine,
@@ -741,7 +927,6 @@ export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
     Wage: orNull(Wage),
     WageCells: Wage !== null && speed ? orNull(Wage * speed.v) : null,
   };
-  for (let c = 0; c < cells; c++) if (!own[c]) fine[c] = 0;
   return { row, maps: { own, r, free, rim, full, fine } };
 }
 
@@ -768,7 +953,7 @@ const readAs = <T>(file: string, Type: new (b: ArrayBuffer) => T) => {
 
 /**
  * The picture of the measures of one dump over the trail (the most of the strains, grey): free ground black, walls
- * blue, full cells green, the fine ridges yellow, the contours d = 4, 16 and 32 cyan, magenta and white, the rim red.
+ * blue, full cells green, the long fine ridges yellow, the contours d = 4, 16 and 32 cyan, magenta and white, the rim red.
  */
 function overlay(path: string, head: Header, trail: Float32Array, open: Uint8Array, maps: MarginMaps[]) {
   const { w, h } = head;
@@ -872,13 +1057,17 @@ export function measureFolder(dir: string): (MarginRow & Record<string, unknown>
   return rows;
 }
 
-/** One line of the table: W (all, median, p90 over the arcs), ρ_v of the fine veins at the contours, H, the speed. */
+/**
+ * One line of the table: the arcs by kind, W (all, median, p90 over the measured arcs), ρ_v of the long fine veins at
+ * the contours, H, the speed.
+ */
 export function marginLine(r: MarginRow & Record<string, unknown>): string {
   const f = (x: number | null, d = 1) => (x === null ? '-' : x.toFixed(d));
   const rho = r.veins.map((v) => `${String(v.d)}:${v.fine.rho.toFixed(3)}`).join(' ');
   return [
     `${String(r.step).padStart(6)} s${String(r.strain)}`,
     `own ${String(r.own).padStart(7)} rim ${String(r.rim).padStart(5)} arcs ${String(r.arcs).padStart(4)}`,
+    `with/deep/thin/shallow ${[r.arcsWith, r.arcsDeep, r.arcsThin, r.arcsShallow].join('/')}`,
     `W ${f(r.W)} med ${f(r.Wmedian)} p90 ${f(r.Wp90)} (${f(r.WmedianMm, 2)} mm)`,
     `rho ${rho}`,
     `H ${f(r.Hfine, 2)}/${f(r.Hvein, 2)}`,
