@@ -179,8 +179,8 @@
         Like the paper, the app imitates the plasmodium with many tiny agents on a grid. Each agent stands for a bit of
         the cell. The agents leave a chemical trail and follow it. Every step has six parts. In Jones 2010 all agents
         move, then all agents sense, then the trail spreads. In his later papers and in Fogleman’s version all agents
-        sense first, then move, then the trail spreads. Each scene uses the order of its paper (the setting Step order).
-        The picture always shows the trail after it spread in the step.
+        sense first, then move, then the trail spreads. A scene from a paper uses the order of its paper (the setting
+        Step order). The picture always shows the trail after it spread in the step.
       </p>
       <ol>
         <li>
@@ -213,7 +213,7 @@
         its figure on every screen, with free space beside it. Around a grid with wrapping edges, its copies show
         dimmed. On another grid the same settings make more or fewer meshes, and the result is different from the paper.
         You can choose another grid under Scene → Grid. The panel then names Jones’ grid and has a button to go back to
-        it. The other scenes use a grid shaped like your screen.
+        it. Other scenes have a grid of their own or use one shaped like your screen.
       </p>
       <p>
         The setting Model chooses the rules. <strong>Jones</strong> has only the rules that Jeff Jones published.
@@ -251,7 +251,7 @@
         can spread in more passes, and walls also block what the sensors read. Walls take in the trail and the scents,
         so nothing spreads through them. Where agents share cells, thick trail can make an agent look farther ahead and
         take longer steps, steps can have uneven lengths, and a crowd in one cell can leave less trail per agent. These
-        rules are off by default.
+        rules are off by default. The scene Closed rim runs them.
       </p>
       <p>
         With Scent decay 0.1 the scent fades within a few cells, so an agent notices food only when a sensor comes
@@ -315,9 +315,9 @@
         draw the real rail network over the colony. Scenes marked Jones 2010 use the settings of a figure in his paper,
         on the grid of that figure. Paper experiments are the experiments of the papers on Jones’ model, each with the
         model and the values of its paper. Under Agents share cells the rule of one agent per cell is off: Fogleman 2020
-        scenes are his saved settings, and the two weaves were made for this app. Most scenes have a grid of their own
-        on every screen, so a dish stays round, a corridor keeps its width and north stays up on the map of Tokyo. Maze,
-        Foraging maze and the scenes where agents share cells use a grid shaped like your screen.
+        scenes are his saved settings, and the two weaves and Closed rim were made for this app. Most scenes have a grid
+        of their own on every screen, so a dish stays round, a corridor keeps its width and north stays up on the map of
+        Tokyo. Maze, Foraging maze and the other scenes where agents share cells use a grid shaped like your screen.
       </p>
       {#each GROUPS as g (g.id)}
         <h3>{g.label}</h3>

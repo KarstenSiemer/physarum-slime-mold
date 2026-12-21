@@ -517,7 +517,12 @@ Also open for the owner:
 
 - [x] Thick trail, uneven steps and the limit of a crowd: six settings per strain of the extended model, off by default,
       on both backends (owner decision 2026-12-21).
-- [ ] A scene that runs them. The owner must see its look in the app first (gel, glow, agents).
+- [x] A scene that runs them: Closed rim (ADR 0110, 2026-12-21). The owner decided that it is built, and asked for the
+      look of the video with a closed wall around the whole colony.
+- [ ] The owner's word on the look of Closed rim. The owner saw the comparison pictures on 2026-12-21; there is no answer
+      to them yet.
+- [ ] Wider heads: in the video they are fans, in the scene round knobs. The fringe between them has some deep bays.
+- [ ] A rim that stays. From about step 1,500 on it opens, and from step 8,000 on an even net fills the grid.
 - [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
       a whole run: equal byte for byte (ADR 0108, 2026-12-21).
 

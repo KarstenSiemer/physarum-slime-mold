@@ -87,11 +87,11 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
   picked or a lattice.
 - The scenes of Jones run on the lattice of their figure (ADR 0026): 200 × 200 cells for Fig. 4, 5,
   16, 18 and 19, 300 × 300 for Fig. 21 and 22, on every screen, because Jones' lengths are in cells.
-  The other scenes use `resolution` cells on the long side of a grid shaped like the screen. The
-  view fits a lattice into the canvas with free space beside it; around a periodic lattice its
-  copies show dimmed. Below the grid choice, a scene on another grid says why its result differs
-  from the paper and offers its lattice again. A lattice that the device cannot hold becomes a grid
-  shaped like the screen, and a notice says so.
+  Many scenes of this app have a lattice of their own. The others use `resolution` cells on the long
+  side of a grid shaped like the screen. The view fits a lattice into the canvas with free space
+  beside it; around a periodic lattice its copies show dimmed. Below the grid choice, a scene on
+  another grid says why its result differs from the paper and offers its lattice again. A lattice
+  that the device cannot hold becomes a grid shaped like the screen, and a notice says so.
 
 ## 3. Simulation on the GPU
 

@@ -190,7 +190,7 @@ export const MODELS = ['jones', 'extended'] as const;
  * The order of a step (ADR 0027). Move first: every agent moves and deposits, then every agent senses and turns, then
  * the map diffuses (Jones 2010, p. 133). Sense first: every agent senses and turns, then moves and deposits, then the
  * map diffuses (Jones 2011, p. 1350, and his later papers; Fogleman 2020). A scene from a paper uses the order of its
- * paper.
+ * paper. The scene Closed rim moves first, the order in which its values were found (ADR 0110).
  */
 export const STEP_ORDERS = ['move-first', 'sense-first'] as const;
 export type StepOrder = (typeof STEP_ORDERS)[number];
@@ -540,7 +540,7 @@ export const modelHelp = {
 /** Help for the choice "Step order" (ADR 0027); Learn → Controls lists it with the sliders. */
 export const stepOrderHelp = {
   label: 'Step order',
-  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. Each scene uses the order of its paper: the scenes of Jones 2010 move first, all other scenes and the default settings sense first.',
+  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. A scene from a paper uses the order of its paper. The scenes of Jones 2010 and Closed rim, a scene of this app, move first. All other scenes and the default settings sense first.',
   ref: 'Jones 2010, p. 133; Jones 2011, p. 1350; Fogleman 2020',
 } as const;
 
@@ -668,7 +668,7 @@ export interface Settings extends Record<GlobalKey, number> {
    * one agent per cell (constrain()).
    */
   growth: boolean;
-  /** The order of a step (STEP_ORDERS, stepOrderHelp), in both models: each scene sets the order of its paper. */
+  /** The order of a step (STEP_ORDERS, stepOrderHelp), in both models: each scene sets its own. */
   stepOrder: StepOrder;
   /** Flow in the tubes (flowHelp, ADR 0029), with `flowStrength`. Only in the extended model (constrain()). */
   flow: boolean;

@@ -89,7 +89,7 @@ was then a global particle count split evenly.
 
 Jenson (2019) and Fogleman let agents share cells, and every agent adds its whole deposit. This app has more rules for
 that case (ADR 0109; [model.md](../model.md), sections 6.12 and 7.8), all off by default. The scenes with Fogleman's
-presets run without them.
+presets run without them, and the scene Closed rim of this app runs them (ADR 0110).
 
 - Sensors and steps grow with the trail. The idea is Jenson's ("36 Points", <https://www.sagejenson.com/36points>). The
   form, a cube for the sensors and a plain share for the step, is this app's.

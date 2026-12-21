@@ -59,8 +59,8 @@ export interface EnvShape {
  * - `papers`: the experiments of papers, each as its paper sets it. The experiments of the papers on Jones' model
  *   have the model and the values of their paper, and the Maze has the protocol of Nakagaki et al. 2000: it starts
  *   full and does not grow.
- * - `shared`: the scenes without the rule of one agent per cell, where several agents share a cell: Fogleman's saved
- *   settings, and this app's two scenes in that style.
+ * - `shared`: the scenes without the rule of one agent per cell, where several agents share a cell: this app's two
+ *   scenes in Fogleman's style, its scene Closed rim (ADR 0110), and Fogleman's saved settings.
  */
 export const GROUPS = [
   { id: 'start', label: 'Start here' },
@@ -256,9 +256,9 @@ const jones = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
     ...extra,
   });
 
-// The scenes of Jones 2010 move first, as his scheduler does there (p. 133); every other scene and the default settings
-// sense first, as Jones 2011 (p. 1350) and his later papers, Fogleman and the code before do (owner, 2026-11-12;
-// ADR 0027).
+// The scenes of Jones 2010 move first, as his scheduler does there (p. 133), and so does Closed rim, whose values were
+// found in that order (ADR 0110). Every other scene and the default settings sense first, as Jones 2011 (p. 1350) and
+// his later papers, Fogleman and the code before do (owner, 2026-11-12; ADR 0027).
 const jones2010 = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
   jones(patch, { stepOrder: 'move-first', ...extra });
 
@@ -398,6 +398,8 @@ const L384 = (): Lattice => [384, 384];
  * cells, and still 512 MiB or less on both backends.
  */
 const L1024 = (): Lattice => [1024, 1024];
+/** The lattice of the scene Closed rim (ADR 0110): the colony has room for its rim until about step 1,500. */
+const L1536 = (): Lattice => [1536, 1536];
 
 /**
  * `count` foods on a ring of radius `radius` around the middle. The first one lies on the right, or `turn` degrees
@@ -1283,7 +1285,8 @@ SCENES.push(
 );
 
 // The scenes without the rule of one agent per cell: this app's two scenes in the style of Jenson and Fogleman, which
-// were its start scenes until ADR 0064, and Michael Fogleman's saved settings (MIT).
+// were its start scenes until ADR 0064, its scene with the rules of shared cells (ADR 0109, ADR 0110), and Michael
+// Fogleman's saved settings (MIT).
 SCENES.push(
   {
     id: 'three-strains',
@@ -1333,6 +1336,46 @@ SCENES.push(
             attraction: repulsion(i, 0.6).map((v, j) => (j < 2 ? v : 0)),
           })),
         ),
+      }),
+  },
+  {
+    id: 'closed-rim',
+    name: 'Closed rim',
+    group: 'shared',
+    source: 'Made for this app',
+    summary: 'A net of thick tubes with round holes grows behind a closed rim.',
+    watch:
+      'From step 400 to 1,500, at full speed 7 to 25 seconds after the start, round heads push out at the ends of the tubes, and a fine fringe closes the rim between them. Later thin twigs reach the edges, and from step 8,000 on an even net fills the grid. Press Reset to see the rim again.',
+    about:
+      'Agents creep and look near on thin trail, and run and look far on thick trail. That gives a rim that fixed settings did not give in this app’s tests. It is a look, not a claim about the slime mold. The ideas come from “36 Points” by Sage Jenson and the notes of Etienne Jacob, without their code or numbers.',
+    strainRoles: ['Runs in thick tubes, creeps at the rim'],
+    why: 'Chosen by eye for this app. 1.2 agents per cell give thick tubes and round holes. A Rotation angle of 35°, just below the Sensor angle of 37°, gives round heads and a closed fringe. At 45° thin twigs stand there. The grid of 1536 × 1536 cells leaves the rim room to grow. The speed is half the usual one, so that you can watch the rim.',
+    settings: () =>
+      settings({
+        lattice: L1536(),
+        layout: 'center',
+        density: 1.2,
+        stepOrder: 'move-first',
+        // No slime: over a long run its film turns the holes grey.
+        slimeLife: 0,
+        speed: 60,
+        strains: strains([
+          {
+            sensorAngle: 37,
+            rotationAngle: 35,
+            randomTurn: 0.02,
+            sensorOffset: 1,
+            sensorAdd: 30,
+            stepSize: 0.3,
+            stepAdd: 4.7,
+            thickTrail: 30,
+            lookAhead: 4,
+            stepNoise: 0.7,
+            crowdLimit: 64,
+            decay: 0.3,
+            deposit: 5,
+          },
+        ]),
       }),
   },
   {

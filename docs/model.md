@@ -103,8 +103,9 @@ run when the number of strains changes (`apply()` in `src/engine/engine.ts`).
 
 ## 5. One step
 
-Each scene runs the order of its paper (ADR 0027): the eight scenes of Jones 2010 **move first** (Jones 2010, p. 133);
-every other scene and the default settings **sense first** (Jones 2011, p. 1350; Fogleman 2020).
+A scene from a paper runs the order of its paper (ADR 0027): the eight scenes of Jones 2010 **move first** (Jones 2010,
+p. 133). So does the scene Closed rim of this app (ADR 0110). Every other scene and the default settings **sense first**
+(Jones 2011, p. 1350; Fogleman 2020).
 
 A step runs these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
 
@@ -440,7 +441,7 @@ agents read them (8.7). Their weight on slime is the avoidance of slime (ADR 008
 ### 6.12 The limit of a crowd
 
 ADR 0109. Only in the extended model without one agent per cell (`sharesCells()` in `src/model/params.ts`). It is off
-in every scene.
+in every scene but Closed rim, which has 64 (ADR 0110).
 
 With the Crowd limit c_l ≥ 1 of strain l, the n = n_l^k(x) agents of the strain that moved into the cell x lay the
 deposit of q_l(n) agents: E_l^k(x) = 1_O(x) · depT_l · q_l(n), with
@@ -585,9 +586,9 @@ rounds 0 to 64 and steps below 10^6, this happens at one step in each of 134 (se
 
 ### 7.8 Thick trail and uneven steps
 
-ADR 0109. Only in the extended model without one agent per cell, and off in every scene. The rules run while some strain
-has an Extra sensor distance SO⁺, an Extra step SS⁺ or Uneven steps η above 0 (`thickOn()` in `src/model/params.ts`).
-Each strain has its own values.
+ADR 0109. Only in the extended model without one agent per cell, and off in every scene but Closed rim (ADR 0110). The
+rules run while some strain has an Extra sensor distance SO⁺, an Extra step SS⁺ or Uneven steps η above 0 (`thickOn()`
+in `src/model/params.ts`). Each strain has its own values.
 
 For an agent of strain s at p and a heading θ, T_s(q) is the trail of its own strain in the cell of the point q, and 0
 outside a closed arena. With the Thick trail T⁺ and the Look ahead LA,

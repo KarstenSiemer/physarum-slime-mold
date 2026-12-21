@@ -316,7 +316,7 @@
     {#if modelHelpOpen}
       <p class="helptext" id="model-help">{modelHelp.help} <cite>{modelHelp.ref}</cite></p>
     {/if}
-    <!-- The order of a step, in both models: each scene sets the order of its paper (ADR 0027). -->
+    <!-- The order of a step, in both models: each scene sets its own (ADR 0027). -->
     <div class="check">
       <label class="field model">
         <span>{stepOrderHelp.label}</span>

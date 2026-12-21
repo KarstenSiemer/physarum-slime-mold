@@ -4,6 +4,7 @@
   the exact form under the owner's delegation of 2026-11-12.
 - Date: 2026-12-21
 - Extends [ADR 0022](0022-jones-and-extended-model.md): the extended model gets six settings per strain.
+- Extended by ADR 0110 (2026-12-21): the scene Closed rim runs the rules.
 - The study behind the form, with its runs and numbers, is
   [ADR 0108](0108-rules-by-the-trail-for-a-closed-rim.md). The scene is a later change.
 
