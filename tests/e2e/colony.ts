@@ -27,15 +27,17 @@ export const alive = (page: Page) =>
     const alive = [...((await sim?.alive()) ?? [])];
     return { alive, step: sim?.step ?? 0 };
   });
-// Waits for a scene with the flow on a grid of this width, and lets it rest at once, in the frame that sees it: the
-// first count is then of step 2 to 7. Only a young colony grows by 20 agents for sure: a first count many steps late,
-// as on a fast machine under load, found colonies of 200 to 270 agents that grew no more in 30 steps, and a rival
-// that had lost agents (3 of 30 runs, 2026-11-15). grow() lets the scene run again.
+// Waits for a scene with the flow on a grid of this width, and lets it rest at once, in the frame that sees its first
+// step: the first count is then of step 2 to 7. The app places the colonies at the food in the first frame after the
+// build of the passes of the scene (ADR 0105), and their placement takes a step. Only a young colony grows by 20 agents
+// for sure: a first count many steps late, as on a fast machine under load, found colonies of 200 to 270 agents that
+// grew no more in 30 steps, and a rival that had lost agents (3 of 30 runs, 2026-11-15). grow() lets the scene run
+// again.
 export const colonyScene = (page: Page, width: number) =>
   page.waitForFunction(
     (width) => {
       const engine = globalThis.physarum;
-      if (!engine?.settings.flow || engine.sim.width !== width) return false;
+      if (!engine?.settings.flow || engine.sim.width !== width || engine.sim.step === 0) return false;
       engine.paused = true;
       return true;
     },

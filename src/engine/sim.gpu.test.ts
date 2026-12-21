@@ -2774,7 +2774,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
               new GlSim(gl.gl, gl.versions[version], s, w, h, n, gl.floatBlend),
             ];
       live.push(...sims);
-      // The pipelines for walls are built at the first paint with a wall (Kernels.walled in sim.ts).
+      // The pipelines for walls are built at the first step after a wall (Kernels.clearance in sim.ts).
       const device = kind === 'webgpu' ? instance(backend, WebGpuBackend).gpu.device : undefined;
       device?.pushErrorScope('validation');
       for (const sim of sims) {
@@ -7571,7 +7571,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       const sim = await make(settings, W, H, 1);
       sim.paint(strokes('wrap'));
       const view = at(views('wrap'), 2); // zoomed out: the coarse map too
-      let builds: { mock: { calls: unknown[] } };
+      /** The pipelines or programs of the view built so far. */
+      let built: () => number;
       let ready: () => Promise<unknown>;
       let frame: () => void;
       if (kind === 'webgpu') {
@@ -7581,7 +7582,11 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
           gpu.renderFrom();
         });
         gpu.renderFrom(); // a new renderer: nothing of the view is built yet
-        builds = vi.spyOn(gpu.gpu.device, 'createRenderPipelineAsync');
+        const builds = vi.spyOn(gpu.gpu.device, 'createRenderPipelineAsync');
+        // The renderer builds its render pass the same way (ADR 0105): count the passes of the view alone.
+        built = () =>
+          builds.mock.calls.filter(([d]) => d.fragment?.entryPoint === 'scentDown' || d.fragment?.constants?.SCENT)
+            .length;
         ready = () => backend.capture(sim, settings, view, 8, 8);
         frame = () => {
           backend.draw(sim, settings, view, false);
@@ -7593,7 +7598,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         onTestFinished(() => {
           vi.restoreAllMocks();
         });
-        builds = vi.spyOn(gl, 'createProgram');
+        const builds = vi.spyOn(gl, 'createProgram');
+        built = () => builds.mock.calls.length;
         // A frame asks for the programs as the backend's frames do (gl/backend.ts encode()): the maps of the view, and
         // its render pass over the picture alone, since these settings show no film of the slime.
         const asked = () => [programs.scent(), programs.viewed(0)];
@@ -7606,14 +7612,14 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       }
       for (let k = 0; k < 3; k++) frame();
       await ready();
-      const first = builds.mock.calls.length;
+      const first = built();
       for (let k = 0; k < 5; k++) {
         frame();
         await ready();
       }
       // The view without and with food, light and walls, and the two passes of the coarse map: its fill and its sum.
       expect(first).toBe(4);
-      expect(builds.mock.calls.length).toBe(first);
+      expect(built()).toBe(first);
     });
 
     // Two simulations from one seed, one drawn with the view on after every few steps: the same bytes everywhere. Up

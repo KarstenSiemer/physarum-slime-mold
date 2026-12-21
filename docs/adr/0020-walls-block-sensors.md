@@ -3,6 +3,8 @@
 - Status: accepted (owner decision, 2026-11-10: "Wände blocken Sensoren")
 - Date: 2026-11-10
 - Extended by ADR 0049 (2026-11-16): the diffusion and outline passes are built at their first use too.
+- Extended by ADR 0105 (2026-12-20): the passes for walls come with the build before the steps, and the first step
+  after a change of the walls measures the clearance, not the paint.
 
 ## Context
 

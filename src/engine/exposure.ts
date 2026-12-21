@@ -169,17 +169,19 @@ export type Trails = [
   movedCells: GPUBuffer | undefined,
 ];
 
+/** The entry points of histogram.wgsl. */
+type Histogram = 'histogram' | 'held' | 'moved';
+
 /** Auto exposure: a GPU histogram every few frames, read back without stalling, smoothed over time. */
 export class AutoExposure {
   private readonly module: GPUShaderModule;
-  private readonly pipeline: GPUComputePipeline;
   /**
-   * The histogram over the cells that hold an agent (histogram.wgsl `held`), built at the first measurement with one
-   * agent per cell: a start builds only the passes that it runs (ADR 0049).
+   * The histogram (histogram.wgsl `histogram`), the one over the cells that hold an agent (`held`) and the one over
+   * the cells that an agent moved into, without the rule (`moved`, ADR 0090), each built without blocking at the first
+   * measurement that needs it (ADR 0049, ADR 0105). Until it is built, a measurement waits, and frames keep the levels.
    */
-  private heldPipeline: GPUComputePipeline | undefined;
-  /** The same over the cells that an agent moved into, without the rule (histogram.wgsl `moved`, ADR 0090). */
-  private movedPipeline: GPUComputePipeline | undefined;
+  private readonly pipelines: Partial<Record<Histogram, GPUComputePipeline>> = {};
+  private readonly builds: Partial<Record<Histogram, Promise<void>>> = {};
   private readonly bins: GPUBuffer;
   private readonly readback: GPUBuffer;
   /** The measurement whose readback is still on its way. */
@@ -204,7 +206,6 @@ export class AutoExposure {
 
   constructor(private readonly device: GPUDevice) {
     this.module = device.createShaderModule({ code: histogramWgsl });
-    this.pipeline = this.pipelineOf('histogram');
     this.bins = device.createBuffer({
       size: BINS * 4,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
@@ -214,8 +215,21 @@ export class AutoExposure {
     this.readback = device.createBuffer({ size: BINS * 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
   }
 
-  private pipelineOf(entryPoint: 'histogram' | 'held' | 'moved') {
-    return this.device.createComputePipeline({ layout: 'auto', compute: { module: this.module, entryPoint } });
+  /**
+   * Builds the pipeline of a histogram without blocking. A failed build falls back to the build that does not wait,
+   * which reports its error to the device.
+   */
+  private build(entryPoint: Histogram): Promise<void> {
+    const descriptor = { layout: 'auto' as const, compute: { module: this.module, entryPoint } };
+    this.builds[entryPoint] ??= this.device.createComputePipelineAsync(descriptor).then(
+      (p) => {
+        this.pipelines[entryPoint] ??= p;
+      },
+      () => {
+        this.pipelines[entryPoint] ??= this.device.createComputePipeline(descriptor);
+      },
+    );
+    return this.builds[entryPoint];
   }
 
   /**
@@ -253,9 +267,24 @@ export class AutoExposure {
    * view of a step that moves first). It gives nothing if the simulation was destroyed in that time.
    */
   async read(trails: () => Trails | undefined): Promise<Measured | undefined> {
-    while (this.pending) await this.pending;
-    const textures = trails();
-    if (!textures) return undefined;
+    let textures: Trails | undefined;
+    for (;;) {
+      while (this.pending) await this.pending;
+      textures = trails();
+      if (!textures) return undefined;
+      // The pipelines that this measurement needs. Until they are built it waits as for a measurement before it, and
+      // then asks for the textures again: they can be freed meanwhile.
+      const [, , agentCells, movedCells] = textures;
+      const kinds: Histogram[] = [
+        'histogram',
+        ...(agentCells ? ['held' as const] : movedCells ? ['moved' as const] : []),
+      ];
+      const missing = kinds.filter((k) => !this.pipelines[k]);
+      if (missing.length === 0) break;
+      this.pending = Promise.all(missing.map((k) => this.build(k)))
+        .then(() => undefined)
+        .finally(() => (this.pending = undefined));
+    }
     const run = this.histogram(...textures);
     this.pending = run
       .then(
@@ -294,11 +323,10 @@ export class AutoExposure {
     const enc = this.device.createCommandEncoder();
     /** One histogram of `texture` into part `slot` of the readback; `occ`: over the cells that hold an agent. */
     const count = (texture: GPUTexture, slot: number, occ?: GPUBuffer) => {
-      const pipeline = !occ
-        ? this.pipeline
-        : agentCells
-          ? (this.heldPipeline ??= this.pipelineOf('held'))
-          : (this.movedPipeline ??= this.pipelineOf('moved'));
+      const kind = !occ ? 'histogram' : agentCells ? 'held' : 'moved';
+      // read() waited for the build.
+      const pipeline = this.pipelines[kind];
+      if (!pipeline) throw new Error(`The histogram ${kind} is not built.`);
       enc.clearBuffer(this.bins);
       const pass = enc.beginComputePass();
       pass.setPipeline(pipeline);
