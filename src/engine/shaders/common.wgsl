@@ -26,6 +26,13 @@ struct Params {
   slimeLow: vec4f,       // per strain the trail from which a cell holds plasm (ADR 0055; flow.ts trailLevels())
   slime: vec4u,          // the life time of the slime in steps, 0 for no slime (ADR 0055); y, z, w unused
   drift: vec4f,          // per strain the weight of the pressure in the sensors, with the rules of stage 4 (ADR 0070)
+  // Per strain the rules of agents that share cells; 0 without them (pack.ts, thick-reference.ts).
+  sensorAdd: vec4f,      // cells that the sensors lie farther ahead on thick trail
+  stepAdd: vec4f,        // cells that a step is longer on thick trail
+  thickTrail: vec4f,     // the trail from which both extras act in full
+  lookAhead: vec4f,      // cells ahead of the agent where it reads that trail
+  stepNoise: vec4f,      // the share by which a step is randomly shorter or longer
+  crowdLimit: vec4f,     // the most agents of a cell whose deposit counts, under a root; 0 for no limit and no root
 }
 
 struct Agent {

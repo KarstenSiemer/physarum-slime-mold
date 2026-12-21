@@ -40,6 +40,10 @@ the Gel style, Show slime, and the tubes drawn by their flow._
 - Turn on the **rules of the growth front**: the colony pushes its ground open at its rim, the
   rim draws the flow, and the flow pays the growth. Veins grow in one sheet and fork toward the
   rim (below).
+- Let agents that share cells follow **thick trail**: they look and step farther on it, make uneven
+  steps, and leave less trail each in a crowd. The switch One agent per cell must be off, and every
+  scene starts without these rules
+  ([ADR 0109](docs/adr/0109-rules-of-agents-that-share-cells.md)).
 - See the **slime** that a colony leaves behind: a wet film on the ground shows where the colony
   was. The film is thick where a tube stayed, so you still see the shape of a tube after it is
   gone, and it gets thinner as the slime gets older. A brush coats ground with slime. With the
@@ -160,6 +164,9 @@ step. Strong trails attract more agents, which strengthen the trail: a network f
 - Growth front (optional, extended model with growth and the flow): a territory for each strain,
   sinks of the flow at its edge, and births that the flux pays
   ([model, 6.10, 6.11, 8.7 and 9.1](docs/model.md#610-the-territory-of-each-strain)).
+- Thick trail and crowds (optional, extended model without one agent per cell): sensors and steps
+  that grow with the trail ahead of the agent, and a deposit by the root of the agents in a cell
+  ([model, 6.12 and 7.8](docs/model.md#78-thick-trail-and-uneven-steps)).
 - Fallback: a WebGL2 backend with the same model for browsers without WebGPU.
 - Rendering: auto levels from a GPU histogram, glow (bloom), dithering against banding. Food
   and walls keep smooth outlines at any zoom: the brush also stores distances to their outlines,
@@ -227,6 +234,10 @@ GitHub Actions builds, tests and deploys to GitHub Pages from `main`
   [doi:10.1162/artl.2010.16.2.16202](https://doi.org/10.1162/artl.2010.16.2.16202)
   ([free PDF](https://web.archive.org/web/20260923011704/https://uwe-repository.worktribe.com/preview/980585/artl.2010.16.2.pdf)).
 - GPU approach and inspiration: [Sage Jenson](https://cargocollective.com/sagejenson/physarum).
+- The idea that settings of an agent depend on the trail: "36 Points" by
+  [Sage Jenson](https://www.sagejenson.com/36points) and the notes of Etienne Jacob
+  ([Bleuje](https://github.com/Bleuje/interactive-physarum)), CC BY-NC-SA 3.0. No code and no
+  numbers come from there.
 - Multiple species and the presets Cyclones, Dunes and Dot grid:
   [Michael Fogleman](https://github.com/fogleman/physarum) (MIT).
 - Flow in the tubes: A. Tero, R. Kobayashi, T. Nakagaki, _A mathematical model for adaptive

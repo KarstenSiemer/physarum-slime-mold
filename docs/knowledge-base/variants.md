@@ -85,6 +85,13 @@ RotationAngle, StepDistance, DepositionAmount, DecayFactor, RepulsionFactor}`.
 The 7-field presets "untitled" and "cool" have 5 species each (`main.go:44-56`); population
 was then a global particle count split evenly.
 
+## Agents that share cells
+
+Jenson and Fogleman let agents share cells, and every agent adds its whole deposit. This app has rules of its own for
+that case (ADR 0109; [model.md](../model.md), sections 6.12 and 7.8): a crowd in a cell leaves the root of its deposits,
+up to a limit; sensors and steps grow with the trail ahead of the agent; and steps are uneven. All are off by default,
+and the scenes with Fogleman's presets run without them.
+
 ## Comparison
 
 | Aspect         | Jones 2010                 | Jenson 2019               | Fogleman 2020             |

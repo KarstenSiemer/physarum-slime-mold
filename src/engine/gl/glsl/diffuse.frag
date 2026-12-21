@@ -20,6 +20,12 @@ layout(location = 1) out vec4 outScent;
 #define COVERED 0
 #endif
 
+// The limit of a crowd (`//#if CROWD` in diffuse.wgsl): programs.ts compiles the pass with it, and gl/sim.ts uses that
+// one for the pass that adds the sources, only while a strain has a limit (params.ts crowdOn()).
+#ifndef CROWD
+#define CROWD 0
+#endif
+
 // The view of a step that moves first (VIEW in diffuse.wgsl, gl/sim.ts viewTargets(), ADR 0027): the step's diffusion
 // and decay without its sources and its cut, into targets that the simulation does not read. A program of its own.
 #ifndef VIEW
@@ -54,10 +60,22 @@ bool covered(ivec2 q) {
 // mean; moving first, the last pass adds them after the decay.
 bool senseFirst() { return P.model.w > 0.0; }
 
+#if CROWD
+// How many deposits the n agents of each strain that moved into a cell lay there (laid() in diffuse.wgsl).
+vec4 laid(vec4 n) {
+  bvec4 plain = bvec4(uvec4(lessThanEqual(n, vec4(1.0))) | uvec4(equal(P.crowdLimit, vec4(0.0))));
+  return mix(sqrt(min(n, P.crowdLimit)), n, plain);
+}
+#endif
+
 // This step's deposits and food and light at the habitable cell q (sources() in diffuse.wgsl).
 void sources(ivec2 q, inout vec4 t, inout vec2 s) {
   vec4 e = texelFetch(env, q, 0);
+#if CROWD
+  t += laid(texelFetch(counts, q, 0)) * P.deposit;
+#else
   t += texelFetch(counts, q, 0) * P.deposit;
+#endif
 #if COVERED
   float food = e.g > 0.0 && covered(q) ? P.model.y : 1.0;
   s += vec2(e.g * P.scent.x * food, e.b * P.scent.y);

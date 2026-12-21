@@ -2966,6 +2966,27 @@ Result: each fails at least one test. PB16 and PB17 needed a trail in the case o
 `flow-sinks.gpu.test.ts`: without one every sensor reads 0 less the drift times the pressure, and the size of the
 drift changes no turn.
 
+### 37. Do the tests catch wrong rules of agents that share cells? [ADR 0109]
+
+A strain of the extended model can sense farther and step farther on thick trail, look ahead, make uneven steps, and
+have a limit for the deposit of a crowd. These rules run only without One agent per cell.
+`src/engine/thick.gpu.test.ts` compares both backends with the CPU copy (`src/engine/thick-reference.ts`):
+
+```bash
+npx vitest run --project gpu src/engine/thick.gpu.test.ts
+```
+
+**The wrong rules** (about 5 minutes): TH1 to TH41 of thick trail, the look ahead and the uneven steps, CR1 to CR17 of the limit
+of a crowd, and SH1 to SH14 of the settings that both backends share, of the line of the scent view, of the first gain
+and of the links:
+
+```bash
+node --import ./research/flow/register.mjs research/flow/engine/mutate.ts $(seq -f 'TH%g' 1 41) $(seq -f 'CR%g' 1 17) $(seq -f 'SH%g' 1 14)
+```
+
+Result: each of the 72 wrong rules fails at least one test (2026-12-21, M3 Pro). Seven older wrong rules (V56, B12, B13,
+B25, EL69, SL67 and SL69) got a new text, because the code around them had changed, and each fails a test again.
+
 ## The logs
 
 The logs are one archive in the repository, `logs.tar.gz`: 963 files, 22.8 MB of text. Unpacked,

@@ -1,5 +1,5 @@
 // Texts about a scene that come from its settings, and the check whether the user changed them.
-import { sameLattice, strainSpec, type Settings, type Strain, type StrainKey } from './params';
+import { sameLattice, sharesCells, strainSpec, thickAdds, type Settings, type Strain, type StrainKey } from './params';
 import type { EnvShape } from './presets';
 
 export const letter = (i: number) => 'ABCD'[i] ?? String(i + 1);
@@ -49,18 +49,32 @@ export function relations(s: Settings, i: number): string {
     .join(', ');
 }
 
-/** The numbers of one strain, from the live settings: "sensor angle 22.5°, rotation 45°, …". */
+/**
+ * The numbers of one strain, from the live settings: "sensor angle 22.5°, rotation 45°, …". Where agents share cells
+ * (sharesCells()) it also names the rules of thick trail and of crowds that are on, with the reach and the step that
+ * the engine runs (thickAdds()): "sensor distance 1.5 (up to 31.5 on thick trail)".
+ */
 export function strainNumbers(s: Settings, i: number, env: readonly EnvShape[] = []): string {
   const st = s.strains[i];
   if (!st) return '';
+  const shared = sharesCells(s);
+  const add = shared ? thickAdds(st) : { sensor: 0, step: 0 };
+  const upTo = (base: number, extra: number) =>
+    extra > 0 ? `${fmt(base)} (up to ${fmt(base + extra)} on thick trail)` : fmt(base);
   const parts = [
     `sensor angle ${fmt(st.sensorAngle)}°`,
     `rotation ${fmt(st.rotationAngle)}°`,
-    `sensor distance ${fmt(st.sensorOffset)}`,
-    `step ${fmt(st.stepSize)}`,
-    `decay ${fmt(st.decay)}`,
+    `sensor distance ${upTo(st.sensorOffset, add.sensor)}`,
+    `step ${upTo(st.stepSize, add.step)}`,
   ];
+  if (add.sensor > 0 || add.step > 0) {
+    parts.push(`thick trail ${fmt(st.thickTrail)}`);
+    if (st.lookAhead > 0) parts.push(`look ahead ${fmt(st.lookAhead)}`);
+  }
+  if (shared && st.stepNoise > 0) parts.push(`uneven steps ${fmt(st.stepNoise)}`);
+  parts.push(`decay ${fmt(st.decay)}`);
   if (st.deposit !== 5) parts.push(`deposit ${fmt(st.deposit)}`);
+  if (shared && st.crowdLimit >= 1) parts.push(`crowd limit ${fmt(st.crowdLimit)}`);
   if (st.randomTurn > 0) parts.push(`random turn ${fmt(st.randomTurn)}`);
   parts.push(relations(s, i));
   if (env.some((e) => e.kind === 'food')) parts.push(`food ${signed(st.food)}`);

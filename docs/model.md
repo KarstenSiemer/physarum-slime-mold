@@ -49,6 +49,7 @@ The setting Model picks the rule set (ADR 0022, ADR 0044). `jonesFits()`, `asJon
 | Flow in the tubes        | never                                            | optional, a flow for each strain                       |
 | Growth and shrinkage     | optional                                         | optional                                               |
 | The rules of stage 4     | never                                            | optional, with growth and the flow (6.10)              |
+| Rules of shared cells    | never                                            | optional, without one agent per cell (6.12, 7.8)       |
 
 One strain, one agent per cell, one diffusion pass and an own weight of ±1 are required: a Jones model without one of
 them becomes extended (`jonesFits()`). The other values of the Jones column are bound: `constrain()` resets them
@@ -164,7 +165,7 @@ keep_l = 1 − decay_l for the trail and keep_C = 1 − d_C for the scent. With 
 
 The sources of step k, on open cells only:
 
-- deposit: E_l^k(x) = 1_O(x) · depT_l · n_l^k(x);
+- deposit: E_l^k(x) = 1_O(x) · depT_l · n_l^k(x); with a Crowd limit a root stands in place of n_l^k (section 6.12);
 - food: F^k(x) = 1_O(x) · f(x) · 255 · wProj · g · κ^k(x), with κ for covered food (section 6.5);
 - light: L(x) = 1_O(x) · λ(x) · 255 · wLight · g. In the Jones model it is the source of a repellent (section 6.4).
 - electrodes (ADR 0047): X⁺(x) = 1_O(x) · ε⁺(x) · 255 · wElec · g for a cathode and X⁻(x) = 1_O(x) · ε⁻(x) · 255 ·
@@ -184,7 +185,8 @@ Moving first, the last pass multiplies the sum by keep/9 in one factor, as Metal
 sum by keep/w² in one factor (ADR 0046).
 
 **Mass.** On the torus M keeps the sum, so Σ T^k = keep · Σ T^(k−1) + depT · Σ n^k moving first, and keep · (Σ T^(k−1) +
-depT · Σ n^k) sensing first. Closed edges and walls of the extended model take mass away.
+depT · Σ n^k) sensing first; with a Crowd limit Σ q(n^k) stands in place of Σ n^k (section 6.12). Closed edges
+and walls of the extended model take mass away.
 
 **Steady state.** Inside a large food, C* = F / d_C moving first and (1 − d_C) · F / d_C sensing first.
 
@@ -435,9 +437,25 @@ agents read them (8.7). Their weight on slime is the avoidance of slime (ADR 008
 - **Memory**: 4 B per cell and strain on WebGPU, a buffer that the pass updates in place; on WebGL2 two targets of the
   rates, 8 B, and the pyramid of the sums, 16 / 15 B (section 12).
 
+### 6.12 The limit of a crowd
+
+ADR 0109. Only in the extended model without one agent per cell (`sharesCells()` in `src/model/params.ts`). It is off
+in every scene.
+
+With the Crowd limit c_l ≥ 1 of strain l, the n = n_l^k(x) agents of the strain that moved into the cell x lay the
+deposit of q_l(n) agents: E_l^k(x) = 1_O(x) · depT_l · q_l(n), with
+
+- q_l(n) = √min(n, c_l) for n > 1, and q_l(n) = n for n ≤ 1;
+- q_l(n) = n for every n while c_l = 0.
+
+Each strain counts its own agents only. A crowd of 4 leaves the deposit of 2 agents, and agents above c_l add nothing.
+At c_l = 1 a crowd leaves the deposit of one agent. Food, light and electrodes do not change. Only the pass that adds the
+sources has the rule (`laid` in `diffuse.wgsl` and `diffuse.frag`, `//#if CROWD`). With one agent per cell n is 0 or 1,
+so there the rule would change nothing.
+
 ## 7. The agents
 
-ADR 0007, 0008, 0020, 0022, 0023, 0027, 0038, 0039, 0041. Code: `shaders/agents.wgsl`, `gl/glsl/agents.frag`,
+ADR 0007, 0008, 0020, 0022, 0023, 0027, 0038, 0039, 0041, 0109. Code: `shaders/agents.wgsl`, `gl/glsl/agents.frag`,
 `gl/glsl/tools.glsl`.
 
 The agent pass runs these parts in order for each agent.
@@ -497,7 +515,7 @@ no move and no deposit in its step.
 The agent senses only if the step senses: always sensing first; moving first in every step but step 0.
 
 - The three sensors lie at p_F = p + SO · d(θ), p_L = p + SO · d(θ − SA) and p_R = p + SO · d(θ + SA). The code and the
-  tests call the sensor at θ + SA the right one.
+  tests call the sensor at θ + SA the right one. With an Extra sensor distance SO grows with the trail (7.8).
 - A sensor reads the one cell ⌊p⌋ of its point. Sensor width is one cell; the model has no threshold sMin.
 - It reads **blocked** (−1e30) if its cell is outside Ω or a wall, and in the extended model with walls also if a wall
   lies on the line from the agent to the sensor (ADR 0020).
@@ -524,9 +542,9 @@ the chance pCD (Random turn), the heading becomes a uniform random angle. The he
 
 ### 7.5 Moving
 
-The target is p' = p + SS · d(θ), with SS the step size. The move succeeds if the target's cell is open and, while
-walls exist, no wall lies on the way: a walk over every cell that the segment crosses, both cells beside a corner that
-it passes within 0.001 cells (ADR 0019, ADR 0020). On the torus p' wraps.
+The target is p' = p + SS · d(θ), with SS the step size, which the rules of 7.8 change. The move succeeds if the
+target's cell is open and, while walls exist, no wall lies on the way: a walk over every cell that the segment crosses,
+both cells beside a corner that it passes within 0.001 cells (ADR 0019, ADR 0020). On the torus p' wraps.
 
 - **Success**: the agent moves to p' and counts once in n_s of the target's cell, its deposit (section 6.2).
 - **Blocked**: the agent stays, takes a uniform random heading in place of the one it turned to, and deposits nothing
@@ -550,7 +568,7 @@ claims:
    (inoculate, respawn) or stays where it was (cut, under a wall), with its heading, and draws again in the next step.
 
 A cell that an agent leaves in this step stays closed to others until the next step. Without the rule, agents share
-cells without a limit.
+cells without a limit. Only there the rules of 6.12 and 7.8 can run.
 
 ### 7.7 Random numbers
 
@@ -564,6 +582,38 @@ number. So a run is the same
 for the same seed on one backend. For one agent and step the streams differ by construction, because pcg is a
 bijection. A start round's stream can equal another stream of an agent at a later step: for seeds 0 to 999, start
 rounds 0 to 64 and steps below 10^6, this happens at one step in each of 134 (seed, round, stream) cases.
+
+### 7.8 Thick trail and uneven steps
+
+ADR 0109. Only in the extended model without one agent per cell, and off in every scene. The rules run while some strain
+has an Extra sensor distance SO⁺, an Extra step SS⁺ or Uneven steps η above 0 (`thickOn()` in `src/model/params.ts`).
+Each strain has its own values.
+
+For an agent of strain s at p and a heading θ, T_s(q) is the trail of its own strain in the cell of the point q, and 0
+outside a closed arena. With the Thick trail T⁺ and the Look ahead LA,
+
+k(θ) = min(T_s(p + LA · d(θ)) / T⁺, 1).
+
+1. **Sensors**: the three sensors lie at SO + SO⁺ · k(θ)³ in place of SO, with θ the heading before the turn (7.3).
+2. **Step**: SS' = min((SS + SS⁺ · k(θ')) · (1 + η · (2u − 1)), 8) in place of SS (7.5), with θ' the heading after the
+   turn and the random turn, and u the next draw of the stream steer after those of the turn (7.7).
+
+- The cube and the plain share are constants of the rule, not settings.
+- SO + SO⁺ is at most 64 cells and SS + SS⁺ at most 8. `thickAdds()` cuts the extras to that for the passes. The
+  settings keep the values of the user.
+- k reads the trail as it is, without the saturation K (6.8), and of the own strain only. It reads the map that the
+  sensors read, as the last step left it.
+- **Walls do not block the look ahead.** It reads the cell of p + LA · d(θ) also when a wall lies on the way. So trail
+  behind a thin wall can change the speed and the reach of an agent, and nothing else. A wall on the way still blocks
+  each sensor (7.3) and the move (7.5).
+- In step 0 moving first no agent senses. The step is then SS' at the start heading, and u is the first draw.
+- A step can be shorter than a cell. The agent can then stay in its cell, and it still counts as moved and leaves its
+  deposit, as with a small SS.
+- The rules also run with the flow in the tubes (8). They never run with growth or with the rules of stage 4, which need
+  one agent per cell.
+
+The rules serve a look, a closed rim of fans with thick tubes behind it. They are no claim about the organism
+([fidelity.md](fidelity.md), What the model does not do).
 
 ## 8. Flow in the tubes
 
@@ -923,6 +973,12 @@ checks that this table names every key.
 | `deposit`           | depT     | per move, 0 to 50                                                    | 5                 | both     | 6.2     |
 | `decay`             | decayT   | fraction lost per step, 0.0001 to 0.9                                | 0.1               | both     | 6.2     |
 | `randomTurn`        | pCD      | chance per step, 0 to 0.5                                            | 0                 | both     | 7.4     |
+| `sensorAdd`         | SO⁺      | cells, 0 to 63; SO + SO⁺ ≤ 64; 0 is off                              | 0                 | extended | 7.8     |
+| `stepAdd`           | SS⁺      | cells, 0 to 7.9; SS + SS⁺ ≤ 8; 0 is off                              | 0                 | extended | 7.8     |
+| `thickTrail`        | T⁺       | trail units, 1 to 1000, whole numbers                                | 40                | extended | 7.8     |
+| `lookAhead`         | LA       | cells, 0 to 16                                                       | 0                 | extended | 7.8     |
+| `stepNoise`         | η        | share of a step, 0 to 1; 0 is off                                    | 0                 | extended | 7.8     |
+| `crowdLimit`        | c_l      | agents, 0 to 1000, whole numbers; 0 is off                           | 0                 | extended | 6.12    |
 | `share`             |          | share of the population, 0.05 to 1                                   | 1                 | extended | 4       |
 | `food`              | w_F      | weight, −2 to 2                                                      | 1                 | extended | 7.3     |
 | `light`             | w_L      | weight, −2 to 2                                                      | 1                 | extended | 7.3     |
@@ -970,11 +1026,13 @@ checks that this table names every key.
 
 "Model: both" means the parameter acts in both models with every value of its range. The Jones model requires one
 strain, one agent per cell, one diffusion pass and the own weight ±1 (`jonesFits()`), and binds the food weight and the
-light weight to the own weight, the scent decay to the strain's decay, the share to 1, and K and the flow to off
-(`asJones()`). "Model: jones" means only the Jones model has the parameter: the extended model binds it to its default
-(`asExtended()`). A Jones link made before ADR 0044 that holds drawn light opens with `lightStrength` 0: until then drawn
-light had no effect in the Jones model (`sanitize()`, the mark `rules` of a link). The Jones model has no slime: it binds
-the Slime life time to its default, and its passes get a life time of 0 (`slimeSteps()` in `src/engine/slime.ts`).
+light weight to the own weight, the scent decay to the strain's decay, the share to 1, K and the flow to off, and the
+settings of shared cells (`SHARED_CELL_KEYS`) to their defaults (`asJones()`). The settings of shared cells act only
+without one agent per cell. With it they keep their values and do nothing. "Model: jones" means only the Jones model has the
+parameter: the extended model binds it to its default (`asExtended()`). A Jones link made before ADR 0044 that holds
+drawn light opens with `lightStrength` 0: until then drawn light had no effect in the Jones model (`sanitize()`, the mark
+`rules` of a link). The Jones model has no slime: it binds the Slime life time to its default, and its passes get a life
+time of 0 (`slimeSteps()` in `src/engine/slime.ts`).
 
 `speed`, `exposure`, `bloom`, `style`, `gelColor`, `showScent`, `showTubes`, `showSlime` and `showFront` change only
 the view and the playback, not the model. `showTubes` draws the picture of the tubes from the trail and the flow memory of each strain;
@@ -1024,6 +1082,10 @@ differ in these points:
 - The flow over 8 neighbours (8.1): both backends compile the update, the pressure and the stream as a variant
   (`//#if EIGHT` in `flow.wgsl` and `tubes.wgsl`, `#if EIGHT` in `flow.frag` and `tubes.frag`), and hold the weights
   as the same float32 literals. Without the variant each source is the one of the code before.
+- The rules of shared cells (6.12, 7.8): both backends compile the agent pass and the diffusion pass that adds the
+  sources as variants (`//#if THICK` in `agents.wgsl`, `//#if CROWD` in `diffuse.wgsl`, `#if THICK` in `agents.frag`,
+  `#if CROWD` in `diffuse.frag`). They draw in the same order. Without a rule each pass compiles from the lines of the
+  code before, except for the six lanes at the end of `Params`.
 
 No test compares the bytes of the two backends; the ADRs quote digests of runs made off-line.
 
@@ -1078,6 +1140,9 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                  |
 | A colony for each strain (10)           | `engine.gpu.test.ts`: three strains in the Foraging maze start two colonies on the two foods                                    |
 | A flow per strain (7.1, 7.2, 8, 9)      | `flow.gpu.test.ts`: no flux between two strains; starvation, respawn and growth by the memory of the own strain                 |
+| Thick trail, uneven steps (7.8)         | `thick.gpu.test.ts`: agents against the CPU copy; the look ahead over a seam and a wall; the limits of 64 and 8 cells           |
+| The limit of a crowd (6.12)             | `thick.gpu.test.ts`: the trail against the CPU copy in both orders, 0 to 2 passes, with and without covered food                |
+| The gate of shared cells (6.12, 7.8)    | `thick.gpu.test.ts`: no byte changes with one agent per cell or in the Jones model; `params.test.ts`, `pack.test.ts`            |
 | Scale grows with SO                     | the network scale test (Jones 2010, Fig. 10)                                                                                    |
 
 `flow-sinks.gpu.test.ts` tests the flow with the rules of stage 4 (ADR 0070) on both backends: 5 steps of the memory

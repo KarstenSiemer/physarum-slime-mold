@@ -71,9 +71,23 @@ fn covered(q: vec2i) -> bool {
 // as before ADR 0027; moving first, the last pass adds them after the decay.
 fn senseFirst() -> bool { return SENSE_FIRST; }
 
+//#if CROWD
+// The limit of a crowd, where agents share cells (params.ts crowdOn()): how many deposits the n agents of each strain
+// that moved into a cell lay there, the root of n and at most the root of Crowd limit. A strain without a limit lays n.
+// Up to one agent it is n itself, so no root rounds there. The lines between `//#if CROWD` and `//#endif` are part of
+// the source only while a strain has a limit (variant.ts), in the pass that adds the sources.
+fn laid(n: vec4f) -> vec4f {
+  return select(sqrt(min(n, P.crowdLimit)), n, (n <= vec4f(1.0)) | (P.crowdLimit == vec4f(0.0)));
+}
+
+//#endif
 // This step's deposits, food, light and electrodes at the habitable cell c (cell q), with covered food while it is on.
 fn sources(c: i32, q: vec2i, t: ptr<function, vec4f>, s: ptr<function, vec2f>) {
+//#if CROWD
+  *t += laid(vec4f(counts[c])) * P.deposit;
+//#else
   *t += vec4f(counts[c]) * P.deposit;
+//#endif
   let e = envOf(env[c]);
   if (COVERED) {
     let food = select(1.0, P.model.y, e.y > 0.0 && covered(q));

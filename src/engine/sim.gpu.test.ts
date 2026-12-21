@@ -157,6 +157,9 @@ describe('WGSL', () => {
       agents: common + variant(agentsWgsl),
       agentsFlow: common + variant(agentsWgsl, ['FLOW']),
       agentsTerritory: common + variant(agentsWgsl, ['FLOW', 'TERRITORY']),
+      // Thick trail and uneven steps, where agents share cells: without and with the flow, never with the territory.
+      agentsThick: common + variant(agentsWgsl, ['THICK']),
+      agentsFlowThick: common + variant(agentsWgsl, ['FLOW', 'THICK']),
       growth: common + variant(growthWgsl),
       growthFlow: common + variant(growthWgsl, ['FLOW']),
       growthTerritory: common + variant(growthWgsl, ['FLOW', 'TERRITORY']),
@@ -171,7 +174,8 @@ describe('WGSL', () => {
       tubes: common + variant(tubesWgsl),
       tubesEight: common + variant(tubesWgsl, ['EIGHT']),
       init: common + initWgsl,
-      diffuse: common + diffuseWgsl,
+      diffuse: common + variant(diffuseWgsl),
+      diffuseCrowd: common + variant(diffuseWgsl, ['CROWD']),
       // The brush on the environment and the brush on the slime field share the segment of brush.wgsl (ADR 0055).
       paint: common + brushWgsl + paintWgsl,
       // The passes of the slime field come with the amount of slime (amount.wgsl, ADR 0057), as sim.ts builds them.

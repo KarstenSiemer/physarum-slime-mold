@@ -1,4 +1,15 @@
-import { BOUNDARIES, emissionScale, LAYOUTS, MAX_STRAINS, type Settings, type Strain } from '../model/params';
+import {
+  BOUNDARIES,
+  crowdOn,
+  emissionScale,
+  LAYOUTS,
+  MAX_STRAINS,
+  strainSpec,
+  thickAdds,
+  thickOn,
+  type Settings,
+  type Strain,
+} from '../model/params';
 import { plasmLevels, slimeSteps } from './slime';
 
 // Slot order of `struct Params` in shaders/common.wgsl (16 bytes each); a test checks it.
@@ -28,6 +39,12 @@ export const PARAM_SLOTS = [
   'slimeLow',
   'slime',
   'drift',
+  'sensorAdd',
+  'stepAdd',
+  'thickTrail',
+  'lookAhead',
+  'stepNoise',
+  'crowdLimit',
 ] as const;
 export const PARAMS_BYTES = (PARAM_SLOTS.length + 3) * 16;
 
@@ -269,5 +286,17 @@ export function packParams(s: Settings, rt: Runtime, buf = new ArrayBuffer(PARAM
   // flow in its sensors, as the food weight. One setting for all strains for now. Only the agent passes of the rules
   // read it (agents.wgsl `//#if TERRITORY`).
   lanes('drift', () => s.drift);
+  // The rules of agents that share cells (params.ts sharesCells()): 0 in every lane while no pass runs them. Only the
+  // agent passes with THICK and the diffusion with CROWD read these slots. The extras keep the limits of a sensor and
+  // of a step (thickAdds()), so the walks to a wall reach as far as they must (agents.wgsl WALK). A thick trail below
+  // 1, which sanitize() never gives, would divide by 0 in f32, and a crowd limit below 1 is off, as K below 1.
+  if (thickOn(s)) {
+    lanes('sensorAdd', (st) => thickAdds(st).sensor);
+    lanes('stepAdd', (st) => thickAdds(st).step);
+    lanes('thickTrail', (st) => Math.max(strainSpec.thickTrail.min, st.thickTrail));
+    lanes('lookAhead', (st) => st.lookAhead);
+    lanes('stepNoise', (st) => st.stepNoise);
+  }
+  if (crowdOn(s)) lanes('crowdLimit', (st) => (st.crowdLimit >= 1 ? st.crowdLimit : 0));
   return buf;
 }

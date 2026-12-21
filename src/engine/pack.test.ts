@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dishRadius, DISH_FILL } from './brush';
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, defaultStrain, emissionScale, strainSpec, type Settings } from '../model/params';
+import { defaultSettings, defaultStrain, emissionScale, strainSpec, type Settings, type Strain } from '../model/params';
 import { packFlow } from './flow';
 import {
   AgentToolKind,
@@ -37,7 +37,7 @@ describe('Params layout', () => {
     const body = /struct Params \{([\s\S]*?)\n\}/.exec(wgsl)?.[1] ?? '';
     const types = [...body.matchAll(/:\s*([\w<>, ]+?),\s*(?:\/\/|$)/gm)].map((m) => m[1]);
     expect(types.every((t) => /^vec4[uf]$|^array<vec4f, 4>$/.test(t ?? ''))).toBe(true);
-    expect(PARAMS_BYTES).toBe(28 * 16);
+    expect(PARAMS_BYTES).toBe(34 * 16);
   });
 
   // WebGL2 fills the same bytes into its block (gl/glsl/common.glsl): the same members in the same order.
@@ -106,8 +106,7 @@ describe('Params layout', () => {
   // ADR 0070: the drift of the rules of stage 4 in a lane per strain, as the food weight, in a slot after every slot
   // of the code before: no pass of the code before reads another value.
   it('packs the drift in a lane per strain, after every slot of the code before', () => {
-    expect(PARAM_SLOTS.at(-1)).toBe('drift');
-    const at = (PARAM_SLOTS.length + 3 - 1) * 4;
+    const at = (PARAM_SLOTS.indexOf('drift') + 3) * 4;
     expect(at).toBe(27 * 4);
     const rt = { width: 8, height: 8, agents: 8, step: 0 };
     const two = { ...defaultSettings(), drift: 1.25, strains: [defaultStrain(0, 2), defaultStrain(1, 2)] };
@@ -372,6 +371,75 @@ describe('wall walks and clearance', () => {
     expect(far).toBeLessThanOrEqual((search - 1) * CLEAR_TILE + 2);
     // A walk of a sensor 64 cells away spans up to 65 cells along an axis; it can skip only below the clearance.
     expect(far).toBeGreaterThan(Math.floor(strainSpec.sensorOffset.max) + 1);
+  });
+});
+
+// The rules of agents that share cells (params.ts sharesCells()), in six slots after every slot of the code before.
+describe('the rules of shared cells', () => {
+  const names = ['sensorAdd', 'stepAdd', 'thickTrail', 'lookAhead', 'stepNoise', 'crowdLimit'] as const;
+  const FIRST = 28 * 4;
+  const rt = { width: 8, height: 8, agents: 8, step: 0 };
+  const lanes = (s: Settings) => {
+    const f = new Float32Array(packParams(s, rt));
+    return Object.fromEntries(names.map((name, i) => [name, [...f.slice(FIRST + i * 4, FIRST + i * 4 + 4)]]));
+  };
+  const zero = Object.fromEntries(names.map((name) => [name, [0, 0, 0, 0]]));
+  const rules = { sensorAdd: 20, stepAdd: 4.5, thickTrail: 50, lookAhead: 4, stepNoise: 0.5, crowdLimit: 16 };
+  const all = (patch: Partial<Strain>, count = 1): Settings => ({
+    ...defaultSettings(),
+    strains: Array.from({ length: count }, (_, i) => ({ ...defaultStrain(i), ...patch })),
+  });
+
+  it('come after every slot of the code before', () => {
+    expect(PARAM_SLOTS.slice(-7)).toEqual(['drift', ...names]);
+    expect((PARAM_SLOTS.indexOf('sensorAdd') + 3) * 4).toBe(FIRST);
+  });
+
+  it('are packed in a lane per strain, and no fifth strain spills into the next slot', () => {
+    const s = all(rules, 2);
+    s.strains[1] = { ...defaultStrain(1), crowdLimit: 3 };
+    expect(lanes(s)).toEqual({
+      sensorAdd: [20, 0, 0, 0],
+      stepAdd: [4.5, 0, 0, 0],
+      thickTrail: [50, 40, 0, 0],
+      lookAhead: [4, 0, 0, 0],
+      stepNoise: [0.5, 0, 0, 0],
+      crowdLimit: [16, 3, 0, 0],
+    });
+    expect(lanes(all(rules, 5))).toEqual(lanes(all(rules, 4)));
+    // The rules of a fifth strain turn nothing on.
+    const fifth = all({}, 5);
+    fifth.strains[4] = { ...defaultStrain(4), ...rules };
+    expect(lanes(fifth)).toEqual(zero);
+  });
+
+  it('are 0 by default, with One agent per cell and in the Jones model', () => {
+    expect(lanes(defaultSettings())).toEqual(zero);
+    expect(lanes({ ...all(rules), collisions: true })).toEqual(zero);
+    expect(lanes({ ...all(rules), model: 'jones' })).toEqual(zero);
+    expect(lanes({ ...all(rules), model: 'jones', collisions: true })).toEqual(zero);
+  });
+
+  it('turn on apart: thick trail and uneven steps without the crowd, and the crowd without them', () => {
+    expect(lanes(all({ ...rules, crowdLimit: 0 }))).toEqual({ ...lanes(all(rules)), crowdLimit: [0, 0, 0, 0] });
+    expect(lanes(all({ crowdLimit: 16 }))).toEqual({ ...zero, crowdLimit: [16, 0, 0, 0] });
+    expect(lanes(all({ stepNoise: 0.25 }))).toEqual({ ...zero, thickTrail: [40, 0, 0, 0], stepNoise: [0.25, 0, 0, 0] });
+  });
+
+  // The walks to a wall (WALK, above) reach 64 cells for a sensor and 8 for a step.
+  it('keep a sensor within 64 cells and a step within 8', () => {
+    const s = lanes(all({ sensorOffset: 60, sensorAdd: 60, stepSize: 6, stepAdd: 6 }));
+    expect([s.sensorAdd?.[0], s.stepAdd?.[0]]).toEqual([4, 2]);
+    // A base above its limit, which sanitize() never gives, turns no extra negative.
+    const over = lanes(all({ sensorOffset: 70, sensorAdd: 5, stepSize: 9, stepAdd: 1 }));
+    expect([over.sensorAdd?.[0], over.stepAdd?.[0]]).toEqual([0, 0]);
+  });
+
+  it('never pack a thick trail that divides by 0, nor a crowd limit below 1', () => {
+    expect(lanes(all({ ...rules, thickTrail: 1e-300 })).thickTrail).toEqual([1, 0, 0, 0]);
+    const s = all({ crowdLimit: 4 }, 2);
+    s.strains[1] = { ...defaultStrain(1), crowdLimit: 0.4 };
+    expect(lanes(s).crowdLimit).toEqual([4, 0, 0, 0]);
   });
 });
 

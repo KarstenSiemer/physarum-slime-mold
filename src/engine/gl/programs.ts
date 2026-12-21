@@ -252,6 +252,11 @@ export interface Programs {
    * the rules of stage 4 too (TERRITORY, ADR 0068).
    */
   flowing: (senseWalls: boolean, saturate: boolean, territory?: boolean) => Program;
+  /**
+   * The agent pass with thick trail and uneven steps (THICK in agents.frag, params.ts thickOn()), by the wall check of
+   * the sensors, the trail saturation and the flow, compiled at its first use. Only its mode 0 runs: agents share cells.
+   */
+  thick: (senseWalls: boolean, saturate: boolean, flow: boolean) => Program;
   /** The passes of the territory (ADR 0068), compiled at their first use: one scene has them (ADR 0087). */
   territory: () => TerritoryPrograms;
   /**
@@ -269,6 +274,11 @@ export interface Programs {
   diffuse: Program;
   /** The diffusion pass with covered food (COVERED in diffuse.frag, ADR 0022), compiled at its first use. */
   covered: () => Program;
+  /**
+   * The diffusion pass that adds the sources, with the limit of a crowd (CROWD in diffuse.frag, params.ts crowdOn()),
+   * without and with covered food, compiled at its first use.
+   */
+  crowd: (covered: boolean) => Program;
   /** The view's diffusion of a step that moves first (VIEW in diffuse.frag, ADR 0027), compiled at its first use. */
   view: () => Program;
   /**
@@ -349,14 +359,23 @@ const built = (gl: GL, [vertex, fragment]: Source) => wrap(gl, program(gl, verte
  * The source of the agent pass from `frag` (agents.frag or a version of it), with the agent tools (tools.glsl).
  * `senseWalls`: the sensors check for walls (SENSE_WALLS); `saturate`: the sensors saturate the trail (SATURATE, ADR
  * 0022); `flow`: agents starve and come to life by the flow memory (FLOW, ADR 0029); `territory`: agents move and come
- * to life only onto the territory of their strain (TERRITORY, ADR 0068).
+ * to life only onto the territory of their strain (TERRITORY, ADR 0068); `thick`: the sensors and the step follow the
+ * trail of the strain, and steps are uneven (THICK, params.ts thickOn()).
  */
-function agentsSource(frag: string, senseWalls: boolean, saturate = false, flow = false, territory = false): Source {
+function agentsSource(
+  frag: string,
+  senseWalls: boolean,
+  saturate = false,
+  flow = false,
+  territory = false,
+  thick = false,
+): Source {
   const defines =
     (senseWalls ? '#define SENSE_WALLS 1\n' : '') +
     (saturate ? '#define SATURATE 1\n' : '') +
     (flow ? '#define FLOW 1\n' : '') +
-    (territory ? '#define TERRITORY 1\n' : '');
+    (territory ? '#define TERRITORY 1\n' : '') +
+    (thick ? '#define THICK 1\n' : '');
   return simSource(defines + toolsGlsl + frag);
 }
 
@@ -368,8 +387,9 @@ export function agentsProgram(
   saturate = false,
   flow = false,
   territory = false,
+  thick = false,
 ): Program {
-  return built(gl, agentsSource(frag, senseWalls, saturate, flow, territory));
+  return built(gl, agentsSource(frag, senseWalls, saturate, flow, territory, thick));
 }
 
 /** The source of the start from `frag` (init.frag or a version of it); `capacity`: for a capacity above the start. */
@@ -383,17 +403,27 @@ export function initProgram(gl: GL, frag: string, capacity: boolean): Program {
 /**
  * The source of the diffusion pass from `frag` (diffuse.frag or a version of it); `covered`: with covered food
  * (COVERED, ADR 0022); `view`: the view's diffusion of a step that moves first (VIEW, ADR 0027); `box`: the mean over a
- * window above 3 × 3 (BOX, ADR 0046).
+ * window above 3 × 3 (BOX, ADR 0046); `crowd`: the deposit of a crowd has a limit (CROWD, params.ts crowdOn()).
  */
-function diffuseSource(frag: string, covered: boolean, view = false, box = false): Source {
+function diffuseSource(frag: string, covered: boolean, view = false, box = false, crowd = false): Source {
   const defines =
-    (covered ? '#define COVERED 1\n' : '') + (view ? '#define VIEW 1\n' : '') + (box ? '#define BOX 1\n' : '');
+    (covered ? '#define COVERED 1\n' : '') +
+    (view ? '#define VIEW 1\n' : '') +
+    (box ? '#define BOX 1\n' : '') +
+    (crowd ? '#define CROWD 1\n' : '');
   return simSource(defines + frag);
 }
 
 /** The diffusion pass from `frag` (diffuseSource()). */
-export function diffuseProgram(gl: GL, frag: string, covered: boolean, view = false, box = false): Program {
-  return built(gl, diffuseSource(frag, covered, view, box));
+export function diffuseProgram(
+  gl: GL,
+  frag: string,
+  covered: boolean,
+  view = false,
+  box = false,
+  crowd = false,
+): Program {
+  return built(gl, diffuseSource(frag, covered, view, box, crowd));
 }
 
 const plainProgram = (gl: GL, frag: string) => built(gl, plainSource(frag));
@@ -530,10 +560,12 @@ export interface Later {
   slimeBrushAmount: Lazy<Program>;
   slimeBrushFront: Lazy<Program>;
   flowing: (senseWalls: boolean, saturate: boolean, territory: boolean) => Lazy<Program>;
+  thick: (senseWalls: boolean, saturate: boolean, flow: boolean) => Lazy<Program>;
   territory: Lazy<TerritoryPrograms>;
   sinks: Lazy<SinkPrograms>;
   flowEight: (sinks: boolean) => Lazy<{ update: Program; pressure: Program }>;
   covered: Lazy<Program>;
+  crowd: (covered: boolean) => Lazy<Program>;
   view: Lazy<Program>;
   box: (covered: boolean, view: boolean) => Lazy<Program>;
   poleShape: Lazy<Program>;
@@ -623,6 +655,9 @@ export function compile(gl: GL): Programs {
     flowing: keyed((senseWalls: boolean, saturate: boolean, withTerritory: boolean) =>
       lazyOne(gl, () => agentsSource(agentsFrag, senseWalls, saturate, true, withTerritory)),
     ),
+    thick: keyed((senseWalls: boolean, saturate: boolean, withFlow: boolean) =>
+      lazyOne(gl, () => agentsSource(agentsFrag, senseWalls, saturate, withFlow, false, true)),
+    ),
     territory: lazy<TerritoryPrograms>(gl, () => ({
       push: sim('#define PASS 0\n' + territoryFrag),
       disc: sim('#define PASS 1\n' + territoryFrag),
@@ -652,6 +687,9 @@ export function compile(gl: GL): Programs {
       }));
     }),
     covered: lazyOne(gl, () => diffuseSource(diffuseFrag, true)),
+    crowd: keyed((withCovered: boolean) =>
+      lazyOne(gl, () => diffuseSource(diffuseFrag, withCovered, false, false, true)),
+    ),
     view: lazyOne(gl, () => diffuseSource(diffuseFrag, false, true)),
     box: keyed((withCovered: boolean, forView: boolean) =>
       lazyOne(gl, () => diffuseSource(diffuseFrag, withCovered, forView, true)),
@@ -686,12 +724,14 @@ export function compile(gl: GL): Programs {
     slimeFront: () => later.slimeFront(),
     slimeBrushFront: () => later.slimeBrushFront(),
     flowing: (senseWalls, saturate, withTerritory = false) => later.flowing(senseWalls, saturate, withTerritory)(),
+    thick: (senseWalls, saturate, withFlow) => later.thick(senseWalls, saturate, withFlow)(),
     territory: () => later.territory(),
     sinks: () => later.sinks(),
     flowEight: (withSinks) => later.flowEight(withSinks)(),
     tubeStreamEight: () => later.tubeStreamEight(),
     diffuse: one('diffuse'),
     covered: () => later.covered(),
+    crowd: (withCovered) => later.crowd(withCovered)(),
     view: () => later.view(),
     box: (withCovered, forView) => later.box(withCovered, forView)(),
     paint: one('paint'),

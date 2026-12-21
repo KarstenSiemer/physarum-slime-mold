@@ -10,13 +10,23 @@
     removable: boolean;
     /** The Jones model: food counts as the strain's own trail, and there is no light and no other strain (ADR 0022). */
     jones?: boolean;
+    /** Agents share cells (sharesCells()): only then the rules of thick trail and of crowds act (SHARED_CELL_KEYS). */
+    shares?: boolean;
     onremove: () => void;
   }
-  let { strain = $bindable(), index, removable, jones = false, onremove }: Props = $props();
+  let { strain = $bindable(), index, removable, jones = false, shares = false, onremove }: Props = $props();
 
   const name = $derived(`Strain ${letter(index)}`);
   const MAIN: StrainKey[] = ['sensorAngle', 'sensorOffset', 'rotationAngle', 'stepSize', 'decay'];
-  const MORE = $derived<StrainKey[]>(jones ? ['deposit', 'randomTurn'] : ['deposit', 'randomTurn', 'food', 'light']);
+  /** Thick trail and Look ahead act only on the two extras, so the card shows them only while one is above 0. */
+  const THICK = $derived<StrainKey[]>(strain.sensorAdd > 0 || strain.stepAdd > 0 ? ['thickTrail', 'lookAhead'] : []);
+  const SHARED = $derived<StrainKey[]>(shares ? ['crowdLimit', 'sensorAdd', 'stepAdd', ...THICK, 'stepNoise'] : []);
+  const MORE = $derived<StrainKey[]>([
+    'deposit',
+    ...SHARED,
+    'randomTurn',
+    ...(jones ? [] : (['food', 'light'] as const)),
+  ]);
   let more = $state(false);
 </script>
 

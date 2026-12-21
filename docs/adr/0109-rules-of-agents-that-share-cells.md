@@ -1,0 +1,63 @@
+# 0109: Rules of agents that share cells
+
+- Status: accepted. The owner decided on 2026-12-21, in German, to build in the new rule and the scene. An agent chose
+  the exact form under the owner's delegation of 2026-11-12.
+- Date: 2026-12-21
+- Extends [ADR 0022](0022-jones-and-extended-model.md): the extended model gets six settings per strain.
+- The study behind the form, with its runs and numbers, is ADR 0108. The scene is a later change.
+
+## Context
+
+The owner wants the look of a video of a simulation: a net of thick tubes with large holes, and filled fans that join
+to a closed rim. The rules of the app with fixed settings do not give it (ADR 0108). In the study it came from agents
+that share cells, creep and look near on thin trail, run and look far on thick trail, and leave little more trail in a
+crowd than a few agents do.
+
+The idea that settings of an agent depend on the trail is known from "36 Points" by Sage Jenson
+(<https://www.sagejenson.com/36points>) and from the notes of Etienne Jacob (Bleuje,
+<https://github.com/Bleuje/interactive-physarum>), both CC BY-NC-SA 3.0. This project takes the idea only. No code and
+no numbers come from there.
+
+## Decision
+
+T is the trail of the agent's own strain, and dir(h) the direction of a heading h:
+
+    k(h)    = min(T(p + lookAhead · dir(h)) / thickTrail, 1)
+    sensors = sensorOffset + sensorAdd · k(heading before the turn)³
+    step    = min((stepSize + stepAdd · k(heading after the turn)) · (1 + stepNoise · (2 · rand − 1)), 8)
+    deposit = depT · √min(n, crowdLimit) for the n agents of the strain that moved into a cell; depT · n at 0
+
+[model.md](../model.md), sections 6.12 and 7.8, states the rules in force. Each point has its reason:
+
+1. **Off by default, per strain.** The settings are Extra sensor distance, Extra step, Thick trail, Look ahead, Uneven
+   steps and Crowd limit. Sensor distance, step and deposit belong to a strain, so their rules do too. "Extra" and not
+   "value on thick trail": 0 is then off, and a slider leaves 0 without a jump.
+2. **Only in the extended model, and only without One agent per cell** (`sharesCells()`). With that rule a cell holds
+   at most one agent, so the limit of a crowd does nothing. Thick trail would need the same k in the claim passes and
+   in the rules of the growth front, and no run tested it there. The settings keep their values while the gate is shut.
+3. **The cube and the plain share are constants.** The study found no need for two more settings.
+4. **The look ahead does not look for walls.** It changes only the speed and the reach of an agent. Walls still stop
+   the move and block the sensors. A walk to the point would cost time and would change little.
+5. **k reads the trail without the trail saturation.** K acts on the sensors only (ADR 0022), and k has a limit of its
+   own.
+6. **The sums keep the limits of the settings**: a sensor at most 64 cells away and a step of at most 8 cells. The
+   walks to a wall reach that far (ADR 0020). `thickAdds()` cuts the extras for the passes and leaves the settings as
+   they are, so a move of Sensor distance up and back loses nothing. The step has its limit after the random draw.
+7. **Lines cut from the source, not constants** (`//#if THICK`, `//#if CROWD`, `shaders/variant.ts`). Code that never
+   runs can change the rounding of a pass (ADR 0020). So a run without the rules compiles from the lines of before.
+8. **No cap of the trail and no angles by the trail.** The study shows that the picture does not need them (ADR 0108).
+9. **A link holds the settings only when they are on.** So the links of all other settings stay as they are, and an old
+   link opens without the rules.
+
+## Consequences
+
+- The app can show a look that Jones' rules with fixed settings do not give. It is a look, not a claim about
+  _Physarum_ ([fidelity.md](../fidelity.md)).
+- `Params` has six more lanes (544 bytes) for every pass.
+- `thick.gpu.test.ts` holds both backends to a CPU copy (`thick-reference.ts`). 72 wrong rules (TH, CR and SH in
+  `mutate.ts`) each fail at least one test. The cosine of SwiftShader, the GPU of CI, is up to 0.00019 off, so the
+  tests allow 0.00025 cells for each cell of a step.
+- Thick trail is in units of trail. A change of Deposit, Decay or the order of a step moves the point where a tube
+  counts as thick.
+- A step can be shorter than a cell. The agent then stays in its cell and still leaves its deposit.
+- The look ahead rests on pictures only: no run of the study leaves it out alone.

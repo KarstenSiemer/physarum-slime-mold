@@ -29,6 +29,11 @@ out vec4 result;
 #ifndef SATURATE
 #define SATURATE 0
 #endif
+// Thick trail and uneven steps (`//#if THICK` in agents.wgsl): programs.ts compiles the pass with it, and gl/sim.ts uses
+// that one only while a strain has a rule of them (params.ts thickOn()). Never with TERRITORY.
+#ifndef THICK
+#define THICK 0
+#endif
 
 // A wall at w, a cell that a walk enters, wrapped into the periodic grid; never outside a closed arena (wallIn in
 // agents.wgsl).
@@ -176,10 +181,29 @@ float sense(vec2 pos, vec2 p, int s, int clear, Drift d) {
 }
 #endif
 
+#if THICK
+// The longest step, as STEP_MAX in agents.wgsl.
+const float STEP_MAX = 8.0;
+
+// k: the trail of strain s Look ahead cells from p along the heading h, as a share of Thick trail, at most 1; 0 outside
+// a closed arena (thickness in agents.wgsl).
+float thickness(vec2 p, float h, int s) {
+  ivec2 q = cellXY(ivec2(floor(p + P.lookAhead[s] * dir(h))));
+  if (q.x < 0) return 0.0;
+  return min(texelFetch(trail, q, 0)[s] / P.thickTrail[s], 1.0);
+}
+
+#endif
 // Jones 2010, Fig. 3, then the random turn pCD.
 float steer(vec4 a, int s, inout uint rng, int clear) {
   float sa = P.sensorAngle[s];
+#if THICK
+  // On thick trail the sensors lie farther ahead, by the cube of k at the heading before the turn.
+  float k = thickness(a.xy, a.z, s);
+  float so = P.sensorOffset[s] + P.sensorAdd[s] * (k * k * k);
+#else
   float so = P.sensorOffset[s];
+#endif
   float ra = P.rotationAngle[s];
 #if TERRITORY
   // The cell of the agent, read once for its three sensors (ADR 0075).
@@ -269,7 +293,15 @@ void main() {
       int clear = clearanceAt(a.xy);
       float h = a.z;
       if (senses()) h = steer(a, s, rng, clear);
+#if THICK
+      // On thick trail the step is longer, by k at the heading after the turn. Then a draw of the stream STEER, after
+      // those of steer(), makes it shorter or longer.
+      float base = P.stepSize[s] + P.stepAdd[s] * thickness(a.xy, h, s);
+      float uneven = 1.0 + P.stepNoise[s] * (2.0 * rand(rng) - 1.0);
+      vec2 p = a.xy + min(base * uneven, STEP_MAX) * dir(h);
+#else
       vec2 p = a.xy + P.stepSize[s] * dir(h);
+#endif
       if (habitable(cellXY(ivec2(floor(p)))) && clearPath(a.xy, p, clear)) {
         a.xy = wrapPos(p);
         a.z = h;

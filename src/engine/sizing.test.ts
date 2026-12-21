@@ -22,6 +22,7 @@ import {
   sinkBytesPerCell,
   DRIFT_BYTES_PER_CELL_GL,
   driftBytesPerCell,
+  equilibrium,
   sinkLevels,
   SLIME_BYTES_PER_CELL,
   slimeBytesPerCell,
@@ -35,6 +36,31 @@ import {
 } from './sizing';
 
 const roomy: Limits = { maxAgents: 2 ** 24, maxBufferBytes: 2 ** 30, maxGridSide: 8192, budget: memoryBudget(8) };
+
+describe('equilibrium with the limit of a crowd', () => {
+  const s = (density: number, crowdLimit: number, patch: Partial<Settings> = {}): Settings => ({
+    ...defaultSettings(),
+    model: 'extended',
+    collisions: false,
+    density,
+    strains: [{ ...defaultStrain(0, 1), deposit: 5, decay: 0.25, crowdLimit }],
+    ...patch,
+  });
+
+  it('takes the root of the agents per cell, at most the root of the limit', () => {
+    expect(equilibrium(s(9, 64))).toBeCloseTo((5 * 3) / 0.25, 9);
+    expect(equilibrium(s(9, 4))).toBeCloseTo((5 * 2) / 0.25, 9);
+    // Two strains share the agents: each has 4.5 per cell.
+    const two = [0, 1].map((i) => ({ ...defaultStrain(i, 2), deposit: 5, decay: 0.25, crowdLimit: 64 }));
+    expect(equilibrium(s(9, 0, { strains: two }))).toBeCloseTo((5 * Math.sqrt(4.5)) / 0.25, 9);
+  });
+
+  it('counts every deposit up to one agent per cell, without a limit and while the rule does not run', () => {
+    expect(equilibrium(s(0.5, 64))).toBeCloseTo((5 * 0.5) / 0.25, 9);
+    for (const off of [s(9, 0), s(9, 64, { collisions: true }), s(9, 64, { model: 'jones' })])
+      expect(equilibrium(off)).toBeCloseTo((5 * 9) / 0.25, 9);
+  });
+});
 
 describe('agentCount', () => {
   it('counts a dish over the square of the short side, as Jones counts %p (p. 134, p. 147)', () => {

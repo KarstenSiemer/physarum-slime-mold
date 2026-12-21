@@ -982,6 +982,25 @@ describe('the model switch', () => {
     );
   });
 
+  // The rules of thick trail and of crowds are not Jones': the notice names each that was on. Thick trail and Look ahead
+  // mean nothing without them, so it skips both, as it skips the flow strength.
+  it('to Jones turns the rules of thick trail and of crowds off and names them', async () => {
+    const { app, loadPreset, setModel } = await fresh();
+    loadPreset('three-strains');
+    const rules = { sensorAdd: 30, stepAdd: 4.55, thickTrail: 55, lookAhead: 4, stepNoise: 0.5, crowdLimit: 16 };
+    const a = app.settings.strains[0];
+    if (!a) throw new Error('no strain');
+    Object.assign(a, rules);
+    setModel('jones');
+    const off = { sensorAdd: 0, stepAdd: 0, thickTrail: 40, lookAhead: 0, stepNoise: 0, crowdLimit: 0 };
+    expect(app.settings.strains[0]).toMatchObject(off);
+    expect(app.notice).toContain(
+      'Extra sensor distance from 30 to 0, Extra step from 4.55 to 0, Uneven steps from 0.5 to 0 and ' +
+        'Crowd limit from 16 to 0.',
+    );
+    expect(app.notice).not.toMatch(/Thick trail|Look ahead/);
+  });
+
   // The Jones model never has the flow in the tubes (ADR 0029): the switch to Jones takes it off and says so.
   it('to Jones takes the flow in the tubes off and names it, not its strength', async () => {
     const { app, loadPreset, setModel } = await fresh();

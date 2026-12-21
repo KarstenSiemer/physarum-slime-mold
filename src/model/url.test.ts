@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { EnvEdit } from '../engine/environment';
 import { packDrawing, unpackDrawing, type Drawing } from './link';
-import { constrain, defaultSettings, defaultStrain, LINK_RULES, sanitize, type Settings } from './params';
-import { presetById, shapeRevision } from './presets';
+import {
+  constrain,
+  defaultSettings,
+  defaultStrain,
+  LINK_RULES,
+  sanitize,
+  SHARED_CELL_KEYS,
+  type Settings,
+  type Strain,
+} from './params';
+import { presetById, PRESETS, shapeRevision } from './presets';
 import { decodeLink, decodeSettings, encodeLink, encodeSettings } from './url';
 
 /** Bytes or text as a part of the hash: deflate-raw and base64url, as url.ts makes it, but without its limits. */
@@ -14,6 +23,19 @@ async function hashPart(data: Uint8Array<ArrayBuffer> | string): Promise<string>
     .replaceAll('/', '_')
     .replace(/=+$/, '');
 }
+
+/** The JSON of a link: what its `s` part holds. */
+async function heldBy(s: Settings) {
+  const bytes = Uint8Array.from(atob((await encodeSettings(s)).replaceAll('-', '+').replaceAll('_', '/')), (c) =>
+    c.charCodeAt(0),
+  );
+  const inflated = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return JSON.parse(await new Response(inflated).text()) as { strains: Record<string, unknown>[] };
+}
+
+/** A strain without the settings of shared cells, as a link of before them holds it. */
+const withoutShared = (st: Strain) =>
+  Object.fromEntries(Object.entries(st).filter(([k]) => !(SHARED_CELL_KEYS as readonly string[]).includes(k)));
 
 describe('URL settings', () => {
   it('round-trips settings', async () => {
@@ -43,7 +65,9 @@ describe('URL settings', () => {
       // Light stops growth is in a link of the extended model, and in none of the Jones model (ADR 0050). So is Slime
       // life time (ADR 0055).
       const { lightGrowth: _l, slimeLife: _s, ...none } = held;
-      const before = s.model === 'jones' ? none : held;
+      // The rules of thick trail and of crowds are in a link only while they are on.
+      const strains = s.strains.map(withoutShared);
+      const before = { ...(s.model === 'jones' ? none : held), strains };
       // A link made now also holds the mark `rules` of ADR 0044.
       expect(await encodeSettings(s)).toBe(await hashPart(JSON.stringify({ ...before, rules: LINK_RULES })));
       expect(await decodeSettings(await encodeSettings(s))).toEqual(s);
@@ -86,7 +110,7 @@ describe('URL settings', () => {
     const { meanWindow: _m, electrodeStrength: _e, slimeLife: _s, territory: _t, drift: _d, ...rest } = old;
     const { frontFlux: _k, flowEdges: _n, flowBase: _b, slimeWeight: _w, freshReach: _r, ...made } = rest;
     expect(await encodeSettings({ ...s, lightGrowth: 0, slimeLife: 0 })).toBe(
-      await hashPart(JSON.stringify({ ...made, rules: LINK_RULES })),
+      await hashPart(JSON.stringify({ ...made, strains: s.strains.map(withoutShared), rules: LINK_RULES })),
     );
     expect(sanitize({ lightGrowth: 7 }).lightGrowth).toBe(1);
     expect(sanitize({ lightGrowth: -1 }).lightGrowth).toBe(0);
@@ -114,7 +138,7 @@ describe('URL settings', () => {
     const { meanWindow: _m, electrodeStrength: _e, territory: _t, drift: _d, ...rest } = old;
     const { frontFlux: _k, flowEdges: _n, flowBase: _b, slimeWeight: _w, freshReach: _r, ...made } = rest;
     expect(await encodeSettings({ ...s, slimeLife: 0 })).toBe(
-      await hashPart(JSON.stringify({ ...made, rules: LINK_RULES })),
+      await hashPart(JSON.stringify({ ...made, strains: s.strains.map(withoutShared), rules: LINK_RULES })),
     );
     // Whole hours from 0 to 240, and 0 for anything that is no number.
     expect(sanitize({ slimeLife: 700 }).slimeLife).toBe(240);
@@ -653,5 +677,74 @@ describe('the neighbours and the base conductance of the flow in a link (ADR 008
     // A link made before the settings, with the flow on, runs with 4 neighbours and 0.02, as it was made.
     const { flowEdges: _n, flowBase: _b, ...old } = s;
     expect([sanitize(old).flowEdges, sanitize(old).flowBase]).toEqual([4, 0.02]);
+  });
+});
+
+// A link holds the rules of thick trail and of crowds only while they are on, so a link of a scene without them has the
+// bytes of a link made before the settings, and a link without them runs without the rules.
+describe('the rules of thick trail and of crowds in a link', () => {
+  const RULES = { sensorAdd: 30, stepAdd: 4.55, thickTrail: 55, lookAhead: 4, stepNoise: 0.5, crowdLimit: 16 };
+  const OFF = { sensorAdd: 0, stepAdd: 0, thickTrail: 40, lookAhead: 0, stepNoise: 0, crowdLimit: 0 };
+  const settings = (...strains: Partial<Strain>[]): Settings => ({
+    ...defaultSettings(),
+    model: 'extended',
+    collisions: false,
+    strains: strains.map((st, i) => ({ ...defaultStrain(i), ...st })),
+  });
+  /** The settings of shared cells that a link holds of a strain with these values. */
+  const keysOf = async (st: Partial<Strain>) => {
+    const held = (await heldBy(settings(st))).strains[0] ?? {};
+    return SHARED_CELL_KEYS.filter((k) => k in held);
+  };
+
+  it('are not in the link of a scene without them, and its strains are those of before', async () => {
+    const without = PRESETS.map((p) => ({ id: p.id, s: p.settings() })).filter(({ s }) =>
+      s.strains.every((st) => SHARED_CELL_KEYS.every((k) => st[k] === OFF[k])),
+    );
+    expect(without.length).toBeGreaterThan(20);
+    for (const { id, s } of without) {
+      // As text, so that the order of the keys counts too: the link then has the same characters.
+      expect(JSON.stringify((await heldBy(s)).strains), id).toBe(JSON.stringify(s.strains.map(withoutShared)));
+      expect((await decodeSettings(await encodeSettings(s)))?.strains, id).toEqual(s.strains);
+    }
+  });
+
+  it('round-trip for 1 and for 4 strains, each with its own values', async () => {
+    for (const s of [settings(RULES), settings(RULES, {}, { crowdLimit: 1 }, { stepAdd: 2, thickTrail: 7 })])
+      expect(await decodeSettings(await encodeSettings(s))).toEqual(s);
+  });
+
+  it('are in it one by one, and Thick trail and Look ahead only with one of the two extras', async () => {
+    expect(await keysOf(RULES)).toEqual([...SHARED_CELL_KEYS]);
+    expect(await keysOf({ ...RULES, sensorAdd: 0 })).toEqual(SHARED_CELL_KEYS.filter((k) => k !== 'sensorAdd'));
+    expect(await keysOf({ ...RULES, stepAdd: 0 })).toEqual(SHARED_CELL_KEYS.filter((k) => k !== 'stepAdd'));
+    expect(await keysOf({ ...RULES, sensorAdd: 0, stepAdd: 0 })).toEqual(['stepNoise', 'crowdLimit']);
+    expect(await keysOf({ stepNoise: 0.5, thickTrail: 55, lookAhead: 4 })).toEqual(['stepNoise']);
+    expect(await keysOf({ crowdLimit: 16, thickTrail: 55, lookAhead: 4 })).toEqual(['crowdLimit']);
+    const s = settings({ ...RULES, sensorAdd: 0, stepAdd: 0 });
+    const back = (await decodeSettings(await encodeSettings(s)))?.strains[0];
+    expect([back?.thickTrail, back?.lookAhead]).toEqual([OFF.thickTrail, OFF.lookAhead]);
+  });
+
+  it('stay in the live settings when a link is made', async () => {
+    const s = settings({ thickTrail: 55, lookAhead: 4 }, RULES);
+    const before = structuredClone(s);
+    await encodeSettings(s);
+    expect(s).toEqual(before);
+  });
+
+  it('are off when a link does not have them', () => {
+    const s = settings(RULES);
+    const old = sanitize({ ...s, strains: s.strains.map(withoutShared), rules: LINK_RULES });
+    expect(old.strains[0]).toMatchObject(OFF);
+  });
+
+  it('are kept with one agent per cell, where they do not act, and are in no link of the Jones model', async () => {
+    const one = { ...settings(RULES), collisions: true, density: 0.15 };
+    expect((await decodeSettings(await encodeSettings(one)))?.strains[0]).toMatchObject(RULES);
+    const jones = constrain({ ...one, model: 'jones' });
+    expect(jones.model).toBe('jones');
+    const held = (await heldBy(jones)).strains[0] ?? {};
+    expect(SHARED_CELL_KEYS.filter((k) => k in held)).toEqual([]);
   });
 });

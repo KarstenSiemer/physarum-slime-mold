@@ -513,6 +513,15 @@ Also open for the owner:
 - The description of pull request #126 keeps an old revision with a `Signed-off-by:` line in its edit history. GitHub
   keeps every edit of a description, so only a deletion of that revision on GitHub removes it.
 
+## Rules of agents that share cells (ADR 0109)
+
+- [x] Thick trail, uneven steps and the limit of a crowd: six settings per strain of the extended model, off by default,
+      on both backends (owner decision 2026-12-21).
+- [ ] A scene that runs them. The owner must see its look in the app first (gel, glow, agents).
+- [ ] Run the best form of the study (ADR 0108) with a look ahead of 0 and 3 seeds. If the picture stays, drop the
+      setting before a scene or many links hold it.
+- [ ] Compare the engine with the levers of the study, and WebGL2 with WebGPU, over a whole run.
+
 ## From the papers read on 2026-11-15
 
 Findings of three readers of the papers in `papers/` (untracked) and of later papers of Jones and colleagues; the free links and licences are in [docs/knowledge-base/papers.md](docs/knowledge-base/papers.md). Ordered by value. Check every value on its page before it goes into code.
@@ -532,7 +541,7 @@ Findings of three readers of the papers in `papers/` (untracked) and of later pa
 
 - HDR canvas when supported (optional)
 - A replay of 100,000 strokes whose kind changes with every stroke at one place takes 4.8 to 4.9 s on WebGL2 (0.10 s without outlines; on a busy host after the rebase 7.2 s against 0.11 to 0.12 s for PR 2 alone; ADR 0019): every stroke is a run of outlines of its own. Look again only if real edit lists do this
-- Jenson-style contagion between strains; adaptive sensing ("36 Points" idea, own parameters only, license note in knowledge base)
+- Jenson-style contagion between strains; adaptive angles by the trail ("36 Points" idea, own parameters only, license note in knowledge base; sensors and steps by the trail are built, ADR 0109)
 - MCPM steering (the oscillation of Jones 2012 is an item of "From the papers read on 2026-11-15")
 - Tracer agent with path history (shuttle streaming, Jones Fig. 7); video recording
 - A modelled back and forth of the plasm (shuttle streaming, `docs/fidelity.md`, 17): a pumping of the tubes that drives the flux, with waves along the network (Alim et al. 2013, PNAS 110: 13306, not yet read for this project; Kramar and Alim 2021), or the oscillation of Jones above. Today the model holds the mean flow (Tero et al. 2007), and the picture of the tubes swings its grains with one fixed period, in the picture alone (ADR 0034, second amendment of 2026-11-14). The owner asked to note it for later (2026-11-14) Test targets from the papers of 2026-11-15: a period of 60 to 200 s, 30 to 100 steps at 2 s per step (Whiting, de Lacy Costello and Adamatzky 2014, arXiv 1406.2021, p. 1, cited there); a frequency about 12 % higher within 10 min of a new oat flake (Table 1, p. 4); a phase that differs along the network, up to neighbours in anti-phase (Miranda, Adamatzky and Jones 2011, arXiv 1212.1203, p. 5)
