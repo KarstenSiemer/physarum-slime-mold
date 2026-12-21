@@ -253,6 +253,17 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
       'y-maze-blank',
       'slime-everywhere',
       'crown',
+      'city-london',
+      'city-paris',
+      'city-berlin',
+      'city-madrid',
+      'city-rome',
+      'city-moscow',
+      'city-seoul',
+      'city-beijing',
+      'country-japan',
+      'country-germany',
+      'country-usa',
     ];
     for (const p of PRESETS) {
       const s = p.settings();
@@ -373,7 +384,7 @@ describe('flow in the tubes (ADR 0029)', () => {
     expect(globalSpec.flowStrength).toMatchObject({ min: 0.1, max: 32, log: true });
   });
 
-  it('is on in every scene of Start here and of Experiments, and in the Maze (ADR 0029, ADR 0032, ADR 0064)', () => {
+  it('is on in every scene of Start here, Experiments, Cities and Countries, and in the Maze (ADR 0029, 0064, 0104)', () => {
     const flowing = [
       'three-networks',
       'two-networks',
@@ -391,6 +402,17 @@ describe('flow in the tubes (ADR 0029)', () => {
       'y-maze-blank',
       'slime-everywhere',
       'crown',
+      'city-london',
+      'city-paris',
+      'city-berlin',
+      'city-madrid',
+      'city-rome',
+      'city-moscow',
+      'city-seoul',
+      'city-beijing',
+      'country-japan',
+      'country-germany',
+      'country-usa',
       'maze',
     ];
     expect(PRESETS.filter((p) => p.settings().flow).map((p) => p.id)).toEqual(flowing);

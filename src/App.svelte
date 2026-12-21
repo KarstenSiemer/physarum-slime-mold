@@ -10,6 +10,7 @@
   import { decodeLink, encodeLink } from './model/url';
   import Learn from './ui/Learn.svelte';
   import Panel from './ui/Panel.svelte';
+  import Rails from './ui/Rails.svelte';
   import SceneLabel from './ui/SceneLabel.svelte';
   import ScentLegend from './ui/ScentLegend.svelte';
   import { constrain } from './model/params';
@@ -426,6 +427,9 @@
     {onpointerleave}
     {onwheel}
   ></canvas>
+
+  <!-- The real rail network over the simulation: part of the picture, so it stays when the UI is hidden. -->
+  <Rails />
 
   {#if preview}
     <!-- A dark rim around a light band: it shows over the dark styles and over the white paper style. -->

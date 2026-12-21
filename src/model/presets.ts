@@ -9,6 +9,18 @@ import {
   type StepOrder,
   type Strain,
 } from './params';
+import { type MapData, mapShapes } from './maps';
+import { MAP as BEIJING } from './maps/city-beijing';
+import { MAP as BERLIN } from './maps/city-berlin';
+import { MAP as LONDON } from './maps/city-london';
+import { MAP as MADRID } from './maps/city-madrid';
+import { MAP as MOSCOW } from './maps/city-moscow';
+import { MAP as PARIS } from './maps/city-paris';
+import { MAP as ROME } from './maps/city-rome';
+import { MAP as SEOUL } from './maps/city-seoul';
+import { MAP as GERMANY } from './maps/country-germany';
+import { MAP as JAPAN } from './maps/country-japan';
+import { MAP as USA } from './maps/country-usa';
 import { tokyoLight, tokyoShapes } from './tokyo';
 import { Y_MAZE, yMaze } from './y-maze';
 
@@ -41,6 +53,8 @@ export interface EnvShape {
  * one rule set:
  * - `start` and `experiments`: this app's rules for the organism. One agent per cell, growth and shrinkage, the flow
  *   in the tubes and the slime, in the extended model.
+ * - `cities` and `countries`: the same rules, on maps of famous capitals and of three countries, built as the scene
+ *   Tokyo rail network (ADR 0104).
  * - `jones`: the patterns of Jones 2010, with the values and the model of the paper.
  * - `papers`: the experiments of papers, each as its paper sets it. The experiments of the papers on Jones' model
  *   have the model and the values of their paper, and the Maze has the protocol of Nakagaki et al. 2000: it starts
@@ -51,6 +65,8 @@ export interface EnvShape {
 export const GROUPS = [
   { id: 'start', label: 'Start here' },
   { id: 'experiments', label: 'Experiments' },
+  { id: 'cities', label: 'Cities' },
+  { id: 'countries', label: 'Countries' },
   { id: 'jones', label: 'Jones 2010' },
   { id: 'papers', label: 'Paper experiments' },
   { id: 'shared', label: 'Agents share cells' },
@@ -88,6 +104,11 @@ export interface Preset {
    * the scene's shapes change (ADR 0027).
    */
   envHistory?: EnvShape[][];
+  /**
+   * The id of the real rail network that the UI can draw over the scene: the file `src/model/rails/<id>.json`, lines
+   * in the frame of `env` (research/maps/SPEC.md). A view option, not part of the scene's settings or its links.
+   */
+  rails?: string;
 }
 
 /** A link to a figure of a paper: the figure's name, and where and how a reader sees it. */
@@ -1085,6 +1106,7 @@ SCENES.push(
     settings: () => tokyo(),
     // The start layout 'food' places the colony on the first food: the station of Tokyo.
     env: tokyoShapes(),
+    rails: 'tokyo',
   },
   {
     id: 'tokyo-light',
@@ -1106,6 +1128,7 @@ SCENES.push(
     settings: () => tokyo({ lightStrength: 0.05 }),
     // The light comes after the food and the walls: the start layout 'food' places the colony on the first food.
     env: [...tokyoShapes(), ...tokyoLight()],
+    rails: 'tokyo',
   },
   {
     id: 'food-ring',
@@ -1165,6 +1188,7 @@ SCENES.push(
     settings: () => forager({ lattice: [512, 512], flowStrength: 2.8 }, 2),
     // The start layout 'food' places strain A on the first food and strain B on the second.
     env: tokyoShapes(['Tokyo', 'Utsunomiya']),
+    rails: 'tokyo',
   },
   {
     id: 'y-maze',
@@ -1369,6 +1393,166 @@ SCENES.push(
         1.3333334,
       ),
   },
+);
+
+/** What a scene of a map says beyond its numbers (ADR 0104). */
+interface MapText {
+  map: MapData;
+  name: string;
+  /** The name in a sentence, where it differs: "the USA". */
+  of?: string;
+  /** "Charing Cross": the place in the summary. */
+  area: string;
+  /** The places, for the text About: "the centres of the boroughs and the towns within 50 km". */
+  places: string;
+  /** The hub, for the text About, one sentence. */
+  hub: string;
+  /** What the overlay draws: "the railways, the metro and the light rail". */
+  rails: string;
+  /** The sources of the places, for the text Why. */
+  sources: string;
+}
+
+/** A number of km for a text: whole km from 10 km up, one decimal from 1 km, else two. */
+const km = (v: number) => (v >= 10 ? Math.round(v).toLocaleString('en-US') : v.toFixed(v >= 1 ? 1 : 2));
+
+/**
+ * A scene of a map of a city or a country (ADR 0104): the map of research/maps/ with the settings of the scene Tokyo
+ * rail network, the colony on the hub, and the real rail network of the map to draw over it.
+ */
+function mapScene(group: 'cities' | 'countries', t: MapText): Preset {
+  const { map } = t;
+  const across = 2 * 0.4725 * map.kmPerUnit;
+  // A unit is the short side of the grid.
+  const cell = map.kmPerUnit / map.grid;
+  const places = map.places.length - 1;
+  const hubName = map.places[0]?.[0] ?? '';
+  return {
+    id: map.id,
+    name: t.name,
+    group,
+    source: 'After Tero et al. 2010',
+    summary: `Food at ${String(places)} places around ${t.area}: a colony grows from there and joins them.`,
+    watch: `The colony grows out from ${hubName} until it covers the map. Then the tubes without flow between places starve, and a network remains. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`,
+    about: `In 2010, Atsushi Tero and colleagues fed a slime mold where the cities around Tokyo lie, and it built a network much like the railway. This scene asks the same of ${t.of ?? t.name}: food at ${t.places}. ${t.hub}`,
+    strainRoles: ['Jones’ foraging agent, drawn to food'],
+    why: `The settings of the scene Tokyo rail network: Jones’ agents with growth and shrinkage, and Flow in the tubes with a strength of 2.8. The map is ${km(across)} km across on ${String(map.grid)} × ${String(map.grid)} cells, ${km(cell)} km per cell. The places are the largest by population, each at its main station where it has one, at least ${km(map.spacing * map.kmPerUnit)} km apart. ${t.sources}`,
+    // A grid of 1024 cells keeps the tubes thin beside the map (owner, 2026-12-20).
+    settings: () => tokyo({ lattice: [map.grid, map.grid] }),
+    // The start layout 'food' places the colony on the first food: the hub.
+    env: mapShapes(map),
+    rails: map.id,
+  };
+}
+
+const CITY_SOURCES = 'Places: Wikidata. Coast, lakes and rails: © OpenStreetMap contributors.';
+
+SCENES.push(
+  mapScene('cities', {
+    map: LONDON,
+    name: 'London',
+    area: 'Charing Cross',
+    places: 'the centres of the boroughs and the towns within 50 km of Charing Cross',
+    hub: 'Charing Cross, from which the roads of London are measured, is seven foods, as Tokyo in the model of the paper. The estuaries of the Thames and the Medway are walls.',
+    rails: 'the railways, the Underground and the light rail',
+    sources: CITY_SOURCES,
+  }),
+  mapScene('cities', {
+    map: PARIS,
+    name: 'Paris',
+    area: 'Notre-Dame',
+    places: 'the arrondissements outside the centre and the communes within 35 km',
+    hub: 'Point zéro in front of Notre-Dame, from which the roads of France are measured, is seven foods, as Tokyo in the model of the paper.',
+    rails: 'the railways, the RER, the Métro and the light rail',
+    sources: CITY_SOURCES,
+  }),
+  mapScene('cities', {
+    map: BERLIN,
+    name: 'Berlin',
+    area: 'the Rotes Rathaus',
+    places: 'the localities of Berlin and the towns within 40 km',
+    hub: 'The Rotes Rathaus, the town hall, is seven foods, as Tokyo in the model of the paper: Berlin has no zero point of its roads in use.',
+    rails: 'the railways, the S-Bahn, the U-Bahn and the light rail',
+    sources: CITY_SOURCES,
+  }),
+  mapScene('cities', {
+    map: MADRID,
+    name: 'Madrid',
+    area: 'the Puerta del Sol',
+    places: 'the districts of Madrid and the towns within 55 km',
+    hub: 'Kilómetro cero at the Puerta del Sol, from which the roads of Spain are measured, is seven foods, as Tokyo in the model of the paper. Two large reservoirs are walls.',
+    rails: 'the railways, the Cercanías, the Metro and the light rail',
+    sources: CITY_SOURCES,
+  }),
+  mapScene('cities', {
+    map: ROME,
+    name: 'Rome',
+    area: 'Piazza Venezia',
+    places: 'the municipi and the zones of Rome and the towns within 45 km',
+    hub: 'Piazza Venezia is seven foods, as Tokyo in the model of the paper. The coast of the Tyrrhenian Sea and Lake Bracciano are walls.',
+    rails: 'the railways, the Metro and the light rail',
+    sources: CITY_SOURCES,
+  }),
+  mapScene('cities', {
+    map: MOSCOW,
+    name: 'Moscow',
+    area: 'Kilometre zero',
+    places: 'the districts of Moscow and the towns within 45 km',
+    hub: 'Kilometre zero at the entrance of Red Square, from which the roads of Russia are measured, is seven foods, as Tokyo in the model of the paper. Three large reservoirs are walls.',
+    rails: 'the railways, the Metro and the light rail',
+    sources: CITY_SOURCES,
+  }),
+  mapScene('cities', {
+    map: SEOUL,
+    name: 'Seoul',
+    area: 'Seoul City Hall',
+    places: 'the districts of Seoul and Incheon and the cities within 40 km',
+    hub: 'Seoul City Hall is seven foods, as Tokyo in the model of the paper. The coast of the Yellow Sea and Sihwa Lake, a bay closed by a dam, are walls.',
+    rails: 'the railways, the subway and the light rail',
+    sources:
+      'Places: Wikidata and the census of 2025 of Statistics Korea. Coast, lakes and rails: © OpenStreetMap contributors.',
+  }),
+  mapScene('cities', {
+    map: BEIJING,
+    name: 'Beijing',
+    area: 'Tiananmen',
+    places: 'the subdistricts and towns of Beijing and its neighbours within 45 km',
+    hub: 'Tiananmen is seven foods, as Tokyo in the model of the paper.',
+    rails: 'the railways, the subway and the light rail',
+    sources: 'Places: Wikidata and the census of 2020 of China. Rails: © OpenStreetMap contributors.',
+  }),
+  mapScene('countries', {
+    map: JAPAN,
+    name: 'Japan',
+    area: 'Tokyo Station',
+    places:
+      'its largest cities on the four main islands, with corridors through the sea at the Seikan Tunnel, the Kanmon Tunnel and the Seto-Ōhashi Bridge',
+    hub: 'Tokyo Station is one food: at this scale seven would cover the cities around Tokyo.',
+    rails: 'the lines of the JR companies and the Shinkansen',
+    sources:
+      'Places: Wikidata. Coast and Lake Biwa: Natural Earth (public domain). Rails: © OpenStreetMap contributors.',
+  }),
+  mapScene('countries', {
+    map: GERMANY,
+    name: 'Germany',
+    area: 'Berlin Hauptbahnhof',
+    places: 'its largest cities. The border and the coast are walls, and so are Lake Constance and the Müritz',
+    hub: 'Berlin Hauptbahnhof is one food: at this scale seven would cover the towns around Berlin.',
+    rails: 'the main lines and the high-speed lines of the railway',
+    sources: 'Places: Wikidata. Border and lakes: Natural Earth (public domain). Rails: © OpenStreetMap contributors.',
+  }),
+  mapScene('countries', {
+    map: USA,
+    name: 'USA',
+    of: 'the USA',
+    area: 'Washington, D.C.',
+    places:
+      'the largest metropolitan areas of the 48 states of the mainland. The borders, the coasts and the Great Lakes are walls',
+    hub: 'Washington Union Station is one food: at this scale seven would cover the cities around Washington.',
+    rails: 'the routes of Amtrak',
+    sources:
+      'Places: US Census Bureau and Wikidata. Borders and lakes: Natural Earth. Rails: © OpenStreetMap contributors.',
+  }),
 );
 
 /** Every scene, in the order of the groups, and within a group in the order of the list above. */

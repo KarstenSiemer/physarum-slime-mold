@@ -25,3 +25,8 @@ extend-ignore-re = [
   # The owner's stop of 2026-11-21, quoted in German in ADR 0089.
   '"ich probiere gerade\s+die growth Front Krone aus und denke, dass das feature noch nicht bereit ist es in andere mazes einzubauen, die\s+meisten Sachen funktionieren noch nicht so richtig\. Also noch nicht in anderen presets einschalten bitte"',
 ]
+
+[files]
+# The names of places of the map scenes, in their own languages (research/maps/SPEC.md), and the hex digests of the
+# lock of the downloads: data, not English text.
+extend-exclude = ["research/maps/regions/*.json", "research/maps/sources.lock.json", "src/model/maps/*.ts"]

@@ -2,6 +2,8 @@
 
 - Status: accepted
 - Date: 2026-11-11
+- Extended by [ADR 0104](0104-maps-of-cities-and-countries-and-the-real-rail-network.md) (2026-12-20): maps of cities
+  and countries in the style of the Tokyo scene.
 
 ## Context
 

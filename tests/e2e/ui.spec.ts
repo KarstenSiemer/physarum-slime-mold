@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { decodeLink } from '../../src/model/url';
-import { openSmallScene, smallScene, watchErrors } from './helpers';
+import { openSmallScene, smallScene, strokesPainted, watchErrors } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await openSmallScene(page);
@@ -206,6 +206,7 @@ test('the food tool paints food into the environment', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5, { steps: 5 });
   await page.mouse.up();
+  await strokesPainted(page);
   const foodCells = await page.evaluate(async () => {
     const env = await globalThis.physarum?.sim.readEnv();
     if (!env) throw new Error('no engine');
@@ -237,6 +238,7 @@ test('the Electrode tool paints a cathode and an anode, and the link holds them'
   await anode.click();
   await expect(anode).toHaveAttribute('aria-checked', 'true');
   await drag(0.6);
+  await strokesPainted(page);
   const cells = await page.evaluate(async () => {
     const env = await globalThis.physarum?.sim.readEnv();
     if (!env) throw new Error('no engine');
@@ -925,5 +927,31 @@ test('the inoculate tool brings dead agents to life in the empty start layout', 
   await expect.poll(alive, { timeout: 60_000 }).toBeGreaterThan(50);
   await page.mouse.up();
   await expect(page.getByRole('status').filter({ hasText: 'are alive' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// The real rail network over a scene (Preset.rails, ui/Rails.svelte): a view option of the scenes that have one, with
+// the credit that the licence of OpenStreetMap asks for while it shows.
+test('the real rail network shows over the Tokyo scene with its credit and goes again', async ({ page }) => {
+  const errors = watchErrors(page);
+  const show = page.getByRole('checkbox', { name: 'Show the real rail network' });
+  await expect(show).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('tokyo');
+  await show.check();
+  const overlay = page.locator('canvas.rails');
+  const drawn = () =>
+    overlay.evaluate((c: HTMLCanvasElement) => {
+      const data = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+      let n = 0;
+      for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) n++;
+      return n;
+    });
+  await expect.poll(drawn, { timeout: 30_000 }).toBeGreaterThan(100);
+  await expect(page.locator('p.credit')).toHaveText('Rails: © OpenStreetMap contributors (ODbL 1.0)');
+  // A view option: the settings of the scene, and so its link, do not hold it.
+  expect(await page.evaluate(() => JSON.stringify(globalThis.physarum?.settings))).not.toContain('rails');
+  await show.uncheck();
+  await expect(overlay).toHaveCount(0);
+  await expect(page.locator('p.credit')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

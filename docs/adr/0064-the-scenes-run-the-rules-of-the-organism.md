@@ -13,6 +13,8 @@
   cells.
 - In short: the scenes are in `src/model/presets.ts`. [`research/flow/README.md`](../../research/flow/README.md),
   part 25, has the commands and the records.
+- Extended by [ADR 0104](0104-maps-of-cities-and-countries-and-the-real-rail-network.md) (2026-12-20): the groups
+  Cities and Countries run the same rules.
 
 ## Context
 
