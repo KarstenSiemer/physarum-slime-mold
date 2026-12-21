@@ -42,7 +42,7 @@ project read.
 | 3   | Tubes with much flow get thicker                 | Partly                                  | Maze, Tokyo rail network              |
 | 4   | Time scales of a tube                            | Fitted                                  | every scene with the flow             |
 | 5   | Shortest path through a maze                     | Partly                                  | Maze, Corn maze                       |
-| 6   | Growth front and its speed                       | Partly: about ten times too fast        | Tokyo, Foraging maze, Crown of veins  |
+| 6   | Growth front and its speed                       | Partly: 10 times too fast in Tokyo      | Tokyo, Foraging maze, Crown of veins  |
 | 7   | Speed of the flow                                | Fitted with the time scale              | Tokyo rail network                    |
 | 8   | Network formation and coarsening                 | Partly: coverage, degree, β; not widths | Coarsening network, Transport network |
 | 9   | Shortest path and Steiner tree between foods     | Matches the model only                  | Shortest path, Steiner tree           |
@@ -259,13 +259,15 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   about 11,450 steps, 6.4 h: about 1 cm/h.
   The Foraging maze reaches its far food in 10 of 10 seeds, in a median of 3,151 to 4,601 steps sensing first (ADR
   0027, Growth after the merge of ADR 0025); it has no length or time scale.
-- **Limits**: the model has no sheet at the front and no zones behind it. Its front is the arms of full plasm that
-  the growth rule makes, and no vein forms toward a front, because the flux runs only between foods (row 24). Since
-  ADR 0060 the picture draws a skirt around young ground, a thin veil of slime, by the age of the front stamp of each
-  cell. That is the picture alone: no run changes, and the picture draws no vein. In the organism the veins form in
-  the crown at the head of a tube and stay behind the front; the model must grow them (stage 4 in `TODO.md`). The
-  prototype of stage 4 grows such veins in a sheet at the head of a tube, but no crown: the rim of the sheet is one
-  smooth arc that does not split, and the sheet does not move on. The crown research is paused since 2026-11-21
+- **Limits**: without the rules of the growth front the model has no sheet at the front and no zones behind it. The
+  front is the arms of full plasm that the growth rule makes, and no vein forms toward it, because the flux runs only
+  between foods (row 24). Five scenes run the rules (`docs/model.md`, 6.10). There the rim is a sink of the flow. In
+  the Crown of veins a sheet of 12.5 to 13.9 cells lies behind the rim at step 16,000, 6.7 to 7.5 mm at 0.54 mm per
+  cell (3 seeds, WebGPU, 2026-12-21). A few main veins fork toward the rim (ADR 0087), and 94 % of the ground behind
+  the sheet holds no agent. But the sheet is thick and even, without the many fine veins of the organism, and its rim is
+  one smooth arc that does not split. Since ADR 0060 the picture also draws a skirt around young ground, a thin veil of
+  slime, by the age of the front stamp of each cell. That is the picture alone. The crown research is paused since
+  2026-11-21
   ([ADR 0085](adr/0085-the-crown-so-far.md)). The front stamps hold the step at which the front reached each cell.
   Nobody measured with them how long after the front a tube between two foods shows, or how a front splits. The
   scene Crown of veins runs the rules of that prototype with the levers of its best form in the app
@@ -628,8 +630,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   10 % from 200 steps after a draw on, 10 to 31 % 100 to 175 steps after it, and about half in the first 50 steps
   (amendment 2026-11-15). A larger radius of its momentum settles a fixed network sooner, but lets the errors of a
   growing colony run off, so the radius stays (same amendment).
-- The growth front has no sheet and no zones by age, and no vein forms toward it: the flux runs only between foods
-  (rows 6 and 24).
+- Without the rules of the growth front, the front has no sheet and no zones by age, and no vein forms toward it: the
+  flux runs only between foods (rows 6 and 24). With the rules, the Crown of veins has a thick even sheet and a few main
+  veins, not the many fine veins of the organism (row 6).
 - The slime acts only through the rules of the growth front, which five scenes run: a part of the front with only
   slime around it takes less flux (row 23). Without those rules no rule reads it. Moves and births do not read it.
 - The rules of shared cells ([ADR 0109](adr/0109-rules-of-agents-that-share-cells.md)): sensors and steps that grow with

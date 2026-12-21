@@ -265,7 +265,7 @@ had a tooth for each cell. No run changes.
 | The rest of this page                              | 1,900 lines | only to run a step again: it is a list of commands      |
 | `prototype/`                                       | 3,300 lines | no: the CPU program that compared the three solvers     |
 | `solvers.ts`, `rules.ts`, `bounded.ts`, `engine/`  | 3,200 lines | no: the scripts that made the other numbers of the ADR  |
-| `logs.tar.gz`                                      | 1.4 MB      | never: the raw output of the runs, which a script reads |
+| `logs.tar.gz`                                      | 3.5 MB      | never: the raw output of the runs, which a script reads |
 | `summary.ts`                                       | 470 lines   | no: it makes the tables of the ADR from the logs        |
 | `research.test.ts`                                 | 300 lines   | no: it checks that the scripts still give the same rows |
 
@@ -3016,7 +3016,7 @@ from the scene `network`, and the settings replace its model, its grid, its star
 
 ## The logs
 
-The logs are one archive in the repository, `logs.tar.gz`: 963 files, 22.8 MB of text. Unpacked,
+The logs are one archive in the repository, `logs.tar.gz`: 1,023 files, 23.4 MB of text. Unpacked,
 they are these folders. After a new campaign, copy its logs from `out/` into `logs/`, and make
 the archive again with `logs.ts pack`. The unit test holds a digest of the archive, so it then
 asks for the new digest.
@@ -3066,6 +3066,7 @@ asks for the new digest.
 | `logs/engine/crown-scene-0087/`                      | the runs of part 34 (ADR 0087): the digests of every scene, the Crown of veins on both backends and against the prototype, SwiftShader, the time of a step                                                                      | 2026-11-21, M3 Pro                                    |
 | `logs/engine/reid-0088/`                             | the runs of part 35 (ADR 0088): the digests of every scene, the scenes of Reid et al. 2012 on both backends, the reach, SwiftShader, the time of a step, the wrong rules SA1 to SA23                                            | 2026-11-21, M3 Pro                                    |
 | `logs/engine/start-scene-0106/`                      | the runs of ADR 0106 (`research/start-scene/`): the start scene on two lattices, the digests, the time of a step                                                                                                                | 2026-12-20, M3 Pro                                    |
+| `logs/engine/closed-rim-0108/`                       | the study of ADR 0108 (`research/front/`): the lists of cases, their settings and scores, the depth of the sheet, the runs in the app                                                                                           | 2026-12-21, M3 Pro                                    |
 
 The first row of a prototype log holds the arguments of its run, and `s` in a row is the time of
 the run in seconds. The name of an engine run says what it is: `g-mz-webgpu-i8-s3` is the Maze on

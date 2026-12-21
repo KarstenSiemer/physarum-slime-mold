@@ -187,6 +187,69 @@ dish. The owner chooses the form.
 - Murray's exponent is not measured: the skeleton of the veins gives 0 to 2 junctions per picture.
 - The numbers 0.004, 5, 6 cells, 2 times the flow strength and 20 per birth are choices made on these runs.
 
+## The study of the closed rim (2026-12-21)
+
+The owner wants the look of a video of a simulation: thick tubes, large holes, and filled fans that join to a closed
+rim. [how-the-closed-rim-forms.md](how-the-closed-rim-forms.md) tells the story,
+[margin-rules-numbers.md](margin-rules-numbers.md) has the numbers, and
+[ADR 0108](../../docs/adr/0108-rules-by-the-trail-for-a-closed-rim.md) the decision. The files:
+
+- `margin.gpu.test.ts` runs one scene of the app with a patch of settings and writes dumps of its fields. Its head
+  lists the keys. It is no test of the app.
+- `margin-rules.ts` holds the levers. A lever rewrites the WGSL of the app on its way to the GPU, so it works on WebGPU
+  only and changes no file of the app. The head lists all levers.
+- `margin-rules.test.ts` checks that the shaders hold every text that a lever looks for, once. The levers were written
+  for the WGSL of 2026-12-21, before the rules of ADR 0108 came into the app. The change that brings them in keeps
+  these texts: checked with its `agents.wgsl` and `diffuse.wgsl`. A later change of these lines breaks the test, and
+  then the lever needs its new place.
+- `margin.ts` measures the sheet behind the rim and the veins behind it from the dumps, on the CPU. `margin.test.ts` is
+  its test.
+- `margin.sh` runs a list of cases one after another and measures each.
+- `margin-sheet.ts` puts pictures of runs side by side on one sheet.
+- `margin-tables.py` prints the tables of the page with the numbers. It needs Python 3 and nothing else.
+
+The commands, from the root of the repository. Dumps go to `research/front/out/margin/`, which git ignores. A dump of a
+large grid takes many megabytes.
+
+- A short run as a check: `bash research/front/margin.sh smoke`.
+- A list, one case per line: `bash research/front/margin.sh <file>`. With `RUN_ONLY=1` it does not measure. With
+  `VITE_FIELDS=trail` a dump holds the trail alone. `margin.ts` cannot measure such a dump, so the list then only runs.
+- The same measures again: `bash research/front/margin.sh measure <name>`.
+- A sheet of pictures, for two runs near step 16,000 in two columns (a dump holds the first step that the run reached,
+  here 16,001):
+  `node --import ./research/flow/register.mjs research/front/margin-sheet.ts sheet.png 2 16001 0 1000 "Title" "base-crown-s1|no change" "c-jonesOff-s1|no births of Jones' rule"`.
+- The tables, after the logs are unpacked:
+
+  ```sh
+  node --import ./research/flow/register.mjs research/flow/logs.ts
+  D=research/flow/logs/engine/closed-rim-0108
+  python3 research/front/margin-tables.py $D lists
+  python3 research/front/margin-tables.py $D ablation
+  python3 research/front/margin-tables.py $D confirm
+  python3 research/front/margin-tables.py $D app
+  python3 research/front/margin-tables.py $D spread
+  python3 research/front/margin-tables.py $D sheet
+  python3 research/front/margin-tables.py $D means rc rd ab fi
+  ```
+
+The logs lie in the archive `research/flow/logs.tar.gz`, folder `logs/engine/closed-rim-0108`:
+
+- `cases/<list>.txt`: the cases of a list, as `margin.sh` takes them. The lists of 16 early runs are lost, so
+  `cases/early.jsonl` holds the settings of these runs from the heads of their dumps. Four lines of `cases/crown.txt`
+  with the sensor distance stopped with an error; `cases/so.txt` holds them again.
+- `<list>.jsonl`: the values of each case of ra, rb, rc, rd, ab and fi.
+- `<list>.csv`: the scores of the dumps; `v-z.csv` holds the lists v to z and the early runs, `app.csv` the runs in the
+  app. A column with the number of the frame of the video is left out.
+- `margins.csv`: the main measures of `margin.ts` for the runs of Crown of veins and Three strains.
+- `app-runs.log`: the sums of the trail of the runs in the app.
+- `scripts/`: the scripts that made the lists. Set `RIM` to a folder that holds `rc.jsonl`. Then `rd.py`, `ablate.py`
+  and `final.py` give rd, ab and fi again, byte for byte. So do `rand.py ra 60 1`, `rand2.py rb 72 2` and
+  `rand3.py rc 64 3` with the narrowed values as JSON. `app.sh` ran the app with a picture test that comes with the
+  scene. `eye.py v-z.csv` gives the rank correlations with the grades by eye, and `rim.py` how closed the rim is, from
+  dumps that are not in the archive. Both need numpy.
+
+The program that makes the scores is not here, because it cannot run without the video.
+
 ## The rules of the prototype
 
 `front` of `sim.ts`, all off by default. The rule set of step 6 is
