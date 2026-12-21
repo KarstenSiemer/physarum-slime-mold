@@ -10,7 +10,7 @@
 // No pipeline outlives the page. Every pipeline here has the layout 'auto', and sim.ts binds the exact set of bindings
 // that an entry point names: a lever must neither add a binding to an entry point nor take one away (a test checks it).
 //
-// The levers, all only while the rules of the growth front run:
+// The levers, all but trailCap and senseByTrail only while the rules of the growth front run:
 // - jonesOff            No parent of Jones' rule gets a child. The plasm that it does not spend stays in the budget, and
 //                       the front and the respawns may spend it later.
 // - jonesYoung:<steps>  A child of Jones' rule only onto ground that is younger than <steps> (see the age below).
@@ -45,6 +45,13 @@
 //                       of an age between <from> and <to> steps an agent on a cell with D < level dies with the chance p
 //                       per step more. The vein threshold g0 / (gamma − 1) = 0.0025 is no useful level: it is below
 //                       FLOW.half, where starvation kills already. The deaths go back to the budget as others do.
+// - trailCap:<v>        The trail of a cell never goes above v: the pass cuts it right after the deposits of the step. Many
+//                       programs with these agents keep the trail in a texture that ends at 1. Agents on full ground
+//                       read the same value ahead and beside, so they walk straight on. Works without the rules of the
+//                       front too.
+// - senseByTrail:<add>x<full>  The sensor distance of an agent grows with the trail of its strain in its own cell: from
+//                       the setting on empty ground to the setting plus <add> cells at a trail of <full> or more. So an
+//                       agent looks near at a thin rim and far on a thick tube. Works without the rules of the front too.
 //
 // The age of ground: no pass of growth or of the agents binds the front stamps (slime.wgsl alone writes them), and a lever
 // can add no binding. But both bind the territory, a byte per cell of which the strains use 4 bits, and its other readers
@@ -60,13 +67,17 @@
 
 import { FLOW } from '../../src/engine/flow';
 
-/** The modules that a lever can change, each with a text that only the variant with the rules of the front holds. */
+/** The modules that a lever can change, each with a text that only this module holds, and only with the rules of the front. */
 export const MODULES = {
   growth: 'fn jones(',
   flow: 'fn frontTotal(',
   sinks: 'fn tubeOut(',
   territory: 'fn addDisc(',
   agents: 'fn driftOf(',
+  // The agents without the rules of the front. Only the first mark that a text holds counts (moduleOf()).
+  agentsPlain: 'fn steer(',
+  // The diffusion is one text with and without the rules of the front.
+  diffuse: 'fn sources(',
 } as const;
 export type ModuleName = keyof typeof MODULES;
 
@@ -75,6 +86,8 @@ export interface Patch {
   module: ModuleName;
   edits: readonly { find: string; put: string }[];
   append?: string;
+  /** One of several modules of the lever: a run needs to make at least one of them. */
+  oneOf?: true;
 }
 
 /** A number of a lever, with the test that it must pass. */
@@ -273,6 +286,34 @@ fn patchOpen(q: vec2i, s: u32) -> bool {
       },
     ],
   },
+  trailCap: {
+    args: [above('v', 0)],
+    patches: ([v = 0]) => [
+      {
+        module: 'diffuse',
+        edits: [
+          {
+            find: '*t += vec4f(counts[c]) * P.deposit;',
+            put: `*t = min(*t + vec4f(counts[c]) * P.deposit, vec4f(${f32(v)}));`,
+          },
+        ],
+      },
+    ],
+  },
+  senseByTrail: {
+    args: [above('add', 0), above('full', 0)],
+    patches: ([add = 0, full = 1]) =>
+      (['agents', 'agentsPlain'] as const).map((module) => ({
+        module,
+        oneOf: true,
+        edits: [
+          {
+            find: 'let so = P.sensorOffset[s];',
+            put: `let so = P.sensorOffset[s] + ${f32(add)} * min(textureLoad(trail, cellXY(vec2i(floor(a.pos))), 0)[s] / ${f32(full)}, 1.0);`,
+          },
+        ],
+      })),
+  },
   poresRisk: {
     args: [chance('p'), count('from', 0), count('to', CLOCK), above('level', 0)],
     patches: ([p = 0, from = 0, to = 0, level = 0]) => {
@@ -394,7 +435,9 @@ export function installRules(variant: string, proto: Pick<GPUDevice, 'createShad
   return async () => {
     await Promise.all(compiled);
     if (errors.length > 0) throw new Error(`VITE_VARIANT=${variant}: ${errors.join('; ')}`);
-    const missing = [...new Set(patches.map((p) => p.module))].filter((m) => !made.has(m));
+    const missing = [...new Set(patches.filter((p) => !p.oneOf).map((p) => p.module))].filter((m) => !made.has(m));
+    const group = patches.filter((p) => p.oneOf).map((p) => p.module);
+    if (group.length > 0 && !group.some((m) => made.has(m))) missing.push(...group);
     if (missing.length > 0) {
       throw new Error(
         `VITE_VARIANT=${variant}: the run never made ${missing.join(', ')}. Do the rules of the front run?`,

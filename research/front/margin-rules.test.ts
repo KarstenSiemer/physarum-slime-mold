@@ -19,12 +19,13 @@ const WITH = {
   sinks: common + shader('sinks'),
   territory: common + shader('territory'),
   agents: common + variant(shader('agents'), ['FLOW', 'TERRITORY']),
+  diffuse: common + shader('diffuse'),
 };
+/** The agents without the rules of the front: only senseByTrail changes them there. */
+const PLAIN = [[], ['FLOW']].map((on) => common + variant(shader('agents'), on));
 const WITHOUT = [
-  ...['growth', 'flow', 'agents', 'tubes'].flatMap((f) =>
-    [[], ['FLOW'], ['EIGHT']].map((on) => common + variant(shader(f), on)),
-  ),
-  ...['walls', 'diffuse', 'init', 'sort'].map((f) => common + shader(f)),
+  ...['growth', 'flow', 'tubes'].flatMap((f) => [[], ['FLOW'], ['EIGHT']].map((on) => common + variant(shader(f), on))),
+  ...['walls', 'init', 'sort'].map((f) => common + shader(f)),
   common + shader('amount') + shader('slime'),
   common + shader('brush') + shader('paint'),
   common + shader('brush') + shader('amount') + shader('slime-paint'),
@@ -32,6 +33,8 @@ const WITHOUT = [
 ];
 const VARIANTS = [
   'jonesOff',
+  'trailCap:20',
+  'senseByTrail:20x50',
   'jonesYoung:600',
   'paidWindow:9',
   'bodyFull:3',
@@ -86,10 +89,18 @@ function uses(code: string) {
 describe('the levers of rules for the margin study', () => {
   it('knows the modules with the rules of the front, and no other', () => {
     for (const [name, code] of Object.entries(WITH)) expect(moduleOf(code)).toBe(name.replace('Eight', ''));
-    for (const code of Object.values(WITH)) {
-      expect(Object.values(MODULES).filter((mark) => code.includes(mark))).toHaveLength(1);
+    for (const [name, code] of Object.entries(WITH)) {
+      expect(Object.values(MODULES).filter((mark) => code.includes(mark))).toHaveLength(name === 'agents' ? 2 : 1);
     }
     for (const code of WITHOUT) expect(moduleOf(code)).toBeUndefined();
+  });
+
+  it('changes the agents also without the rules of the front, by senseByTrail alone', () => {
+    for (const code of PLAIN) {
+      expect(moduleOf(code)).toBe('agentsPlain');
+      expect(rewrite(code, parseVariant('unsat:4,poresRisk:0.01x300x1500x0.08'))).toBe(code);
+      expect(rewrite(code, parseVariant('senseByTrail:20x50'))).toContain('+ 20.0 * min(');
+    }
   });
 
   it('assembles the modules as sim.ts does', () => {

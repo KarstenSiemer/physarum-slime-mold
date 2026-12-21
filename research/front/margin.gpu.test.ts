@@ -7,6 +7,8 @@
 //   VITE_RULES=1 the rules of the growth front with the levers of the Crown, as the switch of the panel sets them:
 //                { territory: true, ...crownLevers() } (params.ts)
 //   VITE_PATCH   a patch of Settings as JSON, applied after the rules
+//                an unknown key stops the run
+//   VITE_STRAIN  a patch of every strain as JSON (sensorOffset, sensorAngle, ...); an unknown key stops the run
 //   VITE_SEED    the seed (Settings.seed)
 //   VITE_STEPS   the steps of the run, 2,000 by default
 //   VITE_DUMP    the dump steps, as 1000,2000; a dump comes at the first frame that reaches its step
@@ -59,6 +61,7 @@ const NAME = env.VITE_NAME ?? 'smoke';
 const SCENE = env.VITE_SCENE ?? 'crown';
 const RULES = env.VITE_RULES === '1';
 const PATCH = JSON.parse(env.VITE_PATCH ?? '{}') as Partial<Settings>;
+const STRAIN = JSON.parse(env.VITE_STRAIN ?? '{}') as Partial<Settings['strains'][number]>;
 const SEED = env.VITE_SEED ? Number(env.VITE_SEED) : undefined;
 const STEPS = Number(env.VITE_STEPS ?? 2000);
 const DUMPS = (env.VITE_DUMP ?? '')
@@ -101,7 +104,12 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
   const base = preset.settings();
   const rules: Partial<Settings> = RULES ? { territory: true, ...crownLevers(base) } : {};
   const seed: Partial<Settings> = SEED === undefined ? {} : { seed: SEED };
-  const settings = constrain({ ...base, ...rules, ...PATCH, ...seed });
+  // A key that the settings do not know would change nothing: the run would copy the baseline.
+  for (const key of Object.keys(PATCH)) if (!(key in base)) throw new Error(`VITE_PATCH: no setting ${key}`);
+  for (const key of Object.keys(STRAIN))
+    if (!(key in base.strains[0]!)) throw new Error(`VITE_STRAIN: a strain has no ${key}`);
+  const patched = { ...base, ...rules, ...PATCH, ...seed };
+  const settings = constrain({ ...patched, strains: patched.strains.map((s) => ({ ...s, ...STRAIN })) });
   if (VARIANT !== undefined && BACKEND === 'webgl2') throw new Error('VITE_VARIANT runs on WebGPU only');
   const checkRules = VARIANT === undefined ? undefined : installRules(VARIANT, GPUDevice.prototype);
   const canvas = document.createElement('canvas');
@@ -167,7 +175,7 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
     const header = {
       scene: SCENE,
       rules: RULES,
-      patch: PATCH,
+      patch: Object.keys(STRAIN).length ? { ...PATCH, strain: STRAIN } : PATCH,
       settings,
       seed: settings.seed,
       step: k,
