@@ -173,7 +173,8 @@ The rules as settings of the app, on the branch that brings them in. 1,536 × 1,
   at step 700, and seeds 1, 4, 5 and 6 at step 1,500. WebGPU did not run seeds 2 and 3 to step 1,500.
 - **The app against the levers.** The runs are not equal byte for byte. The app writes the same formulas with other
   arithmetic (k · k · k in place of a power, a sum in place of a mix), and one other rounding is enough for another
-  run. That is the likely cause; nobody measured it. By the score the app is a little worse, and the ranges overlap: at
+  run. The first steps fit this: at step 2 the two trail maps are equal byte for byte, at step 20 they differ in 1,913 of
+  56,291 cells with trail, and at step 100 in almost all of them (seed 1, WebGPU). By the score the app is a little worse, and the ranges overlap: at
   steps 400 and 1,000 form A has 1.28 to 1.65 in the app (6 seeds) and 1.23 to 1.38 with the levers (3 seeds). Form B
   has 1.30 in the app and 1.31 with the levers (seed 1).
 - **A long run** of form A, seed 1, on WebGPU. The radius is 5.40 times the start disc at step 4,000, 6.65 at step 8,000
