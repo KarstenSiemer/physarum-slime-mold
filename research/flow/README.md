@@ -2987,6 +2987,19 @@ node --import ./research/flow/register.mjs research/flow/engine/mutate.ts $(seq 
 Result: each of the 72 wrong rules fails at least one test (2026-12-21, M3 Pro). Seven older wrong rules (V56, B12, B13,
 B25, EL69, SL67 and SL69) got a new text, because the code around them had changed, and each fails a test again.
 
+**The bytes of the scenes** (7 minutes): the digests of every scene after 500 steps, of the branch and of `main` at
+`faf6a34`, made in turns in one checkout on the same machine:
+
+```bash
+VITE_FLOW=1 VITE_NAME=g109-digest-branch npx vitest run --config research/vitest.config.ts research/flow/engine/digest.gpu.test.ts
+git switch --detach origin/main
+VITE_FLOW=1 VITE_NAME=g109-digest-main npx vitest run --config research/vitest.config.ts research/flow/engine/digest.gpu.test.ts
+git switch -
+node --import ./research/flow/register.mjs research/flow/summary.ts digests research/flow/out/engine/g109-digest-branch.jsonl research/flow/out/engine/g109-digest-main.jsonl
+```
+
+Result: all 90 runs are equal. ADR 0109 holds the time of a step.
+
 ## The logs
 
 The logs are one archive in the repository, `logs.tar.gz`: 963 files, 22.8 MB of text. Unpacked,

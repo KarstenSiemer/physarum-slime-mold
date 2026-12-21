@@ -57,6 +57,12 @@ T is the trail of the agent's own strain, and dir(h) the direction of a heading 
 - `thick.gpu.test.ts` holds both backends to a CPU copy (`thick-reference.ts`). 72 wrong rules (TH, CR and SH in
   `mutate.ts`) each fail at least one test. The cosine of SwiftShader, the GPU of CI, is up to 0.00019 off, so the
   tests allow 0.00025 cells for each cell of a step.
+- **Every scene keeps its bytes.** The digests of 44 scenes and the default settings after 500 steps, on both backends,
+  are equal to those of `main` at `faf6a34`: 90 of 90 runs (M3 Pro).
+- **The scenes of today take the same time per step.** Two runs each of this change and of `main`, in turns, on WebGPU
+  and WebGL2: Three strains 3.01 to 3.04 ms and 10.05 to 10.16 ms, Cyclones 2.76 to 2.78 ms and 9.57 to 9.62 ms.
+- With all six rules on, 1,415,578 agents on 1,536 × 1,536 cells take 2.36 ms per step on WebGPU and 5.85 ms on WebGL2.
+  With the same settings and the rules off they take 2.08 and 5.40 ms (steps 300 to 850, seed 1, two runs each).
 - Thick trail is in units of trail. A change of Deposit, Decay or the order of a step moves the point where a tube
   counts as thick.
 - A step can be shorter than a cell. The agent then stays in its cell and still leaves its deposit.
