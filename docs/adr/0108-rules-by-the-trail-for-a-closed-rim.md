@@ -74,9 +74,10 @@ cases it changes two rules at once, and the text says so. The look ahead was lef
   power 3 (14 runs), 1.73 with 2.5 (26 runs) and 1.95 with 2 (19 runs).
 
 The first values for the scene come from form A of the list fi. Runs in the app on the same day found better ones, with
-more agents and a Rotation angle just below the Sensor angle. The ADR of the scene records them. A and B have the same score (1.29 and 1.31, 3 seeds each). A
-is rounder in all three seeds and has the better net (0.96 against 1.12). B has the better fans (1.05 against 1.39) and
-larger holes. The forms C and D have totals of 1.54 and 1.50 and lean to a diamond.
+more agents and a Rotation angle just below the Sensor angle. The ADR of the scene records them. A and B have the same
+score (1.29 and 1.31, 3 seeds each). A is rounder in all three seeds and has the better net (0.96 against 1.12). B has
+the better fans (1.05 against 1.39) and larger holes. The forms C and D have totals of 1.54 and 1.50 and lean to a
+diamond.
 
 | Setting               | A   | Setting         | A    | Setting        | A             |
 | --------------------- | --- | --------------- | ---- | -------------- | ------------- |
