@@ -20,7 +20,14 @@ import { NO_CELL } from './sites';
 import { Engine } from './engine';
 import { fromFrame, fromShape, fromStroke, strokeOn, type EnvEdit } from './environment';
 import { OutOfMemoryError } from './gpu';
-import { BYTES_PER_AGENT, BYTES_PER_AGENT_GL, memoryBudget, SLIME_BYTES_PER_CELL as SLIME } from './sizing';
+import {
+  BYTES_PER_AGENT,
+  BYTES_PER_AGENT_GL,
+  BYTES_PER_CELL,
+  BYTES_PER_CELL_HALF_FLOAT,
+  memoryBudget,
+  SLIME_BYTES_PER_CELL as SLIME,
+} from './sizing';
 import { compact, Placement, sweep } from './sweep';
 import { paintReference } from './paint-reference';
 import { stampOf } from './slime';
@@ -1843,6 +1850,57 @@ describe('the memory fit of the view', () => {
     expect(engine.fit({ ...s, stepOrder: 'sense-first' }).resolution).toBe(2048);
     expect(engine.fit({ ...s, stepOrder: 'move-first' }).resolution).toBe(1536);
     expect(engine.fit({ ...s, stepOrder: 'move-first', diffusion: 1 }).resolution).toBe(2048);
+  });
+});
+
+// ADR 0110: Closed rim has the largest lattice of the scenes, 1536 × 1536 cells, and 2.8 million agents. They need 350 to
+// 454 MiB, so a browser without a memory hint (512 MiB) holds them on every backend. A device with a hint of 2 GB
+// (256 MiB) or less runs the scene on the largest grid shaped like its screen that fits, with as many agents per cell.
+// The rows are the table of the ADR: the windows 16:9, 16:10, 4:3, a square and a phone, with 2, 1 and 0.5 GB.
+describe('the memory fit of the scene Closed rim', () => {
+  const rim = presetById('closed-rim');
+  if (!rim) throw new Error('no preset closed-rim');
+  const windows = [canvas(1600, 900), canvas(), canvas(1600, 1200), canvas(1000, 1000), canvas(390, 844)];
+  it.each([
+    [
+      'WebGPU',
+      BYTES_PER_CELL,
+      BYTES_PER_AGENT,
+      { 2: [1536, 1536, 1024, 1024, 1536], 1: [1024, 1024, 1024, 768, 1024], 0.5: [768, 768, 512, 512, 768] },
+    ],
+    [
+      'WebGL2',
+      BYTES_PER_CELL,
+      BYTES_PER_AGENT_GL,
+      { 2: [1536, 1536, 1024, 1024, 1536], 1: [1024, 1024, 768, 768, 1024], 0.5: [768, 768, 512, 512, 768] },
+    ],
+    [
+      'WebGL2 without float blending',
+      BYTES_PER_CELL_HALF_FLOAT,
+      BYTES_PER_AGENT_GL,
+      { 2: [1536, 1024, 1024, 1024, 1536], 1: [1024, 1024, 768, 768, 1024], 0.5: [768, 512, 512, 512, 768] },
+    ],
+  ])('holds the lattice on %s, and a grid shaped like the screen with 2 GB or less', async (_, cell, agent, small) => {
+    const backend = new CpuBackend();
+    backend.bytesPerCell = cell;
+    backend.bytesPerAgent = agent;
+    const fit = async (c: HTMLCanvasElement) => {
+      const engine = await Engine.create(c, defaultSettings(), undefined, backend);
+      const { lattice, resolution, density } = engine.fit(rim.settings());
+      return { lattice, resolution, density };
+    };
+    vi.stubGlobal('navigator', {});
+    for (const c of windows) expect((await fit(c)).lattice).toEqual([1536, 1536]);
+    for (const [deviceMemory, sides] of Object.entries(small)) {
+      vi.stubGlobal('navigator', { deviceMemory: Number(deviceMemory) });
+      for (const [i, c] of windows.entries())
+        expect(await fit(c), `${deviceMemory} GB, ${String(c.width)} × ${String(c.height)}`).toEqual({
+          lattice: null,
+          resolution: sides[i],
+          density: 1.2,
+        });
+    }
+    vi.unstubAllGlobals();
   });
 });
 

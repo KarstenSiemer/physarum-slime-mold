@@ -5,7 +5,18 @@ import { flowEight } from '../engine/flow';
 import { paintReference } from '../engine/paint-reference';
 import { agentCount } from '../engine/sizing';
 import { territoryOn } from '../engine/territory';
-import { constrain, defaultSettings, jonesFits, MAX_STRAINS, meanWindowOf, sanitize, type Settings } from './params';
+import {
+  constrain,
+  crowdOn,
+  defaultSettings,
+  jonesFits,
+  MAX_STRAINS,
+  meanWindowOf,
+  sanitize,
+  thickAdds,
+  thickOn,
+  type Settings,
+} from './params';
 import {
   BAUMGARTEN_PDF,
   CROWN,
@@ -145,7 +156,7 @@ describe('presets', () => {
       'electrotaxis',
       'voronoi',
     ]);
-    expect(ids('shared')).toEqual(['three-strains', 'two-strains', 'cyclones', 'dunes', 'dot-grid']);
+    expect(ids('shared')).toEqual(['three-strains', 'two-strains', 'closed-rim', 'cyclones', 'dunes', 'dot-grid']);
     for (const p of PRESETS) {
       const s = p.settings();
       const organism = ['start', 'experiments', 'cities', 'countries'].includes(p.group);
@@ -428,7 +439,7 @@ describe('presets', () => {
       'electrotaxis',
       'voronoi',
     ]);
-    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(5).fill('shared'));
+    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(6).fill('shared'));
   });
 
   it('keep the parameters of Jones 2010 (Table 1 p. 134, Fig. 4 p. 135 to Fig. 22 p. 148)', () => {
@@ -616,6 +627,7 @@ describe('presets', () => {
       'country-japan': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'country-germany': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'country-usa': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'closed-rim': [1536, 1536], // room for the rim until about step 1,500 on every screen (ADR 0110)
       network: [200, 200], // Fig. 4, p. 135
       hexagons: [200, 200], // Fig. 5, p. 136
       spots: [200, 200], // Fig. 16 top, p. 144
@@ -631,9 +643,9 @@ describe('presets', () => {
     expect(settingsOf('network').lattice).not.toBe(settingsOf('network').lattice);
     // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). The
     // start scene gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
-    // a grid shaped like the screen, and the largest that fits (ADR 0106).
-    for (const id of Object.keys(lattices))
-      expect(settingsOf(id).resolution, id).toBe(id === 'three-networks' ? 1024 : 512);
+    // a grid shaped like the screen, and the largest that fits (ADR 0106). So does Closed rim, up to 1536 (ADR 0110).
+    const larger: Record<string, number> = { 'three-networks': 1024, 'closed-rim': 1536 };
+    for (const id of Object.keys(lattices)) expect(settingsOf(id).resolution, id).toBe(larger[id] ?? 512);
     // Without glow the holes of the networks stay dark (decided 2026-11-09).
     for (const id of ['network', 'hexagons']) expect(settingsOf(id).bloom, id).toBe(0);
     for (const id of ['spots', 'stripes', 'shrinking', 'wound', 'light', 'maze', 'three-networks']) {
@@ -700,17 +712,61 @@ describe('presets', () => {
   });
 
   // ADR 0027 (owner, 2026-11-12, "Ja, je Paper"): each scene runs the order of a step of its paper.
-  it('run the scenes of Jones 2010 moving first, and every other scene sensing first', () => {
+  // Closed rim is no scene of a paper: it moves first, as the runs that found its values did (ADR 0110).
+  it('run the scenes of Jones 2010 and Closed rim moving first, and every other scene sensing first', () => {
     const jones2010 = ['network', 'hexagons', 'spots', 'stripes', 'shortest-path', 'steiner', 'shrinking', 'wound'];
     expect(PRESETS.filter((p) => p.source.startsWith('Jones 2010')).map((p) => p.id)).toEqual(jones2010);
     for (const p of PRESETS) {
-      const order = jones2010.includes(p.id) ? 'move-first' : 'sense-first';
+      const order = [...jones2010, 'closed-rim'].includes(p.id) ? 'move-first' : 'sense-first';
       expect(p.settings().stepOrder, p.id).toBe(order);
       expect(stepOrderOf(p.id), p.id).toBe(order);
     }
     expect(stepOrderOf('')).toBe('sense-first');
     expect(stepOrderOf('no-such-scene')).toBe('sense-first');
     expect(stepOrderOf(undefined)).toBe('sense-first');
+  });
+
+  // ADR 0110: the values of Closed rim were chosen by eye from about 80 kinds of settings, and its look hangs on them. A
+  // Rotation angle of 34° or 36° gave some runs with one long arm, 45° gave thin twigs in place of round heads, and
+  // fewer agents gave thinner tubes (all with a Random turn of 0.02). A Random turn of 0.02 left more gaps in the rim at
+  // step 700. So a change of one of them needs new pictures first (tests/pictures/rim.spec.ts).
+  it('keep the values that make the look of Closed rim', () => {
+    const s = settingsOf('closed-rim');
+    expect(s.strains).toHaveLength(1);
+    const [a] = s.strains;
+    if (!a) throw new Error('no strain');
+    const { color: _, share: _share, food: _food, light: _light, attraction, ...values } = a;
+    expect(values).toEqual({
+      sensorAngle: 37,
+      rotationAngle: 35, // just below the Sensor angle: round heads and a closed fringe
+      randomTurn: 0.06,
+      sensorOffset: 1,
+      sensorAdd: 30,
+      stepSize: 0.3,
+      stepAdd: 4.7,
+      thickTrail: 30, // in units of trail, so it goes with Deposit, Decay and the order of a step
+      lookAhead: 4, // without it the heads and the sharp edge go (ADR 0108)
+      stepNoise: 0.7,
+      crowdLimit: 64,
+      decay: 0.3,
+      deposit: 5,
+    });
+    expect(attraction[0]).toBe(1);
+    expect([s.model, s.collisions, s.stepOrder, s.diffusion, s.boundary, s.layout], 'the rules of the runs').toEqual([
+      'extended',
+      false,
+      'move-first',
+      1,
+      'wrap',
+      'center',
+    ]);
+    expect([s.growth, s.flow, s.territory, preset('closed-rim').env]).toEqual([false, false, false, undefined]);
+    // Thick tubes and round holes need this many agents.
+    expect([s.lattice, s.density, agentCount(s, 1536, 1536)]).toEqual([[1536, 1536], 1.2, 2_831_155]);
+    // The passes run both rules, and no limit cuts the extras.
+    expect([thickOn(s), crowdOn(s), thickAdds(a)]).toEqual([true, true, { sensor: 30, step: 4.7 }]);
+    // No grey film in the holes, and the rim of the steps 400 to 1,500 stays on the screen for 18 seconds.
+    expect([s.slimeLife, s.speed]).toEqual([0, 60]);
   });
 
   it('copy the Fogleman presets exactly (cmd/viewer/main.go:31–42, commit 62342a2)', () => {
@@ -790,9 +846,10 @@ describe('presets', () => {
       const sentences = p.about.split(/(?<=[.!?])\s+(?=[A-Z“])/).length;
       expect(sentences, `${p.id}: sentences in about`).toBeGreaterThanOrEqual(2);
       expect(sentences, `${p.id}: sentences in about`).toBeLessThanOrEqual(4);
-      // What to watch: for the scenes that change over a run, which are all but the patterns and the weaves.
+      // What to watch: for the scenes that change over a run, which are all but the patterns, the weaves and the
+      // scenes of Fogleman.
       expect(p.watch !== undefined, p.id).toBe(
-        ['start', 'experiments', 'cities', 'countries', 'papers'].includes(p.group),
+        p.id === 'closed-rim' || ['start', 'experiments', 'cities', 'countries', 'papers'].includes(p.group),
       );
       for (const t of [...texts(p), ruleOffNotice(p)]) expect(t, p.id).not.toMatch(/—/);
     }
@@ -816,6 +873,7 @@ describe('presets', () => {
       for (const v of all(/(\d+(?:\.\d+)?) agents per cell per strain/g))
         expect(num(v), p.id).toBeCloseTo(s.density / s.strains.length, 2);
       for (const v of all(/\b(one|two|three) blur pass/g)) expect(words[v], p.id).toBe(s.diffusion);
+      for (const v of all(/(\d+) steps per second/g)) expect(num(v), p.id).toBe(s.speed);
       for (const v of all(/[Ff]ood weight (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.foodStrength);
       for (const v of all(/(?:removal chance|shrinkage) of (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.shrink);
       for (const v of all(/repellent with strength (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.lightStrength);

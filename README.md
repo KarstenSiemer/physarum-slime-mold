@@ -41,9 +41,10 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   rim draws the flow, and the flow pays the growth. Veins grow in one sheet and fork toward the
   rim (below).
 - Let agents that share cells follow **thick trail**: they look and step farther on it, make uneven
-  steps, and leave less trail each in a crowd. The switch One agent per cell must be off, and every
-  scene starts without these rules
-  ([ADR 0109](docs/adr/0109-rules-of-agents-that-share-cells.md)).
+  steps, and leave less trail each in a crowd. The scene Closed rim runs these rules: thick tubes
+  with round holes grow behind an almost closed rim. The switch One agent per cell must be off
+  ([ADR 0109](docs/adr/0109-rules-of-agents-that-share-cells.md),
+  [ADR 0110](docs/adr/0110-the-scene-closed-rim.md)).
 - See the **slime** that a colony leaves behind: a wet film on the ground shows where the colony
   was. The film is thick where a tube stayed, so you still see the shape of a tube after it is
   gone, and it gets thinner as the slime gets older. A brush coats ground with slime. With the
@@ -154,7 +155,8 @@ scaled down. It names the scene, the settings on top, the seed, the step and the
 Each agent has three forward sensors. In every step all agents sense the trail and turn toward
 the strongest sensor (Jones' rule), move and deposit trail, then the trail spreads to neighbor
 cells and decays. The scenes of Jones 2010 move first and sense after, as that paper orders a
-step. Strong trails attract more agents, which strengthen the trail: a network forms.
+step, and so does Closed rim. Strong trails attract more agents, which strengthen the trail: a
+network forms.
 
 - Simulation: WebGPU compute shaders (WGSL) with integer atomics; deterministic for a seed.
   Optional one-agent-per-cell rule as in the paper, with a deterministic GPU claim method.

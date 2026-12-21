@@ -71,7 +71,8 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
   quarter (to at least 1), with the GPU idle for over a third of the last frame interval it rises
   by 1/8 (to at most 16). It starts at 1 and stays at most one step above the steps of the last
   frame, so it rises past the speed only while it is the limit. A slow GPU then lowers the
-  simulation speed instead of the frame rate. Steps it could not run are dropped, not caught up
+  simulation speed instead of the frame rate, until one step per frame is left. When that one step
+  takes longer than a frame, the frame rate drops too. Steps it could not run are dropped, not caught up
   later: after a pause in rendering (a hidden tab) or a speed raise, a frame runs at most one
   step more than the frame before, and the steps follow a raise at 1/8 step per frame.
 - A startup check (`src/ui/tune.ts`) lowers the grid one step, at most twice and not below 512
@@ -87,11 +88,11 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
   picked or a lattice.
 - The scenes of Jones run on the lattice of their figure (ADR 0026): 200 × 200 cells for Fig. 4, 5,
   16, 18 and 19, 300 × 300 for Fig. 21 and 22, on every screen, because Jones' lengths are in cells.
-  The other scenes use `resolution` cells on the long side of a grid shaped like the screen. The
-  view fits a lattice into the canvas with free space beside it; around a periodic lattice its
-  copies show dimmed. Below the grid choice, a scene on another grid says why its result differs
-  from the paper and offers its lattice again. A lattice that the device cannot hold becomes a grid
-  shaped like the screen, and a notice says so.
+  Many scenes of this app have a lattice of their own. The others use `resolution` cells on the long
+  side of a grid shaped like the screen. The view fits a lattice into the canvas with free space
+  beside it; around a periodic lattice its copies show dimmed. Below the grid choice, a scene on
+  another grid says why its result differs from the paper and offers its lattice again. A lattice
+  that the device cannot hold becomes a grid shaped like the screen, and a notice says so.
 
 ## 3. Simulation on the GPU
 

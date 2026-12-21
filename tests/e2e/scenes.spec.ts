@@ -222,6 +222,7 @@ test('More in Learn opens the topic for the source of the scene', async ({ page 
     ['tokyo-light', 'Tero et al. 2010, Fig. 2B', 'Physarum'],
     ['y-maze', 'Reid et al. 2012', 'Physarum'],
     ['three-strains', 'Made for this app', 'Scenes'],
+    ['closed-rim', 'Made for this app', 'Scenes'],
   ] as const) {
     await preset(page).selectOption(id);
     const chip = card(page).getByRole('button', { name: source, exact: true });

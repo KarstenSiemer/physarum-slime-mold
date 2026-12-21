@@ -517,7 +517,15 @@ Also open for the owner:
 
 - [x] Thick trail, uneven steps and the limit of a crowd: six settings per strain of the extended model, off by default,
       on both backends (owner decision 2026-12-21).
-- [ ] A scene that runs them. The owner must see its look in the app first (gel, glow, agents).
+- [x] A scene that runs them: Closed rim (ADR 0110, 2026-12-21). The owner decided that it is built, and asked for the
+      look of the video with a closed wall around the whole colony.
+- [ ] The owner's word on the look of Closed rim. The owner saw the comparison pictures on 2026-12-21, also those with a
+      Random turn of 0.06; there is no answer to them yet.
+- [x] Fewer gaps in the young rim: a Random turn of 0.06 in place of 0.02 (ADR 0110, 2026-12-21). At step 700 the share
+      of closed rays is 0.60 against 0.52; at step 1,500 there is no gain.
+- [ ] Wider heads: in the video they are fans, in the scene round knobs. The fringe between them still has some bays. 17
+      changes of the scene did not widen the heads (ADR 0110, round 6).
+- [ ] A rim that stays. From about step 1,500 on it opens, and from step 8,000 on an even net fills the grid.
 - [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
       a whole run: equal byte for byte (ADR 0108, 2026-12-21).
 
@@ -545,13 +553,9 @@ and the scene, and said to keep researching until the look is reached.
 - [x] The study and the form of the rules (ADR 0108, 2026-12-21): six settings per strain for agents that share cells.
       No change of the rules of the growth front gave the look (40 changes in Crown of veins).
 - [x] The rules in the app, on both backends (ADR 0109, 2026-12-21).
-- [ ] The scene. Its values: more
-      agents than form A and a Rotation angle just below the Sensor angle (runs of 2026-12-21).
-- [ ] The look of the video. The branches are coarser and softer than there, and the rim opens after step 1,000: at
-      2,500 it is a fringe of thin twigs (one seed). What keeps the thick tubes and the filled heads after that?
-- [ ] The scene without the slime in the picture: from step 4,000 on, the slime that the colony leaves makes the holes
-      grey.
-- [ ] Form A in a box or a dish: all its runs had a grid without edges.
+- [x] The scene Closed rim (ADR 0110, 2026-12-21), without slime: the slime that a colony leaves made the holes grey from
+      step 4,000 on. What the look still misses stands in the section on ADR 0109.
+- [ ] The closed rim in a box or a dish: all its runs had a grid without edges.
 - [ ] A thin margin with many fine veins in the scenes with the rules of the growth front (point 6 of
       [models-from-the-web.md](docs/knowledge-base/models-from-the-web.md)): levers for parts of 1.1, 1.3, 1.6 and
       1.7 did not give it. Still to try: 1.1 with patches per lane that switch every 30 to 60 steps, the background
