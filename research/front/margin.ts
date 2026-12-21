@@ -1,0 +1,896 @@
+// The margin of the growth front (the study of 2026-12-21): how deep the full sheet reaches behind the rim, and how
+// many veins cross the contours behind it, per strain, from the model fields alone (never the picture). Prototype code.
+//
+// The rim of a strain is only its border to free ground: open ground that the front has not reached, in areas of at
+// least OUTSIDE cells (e2m.ts). A border with the ground of a rival strain or with a wall is no rim.
+//
+// Measure 1, the margin width W. r(c) is the exact Euclidean distance from a cell of the strain to the centre of the
+// nearest cell of free ground (edt()). A cell is full when its thickness is at least THICK = 0.4 (measure.ts): the share
+// of the cells of the strain's own ground in the 5 × 5 square that hold an agent of the strain (thicknessOn()). φ(d) is
+// the share of full cells in the shell d ≤ r < d + 1. A growing rim is ragged: the first shells behind it hold few
+// agents, then comes the full sheet. So W is the outer edge of the full band: the first d with φ(d) < 0.5 after φ first
+// reached 0.5, interpolated linearly from the shell before (fullBand()); 0 when φ never reaches 0.5. W is computed per
+// arc of about ARC rim cells (each cell goes to the arc of its nearest rim cell), and over all cells. The row keeps the inner edge (`fringe`) and the first d with φ(d) < 0.5 (`first`, which reads 0
+// at the ragged rim of the Crown at step 8,000). It keeps W with the thickness of measure.ts too (`open`), which counts
+// all open cells of the square: at the rim it counts the free ground as empty, and a sheet with agents on less than
+// 2/3 of its cells reads thin in the first shell (margin.test.ts).
+// Note: r counts from the centre of the free cell, so the edge of a sheet of n rows of agents lies at r = n + 0.5. W
+// reads n − 0.6 to n + 1.1 on a disc of radius 70 (n = 3 to 12, agents on 55 % to 100 % of the sheet; margin.test.ts),
+// and n + 1.5 on a full straight edge along a row, where the 5 × 5 square at THICK 0.4 counts the row beyond the sheet
+// as full (2 of its 5 rows hold agents).
+//
+// Measure 2, the vein crossings ρ_v(d). V are the ridges of D with a body (measure.ts ridgeCells(), rise 1.5, span 4)
+// with D at least FINE_D = 0.01, and with D at least VEIN_D = 0.05 as a check (still.ts). n(d) is the number of
+// 8-connected parts of V on the contour |r − d| < 0.5 (e2n.ts partSizes()), and ρ_v(d) = n(d) / the length of the
+// contour in cells. The length is not the count of the cells of the contour, which is off by up to 41 % along a
+// diagonal (contourLength()); that count gives ρ_v per cell as a check. H = ρ_v(W + 2) / ρ_v(32), with W the median
+// over the arcs.
+//
+// Both measures also against the age of the ground, step − F with F the front stamp, in bands of about one cell of
+// distance at the measured front speed v: the slope of the median r over the age, up to FIT_AGE steps.
+//
+// Usage, on a folder of dumps of margin.gpu.test.ts:
+//   node --import ./research/flow/register.mjs research/front/margin.ts research/front/out/margin/<name>
+// It writes margin.jsonl (one line per dump and strain) and <k>-overlay.png per dump into the folder, and prints a
+// table.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { writePng } from '../flow/prototype/world';
+import { OUTSIDE } from './e2m';
+import { partSizes } from './e2n';
+import { THICK, ridgeCells, thickness, type CrownFields } from './measure';
+import { FINE_D, VEIN_D } from './still';
+
+/** The scale of the scenes of Reid et al. in presets.ts: 0.54 mm per cell. */
+export const MM_PER_CELL = 0.54;
+/** The steps of an hour of model time (slime.ts STEPS_PER_HOUR). */
+const STEPS_PER_HOUR = 1800;
+/** The rim cells of an arc, about: a chain of rim cells is cut into round(n / ARC) arcs of the same length. */
+export const ARC = 20;
+/** A shell of an arc counts in its profile only with at least this many cells. */
+export const LEAST_SHELL = 5;
+/** The distances behind the rim of the contours of the veins, in cells. */
+export const CONTOURS = [2, 4, 8, 16, 32, 64] as const;
+/** The contour of the reference of the hierarchy H. */
+export const DEEP = 32;
+/** The front speed: bins of FIT_BIN steps of age up to FIT_AGE, each with at least FIT_LEAST cells. */
+export const FIT_AGE = 2000;
+export const FIT_BIN = 50;
+export const FIT_LEAST = 20;
+/** The owner of a cell that no strain holds (ownerOf()). */
+export const NONE = 255;
+
+/**
+ * The exact Euclidean distance transform: for each cell the squared distance to the centre of the nearest source cell
+ * and the index of that cell (Felzenszwalb and Huttenlocher 2012, the lower envelope of parabolas, one pass per
+ * column, then one per row). Infinity and −1 where the grid has no source.
+ */
+export function edt(source: Uint8Array, w: number, h: number): { d2: Float64Array; near: Int32Array } {
+  const cells = w * h;
+  const col = new Float64Array(cells).fill(Infinity);
+  const colNear = new Int32Array(cells).fill(-1);
+  const n = Math.max(w, h);
+  const f = new Float64Array(n);
+  const d = new Float64Array(n);
+  const arg = new Int32Array(n);
+  const v = new Int32Array(n);
+  const z = new Float64Array(n + 1);
+  // The lower envelope of the parabolas (q − p)² + f(p) of the finite values f(p), p < len.
+  const line = (len: number) => {
+    let k = -1;
+    for (let q = 0; q < len; q++) {
+      if (!Number.isFinite(f[q]!)) continue;
+      if (k < 0) {
+        k = 0;
+        v[0] = q;
+        z[0] = -Infinity;
+        z[1] = Infinity;
+        continue;
+      }
+      let s = (f[q]! + q * q - (f[v[k]!]! + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
+      while (s <= z[k]!) {
+        k--;
+        s = (f[q]! + q * q - (f[v[k]!]! + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
+      }
+      k++;
+      v[k] = q;
+      z[k] = s;
+      z[k + 1] = Infinity;
+    }
+    if (k < 0) {
+      d.fill(Infinity, 0, len);
+      arg.fill(-1, 0, len);
+      return;
+    }
+    let j = 0;
+    for (let q = 0; q < len; q++) {
+      while (z[j + 1]! < q) j++;
+      const p = v[j]!;
+      d[q] = (q - p) * (q - p) + f[p]!;
+      arg[q] = p;
+    }
+  };
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) f[y] = source[y * w + x] ? 0 : Infinity;
+    line(h);
+    for (let y = 0; y < h; y++) {
+      col[y * w + x] = d[y]!;
+      colNear[y * w + x] = arg[y]! < 0 ? -1 : arg[y]! * w + x;
+    }
+  }
+  const d2 = new Float64Array(cells);
+  const near = new Int32Array(cells);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) f[x] = col[y * w + x]!;
+    line(w);
+    for (let x = 0; x < w; x++) {
+      d2[y * w + x] = d[x]!;
+      near[y * w + x] = arg[x]! < 0 ? -1 : colNear[y * w + arg[x]!]!;
+    }
+  }
+  return { d2, near };
+}
+
+/**
+ * Free ground: the open cells that the front has not reached, in areas of at least OUTSIDE cells over 8 neighbours,
+ * as rimDistance() of e2m.ts takes them. A small pocket inside the colony is no free ground.
+ */
+export function freeGround(open: Uint8Array, reached: Uint8Array, w: number, h: number): Uint8Array {
+  const cells = w * h;
+  const out = new Uint8Array(cells);
+  const seen = new Uint8Array(cells);
+  const fresh = (c: number) => open[c] === 1 && reached[c] === 0;
+  for (let c = 0; c < cells; c++) {
+    if (!fresh(c) || seen[c]) continue;
+    const area = [c];
+    seen[c] = 1;
+    // The iterator of an array also visits the cells that the loop appends.
+    for (const a of area) {
+      const [x, y] = [a % w, Math.floor(a / w)];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const [xx, yy] = [x + dx, y + dy];
+          const m = yy * w + xx;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h || seen[m] || !fresh(m)) continue;
+          seen[m] = 1;
+          area.push(m);
+        }
+    }
+    if (area.length >= OUTSIDE) for (const a of area) out[a] = 1;
+  }
+  return out;
+}
+
+/** The rim of a strain: its cells with a cell of free ground among their 8 neighbours. */
+export function rimOf(own: Uint8Array, free: Uint8Array, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const c = y * w + x;
+      if (!own[c]) continue;
+      search: for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const [xx, yy] = [x + dx, y + dy];
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h || !free[yy * w + xx]) continue;
+          out[c] = 1;
+          break search;
+        }
+    }
+  return out;
+}
+
+/**
+ * The strain that holds each reached cell. With one strain, that strain. Else the strain of the territory when exactly
+ * one territory holds the cell; else the strain with the most trail among those of the territories that hold it (all
+ * strains when none does); NONE when that trail is 0 everywhere and no territory holds the cell. The trail decides at
+ * the border of two territories, and in the fringe beyond a territory where trail of the strain gave the cell slime.
+ */
+export function ownerOf(
+  reached: Uint8Array,
+  trail: Float32Array,
+  territory: Uint8Array,
+  strains: number,
+  cells: number,
+): Uint8Array {
+  const out = new Uint8Array(cells).fill(NONE);
+  const all = (1 << strains) - 1;
+  for (let c = 0; c < cells; c++) {
+    if (!reached[c]) continue;
+    if (strains === 1) {
+      out[c] = 0;
+      continue;
+    }
+    const bits = (territory[c] ?? 0) & all;
+    if (bits !== 0 && (bits & (bits - 1)) === 0) {
+      out[c] = 31 - Math.clz32(bits);
+      continue;
+    }
+    const among = bits === 0 ? all : bits;
+    let [best, most] = [NONE, 0];
+    for (let s = 0; s < strains; s++) {
+      if (!(among & (1 << s))) continue;
+      const t = trail[s * cells + c] ?? 0;
+      if (t > most) [best, most] = [s, t];
+    }
+    if (best === NONE && bits !== 0) best = 31 - Math.clz32(bits & -bits);
+    out[c] = best;
+  }
+  return out;
+}
+
+/**
+ * The cuts of the rim into arcs: the rim cells in chains, each chain a walk from cell to touching cell (a side before
+ * a corner, then the cell with the fewest cells left beside it), started at the cells with the fewest rim cells beside
+ * them. A chain of n cells gives max(1, round(n / len)) arcs of the same length. Returns the arc of each rim cell, −1
+ * elsewhere, and the number of arcs.
+ */
+export function arcsOf(rim: Uint8Array, w: number, h: number, len = ARC): { arc: Int32Array; arcs: number } {
+  const cells = w * h;
+  const arc = new Int32Array(cells).fill(-1);
+  const left = new Uint8Array(rim);
+  const STEPS = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ] as const;
+  const beside = (c: number) => {
+    const [x, y] = [c % w, Math.floor(c / w)];
+    let n = 0;
+    for (const [dx, dy] of STEPS) {
+      const [xx, yy] = [x + dx, y + dy];
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && left[yy * w + xx]) n++;
+    }
+    return n;
+  };
+  const starts: number[] = [];
+  for (let c = 0; c < cells; c++) if (rim[c]) starts.push(c);
+  const degree = new Map(starts.map((c) => [c, beside(c)]));
+  starts.sort((a, b) => degree.get(a)! - degree.get(b)! || a - b);
+  let arcs = 0;
+  for (const start of starts) {
+    if (!left[start]) continue;
+    const chain = [start];
+    left[start] = 0;
+    for (let at = start; ;) {
+      const [x, y] = [at % w, Math.floor(at / w)];
+      let [next, fewest] = [-1, Infinity];
+      for (let i = 0; i < STEPS.length; i++) {
+        const [dx, dy] = STEPS[i]!;
+        const [xx, yy] = [x + dx, y + dy];
+        const m = yy * w + xx;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h || !left[m]) continue;
+        const n = beside(m);
+        if (n < fewest) [next, fewest] = [m, n];
+        // A side before a corner: the first four steps are the sides.
+        if (i === 3 && next >= 0) break;
+      }
+      if (next < 0) break;
+      left[next] = 0;
+      chain.push(next);
+      at = next;
+    }
+    const pieces = Math.max(1, Math.round(chain.length / len));
+    for (let i = 0; i < chain.length; i++) arc[chain[i]!] = arcs + Math.floor((i * pieces) / chain.length);
+    arcs += pieces;
+  }
+  return { arc, arcs };
+}
+
+/** The full band of a profile (fullBand()): its inner and outer edge, and the first fall below 0.5. */
+export interface Band {
+  /**
+   * The outer edge: the first fall of the share below 0.5 after it first reached 0.5, interpolated linearly from the
+   * position before. 0 when the share never reaches 0.5 (no full sheet); null when it never falls again (the sheet
+   * reaches as deep as the profile).
+   */
+  to: number | null;
+  /** The inner edge: where the share first reaches 0.5, interpolated; 0 when the first position is full already. */
+  from: number | null;
+  /** The rule of 2026-12-21 as written: the first position below 0.5, interpolated; 0 when the first is below 0.5. */
+  first: number | null;
+}
+
+/**
+ * The full band of a profile, the share full / all over the positions `pos` that hold at least `least` cells. The rim
+ * of a growing colony is ragged: the first shells behind it hold few agents, then comes the full sheet, then the
+ * network. So W is the outer edge of the band (`to`), and `first`, the first fall below 0.5, reads 0 at a ragged rim
+ * (the Crown at step 8,000, 2026-12-21).
+ */
+export function fullBand(pos: ArrayLike<number>, full: ArrayLike<number>, all: ArrayLike<number>, least = 1): Band {
+  let prev: [number, number] | undefined;
+  let [from, first]: [number | null, number | null] = [null, null];
+  const between = (p: [number, number], x: number, phi: number) => p[0] + ((p[1] - 0.5) / (p[1] - phi)) * (x - p[0]);
+  for (let i = 0; i < all.length; i++) {
+    if (all[i]! < least) continue;
+    const [x, phi] = [pos[i]!, full[i]! / all[i]!];
+    if (first === null && phi < 0.5) first = prev ? between(prev, x, phi) : 0;
+    if (from === null && phi >= 0.5) from = prev ? between(prev, x, phi) : 0;
+    else if (from !== null && phi < 0.5) return { to: between(prev!, x, phi), from, first };
+    prev = [x, phi];
+  }
+  return { to: from === null ? 0 : null, from, first };
+}
+
+/** The fields of one strain that margin() reads. Every array has one value per cell, rows from y = 0. */
+export interface MarginFields {
+  w: number;
+  h: number;
+  /** The steps done: a cell that the front reached in the last step has F = step, age 0. */
+  step: number;
+  /** 1 for an open cell: in the arena and no wall. */
+  open: Uint8Array;
+  /** 1 for a cell that any strain reached: a front stamp on a cell with slime. */
+  reached: Uint8Array;
+  /** The front stamps: the step plus 1 at which the front reached the cell; read only where `reached`. */
+  F: Uint32Array;
+  /** 1 for a reached cell that the strain holds (ownerOf()). */
+  own: Uint8Array;
+  /** 1 where an alive agent of the strain lies. */
+  occ: Uint8Array;
+  /** The trail, the tube body and the flow memory of the strain. */
+  trail: Float32Array;
+  B: Float32Array;
+  D: Float32Array;
+}
+
+/** The veins on one contour, for one level of D. */
+export interface Crossings {
+  /** The cells of the contour, its length in cells (contourLength(); the cells for a band of age), the parts of V. */
+  cells: number;
+  length: number;
+  parts: number;
+  /** ρ_v = parts / length, and parts / cells as a check. */
+  rho: number;
+  rhoCells: number;
+  /** The mean cells of V per part on the contour: the width of a vein where it crosses. */
+  perPart: number;
+}
+
+/** One line of margin.jsonl: the measures of one strain at one dump. Distances in cells unless named mm. */
+export interface MarginRow {
+  strain: number;
+  /** The cells of the strain, those with an r, its rim cells and the arcs of its rim. */
+  own: number;
+  measured: number;
+  rim: number;
+  arcs: number;
+  /** W over all cells, and the median and p90 over the arcs; null where φ never falls below 0.5. */
+  W: number | null;
+  Wmedian: number | null;
+  Wp90: number | null;
+  /** The p90 over the arcs with an outer edge of their band (neither deep nor thin). */
+  Wp90With: number | null;
+  /**
+   * The arcs with a full band, those whose band reaches as deep as their cells (their W counts as infinite in the
+   * quantiles), and those without a full band (W 0).
+   */
+  arcsWith: number;
+  arcsDeep: number;
+  arcsThin: number;
+  /** The inner edge of the full band (fullBand() `from`): the ragged fringe at the rim, over all cells and per arc. */
+  fringe: number | null;
+  fringeMedian: number | null;
+  /** The first fall of φ below 0.5 (fullBand() `first`), the rule of 2026-12-21 as written, over all cells and per arc. */
+  first: number | null;
+  firstMedian: number | null;
+  /** The same in mm. */
+  Wmm: number | null;
+  WmedianMm: number | null;
+  Wp90Mm: number | null;
+  /** φ(d) and the cells of the shell d, for d = 0 to the deepest shell. */
+  phi: number[];
+  shell: number[];
+  /**
+   * W and φ with the thickness of measure.ts, over the open cells of the square (the definition of 2026-12-21). At the
+   * rim half of the square lies on free ground without agents, so a sheet with agents on less than 2/3 of its cells
+   * reads thin in the first shell there, and W reads 0 (the smoke run of the Crown, 2026-12-21).
+   */
+  open: {
+    W: number | null;
+    Wmedian: number | null;
+    Wp90: number | null;
+    arcsWith: number;
+    arcsDeep: number;
+    first: number | null;
+    phi: number[];
+  };
+  /** The veins on the contours of CONTOURS and on W + 2, for D ≥ FINE_D (fine) and D ≥ VEIN_D (vein). */
+  veins: { d: number; dMm: number; fine: Crossings; vein: Crossings; finePerMm: number; veinPerMm: number }[];
+  /** The veins on the contour W + 2, with W the median over the arcs; null without it. */
+  near: MarginRow['veins'][number] | null;
+  /** H = ρ_v(W + 2) / ρ_v(DEEP) for both levels; null without a W or without veins at DEEP. */
+  Hfine: number | null;
+  Hvein: number | null;
+  /** The front speed: r = r0 + v · age over the bins of FIT_BIN steps up to FIT_AGE; null with fewer than 3 bins. */
+  speed: { v: number; r0: number; bins: number; mmPerHour: number } | null;
+  /** The bands of age, `band` steps wide (about one cell at the speed v; 100 without a speed). */
+  band: number;
+  age: { from: number; cells: number; r: number; phi: number; fine: Crossings; vein: Crossings }[];
+  /** The age at which φ falls below 0.5, in steps, and as cells at the speed v. */
+  Wage: number | null;
+  WageCells: number | null;
+}
+
+const round = (x: number, digits = 4) => {
+  if (!Number.isFinite(x)) return x;
+  const k = 10 ** digits;
+  return Math.round(x * k) / k;
+};
+const orNull = (x: number | null, k = 1) => (x === null || !Number.isFinite(x) ? null : round(x * k));
+const median = (v: number[]) => {
+  if (v.length === 0) return NaN;
+  const s = [...v].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)]!;
+};
+const quantile = (v: number[], q: number) => {
+  if (v.length === 0) return NaN;
+  const s = [...v].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(q * s.length))]!;
+};
+
+/** The fields as measure.ts reads them. */
+export function crownFields(f: MarginFields): CrownFields {
+  const cells = f.w * f.h;
+  const F = Uint32Array.from(f.F, (v, c) => (f.reached[c] ? v : 0));
+  return {
+    w: f.w,
+    h: f.h,
+    cells,
+    step: f.step,
+    layout: { open: f.open, start: [0, 0] },
+    occ: f.occ,
+    F,
+    trail: f.trail,
+    B: f.B,
+    D: f.D,
+    Q: new Float32Array(cells),
+  };
+}
+
+/** The veins of a set V on the cells `on` (a contour or a band), whose length is `length` cells. */
+function crossings(V: Uint8Array, on: number[], w: number, h: number, length = on.length): Crossings {
+  const set = new Set<number>();
+  for (const c of on) if (V[c]) set.add(c);
+  const sizes = partSizes(set, w, h);
+  const parts = sizes.length;
+  return {
+    cells: on.length,
+    length: round(length, 1),
+    parts,
+    rho: length > 0 ? round(parts / length, 5) : 0,
+    rhoCells: on.length > 0 ? round(parts / on.length, 5) : 0,
+    perPart: parts > 0 ? round(set.size / parts, 2) : 0,
+  };
+}
+
+/** The half width of the tent of contourLength(), in cells. */
+export const TENT = 2;
+
+/**
+ * The length of the contour r = d in cells: the cells of the strain, each weighed with a tent of half width TENT
+ * around d and area 1. The cells of the contour |r − d| < 0.5 are a poor count of its length: r of the cells takes
+ * only discrete values, so along a diagonal the contour holds 1 or 2 lines of cells 0.71 apart, 0.71 or 1.41 cells
+ * per cell of length (−29 % to +41 %, by d). The tent of half width 2 sums to 1 over rows 1 apart and to within about
+ * 1 % over lines 0.71 apart. Its part below r = 0.5, the edge of the free ground, has no cells, so the sum is divided
+ * by the area of the tent above 0.5.
+ */
+export function contourLength(r: Float64Array, own: Uint8Array, d: number): number {
+  let sum = 0;
+  for (let c = 0; c < r.length; c++) {
+    if (!own[c]) continue;
+    const x = Math.abs(r[c]! - d);
+    if (x < TENT) sum += (TENT - x) / (TENT * TENT);
+  }
+  const a = 0.5 - d;
+  const cut = a <= -TENT ? 0 : a <= 0 ? (TENT + a) ** 2 / (2 * TENT * TENT) : 1 - (TENT - a) ** 2 / (2 * TENT * TENT);
+  return cut < 1 ? sum / (1 - cut) : 0;
+}
+
+/** The fields of the measures, kept for the overlay picture. */
+export interface MarginMaps {
+  own: Uint8Array;
+  r: Float64Array;
+  free: Uint8Array;
+  rim: Uint8Array;
+  full: Uint8Array;
+  fine: Uint8Array;
+}
+
+/**
+ * The thickness on the ground of the strain: the share of the cells of `ground` in the square of 5 × 5 cells around
+ * each cell that hold an agent; 0 where the square holds no such cell. measure.ts thickness() counts all open cells of
+ * the square, free ground and the ground of a rival too.
+ */
+export function thicknessOn(occ: Uint8Array, ground: Uint8Array, w: number, h: number): Float32Array {
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let [a, n] = [0, 0];
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const [xx, yy] = [x + dx, y + dy];
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h || !ground[yy * w + xx]) continue;
+          a += occ[yy * w + xx]!;
+          n++;
+        }
+      out[y * w + x] = n > 0 ? a / n : 0;
+    }
+  return out;
+}
+
+/** Both measures and the age profile of one strain. */
+export function margin(f: MarginFields): { row: MarginRow; maps: MarginMaps } {
+  const { w, h, own } = f;
+  const cells = w * h;
+  const free = freeGround(f.open, f.reached, w, h);
+  const r = edt(free, w, h).d2.map(Math.sqrt);
+  const cf = crownFields(f);
+  const rim = rimOf(own, free, w, h);
+  const { arc, arcs } = arcsOf(rim, w, h);
+  const toRim = edt(rim, w, h).near;
+  let [count, measured, deepest] = [0, 0, 0];
+  for (let c = 0; c < cells; c++) {
+    if (!own[c]) continue;
+    count++;
+    if (!Number.isFinite(r[c]!)) continue;
+    measured++;
+    deepest = Math.max(deepest, Math.floor(r[c]!));
+  }
+  const D1 = deepest + 1;
+  const pos = Array.from({ length: D1 - 1 }, (_, i) => i + 1);
+  // The profile of a map of full cells over all cells and per arc, and W from them. Shell 0 holds no cell of the
+  // strain: r is at least 1.
+  const widths = (full: Uint8Array) => {
+    const shell = new Float64Array(D1);
+    const shellFull = new Float64Array(D1);
+    const arcAll = new Float64Array(arcs * D1);
+    const arcFull = new Float64Array(arcs * D1);
+    for (let c = 0; c < cells; c++) {
+      if (!own[c] || !Number.isFinite(r[c]!)) continue;
+      const d = Math.floor(r[c]!);
+      shell[d]!++;
+      shellFull[d]! += full[c]!;
+      const a = toRim[c]! >= 0 ? arc[toRim[c]!]! : -1;
+      if (a < 0) continue;
+      arcAll[a * D1 + d]!++;
+      arcFull[a * D1 + d]! += full[c]!;
+    }
+    const all = fullBand(pos, shellFull.subarray(1), shell.subarray(1));
+    const perArc: number[] = [];
+    const fringes: number[] = [];
+    const firsts: number[] = [];
+    let [arcsWith, arcsDeep, arcsThin] = [0, 0, 0];
+    for (let a = 0; a < arcs; a++) {
+      const shells = arcAll.subarray(a * D1 + 1, (a + 1) * D1);
+      if (shells.every((n) => n < LEAST_SHELL)) continue;
+      const x = fullBand(pos, arcFull.subarray(a * D1 + 1, (a + 1) * D1), shells, LEAST_SHELL);
+      if (x.first !== null) firsts.push(x.first);
+      if (x.from !== null) fringes.push(x.from);
+      if (x.to === null) {
+        arcsDeep++;
+        perArc.push(Infinity);
+      } else {
+        if (x.to === 0) arcsThin++;
+        else arcsWith++;
+        perArc.push(x.to);
+      }
+    }
+    return {
+      W: all.to,
+      Wmedian: perArc.length > 0 ? median(perArc) : NaN,
+      Wp90: perArc.length > 0 ? quantile(perArc, 0.9) : NaN,
+      Wp90With: quantile(
+        perArc.filter((x) => Number.isFinite(x) && x > 0),
+        0.9,
+      ),
+      arcsWith,
+      arcsDeep,
+      arcsThin,
+      fringe: all.from,
+      fringeMedian: fringes.length > 0 ? median(fringes) : NaN,
+      first: all.first,
+      firstMedian: firsts.length > 0 ? median(firsts) : NaN,
+      phi: Array.from(shell, (n, d) => (n > 0 ? round(shellFull[d]! / n, 3) : 0)),
+      shell: Array.from(shell),
+    };
+  };
+  // Full on the ground of the strain (the measure), and full on the open cells as measure.ts thickness() counts them.
+  const fullOf = (thick: Float32Array) => Uint8Array.from(thick, (t, c) => (own[c] && t >= THICK ? 1 : 0));
+  const full = fullOf(thicknessOn(f.occ, own, w, h));
+  const onOwn = widths(full);
+  const onOpen = widths(fullOf(thickness(cf)));
+  const { W, Wmedian, Wp90, arcsWith, arcsDeep, arcsThin } = onOwn;
+  // The veins on the contours.
+  const fine = ridgeCells(cf, 1.5, 4, FINE_D);
+  const vein = ridgeCells(cf, 1.5, 4, VEIN_D);
+  const contour = (d: number) => {
+    const on: number[] = [];
+    for (let c = 0; c < cells; c++) if (own[c] && Math.abs(r[c]! - d) < 0.5) on.push(c);
+    return on;
+  };
+  const veinsAt = (d: number) => {
+    const on = contour(d);
+    const length = contourLength(r, own, d);
+    const [a, b] = [crossings(fine, on, w, h, length), crossings(vein, on, w, h, length)];
+    return {
+      d: round(d, 2),
+      dMm: round(d * MM_PER_CELL, 2),
+      fine: a,
+      vein: b,
+      finePerMm: round(a.rho / MM_PER_CELL, 5),
+      veinPerMm: round(b.rho / MM_PER_CELL, 5),
+    };
+  };
+  const veins = CONTOURS.map(veinsAt);
+  const deep = veins.find((v) => v.d === DEEP)!;
+  let near: MarginRow['near'] = null;
+  let Hfine: number | null = null;
+  let Hvein: number | null = null;
+  if (Number.isFinite(Wmedian)) {
+    near = veinsAt(Wmedian + 2);
+    Hfine = deep.fine.rho > 0 ? round(near.fine.rho / deep.fine.rho, 3) : null;
+    Hvein = deep.vein.rho > 0 ? round(near.vein.rho / deep.vein.rho, 3) : null;
+  }
+  // The age of the ground and the front speed.
+  const ages: number[] = [];
+  const cellsAged: number[] = [];
+  for (let c = 0; c < cells; c++) {
+    if (!own[c] || !Number.isFinite(r[c]!) || (f.F[c] ?? 0) === 0) continue;
+    ages.push(f.step - f.F[c]!);
+    cellsAged.push(c);
+  }
+  const bins = new Map<number, number[]>();
+  for (let i = 0; i < ages.length; i++) {
+    if (ages[i]! < 0 || ages[i]! > FIT_AGE) continue;
+    const b = Math.floor(ages[i]! / FIT_BIN);
+    const list = bins.get(b) ?? [];
+    list.push(r[cellsAged[i]!]!);
+    bins.set(b, list);
+  }
+  const points = [...bins.entries()]
+    .filter(([, l]) => l.length >= FIT_LEAST)
+    .map(([b, l]) => [(b + 0.5) * FIT_BIN, median(l)] as const);
+  let speed: MarginRow['speed'] = null;
+  if (points.length >= 3) {
+    const n = points.length;
+    const mx = points.reduce((s, p) => s + p[0], 0) / n;
+    const my = points.reduce((s, p) => s + p[1], 0) / n;
+    let [sxy, sxx] = [0, 0];
+    for (const [x, y] of points) [sxy, sxx] = [sxy + (x - mx) * (y - my), sxx + (x - mx) ** 2];
+    const v = sxx > 0 ? sxy / sxx : 0;
+    speed = {
+      v: round(v, 6),
+      r0: round(my - v * mx, 3),
+      bins: n,
+      mmPerHour: round(v * STEPS_PER_HOUR * MM_PER_CELL, 3),
+    };
+  }
+  const band = speed && speed.v > 0 ? Math.min(1000, Math.max(10, Math.round(1 / speed.v))) : 100;
+  const byBand = new Map<number, number[]>();
+  for (let i = 0; i < ages.length; i++) {
+    if (ages[i]! < 0) continue;
+    const b = Math.floor(ages[i]! / band);
+    const list = byBand.get(b) ?? [];
+    list.push(cellsAged[i]!);
+    byBand.set(b, list);
+  }
+  const age = [...byBand.keys()]
+    .sort((a, b) => a - b)
+    .map((b) => {
+      const on = byBand.get(b)!;
+      let fulls = 0;
+      for (const c of on) fulls += full[c]!;
+      return {
+        from: b * band,
+        cells: on.length,
+        r: round(median(on.map((c) => r[c]!)), 2),
+        phi: round(fulls / on.length, 3),
+        fine: crossings(fine, on, w, h),
+        vein: crossings(vein, on, w, h),
+      };
+    });
+  const Wage = fullBand(
+    age.map((a) => a.from),
+    age.map((a) => a.phi * a.cells),
+    age.map((a) => a.cells),
+    LEAST_SHELL,
+  ).to;
+  const row: MarginRow = {
+    strain: 0,
+    own: count,
+    measured,
+    rim: rim.reduce((s, x) => s + x, 0),
+    arcs,
+    W: orNull(W),
+    Wmedian: orNull(Wmedian),
+    Wp90: orNull(Wp90),
+    Wp90With: orNull(onOwn.Wp90With),
+    arcsWith,
+    arcsDeep,
+    arcsThin,
+    fringe: orNull(onOwn.fringe),
+    fringeMedian: orNull(onOwn.fringeMedian),
+    first: orNull(onOwn.first),
+    firstMedian: orNull(onOwn.firstMedian),
+    Wmm: orNull(W, MM_PER_CELL),
+    WmedianMm: orNull(Wmedian, MM_PER_CELL),
+    Wp90Mm: orNull(Wp90, MM_PER_CELL),
+    phi: onOwn.phi,
+    shell: onOwn.shell,
+    open: {
+      W: orNull(onOpen.W),
+      Wmedian: orNull(onOpen.Wmedian),
+      Wp90: orNull(onOpen.Wp90),
+      arcsWith: onOpen.arcsWith,
+      arcsDeep: onOpen.arcsDeep,
+      first: orNull(onOpen.first),
+      phi: onOpen.phi,
+    },
+    veins,
+    near,
+    Hfine,
+    Hvein,
+    speed,
+    band,
+    age,
+    Wage: orNull(Wage),
+    WageCells: Wage !== null && speed ? orNull(Wage * speed.v) : null,
+  };
+  for (let c = 0; c < cells; c++) if (!own[c]) fine[c] = 0;
+  return { row, maps: { own, r, free, rim, full, fine } };
+}
+
+/** The header of a dump of margin.gpu.test.ts. */
+interface Header {
+  scene: string;
+  rules: boolean;
+  patch: unknown;
+  seed: number;
+  step: number;
+  w: number;
+  h: number;
+  backend: string;
+  strains: number;
+  slimeSteps: number;
+  fresh: number;
+  tau: number;
+}
+
+const readAs = <T>(file: string, Type: new (b: ArrayBuffer) => T) => {
+  const b = readFileSync(file);
+  return new Type(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+};
+
+/**
+ * The picture of the measures of one dump over the trail (the most of the strains, grey): free ground black, walls
+ * blue, full cells green, the fine ridges yellow, the contours d = 4, 16 and 32 cyan, magenta and white, the rim red.
+ */
+function overlay(path: string, head: Header, trail: Float32Array, open: Uint8Array, maps: MarginMaps[]) {
+  const { w, h } = head;
+  const cells = w * h;
+  const top = new Float32Array(cells);
+  for (let s = 0; s < head.strains; s++)
+    for (let c = 0; c < cells; c++) top[c] = Math.max(top[c]!, trail[s * cells + c]!);
+  const sorted = Float32Array.from(top.filter((t) => t > 0)).sort();
+  const white = sorted[Math.floor(0.99 * sorted.length)] ?? 1;
+  const rgb = new Uint8Array(cells * 3);
+  const paint = (c: number, [r, g, b]: readonly [number, number, number]) => {
+    rgb.set([r, g, b], c * 3);
+  };
+  for (let c = 0; c < cells; c++) {
+    if (!open[c]) {
+      paint(c, [25, 35, 80]);
+      continue;
+    }
+    const v = Math.round(150 * Math.min(1, top[c]! / white) ** 0.6);
+    paint(c, [v, v, v]);
+  }
+  const marks: [number, readonly [number, number, number]][] = [
+    [4, [0, 200, 255]],
+    [16, [255, 0, 200]],
+    [32, [255, 255, 255]],
+  ];
+  for (const m of maps)
+    for (let c = 0; c < cells; c++) {
+      if (m.full[c]) {
+        const g = rgb[c * 3 + 1]!;
+        paint(c, [rgb[c * 3]! >> 1, Math.min(255, g + 90), rgb[c * 3 + 2]! >> 1]);
+      }
+    }
+  for (const m of maps)
+    for (let c = 0; c < cells; c++) {
+      if (m.fine[c]) paint(c, [255, 220, 0]);
+      if (!m.own[c]) continue;
+      for (const [d, colour] of marks) if (Math.abs(m.r[c]! - d) < 0.5) paint(c, colour);
+    }
+  for (const m of maps) for (let c = 0; c < cells; c++) if (m.rim[c]) paint(c, [255, 40, 40]);
+  writePng(path, w, h, rgb, w <= 600 ? 2 : 1);
+}
+
+/** Measures every dump of a folder of margin.gpu.test.ts. */
+export function measureFolder(dir: string): (MarginRow & Record<string, unknown>)[] {
+  const steps = readdirSync(dir)
+    .filter((f) => /^\d{6}\.json$/.test(f))
+    .map((f) => f.slice(0, 6))
+    .sort();
+  const rows: (MarginRow & Record<string, unknown>)[] = [];
+  for (const k of steps) {
+    const head = JSON.parse(readFileSync(join(dir, `${k}.json`), 'utf8')) as Header;
+    const { w, h, strains, step } = head;
+    const cells = w * h;
+    const at = (name: string) => join(dir, `${k}-${name}`);
+    const trail = readAs(at('trail.f32'), Float32Array);
+    const D = readAs(at('D.f32'), Float32Array);
+    const B = readAs(at('B.f32'), Float32Array);
+    const F = readAs(at('F.u32'), Uint32Array);
+    const S = readAs(at('S.u32'), Uint32Array);
+    const territory = new Uint8Array(readFileSync(at('terr.u8')));
+    const occBits = new Uint8Array(readFileSync(at('occ.u8')));
+    const open = new Uint8Array(readFileSync(at('open.u8')));
+    // A front stamp counts where the cell has slime (amount.wgsl hasSlime()), as the next step sees it.
+    const reached = new Uint8Array(cells);
+    for (let c = 0; c < cells; c++)
+      reached[c] = open[c] && F[c]! > 0 && S[c]! > 0 && step + 1 - S[c]! < head.slimeSteps ? 1 : 0;
+    const owner = ownerOf(reached, trail, territory, strains, cells);
+    const maps: MarginMaps[] = [];
+    for (let s = 0; s < strains; s++) {
+      const plane = (a: Float32Array) => a.subarray(s * cells, (s + 1) * cells);
+      const fields: MarginFields = {
+        w,
+        h,
+        step,
+        open,
+        reached,
+        F,
+        own: Uint8Array.from(owner, (o) => (o === s ? 1 : 0)),
+        occ: Uint8Array.from(occBits, (b) => (b >> s) & 1),
+        trail: plane(trail),
+        B: plane(B),
+        D: plane(D),
+      };
+      const { row, maps: m } = margin(fields);
+      maps.push(m);
+      row.strain = s;
+      rows.push({
+        name: basename(dir),
+        scene: head.scene,
+        backend: head.backend,
+        seed: head.seed,
+        step,
+        fresh: head.fresh,
+        tau: head.tau,
+        ...row,
+      });
+    }
+    overlay(at('overlay.png'), head, trail, open, maps);
+  }
+  return rows;
+}
+
+/** One line of the table: W (all, median, p90 over the arcs), ρ_v of the fine veins at the contours, H, the speed. */
+export function marginLine(r: MarginRow & Record<string, unknown>): string {
+  const f = (x: number | null, d = 1) => (x === null ? '-' : x.toFixed(d));
+  const rho = r.veins.map((v) => `${String(v.d)}:${v.fine.rho.toFixed(3)}`).join(' ');
+  return [
+    `${String(r.step).padStart(6)} s${String(r.strain)}`,
+    `own ${String(r.own).padStart(7)} rim ${String(r.rim).padStart(5)} arcs ${String(r.arcs).padStart(4)}`,
+    `W ${f(r.W)} med ${f(r.Wmedian)} p90 ${f(r.Wp90)} (${f(r.WmedianMm, 2)} mm)`,
+    `rho ${rho}`,
+    `H ${f(r.Hfine, 2)}/${f(r.Hvein, 2)}`,
+    `v ${r.speed ? r.speed.v.toFixed(4) : '-'} Wage ${f(r.Wage, 0)}`,
+  ].join(' | ');
+}
+
+const isMain = process.argv[1]?.endsWith('margin.ts');
+if (isMain) {
+  const dir = process.argv[2];
+  if (!dir || !existsSync(dir)) throw new Error('usage: margin.ts <folder of dumps of margin.gpu.test.ts>');
+  const rows = measureFolder(dir);
+  writeFileSync(join(dir, 'margin.jsonl'), rows.map((r) => JSON.stringify(r) + '\n').join(''));
+  for (const r of rows) console.log(marginLine(r));
+}
