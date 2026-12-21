@@ -2624,7 +2624,8 @@ describe.each(Object.entries(BACKENDS))('the slime field on %s', (kind, create) 
       const sim = await make(s, PW, PH);
       sim.paint([dab(32, 24, 10)]);
       const view: View = { center: [32, 24], scale: 0.5 };
-      let builds: { mock: { calls: unknown[] } };
+      /** The pipelines or programs of the film and of the scent view built so far. */
+      let built: () => number;
       let ready: (settings?: Settings) => Promise<unknown>;
       let frameOf: (settings: Settings) => void;
       if (kind === 'webgpu') {
@@ -2634,7 +2635,16 @@ describe.each(Object.entries(BACKENDS))('the slime field on %s', (kind, create) 
           gpu.renderFrom();
         });
         gpu.renderFrom(); // a new renderer: nothing of the film is built yet
-        builds = vi.spyOn(gpu.gpu.device, 'createRenderPipelineAsync');
+        const builds = vi.spyOn(gpu.gpu.device, 'createRenderPipelineAsync');
+        // The renderer builds its own passes the same way (ADR 0105): the render pass and the height pass without the
+        // film and the view, and the pass of the coarse map of the trail. They do not count here.
+        const own = ({ fragment: f }: GPURenderPipelineDescriptor) =>
+          f?.entryPoint === 'trailDown' ||
+          ((f?.entryPoint === 'fs' || f?.entryPoint === 'heightField') &&
+            !f.constants?.SLIME &&
+            !f.constants?.FRONT &&
+            !f.constants?.SCENT);
+        built = () => builds.mock.calls.filter(([d]) => !own(d)).length;
         ready = (settings = s) => backend.capture(sim, settings, view, 8, 8);
         frameOf = (settings) => {
           backend.draw(sim, settings, view, false);
@@ -2646,7 +2656,8 @@ describe.each(Object.entries(BACKENDS))('the slime field on %s', (kind, create) 
         onTestFinished(() => {
           vi.restoreAllMocks();
         });
-        builds = vi.spyOn(gl, 'createProgram');
+        const builds = vi.spyOn(gl, 'createProgram');
+        built = () => builds.mock.calls.length;
         // A frame asks for the programs as the backend's frames do (gl/backend.ts encode()).
         const asked = (settings: Settings) => [
           ...(slimeShown(settings) ? [programs.slimed()] : []),
@@ -2664,10 +2675,10 @@ describe.each(Object.entries(BACKENDS))('the slime field on %s', (kind, create) 
         { ...s, slimeLife: 0 },
       ])
         for (let k = 0; k < 3; k++) frameOf(settings);
-      expect(builds.mock.calls.length).toBe(0);
+      expect(built()).toBe(0);
       for (let k = 0; k < 3; k++) frameOf(s);
       await ready();
-      const first = builds.mock.calls.length;
+      const first = built();
       for (let k = 0; k < 5; k++) {
         frameOf(s);
         await ready();
@@ -2676,7 +2687,7 @@ describe.each(Object.entries(BACKENDS))('the slime field on %s', (kind, create) 
       // pass of its coarse map. The skirt of the growth front has pipelines of its own (ADR 0060), which a scene
       // without growth never builds.
       expect(first).toBe(5);
-      expect(builds.mock.calls.length).toBe(first);
+      expect(built()).toBe(first);
       // With the scent view: the two passes of its maps, and its render pass over the film, without and with food,
       // light and walls. The render pass with the view alone is not built: no frame with the film draws it.
       const scented = { ...s, showScent: true };
@@ -2684,7 +2695,7 @@ describe.each(Object.entries(BACKENDS))('the slime field on %s', (kind, create) 
         frameOf(scented);
         await ready(scented);
       }
-      expect(builds.mock.calls.length).toBe(first + 4);
+      expect(built()).toBe(first + 4);
     });
   });
 });

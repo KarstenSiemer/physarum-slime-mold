@@ -6,7 +6,7 @@ import { initGpu, OutOfMemoryError, type Gpu } from './gpu';
 import { Renderer, type Frame } from './render';
 import { Simulation } from './sim';
 import { BYTES_PER_AGENT, BYTES_PER_CELL, equilibrium, SINK_BYTES_PER_CELL } from './sizing';
-import type { Backend, Levels, View } from './types';
+import type { Backend, Drawn, Levels, View } from './types';
 
 // The agent id has 24 bits (ADR 0005, shaders/common.wgsl).
 const MAX_AGENTS = 2 ** 24;
@@ -98,16 +98,34 @@ export class WebGpuBackend implements Backend<Simulation> {
     return sim;
   }
 
-  draw(sim: Simulation, settings: Settings, view: View, measure: boolean) {
-    return this.renderer.draw(this.frame(sim, settings, view, measure));
+  draw(sim: Simulation, settings: Settings, view: View, measure: boolean): Drawn {
+    // Until the passes of the bloom are built, the frame draws without it, and the engine draws it again.
+    const bloomed = !glows(settings) || this.bloom.ready();
+    const drawn = this.renderer.draw(this.frame(sim, settings, view, measure));
+    return drawn === 'whole' && !bloomed ? 'part' : drawn;
+  }
+
+  /**
+   * Starts the build of the base of the picture that a frame of `sim` with these settings and this view draws (ADR
+   * 0105, Renderer.ready()), and of the passes of the bloom when the frame glows. Resolves when they are built.
+   * `whole`: also the film, the skirt and the scent view.
+   */
+  async prepare(sim: Simulation, settings: Settings, view: View, whole = false) {
+    const bloom = glows(settings) ? this.bloom.wait() : undefined;
+    await Promise.all([this.renderer.ready(sim, settings, view, whole), bloom]);
   }
 
   async capture(sim: Simulation, settings: Settings, view: View, width: number, height: number, levels?: Levels) {
-    // An export shows the view as asked: its pipelines are built first. A rebuild can destroy the simulation in
-    // that time. Then nothing is left to draw, and the engine asks again for the new one (Engine.ofRun()).
-    await this.renderer.ready(sim, settings);
+    // An export shows the view as asked: its pipelines are built first, the bloom before the render passes. The
+    // renderer waits last, until no paint changed its variant meanwhile, and the frame follows without a wait. The
+    // engine changes its view in place (a zoom), so the export keeps a copy of it as asked: the wait and the frame
+    // see the same view. A rebuild can destroy the simulation in that time. Then nothing is left to draw, and the
+    // engine asks again for the new one (Engine.ofRun()).
+    const asked: View = { center: [view.center[0], view.center[1]], scale: view.scale };
+    if (glows(settings)) await this.bloom.wait();
+    await this.renderer.ready(sim, settings, asked);
     if (sim.destroyed) return new ImageData(width, height);
-    return this.renderer.capture(this.frame(sim, settings, view, false, levels), width, height);
+    return this.renderer.capture(this.frame(sim, settings, asked, false, levels), width, height);
   }
 
   /**
@@ -175,8 +193,13 @@ export class WebGpuBackend implements Backend<Simulation> {
     const black = agents ? 0 : l.black;
     const wrap = s.boundary === 'wrap';
     const bloom =
-      s.bloom > 0 && s.style === 'glow' ? this.bloom.run(trail, exposure, black, wrap) : this.bloom.view(trail);
+      glows(s) && this.bloom.ready() ? this.bloom.run(trail, exposure, black, wrap) : this.bloom.view(trail);
     const sampler = at(this.bloom.samplers, wrap ? 1 : 0);
     return { sim, settings: s, view, exposure, black, strand: l.strand, bloom, sampler };
   }
+}
+
+/** Whether a frame with these settings draws the bloom. */
+function glows(s: Settings): boolean {
+  return s.bloom > 0 && s.style === 'glow';
 }

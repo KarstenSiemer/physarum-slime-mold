@@ -191,13 +191,17 @@ export interface Growth {
 }
 
 export interface Programs {
+  /** The programs that a step builds at their first use, as Lazy sets (ADR 0105). */
+  later: Later;
   /** The agent pass without the wall check of the sensors, for an environment without walls. */
   agents: Program;
   /**
-   * The programs for walls, compiled at their first use: a simulation without walls never needs them (Kernels.walled
-   * in sim.ts).
+   * The programs for walls, compiled at their first use or by GlSim.prepare(): a simulation without walls never needs
+   * them (Kernels.walled in sim.ts). Both, the agent pass whose sensors check for walls and the clearance passes.
    */
   walled: () => Walled;
+  /** The clearance passes alone (walls.frag): both models measure the clearance, only the extended one senses walls. */
+  clearance: () => Program;
   /** The agent passes that saturate the trail, compiled at their first use: most scenes never saturate. */
   saturated: () => Saturated;
   points: Program;
@@ -304,8 +308,12 @@ export interface Programs {
    * food, light and walls, once it is built, else undefined, as `slimed`. A frame builds only the one that it draws.
    */
   viewed: (below: 0 | 1 | 2) => [Program, Program] | undefined;
-  /** The pass that fills the trail's coarse map for a view zoomed out (trail-down.frag), compiled at its first use. */
-  trailDown: () => Program;
+  /**
+   * The pass that fills the trail's coarse map for a view zoomed out (trail-down.frag), once it is built, else
+   * undefined. The first call starts its build, without blocking (ADR 0105): a frame draws nothing zoomed out until
+   * then, as on WebGPU.
+   */
+  trailDown: () => Program | undefined;
   height: [Program, Program];
   bloom: Program;
   sample: Program;
@@ -325,17 +333,34 @@ function wrap(gl: GL, p: WebGLProgram): Program {
   };
 }
 
+/** The vertex and the fragment shader of a program. */
+type Source = [vertex: string, fragment: string];
+
 /** A simulation program: a full-screen pass with the shared prelude (common.glsl). */
-function simProgram(gl: GL, frag: string): Program {
-  return wrap(gl, program(gl, V + common + fullscreen, V + common + frag));
-}
+const simSource = (frag: string): Source => [V + common + fullscreen, V + common + frag];
+
+/** A program of the view: a full-screen pass without the prelude. */
+const plainSource = (frag: string): Source => [V + 'precision highp float;\n' + fullscreen, V + frag];
+
+/** Compiles and links a program, waits for it and checks it. */
+const built = (gl: GL, [vertex, fragment]: Source) => wrap(gl, program(gl, vertex, fragment));
 
 /**
- * The agent pass from `frag` (agents.frag or a version of it), with the agent tools (tools.glsl). `senseWalls`: the
- * sensors check for walls (SENSE_WALLS); `saturate`: the sensors saturate the trail (SATURATE, ADR 0022); `flow`:
- * agents starve and come to life by the flow memory (FLOW, ADR 0029); `territory`: agents move and come to life only
- * onto the territory of their strain (TERRITORY, ADR 0068).
+ * The source of the agent pass from `frag` (agents.frag or a version of it), with the agent tools (tools.glsl).
+ * `senseWalls`: the sensors check for walls (SENSE_WALLS); `saturate`: the sensors saturate the trail (SATURATE, ADR
+ * 0022); `flow`: agents starve and come to life by the flow memory (FLOW, ADR 0029); `territory`: agents move and come
+ * to life only onto the territory of their strain (TERRITORY, ADR 0068).
  */
+function agentsSource(frag: string, senseWalls: boolean, saturate = false, flow = false, territory = false): Source {
+  const defines =
+    (senseWalls ? '#define SENSE_WALLS 1\n' : '') +
+    (saturate ? '#define SATURATE 1\n' : '') +
+    (flow ? '#define FLOW 1\n' : '') +
+    (territory ? '#define TERRITORY 1\n' : '');
+  return simSource(defines + toolsGlsl + frag);
+}
+
+/** The agent pass from `frag` (agentsSource()). */
 export function agentsProgram(
   gl: GL,
   frag: string,
@@ -344,32 +369,118 @@ export function agentsProgram(
   flow = false,
   territory = false,
 ): Program {
-  const defines =
-    (senseWalls ? '#define SENSE_WALLS 1\n' : '') +
-    (saturate ? '#define SATURATE 1\n' : '') +
-    (flow ? '#define FLOW 1\n' : '') +
-    (territory ? '#define TERRITORY 1\n' : '');
-  return simProgram(gl, defines + toolsGlsl + frag);
+  return built(gl, agentsSource(frag, senseWalls, saturate, flow, territory));
 }
 
-/** The start from `frag` (init.frag or a version of it); `capacity`: for a capacity above the start (ADR 0025). */
+/** The source of the start from `frag` (init.frag or a version of it); `capacity`: for a capacity above the start. */
+const initSource = (frag: string, capacity: boolean) => simSource((capacity ? '#define CAPACITY 1\n' : '') + frag);
+
+/** The start from `frag` (initSource(), ADR 0025). */
 export function initProgram(gl: GL, frag: string, capacity: boolean): Program {
-  return simProgram(gl, (capacity ? '#define CAPACITY 1\n' : '') + frag);
+  return built(gl, initSource(frag, capacity));
 }
 
 /**
- * The diffusion pass from `frag` (diffuse.frag or a version of it); `covered`: with covered food (COVERED, ADR 0022);
- * `view`: the view's diffusion of a step that moves first (VIEW, ADR 0027); `box`: the mean over a window above 3 × 3
- * (BOX, ADR 0046).
+ * The source of the diffusion pass from `frag` (diffuse.frag or a version of it); `covered`: with covered food
+ * (COVERED, ADR 0022); `view`: the view's diffusion of a step that moves first (VIEW, ADR 0027); `box`: the mean over a
+ * window above 3 × 3 (BOX, ADR 0046).
  */
-export function diffuseProgram(gl: GL, frag: string, covered: boolean, view = false, box = false): Program {
+function diffuseSource(frag: string, covered: boolean, view = false, box = false): Source {
   const defines =
     (covered ? '#define COVERED 1\n' : '') + (view ? '#define VIEW 1\n' : '') + (box ? '#define BOX 1\n' : '');
-  return simProgram(gl, defines + frag);
+  return simSource(defines + frag);
 }
 
-const plainProgram = (gl: GL, frag: string) =>
-  wrap(gl, program(gl, V + 'precision highp float;\n' + fullscreen, V + frag));
+/** The diffusion pass from `frag` (diffuseSource()). */
+export function diffuseProgram(gl: GL, frag: string, covered: boolean, view = false, box = false): Program {
+  return built(gl, diffuseSource(frag, covered, view, box));
+}
+
+const plainProgram = (gl: GL, frag: string) => built(gl, plainSource(frag));
+
+/**
+ * A set of programs, each from its source, that is compiled at its first use (ADR 0020, ADR 0049) or started before it
+ * (ADR 0105). Calling it gives the programs: it checks them, and waits for any that the driver still builds. start()
+ * compiles and links every program of the set without asking for the result, so that a driver with
+ * KHR_parallel_shader_compile builds them beside the frames; done() says whether they are built, and asks without
+ * waiting. A set started as a whole is also checked as a whole: the driver builds its programs in parallel.
+ */
+export type Lazy<T> = (() => T) & { start: () => void; done: () => boolean };
+
+function lazy<T>(gl: GL, sources: () => { [K in keyof T]: Source }): Lazy<T> {
+  let value: T | undefined;
+  let started: [string, ReturnType<typeof startProgram>][] | undefined;
+  const start = () =>
+    (started ??= Object.entries<Source>(sources()).map(([name, [vertex, fragment]]) => [
+      name,
+      startProgram(gl, vertex, fragment),
+    ]));
+  const get = (): T => {
+    if (!value) {
+      const programs = start();
+      for (const [, p] of programs) p.check();
+      value = Object.fromEntries(programs.map(([name, p]) => [name, wrap(gl, p.program)])) as T;
+    }
+    return value;
+  };
+  return Object.assign(get, {
+    start: () => void start(),
+    done: () => value !== undefined || start().every(([, p]) => p.done()),
+  });
+}
+
+/** How often built() asks whether the driver has built the programs, in ms. */
+const POLL_MS = 4;
+
+/**
+ * Starts the sets and resolves when the driver has built all of them, then checks them (ADR 0105). With
+ * KHR_parallel_shader_compile it asks without waiting, every POLL_MS; without it the first ask waits. `gone`: the
+ * caller no longer needs them, as a destroyed simulation: it resolves at once.
+ */
+export function whenBuilt(gl: GL, sets: readonly Lazy<unknown>[], gone = () => false): Promise<void> {
+  for (const set of sets) set.start();
+  return new Promise((resolve, reject) => {
+    const poll = () => {
+      // A lost context builds nothing: the programs then come at their first use, as before.
+      if (gone() || gl.isContextLost()) {
+        resolve();
+        return;
+      }
+      if (!sets.every((set) => set.done())) {
+        setTimeout(poll, POLL_MS);
+        return;
+      }
+      try {
+        // Built: the checks wait for nothing.
+        for (const set of sets) set();
+        resolve();
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    };
+    poll();
+  });
+}
+
+/** One program as a Lazy set. */
+function lazyOne(gl: GL, source: () => Source): Lazy<Program> {
+  const set = lazy<{ p: Program }>(gl, () => ({ p: source() }));
+  return Object.assign(() => set().p, { start: set.start, done: set.done });
+}
+
+/** A Lazy set for each key, made at the first ask. */
+function keyed<A extends unknown[], T>(make: (...args: A) => Lazy<T>): (...args: A) => Lazy<T> {
+  const sets = new Map<string, Lazy<T>>();
+  return (...args) => {
+    const key = args.map(String).join();
+    let set = sets.get(key);
+    if (!set) {
+      set = make(...args);
+      sets.set(key, set);
+    }
+    return set;
+  };
+}
 
 /**
  * A view pass from `frag` (render.frag, height.frag or a version of them, after view.glsl) without (index 0) and with
@@ -397,16 +508,43 @@ export interface FrontPrograms {
   map: Program;
 }
 
-/** Compiles every program once; simulation shaders get the shared prelude (common.glsl). */
+/**
+ * The programs that a step builds at their first use (Programs), as Lazy sets: GlSim.prepare() starts those of its
+ * settings ahead of their use (ADR 0105).
+ */
+export interface Later {
+  walled: Lazy<Program>;
+  clearance: Lazy<Program>;
+  saturated: Lazy<Saturated>;
+  capacity: Lazy<Program>;
+  growth: Lazy<Growth>;
+  growthFlowing: Lazy<Program>;
+  flow: Lazy<FlowPrograms>;
+  tubes: Lazy<TubePrograms>;
+  tubeStream: Lazy<Program>;
+  tubeStreamEight: Lazy<Program>;
+  slime: Lazy<Program>;
+  slimeAmount: Lazy<Program>;
+  slimeFront: Lazy<Program>;
+  slimeBrush: Lazy<Program>;
+  slimeBrushAmount: Lazy<Program>;
+  slimeBrushFront: Lazy<Program>;
+  flowing: (senseWalls: boolean, saturate: boolean, territory: boolean) => Lazy<Program>;
+  territory: Lazy<TerritoryPrograms>;
+  sinks: Lazy<SinkPrograms>;
+  flowEight: (sinks: boolean) => Lazy<{ update: Program; pressure: Program }>;
+  covered: Lazy<Program>;
+  view: Lazy<Program>;
+  box: (covered: boolean, view: boolean) => Lazy<Program>;
+  poleShape: Lazy<Program>;
+}
+
+/**
+ * Compiles every program once; simulation shaders get the shared prelude (common.glsl). The programs that every start
+ * runs are compiled here, all started before the first is checked, so that the driver can build them in parallel. The
+ * others at their first use or by GlSim.prepare() (Later).
+ */
 export function compile(gl: GL): Programs {
-  const sim = (frag: string) => simProgram(gl, frag);
-  const plain = (frag: string) => plainProgram(gl, frag);
-  const view = (frag: string) => viewPrograms(gl, frag);
-  let walled: Walled | undefined;
-  let saturated: Saturated | undefined;
-  let covered: Program | undefined;
-  let viewDiffuse: Program | undefined;
-  const boxes = new Map<string, Program>();
   let scentStarted: ReturnType<typeof startProgram>[] | undefined;
   let scent: ScentPrograms | undefined;
   let slimedStarted: ReturnType<typeof startProgram>[] | undefined;
@@ -415,146 +553,155 @@ export function compile(gl: GL): Programs {
   let fronted: FrontPrograms | undefined;
   const viewedStarted: (ReturnType<typeof startProgram>[] | undefined)[] = [undefined, undefined, undefined];
   const viewed: ([Program, Program] | undefined)[] = [undefined, undefined, undefined];
-  let capacity: Program | undefined;
-  let growth: Growth | undefined;
-  let flow: FlowPrograms | undefined;
-  let tubes: TubePrograms | undefined;
-  let tubeStream: Program | undefined;
-  let slime: Program | undefined;
-  let slimeAmount: Program | undefined;
-  let slimeBrush: Program | undefined;
-  let slimeBrushAmount: Program | undefined;
-  let slimeFront: Program | undefined;
-  let slimeBrushFront: Program | undefined;
-  let poleShape: Program | undefined;
-  let growthFlowing: Program | undefined;
-  let territory: TerritoryPrograms | undefined;
-  let sinks: SinkPrograms | undefined;
-  const flowEight = new Map<boolean, { update: Program; pressure: Program }>();
-  let tubeStreamEight: Program | undefined;
-  const flowing = new Map<string, Program>();
+  let trailDownStarted: ReturnType<typeof startProgram> | undefined;
   let trailDown: Program | undefined;
+  let walled: Walled | undefined;
+  const sim = simSource;
   const growthPass = (pass: number) => sim(`#define PASS ${String(pass)}\n${growthGlsl}${growthFrag}`);
   const orderPass = (pass: number) =>
     sim(`#define PASS ${String(pass)}\n#define ORDER_TILE ${String(ORDER_TILE)}\n${orderFrag}`);
-  return {
-    agents: agentsProgram(gl, agentsFrag, false),
-    walled: () => (walled ??= { agents: agentsProgram(gl, agentsFrag, true), walls: sim(wallsFrag) }),
-    saturated: () =>
-      (saturated ??= {
-        agents: agentsProgram(gl, agentsFrag, false, true),
-        walled: agentsProgram(gl, agentsFrag, true, true),
-      }),
-    init: initProgram(gl, initFrag, false),
-    capacity: () => (capacity ??= initProgram(gl, initFrag, true)),
-    growth: () =>
-      (growth ??= {
-        rows: growthPass(0),
-        windows: growthPass(1),
-        test: growthPass(2),
-        build: growthPass(3),
-        birth: growthPass(4),
-        points: wrap(gl, program(gl, V + common + growthGlsl + growthVert, V + common + pointsFrag)),
-      }),
-    growthFlowing: () => (growthFlowing ??= sim(`#define PASS 2\n#define FLOW 1\n${growthGlsl}${growthFrag}`)),
-    flow: () =>
-      (flow ??= {
-        blocks: sim('#define PASS 2\n' + flowFrag),
-        lanes: sim('#define PASS 3\n' + flowFrag),
-        sites: sim('#define PASS 4\n' + flowFrag),
-        update: sim('#define PASS 0\n' + flowFrag),
-        pressure: sim('#define PASS 1\n' + flowFrag),
-        points: wrap(
-          gl,
-          program(gl, V + common + '#define FLOW 1\n' + toolsGlsl + pointsVert, V + common + pointsFrag),
-        ),
-      }),
-    tubes: () =>
-      (tubes ??= {
-        roots: sim(`#define PASS 0\n${TUBE_DEFINES}${tubesFrag}`),
-        rows: sim(`#define PASS 3\n${TUBE_DEFINES}${tubesFrag}`),
-        tiles: sim(`#define PASS 4\n${TUBE_DEFINES}${tubesFrag}`),
-        picture: sim(`#define PASS 1\n${TUBE_DEFINES}${tubesFrag}`),
-      }),
-    tubeStream: () => (tubeStream ??= sim(`#define PASS 2\n${TUBE_DEFINES}${tubesFrag}`)),
-    slime: () => (slime ??= sim(`#define PASS 0\n${slimeFrag}`)),
-    slimeAmount: () => (slimeAmount ??= sim(`#define PASS 1\n${amountGlsl}${slimeFrag}`)),
-    slimeBrush: () => (slimeBrush ??= sim(`#define PASS 0\n${brushGlsl}${slimePaintFrag}`)),
-    slimeBrushAmount: () => (slimeBrushAmount ??= sim(`#define PASS 1\n${brushGlsl}${amountGlsl}${slimePaintFrag}`)),
-    slimeFront: () => (slimeFront ??= sim(`#define PASS 2\n${amountGlsl}${slimeFrag}`)),
-    slimeBrushFront: () => (slimeBrushFront ??= sim(`#define PASS 2\n${brushGlsl}${amountGlsl}${slimePaintFrag}`)),
-    flowing: (senseWalls, saturate, withTerritory = false) => {
-      const key = `${String(senseWalls)}${String(saturate)}${String(withTerritory)}`;
-      let p = flowing.get(key);
-      if (!p) {
-        p = agentsProgram(gl, agentsFrag, senseWalls, saturate, true, withTerritory);
-        flowing.set(key, p);
-      }
-      return p;
-    },
-    territory: () =>
-      (territory ??= {
-        push: sim('#define PASS 0\n' + territoryFrag),
-        disc: sim('#define PASS 1\n' + territoryFrag),
-        owners: wrap(gl, program(gl, V + common + ownersVert, V + common + '#define PASS 2\n' + territoryFrag)),
-        points: wrap(
-          gl,
-          program(
-            gl,
-            V + common + '#define FLOW 1\n#define TERRITORY 1\n' + toolsGlsl + pointsVert,
-            V + common + pointsFrag,
-          ),
-        ),
-        test: sim(`#define PASS 2\n#define FLOW 1\n#define TERRITORY 1\n${growthGlsl}${growthFrag}`),
-        rank: sim(`#define PASS 5\n#define FLOW 1\n#define TERRITORY 1\n${growthGlsl}${growthFrag}`),
-        jones: sim(`#define PASS 6\n#define FLOW 1\n#define TERRITORY 1\n${growthGlsl}${growthFrag}`),
-        birth: sim(`#define PASS 4\n#define FLOW 1\n#define TERRITORY 1\n${growthGlsl}${growthFrag}`),
-        paid: wrap(gl, program(gl, V + common + growthGlsl + paidVert, V + common + pointsFrag)),
-        share: wrap(gl, program(gl, V + common + growthGlsl + '#define SHARE 1\n' + paidVert, V + common + pointsFrag)),
-      }),
-    sinks: () =>
-      (sinks ??= {
-        sinks: sim('#define PASS 0\n' + sinksFrag),
-        first: sim('#define PASS 1\n' + sinksFrag),
-        level: sim('#define PASS 2\n' + sinksFrag),
-        state: sim('#define PASS 3\n' + sinksFrag),
-        update: sim('#define PASS 0\n#define TERRITORY 1\n' + flowFrag),
-        pressure: sim('#define PASS 1\n#define TERRITORY 1\n' + flowFrag),
-        drift: sim('#define PASS 5\n#define TERRITORY 1\n' + flowFrag),
-      }),
-    flowEight: (withSinks) => {
-      let p = flowEight.get(withSinks);
-      if (!p) {
-        const defines = `#define EIGHT 1\n${withSinks ? '#define TERRITORY 1\n' : ''}`;
-        p = {
-          update: sim(`#define PASS 0\n${defines}${flowFrag}`),
-          pressure: sim(`#define PASS 1\n${defines}${flowFrag}`),
-        };
-        flowEight.set(withSinks, p);
-      }
-      return p;
-    },
-    tubeStreamEight: () => (tubeStreamEight ??= sim(`#define PASS 2\n#define EIGHT 1\n${TUBE_DEFINES}${tubesFrag}`)),
-    diffuse: diffuseProgram(gl, diffuseFrag, false),
-    covered: () => (covered ??= diffuseProgram(gl, diffuseFrag, true)),
-    view: () => (viewDiffuse ??= diffuseProgram(gl, diffuseFrag, false, true)),
-    box: (withCovered, forView) => {
-      const key = `${String(withCovered)}${String(forView)}`;
-      let p = boxes.get(key);
-      if (!p) {
-        p = diffuseProgram(gl, diffuseFrag, withCovered, forView, true);
-        boxes.set(key, p);
-      }
-      return p;
-    },
+  /** A pass of the view without (0) and with (1) the food, light and walls (viewPrograms()). */
+  const view = (env: 0 | 1, frag: string) => plainSource(`#define ENV ${String(env)}\n` + viewGlsl + frag);
+  const now = lazy<Record<string, Program>>(gl, () => ({
+    agents: agentsSource(agentsFrag, false),
+    init: initSource(initFrag, false),
+    diffuse: diffuseSource(diffuseFrag, false),
     paint: sim(brushGlsl + paintFrag),
     shape: sim(brushGlsl + shapeFrag),
-    poleShape: () => (poleShape ??= sim('#define POLES 1\n' + brushGlsl + shapeFrag)),
     counts: sim(countsFrag),
-    fill: plain(fillFrag),
-    order: { keys: orderPass(0), level: orderPass(1), gather: orderPass(2) },
-    points: wrap(gl, program(gl, V + common + toolsGlsl + pointsVert, V + common + pointsFrag)),
-    render: view(renderFrag),
+    fill: plainSource(fillFrag),
+    keys: orderPass(0),
+    level: orderPass(1),
+    gather: orderPass(2),
+    points: [V + common + toolsGlsl + pointsVert, V + common + pointsFrag],
+    render0: view(0, renderFrag),
+    render1: view(1, renderFrag),
+    height0: view(0, heightFrag),
+    height1: view(1, heightFrag),
+    bloom: plainSource(bloomFrag),
+    sample: plainSource(sampleFrag),
+  }));
+  const later: Later = {
+    walled: lazyOne(gl, () => agentsSource(agentsFrag, true)),
+    clearance: lazyOne(gl, () => sim(wallsFrag)),
+    saturated: lazy<Saturated>(gl, () => ({
+      agents: agentsSource(agentsFrag, false, true),
+      walled: agentsSource(agentsFrag, true, true),
+    })),
+    capacity: lazyOne(gl, () => initSource(initFrag, true)),
+    growth: lazy<Growth>(gl, () => ({
+      rows: growthPass(0),
+      windows: growthPass(1),
+      test: growthPass(2),
+      build: growthPass(3),
+      birth: growthPass(4),
+      points: [V + common + growthGlsl + growthVert, V + common + pointsFrag],
+    })),
+    growthFlowing: lazyOne(gl, () => sim(`#define PASS 2\n#define FLOW 1\n${growthGlsl}${growthFrag}`)),
+    flow: lazy<FlowPrograms>(gl, () => ({
+      blocks: sim('#define PASS 2\n' + flowFrag),
+      lanes: sim('#define PASS 3\n' + flowFrag),
+      sites: sim('#define PASS 4\n' + flowFrag),
+      update: sim('#define PASS 0\n' + flowFrag),
+      pressure: sim('#define PASS 1\n' + flowFrag),
+      points: [V + common + '#define FLOW 1\n' + toolsGlsl + pointsVert, V + common + pointsFrag],
+    })),
+    tubes: lazy<TubePrograms>(gl, () => ({
+      roots: sim(`#define PASS 0\n${TUBE_DEFINES}${tubesFrag}`),
+      rows: sim(`#define PASS 3\n${TUBE_DEFINES}${tubesFrag}`),
+      tiles: sim(`#define PASS 4\n${TUBE_DEFINES}${tubesFrag}`),
+      picture: sim(`#define PASS 1\n${TUBE_DEFINES}${tubesFrag}`),
+    })),
+    tubeStream: lazyOne(gl, () => sim(`#define PASS 2\n${TUBE_DEFINES}${tubesFrag}`)),
+    tubeStreamEight: lazyOne(gl, () => sim(`#define PASS 2\n#define EIGHT 1\n${TUBE_DEFINES}${tubesFrag}`)),
+    slime: lazyOne(gl, () => sim(`#define PASS 0\n${slimeFrag}`)),
+    slimeAmount: lazyOne(gl, () => sim(`#define PASS 1\n${amountGlsl}${slimeFrag}`)),
+    slimeFront: lazyOne(gl, () => sim(`#define PASS 2\n${amountGlsl}${slimeFrag}`)),
+    slimeBrush: lazyOne(gl, () => sim(`#define PASS 0\n${brushGlsl}${slimePaintFrag}`)),
+    slimeBrushAmount: lazyOne(gl, () => sim(`#define PASS 1\n${brushGlsl}${amountGlsl}${slimePaintFrag}`)),
+    slimeBrushFront: lazyOne(gl, () => sim(`#define PASS 2\n${brushGlsl}${amountGlsl}${slimePaintFrag}`)),
+    flowing: keyed((senseWalls: boolean, saturate: boolean, withTerritory: boolean) =>
+      lazyOne(gl, () => agentsSource(agentsFrag, senseWalls, saturate, true, withTerritory)),
+    ),
+    territory: lazy<TerritoryPrograms>(gl, () => ({
+      push: sim('#define PASS 0\n' + territoryFrag),
+      disc: sim('#define PASS 1\n' + territoryFrag),
+      owners: [V + common + ownersVert, V + common + '#define PASS 2\n' + territoryFrag],
+      points: [V + common + '#define FLOW 1\n#define TERRITORY 1\n' + toolsGlsl + pointsVert, V + common + pointsFrag],
+      test: sim(`#define PASS 2\n#define FLOW 1\n#define TERRITORY 1\n${growthGlsl}${growthFrag}`),
+      rank: sim(`#define PASS 5\n#define FLOW 1\n#define TERRITORY 1\n${growthGlsl}${growthFrag}`),
+      jones: sim(`#define PASS 6\n#define FLOW 1\n#define TERRITORY 1\n${growthGlsl}${growthFrag}`),
+      birth: sim(`#define PASS 4\n#define FLOW 1\n#define TERRITORY 1\n${growthGlsl}${growthFrag}`),
+      paid: [V + common + growthGlsl + paidVert, V + common + pointsFrag],
+      share: [V + common + growthGlsl + '#define SHARE 1\n' + paidVert, V + common + pointsFrag],
+    })),
+    sinks: lazy<SinkPrograms>(gl, () => ({
+      sinks: sim('#define PASS 0\n' + sinksFrag),
+      first: sim('#define PASS 1\n' + sinksFrag),
+      level: sim('#define PASS 2\n' + sinksFrag),
+      state: sim('#define PASS 3\n' + sinksFrag),
+      update: sim('#define PASS 0\n#define TERRITORY 1\n' + flowFrag),
+      pressure: sim('#define PASS 1\n#define TERRITORY 1\n' + flowFrag),
+      drift: sim('#define PASS 5\n#define TERRITORY 1\n' + flowFrag),
+    })),
+    flowEight: keyed((withSinks: boolean) => {
+      const defines = `#define EIGHT 1\n${withSinks ? '#define TERRITORY 1\n' : ''}`;
+      return lazy<{ update: Program; pressure: Program }>(gl, () => ({
+        update: sim(`#define PASS 0\n${defines}${flowFrag}`),
+        pressure: sim(`#define PASS 1\n${defines}${flowFrag}`),
+      }));
+    }),
+    covered: lazyOne(gl, () => diffuseSource(diffuseFrag, true)),
+    view: lazyOne(gl, () => diffuseSource(diffuseFrag, false, true)),
+    box: keyed((withCovered: boolean, forView: boolean) =>
+      lazyOne(gl, () => diffuseSource(diffuseFrag, withCovered, forView, true)),
+    ),
+    poleShape: lazyOne(gl, () => sim('#define POLES 1\n' + brushGlsl + shapeFrag)),
+  };
+  // Every program of the start at once, then the checks.
+  now.start();
+  const p = now();
+  const one = (name: string) => {
+    const program = p[name];
+    if (!program) throw new Error(`No program ${name}.`);
+    return program;
+  };
+  return {
+    later,
+    agents: one('agents'),
+    walled: () => (walled ??= { agents: later.walled(), walls: later.clearance() }),
+    clearance: () => later.clearance(),
+    saturated: () => later.saturated(),
+    init: one('init'),
+    capacity: () => later.capacity(),
+    growth: () => later.growth(),
+    growthFlowing: () => later.growthFlowing(),
+    flow: () => later.flow(),
+    tubes: () => later.tubes(),
+    tubeStream: () => later.tubeStream(),
+    slime: () => later.slime(),
+    slimeAmount: () => later.slimeAmount(),
+    slimeBrush: () => later.slimeBrush(),
+    slimeBrushAmount: () => later.slimeBrushAmount(),
+    slimeFront: () => later.slimeFront(),
+    slimeBrushFront: () => later.slimeBrushFront(),
+    flowing: (senseWalls, saturate, withTerritory = false) => later.flowing(senseWalls, saturate, withTerritory)(),
+    territory: () => later.territory(),
+    sinks: () => later.sinks(),
+    flowEight: (withSinks) => later.flowEight(withSinks)(),
+    tubeStreamEight: () => later.tubeStreamEight(),
+    diffuse: one('diffuse'),
+    covered: () => later.covered(),
+    view: () => later.view(),
+    box: (withCovered, forView) => later.box(withCovered, forView)(),
+    paint: one('paint'),
+    shape: one('shape'),
+    poleShape: () => later.poleShape(),
+    counts: one('counts'),
+    fill: one('fill'),
+    order: { keys: one('keys'), level: one('level'), gather: one('gather') },
+    points: one('points'),
+    render: [one('render0'), one('render1')],
     scent: () => {
       // A lost context builds nothing: the frames draw without the view, and the app reports the loss.
       if (scent || gl.isContextLost()) return scent;
@@ -617,9 +764,17 @@ export function compile(gl: GL): Programs {
       if (!off || !on) return undefined;
       return (viewed[below] = [off, on]);
     },
-    trailDown: () => (trailDown ??= plain('#define ENV 0\n' + viewGlsl + trailDownFrag)),
-    height: view(heightFrag),
-    bloom: plain(bloomFrag),
-    sample: plain(sampleFrag),
+    trailDown: () => {
+      // A lost context builds nothing: the frames draw nothing zoomed out, and the app reports the loss.
+      if (trailDown || gl.isContextLost()) return trailDown;
+      const [vertex, fragment] = plainSource('#define ENV 0\n' + viewGlsl + trailDownFrag);
+      trailDownStarted ??= startProgram(gl, vertex, fragment);
+      if (!trailDownStarted.done()) return undefined;
+      trailDownStarted.check();
+      return (trailDown = wrap(gl, trailDownStarted.program));
+    },
+    height: [one('height0'), one('height1')],
+    bloom: one('bloom'),
+    sample: one('sample'),
   };
 }

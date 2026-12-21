@@ -73,6 +73,14 @@ export interface View {
   scale: number;
 }
 
+/**
+ * What a frame drew (Backend.draw()). `none`: nothing, as the base of the picture (the render pass of its variant, the
+ * height pass of the gel, the coarse map of the trail when the view is zoomed out) is still being built; the canvas
+ * keeps what it shows. `part`: the dish, without a part that is still being built (the bloom, the film, the skirt or
+ * the scent view). `whole`: the whole picture.
+ */
+export type Drawn = 'none' | 'part' | 'whole';
+
 /** One agent; `bits`: strain in bits 0–1, alive in bit 2. */
 export interface AgentState {
   x: number;
@@ -107,6 +115,12 @@ export interface Sim {
    * less in the frame. The sort changes no result (ADR 0005).
    */
   sortNow?(): void;
+  /**
+   * Builds, without blocking, the passes that the next steps under the current settings run and that a frame of them
+   * draws, and resolves when they are built (ADR 0105). A step before that builds what it lacks at its first use. A
+   * backend that builds nothing ahead has no such method.
+   */
+  prepare?(): Promise<void>;
   /**
    * Paints brush strokes in order: the only way food, light, walls, electrodes and painted slime reach a simulation.
    * Each stroke changes the environment first, and then the slime field as paintSlime() does.
@@ -335,11 +349,18 @@ export interface Backend<S extends Sim = Sim> {
    */
   createSim(settings: Settings, width: number, height: number, agents: number, start?: number): Promise<S>;
   /**
-   * Draws a frame; `measure` lets auto levels sample the trail. False while a part of the picture is still being
-   * built, as the pipelines of the scent view or of the film of the slime at their first frames: the same call then
-   * draws another picture later.
+   * Draws a frame; `measure` lets auto levels sample the trail. It says what it drew (Drawn): a part of the picture
+   * can still be being built, as the pipelines of the scent view or of the film of the slime at their first frames.
+   * The same call then draws another picture later.
    */
-  draw(sim: S, settings: Settings, view: View, measure: boolean): boolean;
+  draw(sim: S, settings: Settings, view: View, measure: boolean): Drawn;
+  /**
+   * Starts, without blocking, the build of the pipelines that the base of the picture of `sim` with these settings and
+   * this view needs (ADR 0105), and resolves when they are built: a frame then draws the dish. `whole`: also the rest
+   * of the picture, the film, the skirt and the scent view. A backend that builds the base with its start and the rest
+   * at the first frame has no such method (WebGL2).
+   */
+  prepare?(sim: S, settings: Settings, view: View, whole?: boolean): Promise<void>;
   /** `levels`: levels for this picture alone (measured()), in place of those of the frames. */
   capture(sim: S, settings: Settings, view: View, width: number, height: number, levels?: Levels): Promise<ImageData>;
   /** Measures auto levels now instead of smoothing over frames; resolves with the levels frames now use. */
