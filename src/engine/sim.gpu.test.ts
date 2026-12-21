@@ -350,7 +350,7 @@ function styleReference(
     const total = v.reduce((x, y) => x + y, 0);
     const albedo = total > 1e-6 ? tint(v).map((t) => t / total) : (colors[0] ?? bg);
     const here = heightOf(px, py);
-    const full = smoothstep(0.12, 0.85, Math.max(here / (1 + 0.25 * here), ...east, ...west, ...south, ...north));
+    const full = smoothstep(0.05, 0.5, Math.max(here / (1 + 0.25 * here), ...east, ...west, ...south, ...north));
     const body = smoothstep(0.02, 0.14, here);
     // The colour of thin gel that the settings choose.
     const [pale, film] = GEL_FX[settings.gelColor];
@@ -7270,8 +7270,9 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       const sizes: [number, number] = [SIZE, SIZE];
       const frames: Uint8ClampedArray[] = [];
       // Both colours of the gel (the setting of the look, ADR 0009): the candidates B and C of its amendment of
-      // 2026-11-14, as the white in the colour of the thinnest gel and the ground that it hides.
-      expect(GEL_FX).toEqual({ mild: [0.35, 0.5], strong: [0.6, 0.35] });
+      // 2026-11-14, as the white in the colour of the thinnest gel and the ground that it hides; the mild one holds
+      // less white since ADR 0107.
+      expect(GEL_FX).toEqual({ mild: [0.2, 0.5], strong: [0.6, 0.35] });
       for (const gelColor of GEL_COLORS) {
         const chosen: Settings = { ...settings, gelColor };
         sim.update(chosen);
@@ -7367,7 +7368,10 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
             const d = Math.abs((img.data[i] ?? 0) - (ref[i] ?? 0));
             [max, sum] = [Math.max(max, d), sum + d];
           }
-          expect(max, style).toBeLessThanOrEqual(3);
+          // Metal filters the height field a little differently from the reference. The gel takes its full colour
+          // over a short range of the thickness (ADR 0107), so there a few pixels are 4 of 255 from it (3 before,
+          // with the same mean). SwiftShader (CI) gives 1.
+          expect(max, style).toBeLessThanOrEqual(style === 'gel' ? 4 : 3);
           expect(sum / ((ref.length / 4) * 3), style).toBeLessThan(0.75);
           // The grains are in the frame: without them the reference is another picture in many values, at least 161
           // (the gel zoomed out).
