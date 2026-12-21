@@ -29,7 +29,7 @@ made and how to make them again.
 5. **Every map runs on 1024 cells.** The owner saw the maps on 512 cells and found them mostly too small, with tubes too
    thick. On 1024 cells the food, the walls, the wall clearance and the least distances of a country keep their size in
    cells and so halve in units. The least distance of a city stays 0.04 units (part 6). A cell of Japan is 2.1 km, and
-   Japan takes 102 places; Germany and the USA take 150 each. A coastal city moves inland less far: Tokyo Station 12 km,
+   Japan takes 130 places; Germany and the USA take 150 each. A coastal city moves inland less far: Tokyo Station 12 km,
    Washington 36 km.
 6. **The cities spread their places.** With the least distance of a country on 512 cells, 0.03 units, the dense
    inner suburbs of Paris and Moscow took all the places, and the edge of the map stayed empty. Every city has 0.04

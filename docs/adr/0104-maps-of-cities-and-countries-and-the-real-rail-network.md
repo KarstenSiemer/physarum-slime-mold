@@ -54,38 +54,47 @@ step.
    and its tubes too thick. The sizes of SPEC.md halve in units and keep their cells. A country takes up to 150
    places. A city keeps its least distance of 0.04 units, a distance on the ground. The three Tokyo scenes stay on
    512 cells: they follow Tero et al. 2010, and scenes of a paper keep their settings (owner, 2026-11-19).
+8. A list of candidates is complete above its floor of population. The curators of the first build had cut some
+   lists by distances of 512 cells (Japan kept 220 of 717 municipalities, Paris left out its inner arrondissements).
+   On 1024 cells those cuts no longer held, so helpers filled the lists again and a second helper checked them
+   against the sources. Rome and Madrid take 60 places, as the other cities.
+9. A station a little beyond the simplified coast, border or shore first goes to the nearest cell that the colony
+   reaches (SPEC.md, rule 4). Before, the move away from the wall pushed it further out, and New York, San Diego,
+   El Paso, Konstanz and Friedrichshafen fell off their maps. A rail query keeps only its own ways: the pipeline had
+   added every member way of the Amtrak routes, the lines in Canada too.
 
 ## Measurements
 
-`tests/pictures/maps.spec.ts` with `STEPS=24000`, seed 1, WebGPU on the owner's Mac, on 2026-12-20, 1024 × 1024
+`tests/pictures/maps.spec.ts` with `STEPS=24000`, seed 1, WebGPU on the owner's Mac, on 2026-12-21, 1024 × 1024
 cells. Food sites covered by the colony; the column "All" is the first reading at which the colony covers every site:
 
 | Scene   | km per cell | Places | Step 1,000 | All   | Step 6,000 | Step 24,000 |
 | ------- | ----------- | ------ | ---------- | ----- | ---------- | ----------- |
-| London  | 0.10        | 60     | 14 of 61   | 4,500 | 61         | 61          |
-| Paris   | 0.07        | 60     | 15 of 61   | 6,000 | 61         | 59          |
+| London  | 0.10        | 60     | 15 of 61   | 4,500 | 61         | 61          |
+| Paris   | 0.07        | 60     | 12 of 61   | 3,000 | 61         | 60          |
 | Berlin  | 0.08        | 60     | 22 of 61   | 4,500 | 61         | 61          |
-| Madrid  | 0.11        | 55     | 10 of 56   | 4,500 | 56         | 56          |
-| Rome    | 0.09        | 55     | 13 of 56   | 3,000 | 56         | 56          |
-| Moscow  | 0.09        | 60     | 26 of 61   | 4,500 | 61         | 61          |
+| Madrid  | 0.11        | 60     | 10 of 61   | 4,500 | 61         | 61          |
+| Rome    | 0.09        | 60     | 14 of 61   | 7,500 | 60         | 61          |
+| Moscow  | 0.09        | 60     | 26 of 61   | 3,000 | 61         | 61          |
 | Seoul   | 0.08        | 48     | 14 of 49   | 4,500 | 49         | 49          |
-| Beijing | 0.09        | 60     | 15 of 61   | 3,000 | 61         | 61          |
-| Japan   | 2.1         | 102    | 93 of 103  | 2,000 | 103        | 101         |
-| Germany | 0.95        | 150    | 21 of 151  | 4,500 | 151        | 146         |
-| USA     | 5.1         | 150    | 92 of 151  | 3,000 | 150        | 143         |
+| Beijing | 0.09        | 60     | 21 of 61   | 2,500 | 61         | 61          |
+| Japan   | 2.1         | 130    | 120 of 131 | 2,500 | 131        | 131         |
+| Germany | 0.95        | 150    | 14 of 151  | 4,500 | 151        | 143         |
+| USA     | 5.1         | 150    | 89 of 151  | 4,500 | 151        | 147         |
 
 A site counts the hub's seven foods of a city as one. The readings lie at steps 500, 1,000, 1,500, 2,000, 2,500,
-3,000, 4,500, 6,000 and later. Every scene grows over its whole map and keeps a network that joins most places.
-Later the tubes without flow starve, and a few sites at the end of a branch lose the colony: 5 of 151 in Germany,
-8 of 151 in the USA by step 24,000. The lines of the real network lie on the map (the pictures of the record).
+3,000, 4,500, 6,000, 7,500 and later. Every scene grows over its whole map and keeps a network that joins most places.
+Later the tubes without flow starve, and a few sites at the end of a branch lose the colony by step 24,000: 1 of 61
+in Paris, 8 of 151 in Germany and 4 of 151 in the USA. The lines of the real network lie on the map (the pictures of
+the record).
 
-The first build ran on 512 × 512 cells and 12,000 steps: every scene covered all of its sites by step 2,500, Rome
-by step 7,500, with 38 places in Japan, 90 in Germany and 98 in the USA.
+The first build ran on 512 × 512 cells and 12,000 steps, with 38 places in Japan, 90 in Germany and 98 in the USA.
+Every scene covered all of its sites by step 7,500.
 
 ## Consequences
 
-- Japan has 102 places, Germany and the USA 150 each. At 2.1 km per cell two foods of Japan lie at least 33 km
-  apart.
+- Japan has 130 places, Germany and the USA 150 each. At 2.1 km per cell two foods of Japan lie at least 33 km
+  apart. Kyoto lies 0.0149 units from Osaka, just below that distance, and so shares the food of Osaka.
 - Tokyo Station moves 12 km and Washington 36 km inland, so that their food clears the coast.
 - A map scene needs 283 bytes per cell on WebGPU and 304 on WebGL2 without float blending (the sum of
   `Engine.fit()` in `src/engine/engine.ts`): 291 to 317 MiB on 1024 cells (`estimateBytes()` in
