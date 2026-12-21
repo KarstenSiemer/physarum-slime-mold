@@ -49,18 +49,21 @@
 //                       programs with these agents keep the trail in a texture that ends at 1. Agents on full ground
 //                       read the same value ahead and beside, so they walk straight on. Works without the rules of the
 //                       front too.
-// - senseByTrail:<add>x<full>[x<p>]  The sensor distance of an agent grows with the trail of its strain in its own cell: from
+// - senseByTrail:<add>x<full>[x<p>[x<ahead>]]  The sensor distance of an agent grows with the trail of its strain in its own cell: from
 //                       the setting on empty ground to the setting plus <add> cells at a trail of <full> or more. So an
 //                       agent looks near at a thin rim and far on a thick tube. Works without the rules of the front too.
-// - moveByTrail:<low>x<high>x<full>[x<p>[x<noise>]]  The step of an agent grows with the trail of its strain in its own cell: from <low>
+// - moveByTrail:<low>x<high>x<full>[x<p>[x<noise>[x<ahead>]]]  The step of an agent grows with the trail of its strain in its own cell: from <low>
 //                       cells on empty ground to <high> cells at a trail of <full> or more, in place of the setting. So an
 //                       agent creeps at the rim and runs in a thick tube. Only without the rule of one agent per cell.
 //                       With <noise> each step is longer or shorter by a chance share of up to <noise>.
 // - turnByTrail:<sa>x<ra>x<full>[x<p>]  The sensor angle and the rotation angle go from the settings on empty ground to
 //                       <sa> and <ra> degrees at a trail of <full> or more.
-//                       In these three rules <p> is a power of the share trail / <full>, 1 if not given.
-// - rootDeposit:<max>   A cell with n agents gets the deposit of √min(n, <max>) agents, so that a crowd lays little more
-//                       trail than a few agents do. Only without the rule of one agent per cell.
+//                       In these three rules <p> is a power of the share trail / <full>, 1 if not given. senseByTrail
+//                       and moveByTrail take one more value <ahead>: they read the trail that many cells ahead of the
+//                       agent, so it slows before it leaves its tube, and a lone agent does not read its own deposit.
+// - rootDeposit:<max>[x<cap>]  A cell with n agents gets the deposit of √min(n, <max>) agents, so that a crowd lays
+//                       little more trail than a few agents do. Only without the rule of one agent per cell. With <cap>
+//                       the pass also cuts the trail there, as trailCap does.
 //
 // The age of ground: no pass of growth or of the agents binds the front stamps (slime.wgsl alone writes them), and a lever
 // can add no binding. But both bind the territory, a byte per cell of which the strains use 4 bits, and its other readers
@@ -116,8 +119,9 @@ const f32 = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 const u32 = (v: number) => `${v}u`;
 
 /** The share of the trail of an agent's strain in its own cell of `full`, 1 at most, to the power p. */
-const shareOf = (full: number, p: number) => {
-  const share = `min(textureLoad(trail, cellXY(vec2i(floor(a.pos))), 0)[s] / ${f32(full)}, 1.0)`;
+const shareOf = (full: number, p: number, ahead = 0, heading = 'a.heading') => {
+  const at = ahead ? `a.pos + ${f32(ahead)} * dir(${heading})` : 'a.pos';
+  const share = `min(textureLoad(trail, cellXY(vec2i(floor(${at}))), 0)[s] / ${f32(full)}, 1.0)`;
   return p === 1 ? share : `pow(${share}, ${f32(p)})`;
 };
 
@@ -316,29 +320,36 @@ fn patchOpen(q: vec2i, s: u32) -> bool {
     ],
   },
   rootDeposit: {
-    args: [above('max', 0)],
-    patches: ([max = 1]) => [
+    args: [above('max', 0), { ...above('cap', 0), optional: true }],
+    patches: ([max = 1, cap = 0]) => [
       {
         module: 'diffuse',
         edits: [
           {
             find: '*t += vec4f(counts[c]) * P.deposit;',
-            put: `*t += sqrt(min(vec4f(counts[c]), vec4f(${f32(max)}))) * P.deposit;`,
+            put: cap
+              ? `*t = min(*t + sqrt(min(vec4f(counts[c]), vec4f(${f32(max)}))) * P.deposit, vec4f(${f32(cap)}));`
+              : `*t += sqrt(min(vec4f(counts[c]), vec4f(${f32(max)}))) * P.deposit;`,
           },
         ],
       },
     ],
   },
   senseByTrail: {
-    args: [above('add', 0), above('full', 0), { ...above('p', 0), optional: true }],
-    patches: ([add = 0, full = 1, p = 1]) =>
+    args: [
+      above('add', 0),
+      above('full', 0),
+      { ...above('p', 0), optional: true },
+      { ...above('ahead', 0), optional: true },
+    ],
+    patches: ([add = 0, full = 1, p = 1, ahead = 0]) =>
       (['agents', 'agentsPlain'] as const).map((module) => ({
         module,
         oneOf: true,
         edits: [
           {
             find: 'let so = P.sensorOffset[s];',
-            put: `let so = P.sensorOffset[s] + ${f32(add)} * ${shareOf(full, p)};`,
+            put: `let so = P.sensorOffset[s] + ${f32(add)} * ${shareOf(full, p, ahead)};`,
           },
         ],
       })),
@@ -350,15 +361,16 @@ fn patchOpen(q: vec2i, s: u32) -> bool {
       above('full', 0),
       { ...above('p', 0), optional: true },
       { ...above('noise', 0), optional: true },
+      { ...above('ahead', 0), optional: true },
     ],
-    patches: ([low = 1, high = 1, full = 1, p = 1, noise = 0]) =>
+    patches: ([low = 1, high = 1, full = 1, p = 1, noise = 0, ahead = 0]) =>
       (['agents', 'agentsPlain'] as const).map((module) => ({
         module,
         oneOf: true,
         edits: [
           {
             find: 'let p = a.pos + P.stepSize[s] * dir(h);',
-            put: `let p = a.pos + mix(${f32(low)}, ${f32(high)}, ${shareOf(full, p)})${noise ? ` * (1.0 + ${f32(noise)} * (2.0 * rand(&rng) - 1.0))` : ''} * dir(h);`,
+            put: `let p = a.pos + mix(${f32(low)}, ${f32(high)}, ${shareOf(full, p, ahead, 'h')})${noise ? ` * (1.0 + ${f32(noise)} * (2.0 * rand(&rng) - 1.0))` : ''} * dir(h);`,
           },
         ],
       })),
