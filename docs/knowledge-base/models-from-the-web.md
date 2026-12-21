@@ -1,11 +1,21 @@
 # Models and algorithms from the web
 
 A search of the web on 2026-12-20, made on the owner's request. The question was: which published models or algorithms
-can serve as examples for the next steps of this model? Six searchers looked at it from six sides: agent models,
-network models, the front, other fields, data, and GPU methods. A second agent then opened every source again. It
-checked the authors, the year and the claim. This page keeps only what passed that check. Where the check corrected a
-claim, the page gives the corrected form. Nothing here is built yet. Each item needs a study and pictures for the owner
-before it goes into the engine.
+can serve as examples for the next steps of this model? Six searchers looked at it from six sides: agent models, network
+models, the front, other fields, data, and GPU methods. A second agent then opened every source again. It checked the
+authors, the year and the claim. This page keeps only what passed that check. Where the check corrected a claim, the
+page gives the corrected form. Nothing here is built yet. On 2026-12-21 levers tried parts of 1.1, 1.3, 1.6 and 1.7, and
+none gave a thin margin with fine veins ([the numbers](../../research/front/margin-rules-numbers.md)). **1.1 and 1.3
+stay open**, because their main ideas did not run:
+
+- 1.1: squares of sinks that switch every 1,000 or 2,000 steps or never, with one draw per strain. The sheet got
+  thinner, 8.5 to 10.3 cells against 12.5 to 13.9. The patches per lane, drawn again every 30 to 60 steps, and D by the
+  mean of Q² over the lanes did not run.
+- 1.3: the flow rule without the saturation. The background term that fades with age did not run.
+- 1.6: the window on the paid births, with 5 × 5 cells in place of 3 × 3 (see there).
+- 1.7: a risk of death of 0.003 and 0.01 per step behind the rim.
+
+Each item needs a study and pictures for the owner before it goes into the engine.
 
 The open problems of the owner on 2026-12-20:
 
@@ -61,8 +71,10 @@ fast as the veins form. A front that is too fast gives one network over the whol
 new front to the nearest point of the older front as a channel. Channels that go through stay; blind ends die. So many
 parallel veins form, and they join further back.
 
-Why it fits: it is the only model of _Physarum_ for this picture. The front of this app is about 10 times too fast
-(`docs/fidelity.md`, row 6). That alone can explain the thick margin.
+Why it fits: it is the only model of _Physarum_ for this picture. The speed of the front does not explain the thick
+margin here. The front is about 10 times too fast only in scenes without the rules of the growth front
+(`docs/fidelity.md`, row 6). With them the Crown of veins grows at 1.4 to 1.6 cm/h, and its sheet is 12.5 to 13.9 cells
+deep at step 16,000 (3 seeds). At 0.9 cm/h (half the push, 2 seeds) it is still 12.2 to 12.9 cells deep.
 
 The form in this model: the stamps of the front exist (6.9, ADR 0060). Part 4.2 can become a measure or a rule for
 channels. Part 4.1 gives a reason for the switching loads of 1.1. Cost: small. Code: none. The docs used only its
@@ -121,9 +133,12 @@ Source: Natural Computing 9:219 (2010), [arXiv:0901.4556](https://arxiv.org/abs/
 
 What it does: a new agent is born only when the 3 × 3 window holds 0 < n < 4 agents. A full sheet cannot fill itself.
 
-The form in this model: the paid births of the front (9.1) skip G_min and G_max today, so new values of the scene
-(today 9, 0 to 1, 10) change nothing at the margin. The window must act in 9.1 too. Risk: a straight full edge counts 6
-neighbours, and the front can stop. Cost: 9 reads instead of 81.
+The form in this model: the paid births of the front (9.1) skip G_min and G_max. Those values (today 9, 0 to 1, 10)
+gate only the births of Jones' rule. Without that rule the sheet of the Crown of veins is thinner, 11.0 to 11.9 cells at
+step 16,000 against 12.5 to 13.9. A window on the paid births too was tried on 2026-12-21, with 5 × 5 cells and not the
+3 × 3 of the source: with fewer than 6 agents in it the sheet is 9.6 to 10.1 cells deep, and the front slows from
+1.4 to 1.6 down to 0.9 cm/h. It does not stop. Fewer than 9 or 12 change little (12.1 to 13.0 cells). No fine veins came
+(2 seeds each, WebGPU).
 
 ### 1.7 Pores behind the front from a risk of death (a hypothesis)
 
