@@ -65,10 +65,9 @@ measure ordered them: the score of ADR 0108 does not order good runs. What each 
 - **Look ahead** 5 and 6 slow the colony and thin its fringe. **Extra sensor distance** 40 gives fewer, larger holes, and
   20 a fine net. **Decay** 0.4 gives thinner tubes and many twigs.
 
-The lists of the settings and the logs of all runs come with the archive of the logs (`research/flow/logs.tar.gz`) in a
-later change, because the study changes the same file. The lists ran on an earlier form of `tests/pictures/rim.spec.ts`
-that started from form A. So where a list names no Rotation angle or no Uneven steps, it means 45° and 0.5, not the
-values of the scene.
+The lists of the settings and the logs of all runs are in the archive of the logs (`research/flow/logs.tar.gz`), in the
+folder `logs/engine/closed-rim-0110`. The lists ran on an earlier form of `tests/pictures/rim.spec.ts` that started from
+form A. So where a list names no Rotation angle or no Uneven steps, it means 45° and 0.5, not the values of the scene.
 
 ## Results
 
