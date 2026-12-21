@@ -238,10 +238,33 @@ fn sense(pos: vec2f, p: vec2f, s: u32, clear: i32, d: Drift) -> f32 {
 }
 //#endif
 
+//#if THICK
+// Thick trail and uneven steps (ADR 0109), where agents share cells (params.ts thickOn()). The lines between `//#if THICK` and
+// `//#endif` are part of the source only while a strain has a rule of them (variant.ts), and never with those of the
+// territory. thick-reference.ts is the CPU copy.
+// A step is at most this long, the limit of Step size in params.ts (variant.test.ts): clearPath() walks no farther.
+const STEP_MAX = 8.0;
+
+// k: the trail of strain s in the cell Look ahead cells from p along the heading h, as a share of Thick trail, at most
+// 1. It is 0 outside a closed arena. It takes the trail as it is, without the saturation of the sensors, and walls do
+// not block the look: it changes only the reach and the speed of the agent.
+fn thickness(p: vec2f, h: f32, s: u32) -> f32 {
+  let q = cellXY(vec2i(floor(p + P.lookAhead[s] * dir(h))));
+  if (q.x < 0) { return 0.0; }
+  return min(textureLoad(trail, q, 0)[s] / P.thickTrail[s], 1.0);
+}
+
+//#endif
 // Sense and rotate (Jones 2010, Fig. 3), then the random turn pCD. Returns the new heading.
 fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
   let sa = P.sensorAngle[s];
+//#if THICK
+  // On thick trail the sensors lie farther ahead, by the cube of k at the heading before the turn.
+  let k = thickness(a.pos, a.heading, s);
+  let so = P.sensorOffset[s] + P.sensorAdd[s] * (k * k * k);
+//#else
   let so = P.sensorOffset[s];
+//#endif
   let ra = P.rotationAngle[s];
 //#if TERRITORY
   // The cell of the agent, read once for its three sensors (ADR 0075).
@@ -433,7 +456,15 @@ fn advance(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) g
       let clear = clearanceAt(a.pos);
       var h = a.heading;
       if (senses()) { h = steer(a, s, &rng, clear); }
+//#if THICK
+      // On thick trail the step is longer, by k at the heading after the turn. Then a draw of the stream STEER, after
+      // those of steer(), makes it shorter or longer.
+      let base = P.stepSize[s] + P.stepAdd[s] * thickness(a.pos, h, s);
+      let uneven = 1.0 + P.stepNoise[s] * (2.0 * rand(&rng) - 1.0);
+      let p = a.pos + min(base * uneven, STEP_MAX) * dir(h);
+//#else
       let p = a.pos + P.stepSize[s] * dir(h);
+//#endif
       let c = cellOf(p);
       if (habitable(c) && clearPath(a.pos, p, clear)) {
         a.pos = wrapPos(p);

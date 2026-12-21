@@ -122,8 +122,12 @@ describe('the slime field in the parameters of the passes', () => {
   });
 
   it('come after every slot of the code before, so no pass of the code before reads another value', () => {
-    // Only the drift of the rules of stage 4 comes after them (ADR 0070).
-    expect(PARAM_SLOTS.slice(-4)).toEqual(['electrode', 'slimeLow', 'slime', 'drift']);
+    // After them come only the slots of later rules: the drift (ADR 0070) and agents that share cells (ADR 0109).
+    const at = PARAM_SLOTS.indexOf('electrode');
+    expect(PARAM_SLOTS.slice(at)).toEqual([
+      ...['electrode', 'slimeLow', 'slime', 'drift'],
+      ...['sensorAdd', 'stepAdd', 'thickTrail', 'lookAhead', 'stepNoise', 'crowdLimit'],
+    ]);
     expect([lane('electrode'), lane('slimeLow'), lane('slime')]).toEqual([24 * 4, 25 * 4, 26 * 4]);
   });
 

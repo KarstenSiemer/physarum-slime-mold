@@ -20,6 +20,7 @@
     sameLattice,
     scentReach,
     scentReachSpec,
+    sharesCells,
     frontViewHelp,
     slimeViewHelp,
     snap,
@@ -364,6 +365,7 @@
         index={i}
         removable={s.strains.length > 1}
         jones={!extended}
+        shares={sharesCells(s)}
         onremove={() => {
           removeStrain(i);
         }}

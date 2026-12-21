@@ -4,7 +4,6 @@ import { strainAgents } from '../engine/pack';
 import { slimeSteps } from '../engine/slime';
 import { drawingOf, kindsOf, type Drawing } from '../model/link';
 import {
-  constrain,
   crownLevers,
   defaultSettings,
   globalSpec,
@@ -16,6 +15,7 @@ import {
   strainLike,
   strainSpec,
   toJones,
+  withoutRule,
   withRule,
   type Lattice,
   type Model,
@@ -283,7 +283,7 @@ export function setScene(p: Preset) {
   // And the colour of the gel: the style is the scene's, the colour of its gel is the user's (ADR 0009).
   s.gelColor = app.settings.gelColor;
   // Without the rule a scene of Jones runs on the extended model: the Jones model always has it (constrain()).
-  if (!app.canCollide) s = constrain({ ...s, collisions: false });
+  if (!app.canCollide) s = withoutRule(s);
   const base = structuredClone(s);
   app.settings = s;
   app.scene = p.id;
@@ -433,13 +433,14 @@ export function drawn(kind: EnvTool): boolean {
 const sceneArena = () => app.sceneBase?.boundary ?? app.settings.boundary;
 
 /**
- * The backend cannot run one agent per cell: the switch shows it off, and that is no change to the scene. A scene
- * chosen while the engine started gets its notice here.
+ * The backend cannot run one agent per cell: the switch shows it off, and that is no change to the scene or to a shared
+ * link. A scene chosen while the engine started gets its notice here.
  */
 export function ruleUnavailable() {
   app.canCollide = false;
-  app.settings = constrain({ ...$state.snapshot(app.settings), collisions: false });
-  if (app.sceneBase) app.sceneBase = constrain({ ...app.sceneBase, collisions: false });
+  app.settings = withoutRule($state.snapshot(app.settings));
+  if (app.sceneBase) app.sceneBase = withoutRule($state.snapshot(app.sceneBase));
+  if (app.linkBase) app.linkBase = withoutRule($state.snapshot(app.linkBase));
   noteMissingRule();
 }
 
@@ -541,6 +542,12 @@ export function setModel(model: Model) {
 const FLOW_OR_RULES = new Set<string>(['flowStrength', 'flowBase', 'drift', 'frontFlux', 'slimeWeight', 'freshReach']);
 
 /**
+ * The rules of strain A for agents that share a cell, which a switch to Jones turns off (jonesChanges()). Thick trail
+ * and Look ahead are not in it: they mean nothing without Extra sensor distance and Extra step.
+ */
+const SHARED_CELL_RULES = ['sensorAdd', 'stepAdd', 'stepNoise', 'crowdLimit'] as const;
+
+/**
  * What toJones() changed, for the notice of the switch (ADR 0022, decision 28): the strains and the agents that share
  * a cell it removed, and every number it changed, from the difference of the settings, so that the notice cannot miss
  * one. The population share of strain A is not in it: one strain has no share.
@@ -570,6 +577,8 @@ function jonesChanges(s: Settings, next: Settings): string {
     if (from !== to) changed.push(`the weight of strain A on its own trail from ${signed(from)} to ${signed(to)}`);
     for (const k of ['food', 'light'] as const)
       if (a[k] !== b[k]) changed.push(`${strainSpec[k].label} from ${signed(a[k])} to ${signed(b[k])}`);
+    for (const k of SHARED_CELL_RULES)
+      if (a[k] !== b[k]) changed.push(`${strainSpec[k].label} from ${fmt(a[k])} to ${fmt(b[k])}`);
   }
   return [
     removed.length ? ` It removed ${list(removed)}.` : '',

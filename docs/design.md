@@ -170,6 +170,8 @@ these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
    by the flow or off a wall painted onto the agent, sense, turn and move (model.md, section 7). A successful move runs
    `atomicAdd(counts[cell][strain], 1)`; WebGL2 marks the agent and counts it with additive points. With covered food
    and without one agent per cell, an `occupy` pass then marks the cells that hold an agent (model.md, section 6.5).
+   Thick trail and uneven steps (model.md, section 7.8; ADR 0109) are a variant of this pass, the lines between
+   `//#if THICK` markers. A run without these rules compiles from the source without them.
 3. **Claim pass** (collision mode only, Jones' one agent per cell): pass 2a sets the heading and calls
    `atomicMax(claims[target], key)` with a unique per-step key, pass 2b moves the winners (model.md, section 7.6).
    Integer atomics and unique keys make it deterministic.
@@ -182,7 +184,8 @@ these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
    repeated `passes` times (model.md, section 6). WebGPU builds its variants with pipeline constants: the first and the
    last pass, the mean, the order of the step, covered food and the view. WebGL2 uses uniforms for the first and the
    last pass, the mean and the order (`P.model.w`), and separate programs for covered food and the view. The cut is a
-   uniform on both.
+   uniform on both. The limit of a crowd (model.md, section 6.12; ADR 0109) is a variant of the pass that adds the
+   sources, the lines between `//#if CROWD` markers.
 6. **Stamp pass of the slime**, only in the extended model while the Slime life time is above 0 (model.md,
    section 6.9; ADR 0055): a cell that holds plasm after the diffusion gets the stamp of the step. WebGPU writes
    the stamp into a storage buffer. WebGL2 draws into a target of unsigned integers and discards the fragment of
@@ -222,7 +225,7 @@ periodic grid over all its cells.
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Playback            | play/pause, single step, reset (toolbar)                                                                                                     |
 | Scene               | presets, scene card, agent count, grid, layout, boundary, the rule, model, step order; extended: scent decay and its reach in cells, K       |
-| Strains (1–4 cards) | color, SA, SO, RA, SS, deposit, decay, random turn, sensor diagram; extended: share, food and light weight                                   |
+| Strains (1–4 cards) | color, SA, SO, RA, SS, deposit, decay, random turn, sensor diagram; extended: share, weights, shared cells (below)                           |
 | Interactions        | strain × strain attraction matrix (−2 … +2) with quick presets (extended model, several strains)                                             |
 | Environment         | food strength, light strength (Jones: repellent strength), covered food, random shrinkage; extended: diffusion passes                        |
 | Growth              | growth and shrinkage (Jones 2011) with Gf, Gw, Gmin, Gmax, Sf, Sw, Smin, Smax; capacity                                                      |
@@ -232,6 +235,10 @@ periodic grid over all its cells.
 | Look                | style (glow, gel relief, paper, agents), gel color (mild, strong), exposure (auto), bloom, speed (steps per second); scent view (toolbar, S) |
 | Learn               | what Physarum is, Jones 2010 and the six sub-steps, parameter help, every scene with its source and settings                                 |
 | Share               | the page address as a link: settings, scene and the drawing (ADR 0021, ADR 0047); PNG export                                                 |
+
+The rules of shared cells (ADR 0109; Extra sensor distance, Extra step, Thick trail, Look ahead, Uneven steps, Crowd
+limit) show under More settings of a strain in the extended model while One agent per cell is off. Thick trail and Look
+ahead show only while one of the two extras is above 0.
 
 Scenes (each sets a preset, an environment, a text that says what to watch and, where a figure of its paper shows its
 result, a link to that figure, ADR 0037): the list is `PRESETS` in

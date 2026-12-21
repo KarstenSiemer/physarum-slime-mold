@@ -85,6 +85,22 @@ RotationAngle, StepDistance, DepositionAmount, DecayFactor, RepulsionFactor}`.
 The 7-field presets "untitled" and "cool" have 5 species each (`main.go:44-56`); population
 was then a global particle count split evenly.
 
+## Agents that share cells
+
+Jenson (2019) and Fogleman let agents share cells, and every agent adds its whole deposit. This app has more rules for
+that case (ADR 0109; [model.md](../model.md), sections 6.12 and 7.8), all off by default. The scenes with Fogleman's
+presets run without them.
+
+- Sensors and steps grow with the trail. The idea is Jenson's ("36 Points", <https://www.sagejenson.com/36points>). The
+  form, a cube for the sensors and a plain share for the step, is this app's.
+- The agent reads that trail at a point ahead of it. Etienne Jacob (Bleuje) describes such an offset along the heading
+  in his notes on "36 Points" (<https://bleuje.com/physarum-explanation/>).
+- A crowd in a cell leaves the root of its deposits, up to a limit. The same notes describe the root of the number of
+  particles and a largest number, as an idea of their author.
+- Steps are uneven. The notes do not have this rule.
+
+Both sources are CC BY-NC-SA 3.0. No code and no numbers come from there.
+
 ## Comparison
 
 | Aspect         | Jones 2010                 | Jenson 2019               | Fogleman 2020             |

@@ -128,6 +128,47 @@ test('a switch to Jones keeps strain A and says what went', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+// ADR 0109: the settings of agents that share cells. The card shows them only where they act.
+test('a strain offers the settings of shared cells only while agents share cells', async ({ page }) => {
+  const errors = watchErrors(page);
+  // The small scene: two strains without the rule, on the extended model.
+  const card = page.getByRole('article', { name: 'Strain A' });
+  const slider = (name: string) => card.getByLabel(name, { exact: true });
+  await card.getByRole('button', { name: 'More settings' }).click();
+  for (const name of ['Crowd limit', 'Extra sensor distance', 'Extra step', 'Uneven steps'])
+    await expect(slider(name)).toBeVisible();
+  // Thick trail and Look ahead act only on the two extras.
+  await expect(slider('Thick trail')).toHaveCount(0);
+  await expect(slider('Look ahead')).toHaveCount(0);
+  await card.getByLabel('Extra step value').fill('3');
+  await card.getByLabel('Extra step value').press('Enter');
+  await expect(slider('Thick trail')).toBeVisible();
+  await expect(slider('Look ahead')).toBeVisible();
+  // The rule reaches the engine and the link; the other strain keeps its settings.
+  await expect
+    .poll(() => page.evaluate(() => globalThis.physarum?.settings.strains.map((st) => st.stepAdd)))
+    .toEqual([3, 0]);
+  await expect
+    .poll(async () => {
+      const s = (await decodeLink((await page.evaluate(() => location.hash)).slice(1)))?.settings;
+      return s?.strains.map((st) => st.stepAdd);
+    })
+    .toEqual([3, 0]);
+  // With One agent per cell they do nothing, so the card hides them.
+  await page.getByRole('checkbox', { name: /^One agent per cell/ }).check();
+  for (const name of [
+    'Crowd limit',
+    'Extra sensor distance',
+    'Extra step',
+    'Thick trail',
+    'Look ahead',
+    'Uneven steps',
+  ])
+    await expect(slider(name)).toHaveCount(0);
+  await expect(slider('Deposit')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 // ADR 0044: the Jones model reads drawn light as a repellent source of its trail map, as Jones' papers have it, and
 // names it so. The tool stays selected through a change of the preset and of the model, and the strength stays.
 test('the Jones model names light a repellent, and drawn light acts as a repellent source', async ({ page }) => {

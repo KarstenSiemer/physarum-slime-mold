@@ -7,6 +7,7 @@ import {
   type Drawn,
   type Settings,
   type StepOrder,
+  type Strain,
 } from './params';
 import { stepOrderOf } from './presets';
 
@@ -59,6 +60,28 @@ async function inflate(encoded: string): Promise<Uint8Array> {
   );
 }
 
+/** The settings that a link holds: sanitize() gives every setting that is left out the value of links without it. */
+type Held = Partial<Omit<Settings, 'strains'>> & { strains: Partial<Strain>[] };
+
+/**
+ * A strain as a link holds it. The rules of thick trail and of crowds (SHARED_CELL_KEYS in params.ts, ADR 0109) are in it only
+ * when they are not 0, and Thick trail and Look ahead only while Extra sensor distance or Extra step is not 0, as they
+ * act on nothing else. So a link of a strain without these rules is the link of before them, and a link without them
+ * runs without them. The strain itself does not change.
+ */
+function linkStrain(st: Strain): Partial<Strain> {
+  const held: Partial<Strain> = { ...st };
+  if (!st.sensorAdd) delete held.sensorAdd;
+  if (!st.stepAdd) delete held.stepAdd;
+  if (!st.stepNoise) delete held.stepNoise;
+  if (!st.crowdLimit) delete held.crowdLimit;
+  if (!st.sensorAdd && !st.stepAdd) {
+    delete held.thickTrail;
+    delete held.lookAhead;
+  }
+  return held;
+}
+
 /**
  * The settings as a link holds them. The mean window is in it only when it is not 3 × 3 (ADR 0046), and the electrode
  * strength only when it is not 1 (ADR 0047), and Light stops growth only when it is not 0 (ADR 0050), and Slime life
@@ -69,9 +92,10 @@ async function inflate(encoded: string): Promise<Uint8Array> {
  * drift (ADR 0070), the flux of their front (ADR 0086), their weight on slime and their reach to fresh ground (ADR
  * 0088), so a link without them is the link of before them. The neighbours and the base conductance of the flow are
  * in it only while the flow is on (ADR 0086): a link without them runs with 4 neighbours and 0.02, as it was made.
+ * linkStrain() says what a link holds of each strain.
  */
-function linkSettings(s: Settings): Partial<Settings> {
-  const held: Partial<Settings> = { ...s };
+function linkSettings(s: Settings): Held {
+  const held: Held = { ...s, strains: s.strains.map(linkStrain) };
   if (s.meanWindow === MEAN_WINDOW) delete held.meanWindow;
   if (!s.flow) {
     delete held.flowEdges;

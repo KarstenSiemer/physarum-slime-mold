@@ -1,4 +1,4 @@
-import { BOUNDARIES, type Boundary, type Settings } from '../model/params';
+import { BOUNDARIES, crowdOn, thickOn, type Boundary, type Settings } from '../model/params';
 import { at } from './at';
 import { outlineBox, ownHeldEverywhere, paintBox, paintSegments, type Rect } from './brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from './flow';
@@ -1701,7 +1701,8 @@ export class Simulation implements Sim {
     const flow = flowOn(s);
     // With walls a step measures their clearance first (encodeClearance()), in both models.
     if (this.walls) sets.push(k.clearanceSet());
-    if (flow) sets.push(k.flowingSet(senseWalls, saturate, territory));
+    if (thickOn(s)) sets.push(k.thickSet(senseWalls, saturate, flow));
+    else if (flow) sets.push(k.flowingSet(senseWalls, saturate, territory));
     else sets.push(saturate ? k.saturatedSet(senseWalls) : senseWalls ? k.walledSet() : k.steeringSet());
     if (col && !flow) sets.push(k.settleSet());
     if (!col && covered) sets.push(k.occupySet());
@@ -1709,8 +1710,10 @@ export class Simulation implements Sim {
     if (territory) sets.push(k.territorySet(), k.sinkSet());
     if (territory && flow) sets.push(k.flowUpdateSet(true, false));
     const senseFirst = s.stepOrder === 'sense-first';
-    for (const v of diffusePlanOf(s))
-      sets.push(k.diffuseSet(v, senseFirst, covered && (senseFirst ? v.first : v.last)));
+    for (const v of diffusePlanOf(s)) {
+      const withSources = senseFirst ? v.first : v.last;
+      sets.push(k.diffuseSet(v, senseFirst, covered && withSources, false, crowdOn(s) && withSources));
+    }
     if (slimeSteps(s) > 0) sets.push(k.slimeSet());
     const eight = flowEight(s);
     if (flow) sets.push(k.flowPortSet(), k.flowUpdateSet(territory, eight));
@@ -1779,11 +1782,14 @@ export class Simulation implements Sim {
       this.device.queue.writeBuffer(block, 0, data);
     });
     // With the rules of stage 4, the passes of the flow with the lines of the territory (agents.wgsl `//#if TERRITORY`).
-    const flowing = flow ? k.flowing(senseWalls, saturate, territory !== undefined) : undefined;
+    // With a rule of thick trail or uneven steps, `advance` with the lines of THICK in place of every other, also with
+    // the flow. These rules run only where agents share cells, so no `claim` has them (params.ts thickOn()).
+    const thick = thickOn(this.settings);
+    const flowing = flow && !thick ? k.flowing(senseWalls, saturate, territory !== undefined) : undefined;
     const fm = this.flowM;
     const tt = this.territoryT;
     const held = flow ? `flow${fm}${territory ? `terr${tt}` : ''}` : '';
-    const w = `${senseWalls ? 1 : 0}${saturate ? 1 : 0}${this.scentless ? 1 : 0}${held}`;
+    const w = `${senseWalls ? 1 : 0}${saturate ? 1 : 0}${this.scentless ? 1 : 0}${thick ? 'thick' : ''}${held}`;
     const territoryView = territory ? territory.views[tt] : null;
     // With the rules of stage 4 the sensors of `claim` read the pressure of the flow of the step before, every layer
     // (agents.wgsl `//#if TERRITORY`, ADR 0070): the key names the texture that holds it. And what the sink of each
@@ -1793,11 +1799,11 @@ export class Simulation implements Sim {
     const takes = pressures && sinks ? sinks.takeArray : null;
     const pressureKey = pressures ? `p${String(this.flowP)}-sinks` : '';
     if (flow && sinks && takes) this.encodeTakes(pass, flow, sinks);
-    const agentPasses = flowing ?? (saturate ? k.saturated(senseWalls) : senseWalls ? k.walled() : k.steering());
+    const agentPasses = () => flowing ?? (saturate ? k.saturated(senseWalls) : senseWalls ? k.walled() : k.steering());
     // The agent passes read only the constants of the block, which every strain has: the block of the first strain.
     const [flowMemory, flowUniform] = flow ? [at(flow.memoryArrays, fm), at(flow.uniforms, 0)] : [null, null];
     if (!col) {
-      const move = agentPasses.move;
+      const move = thick ? k.thick(senseWalls, saturate, flow !== undefined).move : agentPasses().move;
       pass.setPipeline(move);
       pass.setBindGroup(
         0,
@@ -1829,7 +1835,7 @@ export class Simulation implements Sim {
       }
     } else {
       const next = col.occ[flip(q)];
-      const claim = agentPasses.claim;
+      const claim = agentPasses().claim;
       pass.setPipeline(claim);
       pass.setBindGroup(
         0,
@@ -1904,13 +1910,13 @@ export class Simulation implements Sim {
     }
     let d = p;
     // The pass that adds the step's sources (diffuse.wgsl): the last moving first, the first sensing first (ADR 0027);
-    // with covered food while it is on.
+    // with covered food while it is on, and with the limit of a crowd while a strain has one.
     const senseFirst = this.settings.stepOrder === 'sense-first';
+    const crowd = crowdOn(this.settings);
     // A mean window above 3 × 3 runs two dispatches per pass (ADR 0046): the map then ends in the pair it came from.
     for (const v of diffusePlanOf(this.settings)) {
-      pass.setPipeline(
-        covered && (senseFirst ? v.first : v.last) ? k.covered(v, senseFirst) : k.diffuse(v, senseFirst),
-      );
+      const withSources = senseFirst ? v.first : v.last;
+      pass.setPipeline(k.diffuse(v, senseFirst, covered && withSources, crowd && withSources));
       pass.setBindGroup(0, this.diffuseBind(d, this.occParity));
       pass.dispatchWorkgroups(Math.ceil(this.width / TILE), Math.ceil(this.height / TILE));
       d = flip(d);
@@ -2786,7 +2792,7 @@ class Kernels {
   private static readonly cache = new WeakMap<GPUDevice, Map<string, Promise<Kernels>>>();
   /** Every set by its name and its variant: a set is built once, whoever asks for it first. */
   private readonly sets = new Map<string, PipelineSet<unknown>>();
-  /** The modules of the flow (flow.wgsl) and of the picture of the tubes (tubes.wgsl), by the blocks of variant.ts. */
+  /** The modules with blocks of variant.ts, by the file and the names: the agents, growth, the diffusion, the flow … */
   private readonly modules = new Map<string, GPUShaderModule>();
 
   private constructor(
@@ -2800,6 +2806,7 @@ class Kernels {
     private readonly brush: GPUShaderModule,
     private readonly sortModule: GPUShaderModule,
     private readonly agentsSource: string,
+    private readonly diffuseSource: string,
   ) {}
 
   /** Builds the sets without blocking; resolves when all are built (PipelineSet.prepare()). */
@@ -2937,6 +2944,23 @@ class Kernels {
 
   flowing(walls: boolean, saturate: boolean, territory = false): Flowing {
     return this.flowingSet(walls, saturate, territory).get();
+  }
+
+  /**
+   * `advance` with thick trail and uneven steps (agents.wgsl `//#if THICK`, params.ts thickOn()), built at its first
+   * use or by prepare(). `flow`: with the lines of the flow too. No `claim` and no `settle`: agents share cells there.
+   */
+  thickSet(walls: boolean, saturate: boolean, flow: boolean): PipelineSet<Pick<Steering, 'move'>> {
+    return this.set<Pick<Steering, 'move'>>(`thick${+walls}${+saturate}${+flow}`, () => {
+      const names = flow ? ['FLOW', 'THICK'] : ['THICK'];
+      const module = this.module(`agents ${names.join(' ')}`, () => variant(this.agentsSource, names));
+      const constants = { ...(saturate ? { SATURATE: 1 } : {}), ...(walls ? { SENSE_WALLS: 1 } : {}) };
+      return { move: this.auto(module, 'advance', constants) };
+    });
+  }
+
+  thick(walls: boolean, saturate: boolean, flow: boolean): Pick<Steering, 'move'> {
+    return this.thickSet(walls, saturate, flow).get();
   }
 
   /** The passes of the ports of the flow (flow.wgsl `blocks` and `sites`): the same in every variant of the flow. */
@@ -3190,12 +3214,15 @@ class Kernels {
   /**
    * A diffusion pass (diffuse.wgsl), built at its first use (ADR 0049): a step runs one to three of the ten variants of
    * 0 to 4 passes in both orders. Built at the start, the ten took about 4 s each on SwiftShader in the image of CI,
-   * most of every start of the app there. `covered`: the last pass with covered food (COVERED); `view`: a pass of the
-   * view of a step that moves first (VIEW). A mean window above 3 × 3 takes the passes of box().
+   * most of every start of the app there. `covered`: the pass that adds the sources, with covered food (COVERED);
+   * `view`: a pass of the view of a step that moves first (VIEW); `crowd`: the pass that adds the sources, with the
+   * limit of a crowd (`//#if CROWD`). A mean window above 3 × 3 takes the passes of boxSet(): it belongs to the Jones
+   * model, which has no limit of a crowd.
    */
-  diffuseSet(v: Diffuse, senseFirst: boolean, covered = false, view = false): PipelineSet<One> {
+  diffuseSet(v: Diffuse, senseFirst: boolean, covered = false, view = false, crowd = false): PipelineSet<One> {
     if (v.box) return this.boxSet(v, v.box, senseFirst, covered, view);
-    const name = `diffuse${variantKey(v, senseFirst)}${covered ? 'covered' : view ? 'view' : ''}`;
+    const kind = `${covered ? 'covered' : view ? 'view' : ''}${crowd ? 'crowd' : ''}`;
+    const name = `diffuse${variantKey(v, senseFirst)}${kind}`;
     return this.set<One>(name, () => {
       const constants = {
         ...variantConstants(v, senseFirst),
@@ -3205,19 +3232,20 @@ class Kernels {
       return {
         pipeline: {
           layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.diffuseLayout] }),
-          compute: { module: this.diffuseModule, entryPoint: 'diffuse', constants },
+          compute: {
+            module: crowd
+              ? this.module('diffuse CROWD', () => variant(this.diffuseSource, ['CROWD']))
+              : this.diffuseModule,
+            entryPoint: 'diffuse',
+            constants,
+          },
         },
       };
     });
   }
 
-  diffuse(v: Diffuse, senseFirst: boolean): GPUComputePipeline {
-    return this.diffuseSet(v, senseFirst).get().pipeline;
-  }
-
-  /** A last diffusion pass with covered food (diffuse.wgsl COVERED). */
-  covered(v: Diffuse, senseFirst: boolean): GPUComputePipeline {
-    return this.diffuseSet(v, senseFirst, true).get().pipeline;
+  diffuse(v: Diffuse, senseFirst: boolean, covered = false, crowd = false): GPUComputePipeline {
+    return this.diffuseSet(v, senseFirst, covered, false, crowd).get().pipeline;
   }
 
   /** A diffusion pass of the view of a step that moves first (diffuse.wgsl VIEW). */
@@ -3329,11 +3357,14 @@ class Kernels {
       // Without the lines of the flow in the tubes (`//#if FLOW`, ADR 0029): the source of the code before.
       module(variant(agentsSource)),
       module(wallsWgsl),
-      module(diffuseSource),
+      // Without the lines of the limit of a crowd (`//#if CROWD`): a marker is a comment to WGSL, so the raw source
+      // would hold both branches and lay every deposit twice.
+      module(variant(diffuseSource)),
       module(initSource),
       module(brushWgsl + paintWgsl),
       module(sortWgsl),
       agentsSource,
+      diffuseSource,
     );
   }
 }

@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { strainSpec } from '../../model/params';
 import { PAID_KEY, PAY_JONES, PAY_RESPAWN } from '../paid';
 import { PUSH } from '../territory';
+import { STEP_MAX } from '../thick-reference';
 import { variant } from './variant';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -150,6 +152,60 @@ describe.each([
       }
       inOrder(off, on, skip);
     }
+  });
+});
+
+// The rules of agents that share cells (params.ts SHARED_CELL_KEYS): thick trail and uneven steps in the agent pass, and
+// the limit of a crowd in the diffusion. Without them each source is the one of the code before.
+describe('the rules of shared cells', () => {
+  /** `source` with every block of `name` cut out by its text: only the lines after its `//#else` stay. */
+  const cut = (source: string, name: string) =>
+    source.replace(
+      new RegExp(`^[ ]*//#if ${name}\\n([\\s\\S]*?)^[ ]*//#endif\\n`, 'gm'),
+      (_, block: string) => /^[ ]*\/\/#else\n([\s\S]*)$/m.exec(block)?.[1] ?? '',
+    );
+
+  it.each([
+    ['./agents.wgsl', 'THICK', ['thickness', 'STEP_MAX', 'stepNoise', 'sensorAdd'], 2, [[], ['FLOW']]],
+    ['./diffuse.wgsl', 'CROWD', ['laid', 'crowdLimit'], 1, [[]]],
+  ] as const)(
+    'are in %s only with the name %s, and replace only the lines of its //#else',
+    (path, name, words, n, on) => {
+      const source = read(path);
+      const replaced = elseLines(source, name);
+      expect(replaced.size).toBe(n);
+      for (const names of on) {
+        const [without, withIt] = [variant(source, names), variant(source, [...names, name])];
+        for (const word of words) {
+          expect(without.includes(word), `${word} without ${name}`).toBe(false);
+          expect(withIt.includes(word), word).toBe(true);
+        }
+        inOrder(without, withIt, replaced);
+        // A replaced line is gone with the name: else the pass would run both.
+        for (const line of replaced) {
+          expect(without.split('\n'), line).toContain(line);
+          expect(withIt.split('\n'), line).not.toContain(line);
+        }
+        expect(without).toBe(variant(cut(source, name), names));
+      }
+    },
+  );
+
+  it('are never built with those of the territory, on either backend', () => {
+    // sim.ts names the blocks of a module in a list; programs.ts passes both as arguments of agentsSource().
+    const gpu = read('../sim.ts');
+    for (const [list] of gpu.matchAll(/\['FLOW'[^\]]*\]/g))
+      expect(list.includes('THICK') && list.includes('TERRITORY'), list).toBe(false);
+    expect(read('../gl/programs.ts')).toContain(
+      'agentsSource(agentsFrag, senseWalls, saturate, withFlow, false, true)',
+    );
+  });
+
+  it('hold the limit of a step of params.ts, in WGSL, in GLSL and in the CPU copy', () => {
+    const { max } = strainSpec.stepSize;
+    expect(STEP_MAX).toBe(max);
+    expect(read('./agents.wgsl')).toContain(`const STEP_MAX = ${max.toFixed(1)};`);
+    expect(read('../gl/glsl/agents.frag')).toContain(`const float STEP_MAX = ${max.toFixed(1)};`);
   });
 });
 

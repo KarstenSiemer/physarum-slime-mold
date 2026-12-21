@@ -635,6 +635,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   veins, not the many fine veins of the organism (row 6).
 - The slime acts only through the rules of the growth front, which five scenes run: a part of the front with only
   slime around it takes less flux (row 23). Without those rules no rule reads it. Moves and births do not read it.
+- The rules of shared cells ([ADR 0109](adr/0109-rules-of-agents-that-share-cells.md)): sensors and steps that grow with
+  the trail, uneven steps and the limit of a crowd. They serve the picture of a closed rim of fans. Nobody measured them
+  against the organism, and no scene runs them.
 - Light is a repellent source, the rule of Jones' papers for repellents such as salt. The light rule of Jones'
   papers, weaker sensors on a lit agent, is not built (row 13). Dryness is not modelled.
 - Two strains never fuse: no flux passes between strains (row 20; [ADR 0031](adr/0031-a-flow-for-every-strain.md),

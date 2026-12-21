@@ -249,7 +249,9 @@
         for light. The field of a cathode spreads with the food scent and that of an anode with the repellent. The scent
         has a decay of its own, and a strain has its own weight for food and light. Agents can share cells, the trail
         can spread in more passes, and walls also block what the sensors read. Walls take in the trail and the scents,
-        so nothing spreads through them.
+        so nothing spreads through them. Where agents share cells, thick trail can make an agent look farther ahead and
+        take longer steps, steps can have uneven lengths, and a crowd in one cell can leave less trail per agent. These
+        rules are off by default.
       </p>
       <p>
         With Scent decay 0.1 the scent fades within a few cells, so an agent notices food only when a sensor comes
@@ -401,6 +403,16 @@
         <a href="https://cargocollective.com/sagejenson/physarum" rel="noreferrer">physarum</a> (2019). Multiple species
         and presets “Cyclones”, “Dunes”, “Dot grid”: Michael Fogleman,
         <a href="https://github.com/fogleman/physarum" rel="noreferrer">physarum</a> (MIT license).
+      </p>
+      <p>
+        The idea that settings of an agent depend on the trail (Extra sensor distance, Extra step): “36 Points” by Sage
+        Jenson, <a href="https://www.sagejenson.com/36points" rel="noreferrer">sagejenson.com/36points</a>, and the
+        notes of Etienne Jacob (Bleuje),
+        <a href="https://bleuje.com/physarum-explanation/" rel="noreferrer">physarum explanation</a> and
+        <a href="https://github.com/Bleuje/interactive-physarum" rel="noreferrer">interactive-physarum</a>. The notes
+        also describe two more ideas: an agent reads that trail at a point ahead of it (Look ahead), and a crowd in a
+        cell leaves the root of its deposits, up to a largest number of agents (Crowd limit). Both sources are CC
+        BY-NC-SA 3.0. This app takes the ideas only: no code and no numbers come from there.
       </p>
       <p>
         Flow in the tubes: after A. Tero, R. Kobayashi and T. Nakagaki, “A mathematical model for adaptive transport

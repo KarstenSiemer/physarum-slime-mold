@@ -1,4 +1,12 @@
-import { capacityOf, MEAN_WINDOW, meanWindowOf, RESOLUTIONS, type Lattice, type Settings } from '../model/params';
+import {
+  capacityOf,
+  crowdOn,
+  MEAN_WINDOW,
+  meanWindowOf,
+  RESOLUTIONS,
+  type Lattice,
+  type Settings,
+} from '../model/params';
 import { flowOn, flowStrains } from './flow';
 import { slimeModel } from './slime';
 import { territoryOn } from './territory';
@@ -42,10 +50,23 @@ export function gridOf(s: Pick<Settings, 'resolution' | 'lattice'>, aspect: numb
   return s.lattice ? [s.lattice[0], s.lattice[1]] : gridSize(s.resolution, aspect);
 }
 
-/** Trail level of a uniform population: deposit · agents per cell / decay. Sets the exposure scale. */
+/**
+ * Trail level of a uniform population: deposit · agents per cell / decay. Sets the exposure scale. With the limit of a
+ * crowd (diffuse.wgsl `laid`) a cell with the mean number of agents gets the root of that number of deposits.
+ */
 export function equilibrium(s: Settings): number {
   const total = s.strains.reduce((a, st) => a + st.share, 0);
-  return Math.max(...s.strains.map((st) => (st.deposit * s.density * st.share) / total / st.decay), 1e-6);
+  const limited = crowdOn(s);
+  return Math.max(
+    ...s.strains.map((st) => {
+      if (limited && st.crowdLimit >= 1) {
+        const n = (s.density * st.share) / total;
+        if (n > 1) return (st.deposit * Math.sqrt(Math.min(n, st.crowdLimit))) / st.decay;
+      }
+      return (st.deposit * s.density * st.share) / total / st.decay;
+    }),
+    1e-6,
+  );
 }
 
 export interface Diffuse {

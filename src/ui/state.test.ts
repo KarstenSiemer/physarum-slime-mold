@@ -433,6 +433,23 @@ describe('the current scene', () => {
     expect(app.notice).toMatch(/cannot run one agent per cell/);
   });
 
+  // The rules of shared cells rest behind the rule. Here they would act for the first time (ADR 0109).
+  it('drops the resting rules of shared cells of a link with the rule, and that is no change of the link', async () => {
+    const { app, linkUnchanged, openLink, ruleUnavailable } = await fresh();
+    const s = defaultSettings();
+    for (const st of s.strains) Object.assign(st, { crowdLimit: 16, stepAdd: 4 });
+    openLink({ settings: { ...structuredClone(s), collisions: true } });
+    ruleUnavailable();
+    expect(app.settings.collisions).toBe(false);
+    expect(app.settings.strains.map((st) => [st.crowdLimit, st.stepAdd])).toEqual(s.strains.map(() => [0, 0]));
+    expect(linkUnchanged()).toBe(true);
+    // The agents of this link shared their cells already, so its rules act here as they did there.
+    const { app: other, openLink: open, ruleUnavailable: missing } = await fresh();
+    open({ settings: structuredClone(s) });
+    missing();
+    expect(other.settings.strains.map((st) => [st.crowdLimit, st.stepAdd])).toEqual(s.strains.map(() => [16, 4]));
+  });
+
   it('points the inoculate tool at a strain the new scene has', async () => {
     const { app, loadPreset } = await fresh();
     loadPreset('dot-grid');
@@ -980,6 +997,25 @@ describe('the model switch', () => {
       `${BASE} It removed strains B to C and agents that share a cell. It changed Agents per cell from 3 to 0.15, ` +
         'Diffusion passes from 2 to 1 and Scent decay from 0.1 to 0.6 (the Decay of strain A).',
     );
+  });
+
+  // The rules of thick trail and of crowds are not Jones': the notice names each that was on. Thick trail and Look ahead
+  // mean nothing without them, so it skips both, as it skips the flow strength.
+  it('to Jones turns the rules of thick trail and of crowds off and names them', async () => {
+    const { app, loadPreset, setModel } = await fresh();
+    loadPreset('three-strains');
+    const rules = { sensorAdd: 30, stepAdd: 4.55, thickTrail: 55, lookAhead: 4, stepNoise: 0.5, crowdLimit: 16 };
+    const a = app.settings.strains[0];
+    if (!a) throw new Error('no strain');
+    Object.assign(a, rules);
+    setModel('jones');
+    const off = { sensorAdd: 0, stepAdd: 0, thickTrail: 40, lookAhead: 0, stepNoise: 0, crowdLimit: 0 };
+    expect(app.settings.strains[0]).toMatchObject(off);
+    expect(app.notice).toContain(
+      'Extra sensor distance from 30 to 0, Extra step from 4.55 to 0, Uneven steps from 0.5 to 0 and ' +
+        'Crowd limit from 16 to 0.',
+    );
+    expect(app.notice).not.toMatch(/Thick trail|Look ahead/);
   });
 
   // The Jones model never has the flow in the tubes (ADR 0029): the switch to Jones takes it off and says so.

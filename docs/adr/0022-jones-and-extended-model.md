@@ -9,6 +9,7 @@
 - Extended by ADR 0047 (the Electrode tool: the current sinks and sources of Tsuda, Jones et al. 2011).
 - Extended by ADR 0063 (2026-11-19): the switch to the Jones model gives a scene with 1 agent per cell or more
   Jones' population.
+- Extended by ADR 0109 (2026-12-21): rules of the extended model for agents that share cells.
 
 ## Context
 

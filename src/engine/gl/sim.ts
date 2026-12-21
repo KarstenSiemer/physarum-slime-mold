@@ -1,4 +1,4 @@
-import { BOUNDARIES, type Boundary, type Settings } from '../../model/params';
+import { BOUNDARIES, crowdOn, thickOn, type Boundary, type Settings } from '../../model/params';
 import { at } from '../at';
 import { outlineRects, paintSegments, PendingOutlines, scissorRects, unionRects, type Rect } from '../brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from '../flow';
@@ -1798,6 +1798,10 @@ export class GlSim implements Sim {
    */
   private agentProgram(): Program {
     const senseWalls = this.walls && this.settings.model === 'extended';
+    // With a rule of thick trail or uneven steps, the pass with THICK in place of every other, also with the flow. These
+    // rules run only where agents share cells, and there the rules of stage 4 do not run (thickOn(), territoryOn()).
+    if (thickOn(this.settings))
+      return this.prog.thick(senseWalls, trailSaturation(this.settings) > 0, flowOn(this.settings));
     // With the flow in the tubes, the pass in which agents starve and come to life by the flow memory (ADR 0029), and
     // with the rules of stage 4 move and come to life only onto the territory (ADR 0068).
     if (flowOn(this.settings)) {
@@ -1853,7 +1857,8 @@ export class GlSim implements Sim {
     const territory = s.collisions && territoryOn(s);
     // With walls a step measures their clearance first (updateClearance()), in both models.
     if (this.walls) sets.push(later.clearance);
-    if (flow) sets.push(later.flowing(senseWalls, saturate, territory));
+    if (thickOn(s)) sets.push(later.thick(senseWalls, saturate, flow));
+    else if (flow) sets.push(later.flowing(senseWalls, saturate, territory));
     else if (saturate) sets.push(later.saturated);
     else if (senseWalls) sets.push(later.walled);
     // The rules of stage 4: the territory, the sinks, and the passes of the flow that take them.
@@ -1865,6 +1870,7 @@ export class GlSim implements Sim {
     for (const v of diffusePlanOf(s)) {
       const withCovered = covered && (senseFirst ? v.first : v.last);
       if (v.box) sets.push(later.box(withCovered, false));
+      else if (crowdOn(s) && (senseFirst ? v.first : v.last)) sets.push(later.crowd(covered));
       else if (withCovered) sets.push(later.covered);
     }
     if (slimeSteps(s) > 0) sets.push(later.slimeAmount, later.slimeFront, later.slime);
@@ -1974,9 +1980,13 @@ export class GlSim implements Sim {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.mrt[out]);
       gl.viewport(0, 0, this.width, this.height);
       // The pass that adds the step's sources (diffuse.frag): the last moving first, the first sensing first (ADR 0027);
-      // with covered food while it is on.
-      const withCovered = covered && (senseFirst ? v.first : v.last);
-      const d = v.box ? this.prog.box(withCovered, false) : withCovered ? this.prog.covered() : this.prog.diffuse;
+      // with covered food while it is on, and with the limit of a crowd while a strain has one. The window above 3 × 3
+      // belongs to the Jones model, which has no such limit.
+      const withSources = senseFirst ? v.first : v.last;
+      const withCovered = covered && withSources;
+      const plain = () => (withCovered ? this.prog.covered() : this.prog.diffuse);
+      const crowd = crowdOn(this.settings) && withSources;
+      const d = v.box ? this.prog.box(withCovered, false) : crowd ? this.prog.crowd(covered) : plain();
       gl.useProgram(d.program);
       textures(gl, d.program, {
         trailIn: this.trail[this.p].texture,

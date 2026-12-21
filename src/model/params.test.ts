@@ -4,6 +4,7 @@ import {
   capacityOf,
   constrain,
   CROWN_LEVERS,
+  crowdOn,
   crownLevers,
   decayForReach,
   defaultSettings,
@@ -19,11 +20,16 @@ import {
   sanitize,
   scentReach,
   scentReachSpec,
+  SHARED_CELL_KEYS,
+  sharesCells,
   snap,
   STEP_ORDERS,
   strainLike,
   strainSpec,
+  thickAdds,
+  thickOn,
   toJones,
+  withoutRule,
   withRule,
   type Settings,
   type Spec,
@@ -663,6 +669,12 @@ describe('the Jones model', () => {
         food: pick([-1, 0, 0.4, 1]),
         light: pick([0, 1, 2]),
         share: pick([0.5, 1]),
+        sensorAdd: pick([0, 0, 20]),
+        stepAdd: pick([0, 0, 4]),
+        thickTrail: pick([40, 40, 90]),
+        lookAhead: pick([0, 0, 4]),
+        stepNoise: pick([0, 0, 0.5]),
+        crowdLimit: pick([0, 0, 64]),
         attraction: [pick([-1, -0.5, 0, 0.5, 1]), 0, 0, 0],
       }));
       const s = constrain({
@@ -682,6 +694,7 @@ describe('the Jones model', () => {
       expect(jonesFits(s)).toBe(true);
       expect([s.scentDecay, s.trailSaturation, s.density <= 1]).toEqual([st?.decay, 0, true]);
       expect([st?.food, st?.light, st?.share]).toEqual([st?.attraction[0], st?.attraction[0], 1]);
+      for (const k of SHARED_CELL_KEYS) expect(st?.[k], k).toBe(defaultStrain(0)[k]);
       expect(toJones(s)).toEqual(s);
     }
   });
@@ -734,6 +747,131 @@ describe('runsAsJones (links from before the model switch)', () => {
     expect(runsAsJones({ ...s, flow: true })).toBe(false);
     expect(runsAsJones({ ...s, diffusion: 2 })).toBe(false);
     expect(runsAsJones({ ...s, collisions: false })).toBe(false);
+  });
+});
+
+// The rules of agents that share cells: a longer reach and longer steps on thick trail, uneven steps and the limit of
+// a crowd. They belong to the extended model without One agent per cell.
+describe('the rules of shared cells', () => {
+  const rules = { sensorAdd: 30, stepAdd: 4.55, thickTrail: 60, lookAhead: 4, stepNoise: 0.5, crowdLimit: 16 };
+  const off = { sensorAdd: 0, stepAdd: 0, thickTrail: 40, lookAhead: 0, stepNoise: 0, crowdLimit: 0 };
+  const base: Settings = { ...defaultSettings(), model: 'extended', collisions: false };
+  const withRules = (patch: Partial<Strain>, s = base): Settings => ({
+    ...s,
+    strains: [{ ...defaultStrain(0), ...patch }],
+  });
+  const shared = (s: Settings, i = 0) => Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, s.strains[i]?.[k]]));
+
+  it('are off by default, in every scene and for a link without them', () => {
+    expect([...SHARED_CELL_KEYS].sort()).toEqual(Object.keys(rules).sort());
+    expect(shared(defaultSettings())).toEqual(off);
+    for (const p of PRESETS)
+      for (const s of [p.settings(), sanitize(p.settings())]) {
+        expect([thickOn(s), crowdOn(s)], p.id).toEqual([false, false]);
+        s.strains.forEach((_, i) => {
+          expect(shared(s, i), p.id).toEqual(off);
+        });
+      }
+    expect(shared(sanitize({ model: 'extended', strains: [{ sensorOffset: 3 }] }))).toEqual(off);
+  });
+
+  it('come from a link inside their ranges, Thick trail and Crowd limit as whole numbers', () => {
+    const read = (strain: Record<string, unknown>) => shared(sanitize({ model: 'extended', strains: [strain] }));
+    expect(read(rules)).toEqual(rules);
+    expect(read(Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, 1e9])))).toEqual({
+      sensorAdd: 63,
+      stepAdd: 7.9,
+      thickTrail: 1000,
+      lookAhead: 16,
+      stepNoise: 1,
+      crowdLimit: 1000,
+    });
+    expect(read(Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, -1e9])))).toEqual({ ...off, thickTrail: 1 });
+    expect(read(Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, 'x'])))).toEqual(off);
+    for (const [v, thick, crowd] of [
+      [1e-300, 1, 0],
+      [0.4, 1, 0],
+      [0.6, 1, 1],
+      [29.5, 30, 30],
+    ] as const)
+      expect(read({ thickTrail: v, crowdLimit: v }), `${v}`).toMatchObject({ thickTrail: thick, crowdLimit: crowd });
+  });
+
+  it('run only in the extended model without One agent per cell', () => {
+    for (const model of ['jones', 'extended'] as const)
+      for (const collisions of [false, true]) {
+        const s = withRules(rules, { ...base, model, collisions });
+        const on = model === 'extended' && !collisions;
+        expect([sharesCells(s), thickOn(s), crowdOn(s)], `${model} ${collisions}`).toEqual([on, on, on]);
+      }
+  });
+
+  it('turn on with their own settings, for any of the first four strains', () => {
+    const on = (patch: Partial<Strain>) => [thickOn(withRules(patch)), crowdOn(withRules(patch))];
+    expect(on({ sensorAdd: 0.5 })).toEqual([true, false]);
+    expect(on({ stepAdd: 0.05 })).toEqual([true, false]);
+    expect(on({ stepNoise: 0.05 })).toEqual([true, false]);
+    expect(on({ crowdLimit: 1 })).toEqual([false, true]);
+    // Thick trail and Look ahead do nothing alone, and a crowd limit below 1 is off.
+    expect(on({ thickTrail: 7, lookAhead: 4, crowdLimit: 0.4 })).toEqual([false, false]);
+    for (const at of [1, 3, 4]) {
+      const s = { ...base, strains: Array.from({ length: 5 }, (_, i) => ({ ...defaultStrain(i), ...off })) };
+      s.strains[at] = { ...defaultStrain(at), ...rules };
+      expect([thickOn(s), crowdOn(s)], `${at}`).toEqual([at < MAX_STRAINS, at < MAX_STRAINS]);
+    }
+  });
+
+  it('keep the values while One agent per cell is on', () => {
+    const s = constrain(withRules(rules));
+    const back = constrain({ ...constrain({ ...s, collisions: true }), collisions: false });
+    expect(shared(constrain({ ...s, collisions: true }))).toEqual(rules);
+    expect(shared(back)).toEqual(rules);
+    // A strain added to such a scene takes them from strain A.
+    expect(strainLike({ ...defaultStrain(0), ...rules }, 1)).toMatchObject(rules);
+  });
+
+  it('go with One agent per cell in a browser that cannot run it, and stay without it (withoutRule)', () => {
+    const resting = constrain({ ...withRules(rules), collisions: true, density: 0.5 });
+    resting.strains.push({ ...defaultStrain(1), ...rules });
+    const s = withoutRule(resting);
+    expect([s.collisions, s.density, thickOn(s), crowdOn(s)]).toEqual([false, 0.5, false, false]);
+    expect([shared(s, 0), shared(s, 1)]).toEqual([off, off]);
+    expect(shared(resting)).toEqual(rules);
+    // Agents shared their cells for the sender too: the rules acted there and act here.
+    const acting = constrain(withRules(rules));
+    expect(withoutRule(acting)).toEqual(acting);
+    // Growth needs the rule and goes with it (constrain()).
+    expect(withoutRule({ ...resting, growth: true }).growth).toBe(false);
+  });
+
+  it('are no settings of the Jones model: the model binds them to their defaults', () => {
+    const network = presetById('network')?.settings();
+    if (!network) throw new Error('no preset network');
+    const st = network.strains[0] ?? defaultStrain(0);
+    for (const k of SHARED_CELL_KEYS) {
+      const s = constrain({ ...network, strains: [{ ...st, [k]: rules[k] }] });
+      expect(s, k).toEqual(network);
+      expect(constrain(s), k).toBe(s);
+    }
+    expect(shared(toJones(withRules(rules)))).toEqual(off);
+  });
+
+  it('keep a link without a model extended when one of them acts (runsAsJones)', () => {
+    const s = { ...base, collisions: true, density: 0.15 };
+    expect(runsAsJones(withRules({ thickTrail: 7, lookAhead: 4 }, s))).toBe(true);
+    for (const k of ['sensorAdd', 'stepAdd', 'stepNoise', 'crowdLimit'] as const)
+      expect(runsAsJones(withRules({ [k]: rules[k] }, s)), k).toBe(false);
+  });
+
+  it('keep the sums inside the ranges of Sensor distance and Step size (thickAdds)', () => {
+    const adds = (sensorOffset: number, sensorAdd: number, stepSize: number, stepAdd: number) => {
+      const { sensor, step } = thickAdds({ sensorOffset, sensorAdd, stepSize, stepAdd });
+      return [sensor, step];
+    };
+    expect(adds(1.5, 30, 0.45, 4.55)).toEqual([30, 4.55]);
+    expect(adds(60, 60, 6, 6)).toEqual([4, 2]);
+    expect(adds(64, 1, 8, 1)).toEqual([0, 0]);
+    expect(adds(70, 1, 9, 1)).toEqual([0, 0]);
   });
 });
 

@@ -2966,6 +2966,54 @@ Result: each fails at least one test. PB16 and PB17 needed a trail in the case o
 `flow-sinks.gpu.test.ts`: without one every sensor reads 0 less the drift times the pressure, and the size of the
 drift changes no turn.
 
+### 37. Do the tests catch wrong rules of agents that share cells? [ADR 0109]
+
+A strain of the extended model can sense farther and step farther on thick trail, look ahead, make uneven steps, and
+have a limit for the deposit of a crowd. These rules run only without One agent per cell.
+`src/engine/thick.gpu.test.ts` compares both backends with the CPU copy (`src/engine/thick-reference.ts`):
+
+```bash
+npx vitest run --project gpu src/engine/thick.gpu.test.ts
+```
+
+**The wrong rules** (about 5 minutes): TH1 to TH47 of thick trail, the look ahead and the uneven steps, CR1 to CR17 of the limit
+of a crowd, and SH1 to SH16 of the settings that both backends share, of the line of the scent view, of the first gain
+and of the links:
+
+```bash
+node --import ./research/flow/register.mjs research/flow/engine/mutate.ts $(seq -f 'TH%g' 1 47) $(seq -f 'CR%g' 1 17) $(seq -f 'SH%g' 1 16)
+```
+
+Result: each of the 80 wrong rules fails at least one test (2026-12-21, M3 Pro). Seven older wrong rules (V56, B12, B13,
+B25, EL69, SL67 and SL69) got a new text, because the code around them had changed, and each fails a test again.
+
+**The bytes of the scenes** (7 minutes): the digests of every scene after 500 steps, of the branch and of `main` at
+`faf6a34`, made in turns in one checkout on the same machine:
+
+```bash
+VITE_FLOW=1 VITE_NAME=g109-digest-branch npx vitest run --config research/vitest.config.ts research/flow/engine/digest.gpu.test.ts
+git switch --detach origin/main
+VITE_FLOW=1 VITE_NAME=g109-digest-main npx vitest run --config research/vitest.config.ts research/flow/engine/digest.gpu.test.ts
+git switch -
+node --import ./research/flow/register.mjs research/flow/summary.ts digests research/flow/out/engine/g109-digest-branch.jsonl research/flow/out/engine/g109-digest-main.jsonl
+```
+
+Result: all 90 runs are equal.
+
+**The time of a step** (3 minutes, on a quiet machine): the scenes of today on the branch and on `main`, twice each in
+turns, and form A of the study with the six rules on and off. `shared-cells.ts` holds the settings of form A:
+
+```bash
+export VITE_WARM=300 VITE_BATCH=50 VITE_BATCHES=11 VITE_FLOWS=off
+VITE_NAME=g109-branch-1 VITE_SCENES=three-strains,cyclones,maze npx vitest run --config research/vitest.config.ts research/flow/engine/bench.gpu.test.ts
+for rules in on off; do
+  VITE_NAME=g109-$rules-1 VITE_SCENES=network VITE_PATCH=$(node --import ./research/flow/register.mjs research/flow/engine/shared-cells.ts $rules) npx vitest run --config research/vitest.config.ts research/flow/engine/bench.gpu.test.ts
+done
+```
+
+Each line of `out/engine/<name>.jsonl` holds one scene and backend. ADR 0109 has the results. The runs of form A start
+from the scene `network`, and the settings replace its model, its grid, its start and its strain.
+
 ## The logs
 
 The logs are one archive in the repository, `logs.tar.gz`: 1,023 files, 23.4 MB of text. Unpacked,
