@@ -525,7 +525,14 @@ Also open for the owner:
       of closed rays is 0.60 against 0.52; at step 1,500 there is no gain.
 - [ ] Wider heads: in the video they are fans, in the scene round knobs. The fringe between them still has some bays. 17
       changes of the scene did not widen the heads (ADR 0110, round 6).
-- [ ] A rim that stays. From about step 1,500 on it opens, and from step 8,000 on an even net fills the grid.
+- [x] A rim that opens later: a Look ahead of 5 in place of 4 (ADR 0111, 2026-12-21). It stands until about step 2,000
+      in place of 1,500, mostly because the colony grows more slowly. The young rim is less smooth (0.52 against 0.60 of
+      the rays closed at step 700).
+- [ ] A rim that stays. From about step 2,000 on it opens, and from step 8,000 on an even net fills the grid. More agents
+      add little. Births at the rim need growth, which the rules of shared cells exclude (ADR 0111).
+- [ ] WebGL2 holds at most 4,194,304 agents and cuts more without a notice (`Engine.rebuild()`; the notices of
+      `Engine.supported()` are for the grid alone). On a 16:10 window the Three-strain weave (1,536 × 960)
+      wants 4,423,680 and Cyclones (1,024 × 640) wants 5,242,880. Say so in a notice, or lower the grid (owner decision).
 - [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
       a whole run: equal byte for byte (ADR 0108, 2026-12-21).
 
@@ -555,7 +562,8 @@ and the scene, and said to keep researching until the look is reached.
 - [x] The rules in the app, on both backends (ADR 0109, 2026-12-21).
 - [x] The scene Closed rim (ADR 0110, 2026-12-21), without slime: the slime that a colony leaves made the holes grey from
       step 4,000 on. What the look still misses stands in the section on ADR 0109.
-- [ ] The closed rim in a box or a dish: all its runs had a grid without edges.
+- [ ] The closed rim in a box or a dish. Two runs in a dish (Look ahead 4): at step 4,000 a tube lies along nearly the
+      whole wall (ADR 0111). Not run: later steps, a Look ahead of 5, a box.
 - [ ] A thin margin with many fine veins in the scenes with the rules of the growth front (point 6 of
       [models-from-the-web.md](docs/knowledge-base/models-from-the-web.md)): levers for parts of 1.1, 1.3, 1.6 and
       1.7 did not give it. Still to try: 1.1 with patches per lane that switch every 30 to 60 steps, the background

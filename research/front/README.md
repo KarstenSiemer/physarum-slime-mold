@@ -209,7 +209,9 @@ rim. [how-the-closed-rim-forms.md](how-the-closed-rim-forms.md) tells the story,
 - `margin-tables.py` prints the tables of the page with the numbers. It needs Python 3 and nothing else.
 - `closed-rim.py` measures how closed the rim is, on pictures of the scene Closed rim from `tests/pictures/rim.spec.ts`
   ([ADR 0110](../../docs/adr/0110-the-scene-closed-rim.md)). It needs Python 3 and numpy. Its head has the commands. The
-  pictures are not in the archive; its lines for the runs of the ADR are, in `logs/engine/closed-rim-0110/`.
+  pictures are not in the archive; its lines for the runs of the ADR are, in `logs/engine/closed-rim-0110/`. With `band`
+  it measures how full the rim is ([ADR 0111](../../docs/adr/0111-look-ahead-five-in-closed-rim.md)); those lines are in
+  `logs/engine/closed-rim-0111/`.
 
 The commands, from the root of the repository. Dumps go to `research/front/out/margin/`, which git ignores. A dump of a
 large grid takes many megabytes.

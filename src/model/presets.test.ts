@@ -627,7 +627,7 @@ describe('presets', () => {
       'country-japan': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'country-germany': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'country-usa': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
-      'closed-rim': [1536, 1536], // room for the rim until about step 1,500 on every screen (ADR 0110)
+      'closed-rim': [1536, 1536], // room for the rim until about step 2,000 on every screen (ADR 0111)
       network: [200, 200], // Fig. 4, p. 135
       hexagons: [200, 200], // Fig. 5, p. 136
       spots: [200, 200], // Fig. 16 top, p. 144
@@ -745,7 +745,7 @@ describe('presets', () => {
       stepSize: 0.3,
       stepAdd: 4.7,
       thickTrail: 30, // in units of trail, so it goes with Deposit, Decay and the order of a step
-      lookAhead: 4, // without it the heads and the sharp edge go (ADR 0108)
+      lookAhead: 5, // without it the heads and the sharp edge go (ADR 0108); with 4 the rim opens sooner (ADR 0111)
       stepNoise: 0.7,
       crowdLimit: 64,
       decay: 0.3,
@@ -765,7 +765,7 @@ describe('presets', () => {
     expect([s.lattice, s.density, agentCount(s, 1536, 1536)]).toEqual([[1536, 1536], 1.2, 2_831_155]);
     // The passes run both rules, and no limit cuts the extras.
     expect([thickOn(s), crowdOn(s), thickAdds(a)]).toEqual([true, true, { sensor: 30, step: 4.7 }]);
-    // No grey film in the holes, and the rim of the steps 400 to 1,500 stays on the screen for 18 seconds.
+    // No grey film in the holes, and the rim of the steps 400 to 2,000 stays on the screen for 27 seconds.
     expect([s.slimeLife, s.speed]).toEqual([0, 60]);
   });
 
