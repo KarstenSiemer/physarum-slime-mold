@@ -536,6 +536,26 @@ Findings of three readers of the papers in `papers/` (untracked) and of later pa
 - [ ] A strength for each food and sources that change at a given step, and with them the scene Learning array (Whiting, Jones, Bull, Levin and Adamatzky 2016, Sci. Rep. 6, CC BY 4.0, p. 5 to 9): 8,000 agents, SA 60, RA 60, SO 9, deposit 5, a 5 × 5 mean with damping 0.9, a 5 × 5 array of point sources at 5 per step, a stimulus of 500 per step at two nodes from step 500 to 2,500, the occupancy per node as the measure. Today every food has the byte 255 and one global strength (`docs/model.md` 6). The lattice size is not in the text (read Fig. 6). A strength per food also answers the owner's question of 2026-11-15 about a scent per food
 - [ ] A TSP scene (Jones and Adamatzky 2014, Natural Computing 13, arXiv 1303.4969): 200 × 200 cells, 20 nodes at least 25 cells apart, a node projects 1.275 into its 3 × 3 window and 0.01275 while an agent is in it, a 3 × 3 mean times 0.95, SO 7, SA = RA = 60, deposit 5, 10,000 to 15,000 agents inside the convex hull, agents outside the hull removed, growth every 5 (9 × 9, 1 to 10), shrinkage every 10 (9 × 9, 0 to 80), stop when every node has fewer than 15 agents in its 5 × 5 window (p. 8, 22 to 25). Result: tours 1.04 to 1.09 times the optimum, mean 1.07 (p. 1). Needs: a start layout inside a polygon, removal outside it, the stop test, a read-out of the tour. Note: the paper tests the 3 × 3 around the node centre for all 9 cells; `docs/model.md` 6.5 tests each food cell's own 3 × 3. The organism itself does not form a tour (p. 5)
 
+## The closed rim of the owner's video (2026-12-21)
+
+The owner showed a video of a simulation and wants its look: thick tubes, large holes, and filled fans that join to a
+closed rim ([how-the-closed-rim-forms.md](research/front/how-the-closed-rim-forms.md)). The owner approved the rules
+and the scene, and said to keep researching until the look is reached.
+
+- [x] The study and the form of the rules (ADR 0108, 2026-12-21): six settings per strain for agents that share cells.
+      No change of the rules of the growth front gave the look (40 changes in Crown of veins).
+- [ ] The rules in the app, on both backends (the next pull request, ADR 0109), then the scene. Its values: more
+      agents than form A and a Rotation angle just below the Sensor angle (runs of 2026-12-21).
+- [ ] The look of the video. The branches are coarser and softer than there, and the rim opens after step 1,000: at
+      2,500 it is a fringe of thin twigs (one seed). What keeps the thick tubes and the filled heads after that?
+- [ ] The scene without the slime in the picture: from step 4,000 on, the slime that the colony leaves makes the holes
+      grey.
+- [ ] Form A in a box or a dish: all its runs had a grid without edges.
+- [ ] A thin margin with many fine veins in the scenes with the rules of the growth front (point 6 of
+      [models-from-the-web.md](docs/knowledge-base/models-from-the-web.md)): levers for parts of 1.1, 1.3, 1.6 and
+      1.7 did not give it. Still to try: 1.1 with patches per lane that switch every 30 to 60 steps, the background
+      term of 1.3, and 1.2, 1.4 and 1.5.
+
 ## Later (not in scope now)
 
 - HDR canvas when supported (optional)
