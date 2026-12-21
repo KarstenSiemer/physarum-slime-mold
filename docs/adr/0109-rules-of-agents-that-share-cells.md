@@ -4,7 +4,8 @@
   the exact form under the owner's delegation of 2026-11-12.
 - Date: 2026-12-21
 - Extends [ADR 0022](0022-jones-and-extended-model.md): the extended model gets six settings per strain.
-- The study behind the form, with its runs and numbers, is ADR 0108. The scene is a later change.
+- The study behind the form, with its runs and numbers, is
+  [ADR 0108](0108-rules-by-the-trail-for-a-closed-rim.md). The scene is a later change.
 
 ## Context
 
@@ -76,4 +77,7 @@ T is the trail of the agent's own strain, and dir(h) the direction of a heading 
 - Thick trail is in units of trail. A change of Deposit, Decay or the order of a step moves the point where a tube
   counts as thick.
 - A step can be shorter than a cell. The agent then stays in its cell and still leaves its deposit.
-- The look ahead rests on pictures only: no run of the study leaves it out alone.
+- **The look ahead is needed.** Without it the heads and the sharp edge of the rim go, in 3 of 3 seeds of this app (ADR
+  0108).
+- **Both backends give the same run of form A.** The trail map is equal byte for byte for 6 seeds at step 1,000 and 4
+  seeds at step 1,500 (M3 Pro).

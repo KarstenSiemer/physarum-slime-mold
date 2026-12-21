@@ -518,9 +518,8 @@ Also open for the owner:
 - [x] Thick trail, uneven steps and the limit of a crowd: six settings per strain of the extended model, off by default,
       on both backends (owner decision 2026-12-21).
 - [ ] A scene that runs them. The owner must see its look in the app first (gel, glow, agents).
-- [ ] Run the best form of the study (ADR 0108) with a look ahead of 0 and 3 seeds. If the picture stays, drop the
-      setting before a scene or many links hold it.
-- [ ] Compare the engine with the levers of the study, and WebGL2 with WebGPU, over a whole run.
+- [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
+      a whole run: equal byte for byte (ADR 0108, 2026-12-21).
 
 ## From the papers read on 2026-11-15
 
