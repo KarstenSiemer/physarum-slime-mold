@@ -35,6 +35,7 @@ const VARIANTS = [
   'jonesOff',
   'trailCap:20',
   'rootDeposit:64',
+  'smoothSense',
   'rootDeposit:64x80',
   'senseByTrail:20x50',
   'senseByTrail:20x50x2x6',

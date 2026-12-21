@@ -10,7 +10,7 @@
 // No pipeline outlives the page. Every pipeline here has the layout 'auto', and sim.ts binds the exact set of bindings
 // that an entry point names: a lever must neither add a binding to an entry point nor take one away (a test checks it).
 //
-// The levers, all but trailCap, rootDeposit and the rules by trail only while the rules of the growth front run:
+// The levers, all but trailCap, rootDeposit, smoothSense and the rules by trail only while the rules of the growth front run:
 // - jonesOff            No parent of Jones' rule gets a child. The plasm that it does not spend stays in the budget, and
 //                       the front and the respawns may spend it later.
 // - jonesYoung:<steps>  A child of Jones' rule only onto ground that is younger than <steps> (see the age below).
@@ -61,6 +61,8 @@
 //                       In these three rules <p> is a power of the share trail / <full>, 1 if not given. senseByTrail
 //                       and moveByTrail take one more value <ahead>: they read the trail that many cells ahead of the
 //                       agent, so it slows before it leaves its tube, and a lone agent does not read its own deposit.
+// - smoothSense         A sensor reads the trail between the four nearest cells, by its place between them, and not the
+//                       one cell it lies in. Works without the rules of the front too.
 // - rootDeposit:<max>[x<cap>]  A cell with n agents gets the deposit of √min(n, <max>) agents, so that a crowd lays
 //                       little more trail than a few agents do. Only without the rule of one agent per cell. With <cap>
 //                       the pass also cuts the trail there, as trailCap does.
@@ -391,6 +393,27 @@ fn patchOpen(q: vec2i, s: u32) -> bool {
             put: `let ra = mix(P.rotationAngle[s], radians(${f32(ra)}), ${shareOf(full, p)});`,
           },
         ],
+      })),
+  },
+  smoothSense: {
+    args: [],
+    patches: () =>
+      (['agents', 'agentsPlain'] as const).map((module) => ({
+        module,
+        oneOf: true,
+        edits: [{ find: 'var t = textureLoad(trail, q, 0);', put: 'var t = trailAt(p);' }],
+        append: `
+fn trailAt(p: vec2f) -> vec4f {
+  let c = floor(p - 0.5);
+  let f = p - 0.5 - c;
+  let i = vec2i(c);
+  return mix(
+    mix(textureLoad(trail, cellXY(i), 0), textureLoad(trail, cellXY(i + vec2i(1, 0)), 0), f.x),
+    mix(textureLoad(trail, cellXY(i + vec2i(0, 1)), 0), textureLoad(trail, cellXY(i + vec2i(1, 1)), 0), f.x),
+    f.y,
+  );
+}
+`,
       })),
   },
   poresRisk: {
