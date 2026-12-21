@@ -1349,7 +1349,7 @@ SCENES.push(
     about:
       'Agents creep and look near on thin trail, and run and look far on thick trail. That gives a rim that fixed settings did not give in this app’s tests. It is a look, not a claim about the slime mold. The ideas come from “36 Points” by Sage Jenson and the notes of Etienne Jacob, without their code or numbers.',
     strainRoles: ['Runs in thick tubes, creeps at the rim'],
-    why: 'Chosen by eye for this app. 1.2 agents per cell give thick tubes and round holes. A Rotation angle of 35°, just below the Sensor angle of 37°, gives round heads and a fringe that closes most of the rim. At 45° thin twigs stand there. Random turn 0.06 leaves fewer gaps in the young rim than 0.02. The grid of 1536 × 1536 cells leaves the rim room to grow. The speed is half the usual one, so that you can watch the rim.',
+    why: 'Chosen by eye for this app. 1.2 agents per cell give thick tubes and round holes. A Rotation angle of 35°, just below the Sensor angle of 37°, gives round heads and a fringe that closes most of the rim. A Random turn of 0.06 leaves fewer gaps in the young rim than 0.02. The grid of 1536 × 1536 cells leaves the rim room to grow. The speed is half the usual one, so that you can watch the rim.',
     settings: () =>
       settings({
         lattice: L1536(),

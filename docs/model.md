@@ -1191,7 +1191,8 @@ holds no port. `engine-env.test.ts` holds the engine to the rule: a drag of the 
 sites of its list, and the start layout Food puts each strain on a stroke of its own.
 
 `thick.gpu.test.ts` compares the random turn pCD with the CPU reference, for agents that share cells. Not tested: the
-rate of random shrinkage. The value of the blocked heading is checked only beside a wall ("leaves an agent beside the wall to its move").
+rate of random shrinkage. The value of the blocked heading is checked only beside a wall ("leaves an agent beside the
+wall to its move").
 
 ## 14. Open points in the code
 

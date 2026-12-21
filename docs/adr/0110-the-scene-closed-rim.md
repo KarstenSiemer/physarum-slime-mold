@@ -78,36 +78,42 @@ With 0.02 some deep bays stayed in the rim. Three more rounds started from the s
 
 - **Round 6**, 17 changes of the scene, most of them of one setting, 2 seeds each. By eye, two came nearer to a closed
   rim without a long arm: a Random turn of 0.06, and a Crowd limit of 8. The rest gave long arms, a small colony, a
-  bare rim or no gain. A Random turn of 0.12 closes the rim no better than 0.06 and draws a few straight, thick tubes.
-  A Step size of 0.6 with an Extra step of 4.4 has the most closed rays (0.70 at step 700, by the measure below), but
-  one of its 2 seeds has a long arm.
-- **Round 7**, 6 seeds each: a Crowd limit of 8, a Random turn of 0.06, and three mixes. Only 0.06 closes the rim more
-  than the scene did.
+  bare rim or no gain. A Random turn of 0.12 closes the rim more than 0.06 at step 500 (0.64 against 0.56, by the
+  measure below), but no better at steps 700 and 1,000, and it draws a few straight, thick tubes. A
+  Step size of 0.6 with an Extra step of 4.4 has the most closed rays (0.70 at step 700), but one of its 2 seeds has a
+  long arm.
+- **Round 7**, 6 seeds each: a Crowd limit of 8, a Random turn of 0.06, and three mixes. Only 0.06 has more closed
+  rays at step 700 than the scene with 0.02 in all 6 seeds: 0.08 more in the mean (sign-flip test over the pairs of
+  seeds, p = 0.03). Two of the mixes have 0.03 and 0.04 more, but not in every seed (p = 0.38 and 0.19), so their gain
+  is not clear.
 - **Round 8**: 0.04 and 0.08 with 6 seeds, 0.06 on WebGL2 with 6 seeds, and 0.06 to step 8,000 with 2 seeds.
 
 **The measure** (`research/front/closed-rim.py`) casts 1,440 rays from the middle of a picture. The rim is the farthest
 bright pixel of a ray. A ray counts as closed when its rim lies at most 6 % of the median radius below the farthest rim
 within 5° to each side. The table has the share of closed rays, and the longest ray over the median radius: the mean of
-6 seeds, and the lowest to the highest or the largest seed.
+6 seeds, and the lowest to the highest or the largest seed. The row of 0.02 comes from round 5, which ran the values of
+the scene on the older picture script; at step 1,000 it has only the 2 seeds of round 6. Both rounds give the same sum,
+maximum and share of held cells for seeds 1 and 2 at step 700.
 
-| Random turn | Closed, step 700 | Step 1,000 | Step 1,500 | Longest ray, step 700 |
-| ----------- | ---------------- | ---------- | ---------- | --------------------- |
-| 0.02        | 0.52 (0.41-0.57) | -          | 0.69       | 1.35, at most 1.52    |
-| 0.04        | 0.52 (0.46-0.55) | 0.58       | 0.66       | 1.50, at most 1.99    |
-| **0.06**    | 0.60 (0.56-0.62) | 0.63       | 0.67       | 1.26, at most 1.38    |
-| 0.08        | 0.58 (0.53-0.64) | 0.65       | 0.66       | 1.28, at most 1.38    |
+| Random turn | Closed, step 700 | Step 1,000     | Step 1,500 | Longest ray, step 700 |
+| ----------- | ---------------- | -------------- | ---------- | --------------------- |
+| 0.02        | 0.52 (0.41-0.57) | 0.55 (2 seeds) | 0.69       | 1.35, at most 1.52    |
+| 0.04        | 0.52 (0.46-0.55) | 0.58           | 0.66       | 1.50, at most 1.99    |
+| **0.06**    | 0.60 (0.56-0.62) | 0.63           | 0.67       | 1.26, at most 1.38    |
+| 0.08        | 0.58 (0.53-0.64) | 0.65           | 0.66       | 1.28, at most 1.38    |
 
 - **The gain is early.** It is there at step 700 and gone at step 1,500.
 - **0.06 and 0.08 are alike.** 0.06 is the smaller change, and only it ran on WebGL2 and to step 8,000.
-- **0.04 gave long arms** in 2 of 6 runs (seeds 3 and 6). With 0.06 no run has one, also by the limit of 500 cells
-  above: the colonies reach 353 to 387 cells. How the Rotation angle acts at 0.06 is not measured.
+- **0.04 gave long arms** in 2 of 6 runs. Seed 6 passes the limit of 500 cells above (541). Seed 3 counts by eye: its
+  arm is diagonal, so it reaches only 476 cells to the side. With 0.06 no run has an arm, by eye or by the limit: the
+  colonies reach 353 to 387 cells. How the Rotation angle acts at 0.06 is not measured.
 - **The other kinds of round 7** at step 700: a Crowd limit of 8 gives 0.52. With a Random turn of 0.05 on top it is
   0.55, and with a Sensor angle of 45° and a Rotation angle of 42° on top it is 0.56. A Crowd limit of 12 with a Random
   turn of 0.03 gives 0.53.
 - **Limits.** The measure means nothing once the colony reaches the edges of the picture, from about step 2,500. It does
   not see how wide the heads are. No round gave the wide fans of the video.
 
-The lists, the logs and the lines of the measure are in the same folder of the archive. These rounds ran on
+The lists, the logs and the lines of the measure are in the same folder of the archive. Rounds 6 to 8 ran on
 `tests/pictures/rim.spec.ts` of the repository.
 
 ## Results
@@ -119,7 +125,7 @@ The lists, the logs and the lines of the measure are in the same folder of the a
   last digit on WebGPU and WebGL2, for 6 seeds at steps 700 and 1,500 (M3 Pro), with a Random turn of 0.02 and of 0.06.
 - **The time of a step** (steps 300 to 850, seed 1, M3 Pro, the median of 3 runs in turns): 2.71 ms on WebGPU and 8.17 ms
   on WebGL2. With a Random turn of 0.02 it is 2.67 and 8.03 ms. Measured only with 0.02: 2.28 and 5.73 ms with 0.8
-  agents per cell, and 60 frames and 58 steps per second in the app on WebGPU.
+  agents per cell (one run on each backend), and 60 frames and 58 steps per second in the app on WebGPU.
 - **Every other scene keeps its settings**, and no file of the engine changes but a test. So their bytes stay.
 
 ## Slow and small devices
