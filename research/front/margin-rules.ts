@@ -10,7 +10,7 @@
 // No pipeline outlives the page. Every pipeline here has the layout 'auto', and sim.ts binds the exact set of bindings
 // that an entry point names: a lever must neither add a binding to an entry point nor take one away (a test checks it).
 //
-// The levers, all but trailCap and senseByTrail only while the rules of the growth front run:
+// The levers, all but trailCap, rootDeposit, senseByTrail and moveByTrail only while the rules of the growth front run:
 // - jonesOff            No parent of Jones' rule gets a child. The plasm that it does not spend stays in the budget, and
 //                       the front and the respawns may spend it later.
 // - jonesYoung:<steps>  A child of Jones' rule only onto ground that is younger than <steps> (see the age below).
@@ -52,6 +52,11 @@
 // - senseByTrail:<add>x<full>  The sensor distance of an agent grows with the trail of its strain in its own cell: from
 //                       the setting on empty ground to the setting plus <add> cells at a trail of <full> or more. So an
 //                       agent looks near at a thin rim and far on a thick tube. Works without the rules of the front too.
+// - moveByTrail:<low>x<high>x<full>  The step of an agent grows with the trail of its strain in its own cell: from <low>
+//                       cells on empty ground to <high> cells at a trail of <full> or more, in place of the setting. So an
+//                       agent creeps at the rim and runs in a thick tube. Only without the rule of one agent per cell.
+// - rootDeposit:<max>   A cell with n agents gets the deposit of √min(n, <max>) agents, so that a crowd lays little more
+//                       trail than a few agents do. Only without the rule of one agent per cell.
 //
 // The age of ground: no pass of growth or of the agents binds the front stamps (slime.wgsl alone writes them), and a lever
 // can add no binding. But both bind the territory, a byte per cell of which the strains use 4 bits, and its other readers
@@ -300,6 +305,20 @@ fn patchOpen(q: vec2i, s: u32) -> bool {
       },
     ],
   },
+  rootDeposit: {
+    args: [above('max', 0)],
+    patches: ([max = 1]) => [
+      {
+        module: 'diffuse',
+        edits: [
+          {
+            find: '*t += vec4f(counts[c]) * P.deposit;',
+            put: `*t += sqrt(min(vec4f(counts[c]), vec4f(${f32(max)}))) * P.deposit;`,
+          },
+        ],
+      },
+    ],
+  },
   senseByTrail: {
     args: [above('add', 0), above('full', 0)],
     patches: ([add = 0, full = 1]) =>
@@ -310,6 +329,20 @@ fn patchOpen(q: vec2i, s: u32) -> bool {
           {
             find: 'let so = P.sensorOffset[s];',
             put: `let so = P.sensorOffset[s] + ${f32(add)} * min(textureLoad(trail, cellXY(vec2i(floor(a.pos))), 0)[s] / ${f32(full)}, 1.0);`,
+          },
+        ],
+      })),
+  },
+  moveByTrail: {
+    args: [above('low', 0), above('high', 0), above('full', 0)],
+    patches: ([low = 1, high = 1, full = 1]) =>
+      (['agents', 'agentsPlain'] as const).map((module) => ({
+        module,
+        oneOf: true,
+        edits: [
+          {
+            find: 'let p = a.pos + P.stepSize[s] * dir(h);',
+            put: `let p = a.pos + mix(${f32(low)}, ${f32(high)}, min(textureLoad(trail, cellXY(vec2i(floor(a.pos))), 0)[s] / ${f32(full)}, 1.0)) * dir(h);`,
           },
         ],
       })),

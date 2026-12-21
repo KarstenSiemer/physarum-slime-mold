@@ -21,7 +21,7 @@ const WITH = {
   agents: common + variant(shader('agents'), ['FLOW', 'TERRITORY']),
   diffuse: common + shader('diffuse'),
 };
-/** The agents without the rules of the front: only senseByTrail changes them there. */
+/** The agents without the rules of the front: only senseByTrail and moveByTrail change them there. */
 const PLAIN = [[], ['FLOW']].map((on) => common + variant(shader('agents'), on));
 const WITHOUT = [
   ...['growth', 'flow', 'tubes'].flatMap((f) => [[], ['FLOW'], ['EIGHT']].map((on) => common + variant(shader(f), on))),
@@ -34,7 +34,9 @@ const WITHOUT = [
 const VARIANTS = [
   'jonesOff',
   'trailCap:20',
+  'rootDeposit:64',
   'senseByTrail:20x50',
+  'moveByTrail:0.3x2x80',
   'jonesYoung:600',
   'paidWindow:9',
   'bodyFull:3',
@@ -95,11 +97,12 @@ describe('the levers of rules for the margin study', () => {
     for (const code of WITHOUT) expect(moduleOf(code)).toBeUndefined();
   });
 
-  it('changes the agents also without the rules of the front, by senseByTrail alone', () => {
+  it('changes the agents also without the rules of the front, by senseByTrail and moveByTrail alone', () => {
     for (const code of PLAIN) {
       expect(moduleOf(code)).toBe('agentsPlain');
       expect(rewrite(code, parseVariant('unsat:4,poresRisk:0.01x300x1500x0.08'))).toBe(code);
       expect(rewrite(code, parseVariant('senseByTrail:20x50'))).toContain('+ 20.0 * min(');
+      expect(rewrite(code, parseVariant('moveByTrail:0.3x2x80'))).toContain('a.pos + mix(0.3, 2.0, min(');
     }
   });
 
@@ -147,7 +150,10 @@ describe('the levers of rules for the margin study', () => {
       expect(now.entries).toEqual(old.entries);
       // Every call that is new calls a function of the module or a built-in one.
       for (const call of now.calls) {
-        expect(old.calls.has(call) || now.bodies.has(call) || ['min', 'select', 'if'].includes(call), call).toBe(true);
+        expect(
+          old.calls.has(call) || now.bodies.has(call) || ['min', 'mix', 'sqrt', 'select', 'if'].includes(call),
+          call,
+        ).toBe(true);
       }
       const open = (text: string) => ['(', ')', '{', '}', '[', ']'].map((c) => text.split(c).length - 1);
       const [was, is] = [open(code), open(out)];
