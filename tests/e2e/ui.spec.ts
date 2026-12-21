@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { decodeLink } from '../../src/model/url';
-import { openSmallScene, smallScene, watchErrors } from './helpers';
+import { openSmallScene, smallScene, strokesPainted, watchErrors } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await openSmallScene(page);
@@ -206,6 +206,7 @@ test('the food tool paints food into the environment', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5, { steps: 5 });
   await page.mouse.up();
+  await strokesPainted(page);
   const foodCells = await page.evaluate(async () => {
     const env = await globalThis.physarum?.sim.readEnv();
     if (!env) throw new Error('no engine');
@@ -237,6 +238,7 @@ test('the Electrode tool paints a cathode and an anode, and the link holds them'
   await anode.click();
   await expect(anode).toHaveAttribute('aria-checked', 'true');
   await drag(0.6);
+  await strokesPainted(page);
   const cells = await page.evaluate(async () => {
     const env = await globalThis.physarum?.sim.readEnv();
     if (!env) throw new Error('no engine');
