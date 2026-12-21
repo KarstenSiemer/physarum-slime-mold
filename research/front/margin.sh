@@ -7,6 +7,7 @@
 #                                               VITE_NAME=start-s1 VITE_SCENE=three-networks VITE_RULES=1 VITE_SEED=1 VITE_STEPS=16000 VITE_DUMP=8000,16000
 #                                               VITE_PATCH holds JSON in single quotes. A line with # first is a comment.
 #   bash research/front/margin.sh measure <name> measures one run again
+# A run deletes the old dumps and measures of its name first. With RUN_ONLY=1 a list only runs; measure later.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 RUN="npx vitest run --config research/vitest.config.ts research/front/margin.gpu.test.ts"
@@ -18,14 +19,16 @@ one() {
   (
     eval "export $line"
     : "${VITE_NAME:?a case needs VITE_NAME}"
+    [[ "$VITE_NAME" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "bad name: $VITE_NAME" >&2; exit 1; }
     local log="research/front/out/margin/$VITE_NAME.log"
+    rm -rf "research/front/out/margin/$VITE_NAME"
     mkdir -p research/front/out/margin
     echo "== $VITE_NAME"
     $RUN < /dev/null > "$log" 2>&1 || {
       echo "run failed, see $log" >&2
       exit 1
     }
-    $MEASURE "research/front/out/margin/$VITE_NAME"
+    [ -n "${RUN_ONLY:-}" ] || $MEASURE "research/front/out/margin/$VITE_NAME"
   )
 }
 

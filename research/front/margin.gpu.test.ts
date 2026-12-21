@@ -11,7 +11,10 @@
 //   VITE_STEPS   the steps of the run, 2,000 by default
 //   VITE_DUMP    the dump steps, as 1000,2000; a dump comes at the first frame that reaches its step
 //   VITE_BACKEND 'webgl2' for WebGL2; WebGPU else
-//   VITE_FRESH   a probe: another flow memory of fresh ground (FLOW.fresh, 0.2 in the app)
+//   VITE_FRESH   a probe: another flow memory of fresh ground (FLOW.fresh, 0.2 in the app), above 0.01. It changes two
+//                things at once: how well fresh ground conducts, and how fast agents starve there. At 0.05 the chance of
+//                death per step is about 15 times that at 0.2, at 0.02 about 80 times, and at 0.01 and below no child is
+//                born on fresh ground (agents.wgsl, growth.wgsl). So read the alive agents beside the margin.
 //   VITE_TAU     a probe: other steps of the mean of the sink rate (SINKS.tau, 100 in the app)
 // FLOW.fresh and SINKS.tau change no file of the app: this runner sets them in the page before Engine.create. Both reach
 // the passes of both backends. FLOW.fresh: packFlow() writes it to the uniform block of the flow (flow.ts), and both
@@ -80,7 +83,10 @@ const png = async (img: ImageData) => {
 };
 
 it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => {
-  if (FRESH !== undefined) (FLOW as { fresh: number }).fresh = FRESH;
+  if (FRESH !== undefined) {
+    if (!(FRESH > 0.01)) throw new Error(`VITE_FRESH must be above 0.01: ${FRESH}`);
+    (FLOW as { fresh: number }).fresh = FRESH;
+  }
   if (TAU !== undefined) {
     if (!Number.isInteger(TAU) || TAU < 1) throw new Error(`VITE_TAU must be a whole number of at least 1: ${TAU}`);
     (SINKS as { tau: number }).tau = TAU;
