@@ -21,7 +21,7 @@ const WITH = {
   agents: common + variant(shader('agents'), ['FLOW', 'TERRITORY']),
   diffuse: common + shader('diffuse'),
 };
-/** The agents without the rules of the front: only senseByTrail and moveByTrail change them there. */
+/** The agents without the rules of the front: only the rules by trail change them there. */
 const PLAIN = [[], ['FLOW']].map((on) => common + variant(shader('agents'), on));
 const WITHOUT = [
   ...['growth', 'flow', 'tubes'].flatMap((f) => [[], ['FLOW'], ['EIGHT']].map((on) => common + variant(shader(f), on))),
@@ -37,6 +37,9 @@ const VARIANTS = [
   'rootDeposit:64',
   'senseByTrail:20x50',
   'moveByTrail:0.3x2x80',
+  'moveByTrail:0.3x2x80x2',
+  'moveByTrail:0.3x2x80x1x0.5',
+  'turnByTrail:20x40x80',
   'jonesYoung:600',
   'paidWindow:9',
   'bodyFull:3',
@@ -151,7 +154,9 @@ describe('the levers of rules for the margin study', () => {
       // Every call that is new calls a function of the module or a built-in one.
       for (const call of now.calls) {
         expect(
-          old.calls.has(call) || now.bodies.has(call) || ['min', 'mix', 'sqrt', 'select', 'if'].includes(call),
+          old.calls.has(call) ||
+            now.bodies.has(call) ||
+            ['min', 'mix', 'pow', 'radians', 'sqrt', 'select', 'if'].includes(call),
           call,
         ).toBe(true);
       }

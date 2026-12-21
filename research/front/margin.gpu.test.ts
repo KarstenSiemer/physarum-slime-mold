@@ -12,6 +12,8 @@
 //   VITE_SEED    the seed (Settings.seed)
 //   VITE_STEPS   the steps of the run, 2,000 by default
 //   VITE_DUMP    the dump steps, as 1000,2000; a dump comes at the first frame that reaches its step
+//   VITE_FIELDS=trail  the dumps hold only the trail, the open cells and the header: a run without flow and rules of the front
+//                has nothing else, and a dump of 2048 × 2048 cells takes less time and a sixth of the space
 //   VITE_BACKEND 'webgl2' for WebGL2; WebGPU else
 //   VITE_FRESH   a probe: another flow memory of fresh ground (FLOW.fresh, 0.2 in the app), above 0.01. It changes two
 //                things at once: how well fresh ground conducts, and how fast agents starve there. At 0.05 the chance of
@@ -69,6 +71,7 @@ const DUMPS = (env.VITE_DUMP ?? '')
   .filter(Boolean)
   .map(Number)
   .sort((a, b) => a - b);
+const TRAIL_ONLY = env.VITE_FIELDS === 'trail';
 const BACKEND = env.VITE_BACKEND === 'webgl2' ? 'webgl2' : 'webgpu';
 const FRESH = env.VITE_FRESH ? Number(env.VITE_FRESH) : undefined;
 const TAU = env.VITE_TAU ? Number(env.VITE_TAU) : undefined;
@@ -149,15 +152,16 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
     const planes = () => new Float32Array(strains * cells);
     const [T, D, B] = [planes(), planes(), planes()];
     for (let s = 0; s < strains; s++) {
+      for (let c = 0; c < cells; c++) T[s * cells + c] = trail[c * 4 + s] ?? 0;
+      if (TRAIL_ONLY) continue;
       const flow = await sim.readFlow(s);
       for (let c = 0; c < cells; c++) {
-        T[s * cells + c] = trail[c * 4 + s] ?? 0;
         D[s * cells + c] = flow[c * 4] ?? 0;
         B[s * cells + c] = flow[c * 4 + 1] ?? 0;
       }
     }
     const occ = new Uint8Array(cells);
-    for (const a of await sim.readAgents()) {
+    for (const a of TRAIL_ONLY ? [] : await sim.readAgents()) {
       if (!(a.bits & 4)) continue;
       const [x, y] = [Math.floor(a.x), Math.floor(a.y)];
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
@@ -203,14 +207,7 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
     };
     await commands.writeFile(`${OUT}/${name}.json`, JSON.stringify(header, null, 1));
     await write(`${name}-trail.f32`, T);
-    await write(`${name}-D.f32`, D);
-    await write(`${name}-B.f32`, B);
-    await write(`${name}-F.u32`, await sim.readSlimeFront());
-    await write(`${name}-S.u32`, await sim.readSlime());
-    await write(`${name}-terr.u8`, await sim.readTerritory());
-    await write(`${name}-occ.u8`, occ);
     await write(`${name}-open.u8`, open);
-    await write(`${name}-app.png`, await png(await engine.capture()));
     const steps = k - from.step;
     lines.push(
       JSON.stringify({
@@ -222,6 +219,14 @@ it('runs a scene with dumps of the margin', { timeout: 7_200_000 }, async () => 
     );
     from = { step: k, ms: stepping };
     await commands.writeFile(`${OUT}/record.jsonl`, lines.join('\n') + '\n');
+    if (TRAIL_ONLY) continue;
+    await write(`${name}-D.f32`, D);
+    await write(`${name}-B.f32`, B);
+    await write(`${name}-F.u32`, await sim.readSlimeFront());
+    await write(`${name}-S.u32`, await sim.readSlime());
+    await write(`${name}-terr.u8`, await sim.readTerritory());
+    await write(`${name}-occ.u8`, occ);
+    await write(`${name}-app.png`, await png(await engine.capture()));
   }
   await checkRules?.();
   await commands.writeFile(`${OUT}/record.jsonl`, lines.join('\n') + '\n');

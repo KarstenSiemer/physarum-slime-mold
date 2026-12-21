@@ -10,7 +10,7 @@
 // No pipeline outlives the page. Every pipeline here has the layout 'auto', and sim.ts binds the exact set of bindings
 // that an entry point names: a lever must neither add a binding to an entry point nor take one away (a test checks it).
 //
-// The levers, all but trailCap, rootDeposit, senseByTrail and moveByTrail only while the rules of the growth front run:
+// The levers, all but trailCap, rootDeposit and the rules by trail only while the rules of the growth front run:
 // - jonesOff            No parent of Jones' rule gets a child. The plasm that it does not spend stays in the budget, and
 //                       the front and the respawns may spend it later.
 // - jonesYoung:<steps>  A child of Jones' rule only onto ground that is younger than <steps> (see the age below).
@@ -49,12 +49,16 @@
 //                       programs with these agents keep the trail in a texture that ends at 1. Agents on full ground
 //                       read the same value ahead and beside, so they walk straight on. Works without the rules of the
 //                       front too.
-// - senseByTrail:<add>x<full>  The sensor distance of an agent grows with the trail of its strain in its own cell: from
+// - senseByTrail:<add>x<full>[x<p>]  The sensor distance of an agent grows with the trail of its strain in its own cell: from
 //                       the setting on empty ground to the setting plus <add> cells at a trail of <full> or more. So an
 //                       agent looks near at a thin rim and far on a thick tube. Works without the rules of the front too.
-// - moveByTrail:<low>x<high>x<full>  The step of an agent grows with the trail of its strain in its own cell: from <low>
+// - moveByTrail:<low>x<high>x<full>[x<p>[x<noise>]]  The step of an agent grows with the trail of its strain in its own cell: from <low>
 //                       cells on empty ground to <high> cells at a trail of <full> or more, in place of the setting. So an
 //                       agent creeps at the rim and runs in a thick tube. Only without the rule of one agent per cell.
+//                       With <noise> each step is longer or shorter by a chance share of up to <noise>.
+// - turnByTrail:<sa>x<ra>x<full>[x<p>]  The sensor angle and the rotation angle go from the settings on empty ground to
+//                       <sa> and <ra> degrees at a trail of <full> or more.
+//                       In these three rules <p> is a power of the share trail / <full>, 1 if not given.
 // - rootDeposit:<max>   A cell with n agents gets the deposit of √min(n, <max>) agents, so that a crowd lays little more
 //                       trail than a few agents do. Only without the rule of one agent per cell.
 //
@@ -110,6 +114,12 @@ interface Lever {
 /** A number as a float and as a u32 of WGSL. */
 const f32 = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 const u32 = (v: number) => `${v}u`;
+
+/** The share of the trail of an agent's strain in its own cell of `full`, 1 at most, to the power p. */
+const shareOf = (full: number, p: number) => {
+  const share = `min(textureLoad(trail, cellXY(vec2i(floor(a.pos))), 0)[s] / ${f32(full)}, 1.0)`;
+  return p === 1 ? share : `pow(${share}, ${f32(p)})`;
+};
 
 const count = (name: string, least = 1): Arg => ({
   name,
@@ -320,29 +330,53 @@ fn patchOpen(q: vec2i, s: u32) -> bool {
     ],
   },
   senseByTrail: {
-    args: [above('add', 0), above('full', 0)],
-    patches: ([add = 0, full = 1]) =>
+    args: [above('add', 0), above('full', 0), { ...above('p', 0), optional: true }],
+    patches: ([add = 0, full = 1, p = 1]) =>
       (['agents', 'agentsPlain'] as const).map((module) => ({
         module,
         oneOf: true,
         edits: [
           {
             find: 'let so = P.sensorOffset[s];',
-            put: `let so = P.sensorOffset[s] + ${f32(add)} * min(textureLoad(trail, cellXY(vec2i(floor(a.pos))), 0)[s] / ${f32(full)}, 1.0);`,
+            put: `let so = P.sensorOffset[s] + ${f32(add)} * ${shareOf(full, p)};`,
           },
         ],
       })),
   },
   moveByTrail: {
-    args: [above('low', 0), above('high', 0), above('full', 0)],
-    patches: ([low = 1, high = 1, full = 1]) =>
+    args: [
+      above('low', 0),
+      above('high', 0),
+      above('full', 0),
+      { ...above('p', 0), optional: true },
+      { ...above('noise', 0), optional: true },
+    ],
+    patches: ([low = 1, high = 1, full = 1, p = 1, noise = 0]) =>
       (['agents', 'agentsPlain'] as const).map((module) => ({
         module,
         oneOf: true,
         edits: [
           {
             find: 'let p = a.pos + P.stepSize[s] * dir(h);',
-            put: `let p = a.pos + mix(${f32(low)}, ${f32(high)}, min(textureLoad(trail, cellXY(vec2i(floor(a.pos))), 0)[s] / ${f32(full)}, 1.0)) * dir(h);`,
+            put: `let p = a.pos + mix(${f32(low)}, ${f32(high)}, ${shareOf(full, p)})${noise ? ` * (1.0 + ${f32(noise)} * (2.0 * rand(&rng) - 1.0))` : ''} * dir(h);`,
+          },
+        ],
+      })),
+  },
+  turnByTrail: {
+    args: [above('sa', 0), above('ra', 0), above('full', 0), { ...above('p', 0), optional: true }],
+    patches: ([sa = 1, ra = 1, full = 1, p = 1]) =>
+      (['agents', 'agentsPlain'] as const).map((module) => ({
+        module,
+        oneOf: true,
+        edits: [
+          {
+            find: 'let sa = P.sensorAngle[s];',
+            put: `let sa = mix(P.sensorAngle[s], radians(${f32(sa)}), ${shareOf(full, p)});`,
+          },
+          {
+            find: 'let ra = P.rotationAngle[s];',
+            put: `let ra = mix(P.rotationAngle[s], radians(${f32(ra)}), ${shareOf(full, p)});`,
           },
         ],
       })),
