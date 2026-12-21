@@ -69,8 +69,11 @@
       else if (start) setScene(start);
       addressRead = true;
       try {
-        // The engine lowers the grid when the device cannot hold it, also for the first allocation.
-        const engine = await Engine.create(canvas, $state.snapshot(app.settings), deviceAdjusted);
+        // The engine lowers the grid when the device cannot hold it, also for the first allocation. The steps of a new
+        // simulation wait for the build of their passes, while the frames draw the dish (ADR 0105).
+        const engine = await Engine.create(canvas, $state.snapshot(app.settings), deviceAdjusted, undefined, {
+          prepare: true,
+        });
         if (life.signal.aborted) {
           engine.destroy();
           return;

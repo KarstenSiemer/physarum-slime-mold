@@ -9,6 +9,8 @@
   that its edge has no tooth for each cell, and the sheet of the growth front adds to its height.
 - Extended by ADR 0062 (2026-11-19): with one agent per cell the black level stays below the plasm.
 - Extended by ADR 0090 (2026-11-22): the white level is never below the plasm.
+- Extended by ADR 0107 (2026-12-21): thin gel holds less white, and a tube has its full colour from a thickness of
+  0.5 on.
 
 ## Context
 

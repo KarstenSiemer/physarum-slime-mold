@@ -3,7 +3,8 @@
 // the app: it runs only when asked, with the configuration research/vitest.config.ts (README.md has the commands). It
 // writes one line per scene and backend to research/flow/out/engine/<name>.jsonl. Environment variables: VITE_KINDS
 // (list), VITE_STEPS, VITE_NAME, VITE_ONLY (scene ids; 'default' is the default settings without a scene), VITE_PATCH
-// (settings as JSON), VITE_FLOW (1: also the digests of the state of the flow).
+// (settings as JSON), VITE_FLOW (1: also the digests of the state of the flow), VITE_PREPARE (1: the engine builds the
+// passes before the first step, as in the app, ADR 0105).
 import { it } from 'vitest';
 import { commands } from 'vitest/browser';
 import { Engine } from '../../../src/engine/engine';
@@ -21,6 +22,8 @@ const ONLY = (env.VITE_ONLY ?? '').split(',').filter(Boolean);
 const PATCH = JSON.parse(env.VITE_PATCH ?? '{}') as Partial<Settings>;
 /** VITE_FLOW=1: also the digests of the memory and the pressure of the flow of every strain (ADR 0031). */
 const FLOW_STATE = env.VITE_FLOW === '1';
+/** VITE_PREPARE=1: the engine of the app, which places the colonies at the first frame after the build (ADR 0105). */
+const PREPARE = env.VITE_PREPARE === '1';
 
 /** The memory or the pressure of the flow of each of the `strains` strains of a simulation, strain by strain. */
 async function flowState(sim: Sim, read: 'readFlow' | 'readPressure', strains: number): Promise<Float32Array[]> {
@@ -54,8 +57,13 @@ it('writes the digests of every scene', async () => {
       canvas.height = 800;
       const backend: Backend = kind === 'webgpu' ? await WebGpuBackend.create(canvas) : WebGl2Backend.create(canvas);
       const settings = constrain({ ...scene.settings(), seed: 12345, ...PATCH });
-      const engine = await Engine.create(canvas, settings, undefined, backend);
+      const engine = await Engine.create(canvas, settings, undefined, backend, { prepare: PREPARE });
       await engine.load(settings, scene.env);
+      if (PREPARE) {
+        await engine.prepared();
+        // The frame after the build places the colonies at the food; it runs no step of its own.
+        engine.frame(performance.now(), 0);
+      }
       const sim = engine.sim;
       for (let i = 0; i < STEPS; i += 50) {
         sim.run(Math.min(50, STEPS - i));

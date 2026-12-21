@@ -350,7 +350,7 @@ function styleReference(
     const total = v.reduce((x, y) => x + y, 0);
     const albedo = total > 1e-6 ? tint(v).map((t) => t / total) : (colors[0] ?? bg);
     const here = heightOf(px, py);
-    const full = smoothstep(0.12, 0.85, Math.max(here / (1 + 0.25 * here), ...east, ...west, ...south, ...north));
+    const full = smoothstep(0.05, 0.5, Math.max(here / (1 + 0.25 * here), ...east, ...west, ...south, ...north));
     const body = smoothstep(0.02, 0.14, here);
     // The colour of thin gel that the settings choose.
     const [pale, film] = GEL_FX[settings.gelColor];
@@ -2774,7 +2774,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
               new GlSim(gl.gl, gl.versions[version], s, w, h, n, gl.floatBlend),
             ];
       live.push(...sims);
-      // The pipelines for walls are built at the first paint with a wall (Kernels.walled in sim.ts).
+      // The pipelines for walls are built at the first step after a wall (Kernels.clearance in sim.ts).
       const device = kind === 'webgpu' ? instance(backend, WebGpuBackend).gpu.device : undefined;
       device?.pushErrorScope('validation');
       for (const sim of sims) {
@@ -7270,8 +7270,9 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       const sizes: [number, number] = [SIZE, SIZE];
       const frames: Uint8ClampedArray[] = [];
       // Both colours of the gel (the setting of the look, ADR 0009): the candidates B and C of its amendment of
-      // 2026-11-14, as the white in the colour of the thinnest gel and the ground that it hides.
-      expect(GEL_FX).toEqual({ mild: [0.35, 0.5], strong: [0.6, 0.35] });
+      // 2026-11-14, as the white in the colour of the thinnest gel and the ground that it hides; the mild one holds
+      // less white since ADR 0107.
+      expect(GEL_FX).toEqual({ mild: [0.2, 0.5], strong: [0.6, 0.35] });
       for (const gelColor of GEL_COLORS) {
         const chosen: Settings = { ...settings, gelColor };
         sim.update(chosen);
@@ -7367,7 +7368,10 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
             const d = Math.abs((img.data[i] ?? 0) - (ref[i] ?? 0));
             [max, sum] = [Math.max(max, d), sum + d];
           }
-          expect(max, style).toBeLessThanOrEqual(3);
+          // Metal filters the height field a little differently from the reference. The gel takes its full colour
+          // over a short range of the thickness (ADR 0107), so there a few pixels are 4 of 255 from it (3 before,
+          // with the same mean). SwiftShader (CI) gives 1.
+          expect(max, style).toBeLessThanOrEqual(style === 'gel' ? 4 : 3);
           expect(sum / ((ref.length / 4) * 3), style).toBeLessThan(0.75);
           // The grains are in the frame: without them the reference is another picture in many values, at least 161
           // (the gel zoomed out).
@@ -7567,7 +7571,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       const sim = await make(settings, W, H, 1);
       sim.paint(strokes('wrap'));
       const view = at(views('wrap'), 2); // zoomed out: the coarse map too
-      let builds: { mock: { calls: unknown[] } };
+      /** The pipelines or programs of the view built so far. */
+      let built: () => number;
       let ready: () => Promise<unknown>;
       let frame: () => void;
       if (kind === 'webgpu') {
@@ -7577,7 +7582,11 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
           gpu.renderFrom();
         });
         gpu.renderFrom(); // a new renderer: nothing of the view is built yet
-        builds = vi.spyOn(gpu.gpu.device, 'createRenderPipelineAsync');
+        const builds = vi.spyOn(gpu.gpu.device, 'createRenderPipelineAsync');
+        // The renderer builds its render pass the same way (ADR 0105): count the passes of the view alone.
+        built = () =>
+          builds.mock.calls.filter(([d]) => d.fragment?.entryPoint === 'scentDown' || d.fragment?.constants?.SCENT)
+            .length;
         ready = () => backend.capture(sim, settings, view, 8, 8);
         frame = () => {
           backend.draw(sim, settings, view, false);
@@ -7589,7 +7598,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         onTestFinished(() => {
           vi.restoreAllMocks();
         });
-        builds = vi.spyOn(gl, 'createProgram');
+        const builds = vi.spyOn(gl, 'createProgram');
+        built = () => builds.mock.calls.length;
         // A frame asks for the programs as the backend's frames do (gl/backend.ts encode()): the maps of the view, and
         // its render pass over the picture alone, since these settings show no film of the slime.
         const asked = () => [programs.scent(), programs.viewed(0)];
@@ -7602,14 +7612,14 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       }
       for (let k = 0; k < 3; k++) frame();
       await ready();
-      const first = builds.mock.calls.length;
+      const first = built();
       for (let k = 0; k < 5; k++) {
         frame();
         await ready();
       }
       // The view without and with food, light and walls, and the two passes of the coarse map: its fill and its sum.
       expect(first).toBe(4);
-      expect(builds.mock.calls.length).toBe(first);
+      expect(built()).toBe(first);
     });
 
     // Two simulations from one seed, one drawn with the view on after every few steps: the same bytes everywhere. Up
