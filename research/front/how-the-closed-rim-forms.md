@@ -96,7 +96,8 @@ So the look ahead is a rule of the form, and not a detail. Too much of it stops 
   2,500 and 4,000 its edge is a fringe of thin twigs with gaps, and the filled heads are gone. It is still round then.
   It comes to the edges of the grid near step 8,000. Its thick tubes get thinner on the way. At step 16,000 the grid is
   full: an even net of polygons with points in its holes, and no rim.
-- **A grey layer.** From step 4,000 on, gel and glow draw the thin dust in the holes as a grey layer.
+- **Grey holes.** From step 4,000 on, the holes look grey. That is the slime that the colony leaves (Slime life time).
+  A run without the slime in the picture has dark holes at step 8,000.
 
 ## What is open
 
@@ -105,7 +106,8 @@ So the look ahead is a rule of the form, and not a detail. Too much of it stops 
   look is there.
 - **What keeps the thick tubes and the rim closed after step 1,000.** We ran one seed that long, and we changed nothing
   in it.
-- **The grey layer** of gel and glow in the holes.
+- **Values nearer to the video.** Runs in the app after this study found them: more agents, and a Rotation angle just
+  below the Sensor angle. The ADR of the scene holds them.
 - **A wall.** The grid of these runs has no edges, so a colony that crosses one side comes in on the other. Nobody ran
   form A in a box or a dish.
 - The score cannot choose between good runs. The owner must choose by the picture.

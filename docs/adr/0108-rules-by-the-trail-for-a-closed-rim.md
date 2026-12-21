@@ -73,7 +73,8 @@ cases it changes two rules at once, and the text says so. The look ahead was lef
   cube alone: 2 for both powers gives 1.43 and 1.89. So the cube rests on the means of the random search rc: 1.67 with
   power 3 (14 runs), 1.73 with 2.5 (26 runs) and 1.95 with 2 (19 runs).
 
-The values of the scene come from form A of the list fi. A and B have the same score (1.29 and 1.31, 3 seeds each). A
+The first values for the scene come from form A of the list fi. Runs in the app on the same day found better ones, with
+more agents and a Rotation angle just below the Sensor angle. The ADR of the scene records them. A and B have the same score (1.29 and 1.31, 3 seeds each). A
 is rounder in all three seeds and has the better net (0.96 against 1.12). B has the better fans (1.05 against 1.39) and
 larger holes. The forms C and D have totals of 1.54 and 1.50 and lean to a diamond.
 
@@ -99,8 +100,8 @@ The deposit is 5, the order is move first, and the grid has no edges.
 - **The rim is most closed at steps 400 to 1,000, and it opens after that.** At 2,500 and 4,000 a fringe of thin twigs
   with gaps stands in place of the filled heads (one run, seed 1). The colony is still round at step 4,000 and does not
   touch the edges of the grid. It comes to them near step 8,000, its thick tubes get thinner, and at step 16,000 an
-  even net of polygons fills the grid. From step 4,000 on, gel and glow draw the thin dust in the holes as a grey
-  layer.
+  even net of polygons fills the grid. From step 4,000 on, the holes look grey. That is the
+  slime that the colony leaves (Slime life time, ADR 0055), not dust: without it in the picture the holes are dark.
 - The scene has 1,415,578 agents. A step takes 2.36 ms on WebGPU and 5.85 ms on WebGL2 (M3 Pro, measured in the next
   pull request).
 - Watch: a longer look ahead slows the colony. At 12 cells no colony left its disc in 400 steps (18 of 18 runs).

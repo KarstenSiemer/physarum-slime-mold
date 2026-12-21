@@ -536,11 +536,12 @@ and the scene, and said to keep researching until the look is reached.
 
 - [x] The study and the form of the rules (ADR 0108, 2026-12-21): six settings per strain for agents that share cells.
       No change of the rules of the growth front gave the look (40 changes in Crown of veins).
-- [ ] The rules in the app, on both backends (the next pull request, ADR 0109), then the scene with the values of
-      form A.
+- [ ] The rules in the app, on both backends (the next pull request, ADR 0109), then the scene. Its values: more
+      agents than form A and a Rotation angle just below the Sensor angle (runs of 2026-12-21).
 - [ ] The look of the video. The branches are coarser and softer than there, and the rim opens after step 1,000: at
       2,500 it is a fringe of thin twigs (one seed). What keeps the thick tubes and the filled heads after that?
-- [ ] From step 4,000 on, gel and glow draw the thin dust in the holes as a grey layer.
+- [ ] The scene without the slime in the picture: from step 4,000 on, the slime that the colony leaves makes the holes
+      grey.
 - [ ] Form A in a box or a dish: all its runs had a grid without edges.
 - [ ] A thin margin with many fine veins in the scenes with the rules of the growth front (point 6 of
       [models-from-the-web.md](docs/knowledge-base/models-from-the-web.md)): levers for parts of 1.1, 1.3, 1.6 and
