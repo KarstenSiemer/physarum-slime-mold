@@ -519,9 +519,12 @@ Also open for the owner:
       on both backends (owner decision 2026-12-21).
 - [x] A scene that runs them: Closed rim (ADR 0110, 2026-12-21). The owner decided that it is built, and asked for the
       look of the video with a closed wall around the whole colony.
-- [ ] The owner's word on the look of Closed rim. The owner saw the comparison pictures on 2026-12-21; there is no answer
-      to them yet.
-- [ ] Wider heads: in the video they are fans, in the scene round knobs. The fringe between them has some deep bays.
+- [ ] The owner's word on the look of Closed rim. The owner saw the comparison pictures on 2026-12-21, also those with a
+      Random turn of 0.06; there is no answer to them yet.
+- [x] Fewer gaps in the young rim: a Random turn of 0.06 in place of 0.02 (ADR 0110, 2026-12-21). At step 700 the share
+      of closed rays is 0.60 against 0.52; at step 1,500 there is no gain.
+- [ ] Wider heads: in the video they are fans, in the scene round knobs. The fringe between them still has some bays. 17
+      changes of the scene did not widen the heads (ADR 0110, round 6).
 - [ ] A rim that stays. From about step 1,500 on it opens, and from step 8,000 on an even net fills the grid.
 - [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
       a whole run: equal byte for byte (ADR 0108, 2026-12-21).

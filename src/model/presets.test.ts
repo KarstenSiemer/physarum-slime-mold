@@ -726,9 +726,9 @@ describe('presets', () => {
     expect(stepOrderOf(undefined)).toBe('sense-first');
   });
 
-  // ADR 0110: the values of Closed rim were chosen by eye from about 60 kinds of settings, and its look hangs on them. A
+  // ADR 0110: the values of Closed rim were chosen by eye from about 80 kinds of settings, and its look hangs on them. A
   // Rotation angle of 34° or 36° gave some runs with one long arm, 45° gave thin twigs in place of round heads, and
-  // fewer agents gave thinner tubes. So a change of one of them needs new pictures first (tests/pictures/rim.spec.ts).
+  // fewer agents gave thinner tubes. A Random turn of 0.02 left more gaps in the rim at step 700. So a change of one of them needs new pictures first (tests/pictures/rim.spec.ts).
   it('keep the values that make the look of Closed rim', () => {
     const s = settingsOf('closed-rim');
     expect(s.strains).toHaveLength(1);
@@ -738,7 +738,7 @@ describe('presets', () => {
     expect(values).toEqual({
       sensorAngle: 37,
       rotationAngle: 35, // just below the Sensor angle: round heads and a closed fringe
-      randomTurn: 0.02,
+      randomTurn: 0.06,
       sensorOffset: 1,
       sensorAdd: 30,
       stepSize: 0.3,

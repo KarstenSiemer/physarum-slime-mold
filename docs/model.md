@@ -1190,8 +1190,8 @@ strains; a change of the sites during a run, also when the list gets shorter; 64
 holds no port. `engine-env.test.ts` holds the engine to the rule: a drag of the brush is one site, a link gives the
 sites of its list, and the start layout Food puts each strain on a stroke of its own.
 
-Not tested: the random turn pCD (no test uses pCD > 0) and the rate of random shrinkage. The value of the blocked
-heading is checked only beside a wall ("leaves an agent beside the wall to its move").
+`thick.gpu.test.ts` compares the random turn pCD with the CPU reference, for agents that share cells. Not tested: the
+rate of random shrinkage. The value of the blocked heading is checked only beside a wall ("leaves an agent beside the wall to its move").
 
 ## 14. Open points in the code
 
