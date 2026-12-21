@@ -1,16 +1,19 @@
 # The numbers of the rules by the trail
 
-This page belongs to [how-the-closed-rim-forms.md](how-the-closed-rim-forms.md). `margin-tables.py` makes the tables from
-the settings (`.jsonl`) and the scores (`.csv`) of the runs, which lie in the archive of the logs
+This page belongs to [how-the-closed-rim-forms.md](how-the-closed-rim-forms.md). `margin-tables.py` makes the tables
+from the settings (`.jsonl`) and the scores (`.csv`) of the runs, which lie in the archive of the logs
 ([README.md](README.md), The study of the closed rim). All runs are of 2026-12-21. The lists ran on WebGPU, the runs in
 the app on both backends.
 
 ## What the score measures
 
-A program, `match.py`, draws a dump of the trail as the camera of the owner's video would see it. It compares 14 groups of measures
-with the picture of the video at the same size of the colony. The total is a weighted mean of the groups. 0 is the same
-picture. About 1 is the distance between one half of the colony in the video and the other half. The program is not in
-this repository: it cannot run without the video, and it holds numbers that were measured on it.
+A program, `match.py`, draws a dump of the trail as the camera of the owner's video would see it. It compares 14 groups
+of measures with the picture of the video at the same size of the colony. The total is a weighted root mean square of
+the groups, √(Σ w · g² / Σ w), so the mean of the columns of a `.csv` does not give it. The weights w are our choice:
+net 4, fans 3, body and grades 2, spectrum, tubes and order 0.5, dust 0.25, the other six 1. The spectrum and the dust
+are the largest gaps to the video, and the total hardly counts them. A size outside the range of the video adds to it. 0
+is the same picture. About 1 is the distance between one half of the colony in the video and the other half. The program
+is not in this repository: it cannot run without the video, and it holds numbers that were measured on it.
 
 - **Lower is nearer.** Fans, spectrum, net and symmetry are four of the groups: the filled heads at the rim, the
   fineness of the texture, one joined net of tubes, and the lean to the axes and the diagonals of the grid.
@@ -20,9 +23,9 @@ this repository: it cannot run without the video, and it holds numbers that were
   2.03 at step 100. Runs with several dumps in range differ less (the next table), but two sets that look unlike can
   also have the same total.
 - **It does not order the good runs reliably.** An agent graded 19 dumps by eye. Over all 19 the rank correlation with
-  the total is 0.84. Among the 9 with the best total it is −0.04, among the 9 with the best grade 0.25. The weights of
-  the groups were also set with these grades in view, so 0.84 is no independent check. It throws out bad runs. Choose
-  among good ones by the picture.
+  the total is 0.84. Among the 9 with the best total it is −0.04, among the 9 with the best grade 0.25 (`scripts/eye.py`
+  in the archive; equal grades share their mean rank). The weights of the groups were also set with these grades in
+  view, so 0.84 is no independent check. It throws out bad runs. Choose among good ones by the picture.
 - The rows of one table are not equal runs: a random search changes all values at a time, and a colony that never
   leaves its disc has no row. So a mean per value is a hint, not a proof.
 
@@ -55,7 +58,7 @@ this page. "Best" is the lowest total with the number of its dumps in range.
 | rb   | Random draw of 18: look ahead, cap, angles by the trail, order   | 72    | 1                 | 1,536², 0.3 to 0.6, 400       | 36       | 2.27, rb-58 1.50 (2)     | Moving first 2.02, sensing first 2.48 (18 runs each)                          |
 | rc   | Random draw near the best of rb, moving first, look ahead 2 to 4 | 64    | 1                 | 1,536², 0.4 to 0.9, 600       | 59       | 1.78, rc-44 1.29 (4)     | Look ahead 4: 1.67, 3: 1.76, 2: 1.93                                          |
 | rd   | 6 runs of rc, sensors between the cells or not; 8 changes        | 32    | 2, the changes 1  | 1,536², 0.4 to 0.9, 800       | 32       | 1.47, rd-18 1.30 (5)     | Reading between the cells is worse: 1.55 against 1.37 (12 runs each)          |
-| ab   | rc-57 and rc-12 with one rule left out or changed                | 28    | 2                 | 1,536², 0.4 to 0.7, 700       | 28       | 1.44, ab-3 1.25 (3)      | The root counts most (next part)                                              |
+| ab   | rc-57 and rc-12 with one rule left out or changed                | 28    | 2                 | 1,536², 0.4 to 0.7, 700       | 28       | 1.44, ab-3 1.25 (3)      | The net needs the root (next part)                                            |
 | fi   | Four simple forms                                                | 12    | 3                 | 1,536², 0.4 or 0.6, 1,000     | 12       | 1.41, fi-5 1.25 (3)      | A 1.29 and B 1.31 are equal, C and D are worse                                |
 
 Before these lists came 85 measured runs of the scene Crown of veins, 3 of them without a change and 82 with one of 40
@@ -63,8 +66,8 @@ changes. `margins.csv` has the depth of the sheet of each run, the speed of its 
 Then came runs of agents that share cells with fixed settings or with a cap of the trail. The best total of those with a
 cap alone is 2.89 (x-dens2, 2 dumps). Lists before v are not in the table.
 
-The changes of Crown of veins that other pages name, at step 16,000. The depth is the median over the arcs of the rim, in
-cells. The command `sheet` of `margin-tables.py` prints all runs.
+The changes of Crown of veins that other pages name, at step 16,000. The depth is the median over the arcs of the rim,
+in cells. The command `sheet` of `margin-tables.py` prints all runs.
 
 | Change                                                     | Runs       | Seeds | Depth of the sheet | Speed of the front, cm/h |
 | ---------------------------------------------------------- | ---------- | ----- | ------------------ | ------------------------ |
@@ -75,6 +78,7 @@ cells. The command `sheet` of `margin-tables.py` prints all runs.
 | the same with fewer than 12                                | c-paid12   | 2     | 12.6 to 13.0       | 1.4 to 1.6               |
 | sinks in squares of 8 cells that switch every 1,000 steps  | c-patch8   | 2     | 9.2 to 10.3        | 0.9 to 1.0               |
 | sinks in squares of 16 cells that switch every 2,000 steps | c-patch16  | 2     | 8.5 to 9.9         | 1.2                      |
+| sinks in squares of 16 cells that never switch             | c-patchFix | 2     | 9.5 to 9.8         | 1.0 to 1.2               |
 | the flow rule without saturation, up to 4                  | c-unsat4   | 2     | 12.6 to 13.8       | 1.4 to 1.5               |
 | the same with half the factor and the exponent 4/3         | c-unsat4p  | 2     | 13.0 to 13.3       | 1.5 to 1.6               |
 | a risk of death of 0.003 per step behind the rim           | c-pores003 | 2     | 12.4 to 13.4       | 1.4 to 1.5               |
@@ -94,7 +98,7 @@ have.
 | ----- | ------------------------------- | ----------------- | ----- | ---- | -------- | ---- | -------- |
 | rc-57 | all rules                       | 1.32, 1.29        | 1.31  | 1.19 | 2.88     | 0.91 | 0.71     |
 |       | no noise of the step            | 1.41, 1.31        | 1.36  | 1.14 | 2.51     | 0.91 | 1.09     |
-|       | deposit by the count, no root   | 1.81, 1.80        | 1.80  | 1.19 | 3.65     | 2.01 | 0.64     |
+|       | no root and no cap              | 1.81, 1.80        | 1.80  | 1.19 | 3.65     | 2.01 | 0.64     |
 |       | no cap                          | 1.32, 1.29        | 1.31  | 1.19 | 2.88     | 0.91 | 0.71     |
 |       | fixed angles                    | 1.33, 1.47        | 1.40  | 1.44 | 2.35     | 0.90 | 0.76     |
 |       | power 2 for sensors and step    | 1.38, 1.47        | 1.43  | 1.14 | 2.67     | 1.17 | 0.65     |
@@ -109,14 +113,17 @@ have.
 |       | 0.7 agents per cell             | 1.62, 1.59        | 1.60  | 1.34 | 3.91     | 1.20 | 0.84     |
 |       | 0.45 cells on bare ground       | 1.48, 1.45        | 1.47  | 1.02 | 3.89     | 0.90 | 0.92     |
 
-- **The root counts most.** Without it the net is worse in both starts (0.91 to 2.01 and 0.88 to 1.62).
+- **The net needs the root.** Without it the net is worse in both starts (0.91 to 2.01 and 0.88 to 1.62). Only rc-12 is
+  a test of the root alone. The lever `rootDeposit:16x60` holds the root and the cap of rc-57, and the run without it
+  has neither. There the trail of a cell can go to 5 · n / 0.4 = 12.5 · n, so a cap of 60 would act from 5 agents on.
 - **Uneven steps** change the total little (0.05 and 0.20). By eye all 4 runs without them are diamonds, and the
   symmetry is worse in both starts.
-- **"No cap" at rc-57 is no test.** The cap was 60 and the trail ends at 50, so the runs are equal to the start byte for
-  byte. The same holds for "power 1 for the step" at rc-12: its power is 1 already. So 4 of the 28 runs repeat a run
-  of rd. They show that a run with the same seed gives the same bytes.
+- **"No cap" at rc-57 is no test.** The cap was 60 and with the root the trail ends at 50, so the runs are equal to the
+  start byte for byte. The same holds for "power 1 for the step" at rc-12: its power is 1 already. So 4 of the 28 runs
+  repeat a run of rd. They show that a run with the same seed gives the same bytes.
 - **Fixed angles** cost 0.09 and 0.07, below the noise. The group of the fans loses 0.25 and 0.40.
-- **Power 2** changes the sensors and the step together. No run tests the cube of the sensors alone here.
+- **Power 2** changes the sensors and the step together. No run tests the cube of the sensors alone here. The means of
+  rc by this power are the only hint for it (Full means: rc).
 - **The look ahead was not left out here.** Runs in the app did that later (the part after the next).
 
 ## fi: the forms with 3 seeds
@@ -158,7 +165,8 @@ The rules as settings of the app, on the branch that brings them in. 1,536 × 1,
 
 - **The look ahead.** Only this setting differs between the first two rows. The gap is 0.61. The seeds of one row lie
   0.10 to 0.22 apart. The runs without it are too large for the score at step 1,000 (3.33 to 3.38 times the start disc,
-  against 2.76 to 2.78), so the two rows compare steps 400 and 700.
+  against 2.76 to 2.78), so the two rows compare steps 400 and 700. At step 1,000 the group of the fans does not show
+  the heads: 2.92 to 2.95 with the look ahead and 2.76 to 2.77 without it.
 - **The size of the colony.** Cells that hold trail above 0.5 at step 1,000, seeds 1, 2, 3: 12.6, 12.7 and 12.5 % with a
   look ahead of 4, 24.4, 24.6 and 25.5 % with 0.
 - **The two backends.** The trail maps of form A are equal byte for byte: seeds 1 to 6 at steps 400 and 1,000, seed 1
@@ -171,6 +179,20 @@ The rules as settings of the app, on the branch that brings them in. 1,536 × 1,
 - **A long run** of form A, seed 1, on WebGPU. The radius is 5.40 times the start disc at step 4,000, 6.65 at step 8,000
   and 6.78 at step 16,000. The colony is at the edges of the grid from step 8,000 on. 40 % of the cells hold trail at
   step 8,000 and 42 % at step 16,000. The score does not count these steps: the colony is larger than in the video.
+- **How closed the rim is.** We take 1,440 directions from the center and the outermost trail above 0.5 in each. The
+  table gives the share of the directions where this trail lies less than 12 cells inside the farthest trail within 3°
+  to each side. The twigs and the gaps grow with the colony: with 6 % of the median radius in place of 12 cells the
+  share stays at 0.84 to 0.90 up to step 2,500 and is 0.78 at 4,000. So the outline keeps its shape, and the picture at
+  2,500 and 4,000 shows what changes: thin twigs in place of filled heads. `scripts/rim.py` in the archive makes the
+  numbers from the dumps, which are too large for the archive.
+
+  | Step  | Seeds      | Share, 12 cells | Share, 6 % of the radius (seed 1) |
+  | ----- | ---------- | --------------- | --------------------------------- |
+  | 400   | 1 to 6     | 0.80 to 0.86    | 0.84                              |
+  | 1,000 | 1 to 6     | 0.63 to 0.68    | 0.88                              |
+  | 1,500 | 1, 4, 5, 6 | 0.54 to 0.59    | 0.90                              |
+  | 2,500 | 1          | 0.41            | 0.86                              |
+  | 4,000 | 1          | 0.31            | 0.78                              |
 
 ## Full means: rc
 

@@ -84,7 +84,9 @@ def ablation(d):
         rows.append([f'rc-{b}', 'all rules', ', '.join(f"{r['total']:.2f}" for r in x), *mean(x)])
         for l in dict.fromkeys(q['label'] for q in PA.values() if q['base'] == b):
             x = [A[n] for n in PA if PA[n]['base'] == b and PA[n]['label'] == l]
-            rows.append(['', LABEL[l], ', '.join(f"{r['total']:.2f}" for r in x), *mean(x)])
+            # The lever of the root at rc-57 holds the cap too, so the run without it lost both.
+            label = 'no root and no cap' if (b, l) == (57, 'ohne Wurzel') else LABEL[l]
+            rows.append(['', label, ', '.join(f"{r['total']:.2f}" for r in x), *mean(x)])
     table(['Start', 'Change', 'Total, seeds 1, 2', 'Total', 'Fans', 'Spectrum', 'Net', 'Symmetry'], rows)
 
 

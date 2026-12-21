@@ -21,7 +21,7 @@ const WITH = {
   agents: common + variant(shader('agents'), ['FLOW', 'TERRITORY']),
   diffuse: common + shader('diffuse'),
 };
-/** The agents without the rules of the front: only the rules by trail change them there. */
+/** The agents without the rules of the front, the module of the runs of the closed rim: only the rules by trail change it. */
 const PLAIN = [[], ['FLOW']].map((on) => common + variant(shader('agents'), on));
 const WITHOUT = [
   ...['growth', 'flow', 'tubes'].flatMap((f) => [[], ['FLOW'], ['EIGHT']].map((on) => common + variant(shader(f), on))),
@@ -104,7 +104,11 @@ describe('the levers of rules for the margin study', () => {
     for (const code of WITHOUT) expect(moduleOf(code)).toBeUndefined();
   });
 
-  it('changes the agents also without the rules of the front, by senseByTrail and moveByTrail alone', () => {
+  it('changes the agents also without the rules of the front, by the four rules by trail alone', () => {
+    const names = VARIANTS.filter((v) => parseVariant(v).some((p) => p.module === 'agentsPlain'));
+    expect(new Set(names.map((v) => v.split(':')[0]))).toEqual(
+      new Set(['senseByTrail', 'moveByTrail', 'turnByTrail', 'smoothSense']),
+    );
     for (const code of PLAIN) {
       expect(moduleOf(code)).toBe('agentsPlain');
       expect(rewrite(code, parseVariant('unsat:4,poresRisk:0.01x300x1500x0.08'))).toBe(code);
@@ -133,7 +137,7 @@ describe('the levers of rules for the margin study', () => {
 
   it.each(VARIANTS)('%s changes only its places', (name) => {
     const patches = parseVariant(name);
-    for (const code of Object.values(WITH)) {
+    for (const code of [...Object.values(WITH), ...PLAIN]) {
       const mine = patches.filter((p) => p.module === moduleOf(code));
       const out = rewrite(code, patches);
       if (mine.length === 0) {

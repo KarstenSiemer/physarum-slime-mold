@@ -1,11 +1,20 @@
 # Models and algorithms from the web
 
 A search of the web on 2026-12-20, made on the owner's request. The question was: which published models or algorithms
-can serve as examples for the next steps of this model? Six searchers looked at it from six sides: agent models,
-network models, the front, other fields, data, and GPU methods. A second agent then opened every source again. It
-checked the authors, the year and the claim. This page keeps only what passed that check. Where the check corrected a
-claim, the page gives the corrected form. Nothing here is built yet. Levers for 1.1, 1.3, 1.6 and 1.7 were tried on
-2026-12-21, and none gave a thin margin with fine veins ([the numbers](../../research/front/margin-rules-numbers.md)).
+can serve as examples for the next steps of this model? Six searchers looked at it from six sides: agent models, network
+models, the front, other fields, data, and GPU methods. A second agent then opened every source again. It checked the
+authors, the year and the claim. This page keeps only what passed that check. Where the check corrected a claim, the
+page gives the corrected form. Nothing here is built yet. On 2026-12-21 levers tried parts of 1.1, 1.3, 1.6 and 1.7, and
+none gave a thin margin with fine veins ([the numbers](../../research/front/margin-rules-numbers.md)). **1.1 and 1.3
+stay open**, because their main ideas did not run:
+
+- 1.1: squares of sinks that switch every 1,000 or 2,000 steps or never, with one draw per strain. The sheet got
+  thinner, 8.5 to 10.3 cells against 12.5 to 13.9. The patches per lane, drawn again every 30 to 60 steps, and D by the
+  mean of Q² over the lanes did not run.
+- 1.3: the flow rule without the saturation. The background term that fades with age did not run.
+- 1.6: the window on the paid births, with 5 × 5 cells in place of 3 × 3 (see there).
+- 1.7: a risk of death of 0.003 and 0.01 per step behind the rim.
+
 Each item needs a study and pictures for the owner before it goes into the engine.
 
 The open problems of the owner on 2026-12-20:

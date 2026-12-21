@@ -7,7 +7,8 @@
 #                                               VITE_NAME=start-s1 VITE_SCENE=three-networks VITE_RULES=1 VITE_SEED=1 VITE_STEPS=16000 VITE_DUMP=8000,16000
 #                                               VITE_PATCH holds JSON in single quotes. A line with # first is a comment.
 #   bash research/front/margin.sh measure <name> measures one run again
-# A run deletes the old dumps and measures of its name first. With RUN_ONLY=1 a list only runs; measure later.
+# A run deletes the old dumps and measures of its name first. With RUN_ONLY=1 a list only runs; measure later. A case with
+# VITE_FIELDS=trail only runs too: its dumps lack the fields that margin.ts reads.
 # A case that fails does not stop the list.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -29,7 +30,7 @@ one() {
       echo "run failed, see $log" >&2
       exit 1
     }
-    [ -n "${RUN_ONLY:-}" ] || $MEASURE "research/front/out/margin/$VITE_NAME"
+    [ -n "${RUN_ONLY:-}" ] || [ "${VITE_FIELDS:-}" = trail ] || $MEASURE "research/front/out/margin/$VITE_NAME"
   )
 }
 

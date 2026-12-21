@@ -538,13 +538,14 @@ and the scene, and said to keep researching until the look is reached.
       No change of the rules of the growth front gave the look (40 changes in Crown of veins).
 - [ ] The rules in the app, on both backends (the next pull request, ADR 0109), then the scene with the values of
       form A.
-- [ ] The look of the video. The branches are coarser and softer than there, and the rim lasts for about the first
-      4,000 steps only (one seed). What keeps the thick tubes and the rim after that?
+- [ ] The look of the video. The branches are coarser and softer than there, and the rim opens after step 1,000: at
+      2,500 it is a fringe of thin twigs (one seed). What keeps the thick tubes and the filled heads after that?
 - [ ] From step 4,000 on, gel and glow draw the thin dust in the holes as a grey layer.
 - [ ] Form A in a box or a dish: all its runs had a grid without edges.
 - [ ] A thin margin with many fine veins in the scenes with the rules of the growth front (point 6 of
-      [models-from-the-web.md](docs/knowledge-base/models-from-the-web.md)): levers for 1.1, 1.3, 1.6 and 1.7 did not
-      give it. 1.2, 1.4 and 1.5 are not tried.
+      [models-from-the-web.md](docs/knowledge-base/models-from-the-web.md)): levers for parts of 1.1, 1.3, 1.6 and
+      1.7 did not give it. Still to try: 1.1 with patches per lane that switch every 30 to 60 steps, the background
+      term of 1.3, and 1.2, 1.4 and 1.5.
 
 ## Later (not in scope now)
 

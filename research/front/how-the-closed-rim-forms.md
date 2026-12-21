@@ -43,11 +43,15 @@ The video is no picture of the organism. So this study asks for a look, and it s
 | Part of the picture                             | What gives it                                                    | How sure                                             |
 | ----------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
 | Fans at the ends of the tubes                   | Steps and sensors that grow with the trail                       | 1 seed, one rule left out (list z)                   |
-| An even net out to the rim                      | The deposit by the root of the count                             | 2 seeds, 2 starts: the score and by eye              |
+| An even net out to the rim                      | The deposit by the root of the count                             | 2 seeds, 1 start (see below): the score and by eye   |
 | A round colony, not a diamond                   | Steps of uneven length                                           | 2 seeds, 2 starts: by eye                            |
-| Filled heads, a sharp edge, points in the holes | The look ahead                                                   | 3 seeds, this rule alone left out: score and by eye  |
+| Filled heads, a sharp edge, points in the holes | The look ahead                                                   | 3 seeds, left out alone: score (400, 700) and by eye |
 | Slow and even growth                            | The look ahead                                                   | The same runs: the size of the colony at equal steps |
 | A sharp mesh                                    | One blur pass and Sensor distance 1 to 2 on ground without trail | By eye, 1 seed                                       |
+
+The root was left out in two starts, rc-12 and rc-57, and the net got worse in both. But rc-57 lost its cap too, so only
+rc-12 tests the root alone. The form z-d of the list z has no cap, and without the root all its trail goes into a few
+loops (by eye, 1 seed).
 
 The form that we took, "A", in the words of the settings: Sensor distance 1.5 and 30 cells more by the cube of the
 trail share, a step of 0.45 cells and 4.55 more by the plain share, Thick trail 40, Look ahead 4 cells, Uneven steps
@@ -57,11 +61,14 @@ trail share, a step of 0.45 cells and 4.55 more by the plain share, Thick trail 
 
 We ran form A in the app with a look ahead of 4 cells and of 0, 3 seeds each. The total of the score at steps 400 and
 700 is 1.31 to 1.53 with it and 1.98 to 2.08 without it. The gap is far larger than the spread of the seeds. Without
-it, at step 1,000:
+it we see, at step 1,000:
 
 - The thick tubes stay in the middle. A wide fringe of fine, pale net lies around them, and its edge is dim and frayed.
 - There are no heads at the rim and no points in the holes.
 - The colony is lopsided and much larger: 24.4 to 25.5 % of the cells hold trail (above 0.5), against 12.5 to 12.7 %.
+
+This list is by eye, apart from the size. The score does not show the heads at step 1,000: there the group of the fans
+is 2.93 with the look ahead and 2.77 without it. But the runs without it are past the sizes that the score covers.
 
 So the look ahead is a rule of the form, and not a detail. Too much of it stops the colony (next part).
 
@@ -71,8 +78,9 @@ So the look ahead is a rule of the form, and not a detail. Too much of it stops 
   5 · √16 / 0.4 = 50. The runs with and without it are equal byte for byte. In the other start a cap of 45 made the
   score worse in both seeds (1.41 to 1.80).
 - **Sensors that read between the cells.** They made the colony more square in five of six sets.
-- **Long steps.** With a step of 6 cells on thick trail, single long tubes shot out of the colony (rb-10, rb-19 and
-  rb-45, by eye).
+- **Long steps, perhaps.** With a step of 6 cells on thick trail, single long tubes shot out of the colony (rb-10, rb-19
+  and rb-45, by eye). This is a hint and no proof. Other values changed in these runs too, and long tubes also came
+  with shorter steps: with 4 cells in rb-58, and with 5 cells in rc-12 without the root of the deposit.
 - **A look ahead of 12 cells.** The colony did not grow out of its disc within 400 steps in 18 of 18 runs. At 6 cells
   that was 13 of 17.
 - **Angles that change with the trail.** They are not needed for the look. Without them the score is 0.07 to 0.09 worse,
@@ -84,9 +92,10 @@ So the look ahead is a rule of the form, and not a detail. Too much of it stops 
   at steps 400 and 1,000, and seeds 1, 4, 5 and 6 at step 1,500 (one machine, an M3 Pro).
 - **The four styles show the look.** Glow, gel, paper and agents only all show the fine veins and the heads at step
   1,000 (seed 1).
-- **The closed rim lasts for about the first 4,000 steps.** One colony ran to step 16,000 (seed 1). It comes to the
-  edges of the grid near step 8,000. Its thick tubes get thinner on the way. At step 16,000 the grid is full: an even
-  net of polygons with points in its holes, and no rim.
+- **The rim is most closed at steps 400 to 1,000.** Then it opens. One colony ran to step 16,000 (seed 1). At steps
+  2,500 and 4,000 its edge is a fringe of thin twigs with gaps, and the filled heads are gone. It is still round then.
+  It comes to the edges of the grid near step 8,000. Its thick tubes get thinner on the way. At step 16,000 the grid is
+  full: an even net of polygons with points in its holes, and no rim.
 - **A grey layer.** From step 4,000 on, gel and glow draw the thin dust in the holes as a grey layer.
 
 ## What is open
@@ -94,7 +103,8 @@ So the look ahead is a rule of the form, and not a detail. Too much of it stops 
 - **The look of the video is not reached.** The branches are coarser and softer than in the video. The groups for the
   spectrum and the dust are 2.4 and 2.9 or worse in every run of fi. The owner wants the research to go on until the
   look is there.
-- **What keeps the thick tubes and the rim after step 4,000.** We ran one seed that long, and we changed nothing in it.
+- **What keeps the thick tubes and the rim closed after step 1,000.** We ran one seed that long, and we changed nothing
+  in it.
 - **The grey layer** of gel and glow in the holes.
 - **A wall.** The grid of these runs has no edges, so a colony that crosses one side comes in on the other. Nobody ran
   form A in a box or a dish.
