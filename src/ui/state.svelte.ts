@@ -683,12 +683,7 @@ export function openLearn(tab: LearnTab) {
  * the largest grid the device holds. When it was the scene's own lattice, the scene runs on that grid, as with a grid
  * the device lowered: no change of the scene, and the panel offers no way back that would fail again.
  */
-export function deviceAdjusted(message: string, resolution?: number, lattice?: Lattice) {
-  // Without a grid only a notice: Detail from agents is off on this device (Engine.fit(), ADR 0113).
-  if (resolution === undefined) {
-    showNotice(message);
-    return;
-  }
+export function deviceAdjusted(message: string, resolution: number, lattice?: Lattice) {
   if (lattice) {
     if (sameLattice(app.settings.lattice, lattice)) {
       app.settings.lattice = null;

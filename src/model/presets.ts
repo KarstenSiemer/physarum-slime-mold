@@ -1312,9 +1312,6 @@ SCENES.push(
         density: 3,
         diffusion: 2,
         layout: 'sectors',
-        // The look (ADR 0113): the mean of the agents keeps the thin strands that the trail of 3 agents per cell blurs.
-        // At 0.4 it drew a pale haze of thin gel between them.
-        detail: 0.2,
         strains: strains(
           [0, 1, 2].map((i) => ({
             sensorAngle: 35,
@@ -1341,7 +1338,6 @@ SCENES.push(
       settings({
         density: 2,
         layout: 'bands',
-        detail: 0.4, // the look (ADR 0113): the side branches show
         strains: strains(
           [0, 1].map((i) => ({
             sensorOffset: 14,
@@ -1372,9 +1368,10 @@ SCENES.push(
         // No slime: over a long run its film turns the holes grey.
         slimeLife: 0,
         speed: 60,
-        // The look (ADR 0113): the mean of the agents draws the tubes stronger in the glow and keeps the gel as it was.
-        // At 0.4 it filled small holes with thin gel, and a Gel depth of 0.5 drew a pale veil and soft heads.
-        detail: 0.2,
+        // The look (ADR 0113): in clear gel the thick tubes and the crown stand out from the thin sheet around them, and
+        // the net in the holes is open. A weak bloom keeps the holes dark in the glow.
+        clearGel: 1,
+        bloom: 0.3,
         strains: strains([
           {
             sensorAngle: 37,
@@ -1423,6 +1420,10 @@ SCENES.push(
         // The agents style draws 0.4 / density per agent: one agent at 0.4 is twice as bright as the owner's 4 agents
         // per cell at 0.05 each, so the scene halves it (ADR 0112).
         exposure: -1,
+        // The look of the gel and the glow (ADR 0113). Yellow, white and green lay about 1/70 of the trail of red, so
+        // without Balance strains only red shows.
+        balance: 1,
+        clearGel: 1,
         // No slime, as in Closed rim: over a long run its film turns the holes grey.
         slimeLife: 0,
         speed: 960,
@@ -1484,6 +1485,8 @@ SCENES.push(
           [1.9694986, 1.294038, 0.5384646, 1.1613986, 5, 0.21102181, 1.5123861],
         ],
         2,
+        // The look (ADR 0113): strain A lays half the trail of strain B, and its ridges showed broken and pale.
+        { balance: 1, gelDepth: 1.5, clearGel: 1 },
       ),
   },
   {
@@ -1504,8 +1507,8 @@ SCENES.push(
           [0.7959472, 33.977413, 0.5246451, 2.2891424, 5, 0.22549233, 1.4248871],
         ],
         1.3333334,
-        // The look (ADR 0113): the mean of the agents shows the lattice of dots, which the gel draws faint without it.
-        { detail: 0.4 },
+        // The look (ADR 0113): the lattice of dots of strain B lays little trail, and shows only with Balance strains.
+        { balance: 0.5, gelDepth: 1.5, clearGel: 1 },
       ),
   },
 );

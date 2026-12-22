@@ -486,23 +486,16 @@ export const globalSpec = {
     max: 1,
     step: 0.05,
   },
-  detail: {
-    label: 'Detail from agents',
-    help: 'Display only, in the gel and glow styles. Mixes the agents into the picture: the number of agents in each cell, averaged over the last frames. Where agents share cells, a strain whose trail fades fast still shows its lines. At 0 the picture shows the trail alone. Above 0 the picture needs 16 bytes more per cell; a device without room for them shows the trail alone and keeps its grid.',
-    min: 0,
-    max: 1,
-    step: 0.05,
-  },
   gelDepth: {
     label: 'Gel depth',
-    help: 'Display only, in the gel style. How high the gel is. Flatter gel has softer light and shade, and thin gel ends sooner, so tubes look thinner.',
-    min: 0.25,
-    max: 2,
+    help: 'Display only, in the gel style. How high the gel is. Above 1 thin lines show clearer and the light and shade get stronger. Below 1 the gel is flatter, and thin lines fade.',
+    min: 0.5,
+    max: 3,
     step: 0.05,
   },
   clearGel: {
     label: 'Clear thin gel',
-    help: 'Display only, in the gel style. At 1 thin gel is clear and shows the ground below it, and thick gel hides the ground. At 0 the Gel color says how much of the ground thin gel hides.',
+    help: 'Display only, in the gel style. At 1 gel is as clear as it is thin, and holds no white: thick tubes stand out from the thin sheet around them, and the holes of a fine net stay open. At 0 almost all gel hides the ground, and the Gel color says how pale thin gel is.',
     min: 0,
     max: 1,
     step: 0.05,
@@ -515,7 +508,7 @@ export type GlobalKey = keyof typeof globalSpec;
  * The settings of the looks (ADR 0113): display only, and at their defaults the picture is the one of before them. A
  * link holds them only when they are not at their defaults (linkSettings() in url.ts).
  */
-export const LOOK_KEYS = ['balance', 'detail', 'gelDepth', 'clearGel'] as const satisfies readonly GlobalKey[];
+export const LOOK_KEYS = ['balance', 'gelDepth', 'clearGel'] as const satisfies readonly GlobalKey[];
 
 /**
  * The reach of the food scent and the light repellent in the extended model (ADR 0036): the cells over which the scent
@@ -889,7 +882,6 @@ export function defaultSettings(): Settings {
     bloom: 1,
     // The looks of ADR 0113 at the values that draw the picture of before them.
     balance: 0,
-    detail: 0,
     gelDepth: 1,
     clearGel: 0,
     strains: [defaultStrain(0)],

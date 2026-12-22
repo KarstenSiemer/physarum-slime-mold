@@ -11,7 +11,7 @@ import {
   whiteFloor,
 } from '../exposure';
 import { GpuUnavailableError, OutOfMemoryError } from '../gpu';
-import { agentExposure, balanced, detailed, FRONT_LEVEL, meanShare, packView, trailLevel, VIEW_BYTES } from '../render';
+import { agentExposure, balanced, FRONT_LEVEL, packView, trailLevel, VIEW_BYTES } from '../render';
 import { levelSize, scentLevel, scentLevelSize } from '../scent';
 import { frontShown, slimeShown, slimeSteps } from '../slime';
 import {
@@ -83,14 +83,6 @@ export class WebGl2Backend implements Backend<GlSim> {
   private sampleTarget: Target | undefined;
   /** Gel height field: one texel per cell plus a one-cell border (height.frag). */
   private heights: Target | undefined;
-  /**
-   * The mean of the agents per cell (count-mean.frag, Detail from agents, ADR 0113) and the target that its pass writes
-   * next, while the setting is above 0: 16 B per cell (sizing.ts DETAIL_BYTES_PER_CELL). A frame with the setting at
-   * 0 frees them.
-   */
-  private means: [Target, Target] | undefined;
-  /** The state whose agents the mean took last, and the number of its updates (render.ts meanShare()). */
-  private meanHolds: { sim: GlSim; step: number; updates: number } | undefined;
   /** The scent view's coarse map (scent-down.frag): half the grid's sides, rounded up. */
   private coarse: Target | undefined;
   /** What the coarse map holds: it is filled again only when the scent or the shape changed, or the level or arena. */
@@ -248,11 +240,7 @@ export class WebGl2Backend implements Backend<GlSim> {
       ((!slimeShown(settings) || this.prog.slimed()) &&
         (!frontShown(settings) || this.prog.fronted()) &&
         (!settings.showScent || (this.prog.scent() && this.prog.viewed(this.below(sim, settings)))));
-    // And with Detail from agents for the program of the mean of the agents (ADR 0113).
-    const built = () =>
-      (trailLevel(asked.scale) === 0 || this.prog.trailDown()) &&
-      (!detailed(settings) || this.prog.countMean() !== undefined) &&
-      parts();
+    const built = () => (trailLevel(asked.scale) === 0 || this.prog.trailDown()) && parts();
     while (!built() && !gl.isContextLost()) await new Promise((r) => setTimeout(r, 2));
     // A rebuild can destroy the simulation during that wait. Then nothing is left to draw, and the engine asks
     // again for the new one (Engine.ofRun()).
@@ -271,7 +259,8 @@ export class WebGl2Backend implements Backend<GlSim> {
     return new ImageData(out, width, height);
   }
 
-  async settle(sim: GlSim): Promise<Levels> {
+  async settle(sim: GlSim, settings?: Settings): Promise<Levels> {
+    if (settings) this.perStrain = balanced(settings);
     await this.measure(sim, 1);
     return this.levels();
   }
@@ -281,7 +270,8 @@ export class WebGl2Backend implements Backend<GlSim> {
     return { gain, black, strand, ...(whites ? { whites } : {}) };
   }
 
-  async measured(sim: GlSim): Promise<Levels> {
+  async measured(sim: GlSim, settings?: Settings): Promise<Levels> {
+    if (settings) this.perStrain = balanced(settings);
     return (await this.read(sim)) ?? this.levels();
   }
 
@@ -292,11 +282,6 @@ export class WebGl2Backend implements Backend<GlSim> {
   renderFrom(frag?: string, height?: string) {
     this.fixed = frag === undefined ? undefined : viewPrograms(this.gl, frag);
     this.fixedHeight = frag === undefined || height === undefined ? undefined : viewPrograms(this.gl, height);
-  }
-
-  /** For tests: the mean of the agents per cell (Detail from agents, ADR 0113), 4 lanes per cell, or none. */
-  async readAgentMean(): Promise<Float32Array | undefined> {
-    return this.means ? readTargetAsync(this.gl, this.means[0]) : undefined;
   }
 
   forget() {
@@ -312,12 +297,10 @@ export class WebGl2Backend implements Backend<GlSim> {
     this.floor = 0;
     this.building = false;
     this.whites = undefined;
-    this.meanHolds = undefined;
     this.generation++;
   }
 
   destroy() {
-    this.freeMeans();
     for (const t of this.bloomChain) destroyTarget(this.gl, t);
     if (this.sampleTarget) destroyTarget(this.gl, this.sampleTarget);
     if (this.heights) destroyTarget(this.gl, this.heights);
@@ -502,15 +485,6 @@ export class WebGl2Backend implements Backend<GlSim> {
     // without the skirt pays nothing for it. With the film it waits for the programs of the maps of the film.
     const frontReady = stamps && amounts && fronts ? this.prog.fronted() : undefined;
     const grown = frontReady && (!filmy || wet) ? frontReady : undefined;
-    // Detail from agents (ADR 0113): the mean of the agents per cell takes the agents of each new step once, in a frame
-    // that draws the detail. A new mean, and the mean of a new simulation, start as the plain mean of their frames
-    // (render.ts meanShare()). The mean stays while the setting is above 0, also in a style without the detail.
-    if (s.detail <= 0) this.freeMeans();
-    const means = s.detail > 0 ? this.meansFor(sim) : undefined;
-    const meanPass = means && detailed(s) ? this.prog.countMean() : undefined;
-    const held = this.meanHolds;
-    const meanDue = meanPass !== undefined && !(held?.sim === sim && held.step === sim.step);
-    const updates = held?.sim === sim ? held.updates : 0;
     packView(
       this.viewData,
       width,
@@ -528,7 +502,6 @@ export class WebGl2Backend implements Backend<GlSim> {
       (wet ?? grown) ? sim.step : undefined,
       veins !== undefined,
       gains,
-      meanShare(updates),
     );
     gl.bindBufferBase(gl.UNIFORM_BUFFER, VIEW_BINDING, this.viewUbo);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, new Uint8Array(this.viewData));
@@ -536,28 +509,8 @@ export class WebGl2Backend implements Backend<GlSim> {
     // Without food, light or walls the environment code would only cost time: the variant without it
     // draws the same pixels.
     const variant = sim.hasEnvironment ? 1 : 0;
-    // A sampler that the program never reads still needs a texture: the counts stand in for the occupancy, and the
-    // trail for the mean of the agents in a frame without Detail from agents.
-    const cells = {
-      trail,
-      shape: sim.shapeTexture,
-      occ: occ ?? sim.countsTexture,
-      counts: sim.countsTexture,
-      agentMean: trail,
-    };
-    // The mean of the agents per cell (count-mean.frag): it reads the mean of before and writes the other target,
-    // which then holds the mean.
-    if (meanDue && means) {
-      this.meanHolds = { sim, step: sim.step, updates: updates + 1 };
-      const [before, next] = means;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo);
-      gl.viewport(0, 0, next.width, next.height);
-      gl.useProgram(meanPass.program);
-      textures(gl, meanPass.program, { ...cells, agentMean: before.texture });
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      this.means = [next, before];
-    }
-    if (this.means && means) cells.agentMean = this.means[0].texture;
+    // A sampler that the program never reads still needs a texture: the counts stand in for the occupancy.
+    const cells = { trail, shape: sim.shapeTexture, occ: occ ?? sim.countsTexture };
     // The gel style samples its height field nine times per pixel: once per frame at grid
     // resolution here, instead of nine full trail filters per pixel.
     if (s.style === 'gel') {
@@ -674,6 +627,7 @@ export class WebGl2Backend implements Backend<GlSim> {
     const trailLevels = trailCoarse?.texture ?? trail;
     const all = {
       ...cells,
+      counts: sim.countsTexture,
       bloom: bloom.texture,
       heights: heights.texture,
       trailLevels,
@@ -757,28 +711,6 @@ export class WebGl2Backend implements Backend<GlSim> {
       this.filmCoarseHolds = undefined;
     }
     return this.filmCoarse;
-  }
-
-  /** The mean of the agents per cell and the target of its pass for this grid size, made anew with the size. */
-  private meansFor(sim: GlSim): [Target, Target] {
-    if (this.means?.[0].width !== sim.width || this.means[0].height !== sim.height) {
-      this.freeMeans();
-      const gl = this.gl;
-      this.means = allOrNothing<[Target, Target]>(gl, (keep) => [
-        keep(target(gl, sim.width, sim.height, gl.RGBA16F)),
-        keep(target(gl, sim.width, sim.height, gl.RGBA16F)),
-      ]);
-      for (const t of this.means) clear(gl, t);
-    }
-    return this.means;
-  }
-
-  /** Frees the mean of the agents per cell: a frame with Detail from agents at 0 needs no memory for it. */
-  private freeMeans(): undefined {
-    if (this.means) for (const t of this.means) destroyTarget(this.gl, t);
-    this.means = undefined;
-    this.meanHolds = undefined;
-    return undefined;
   }
 
   /** The gel height field for this grid size, made anew when the size changes. */

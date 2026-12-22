@@ -2,147 +2,181 @@
 
 - Status: accepted. The owner asked on 2026-12-22 for more settings of the look, tested for what looks best, so that
   the scenes of shared cells look good in the gel without losing detail. An agent chose the settings and their values
-  under the owner's delegation of 2026-11-12. Revised the same day after a review: the order of the black level
-  (decided by the coordinating agent under the same delegation), a share of 0.05 in the mean of the agents, and lower
-  values per scene (chosen by an agent under the same delegation).
-- Date: 2026-12-22
-- Extends [ADR 0110](0110-the-scene-closed-rim.md): the scene gets display settings; its simulation keeps its bytes.
+  under the owner's delegation of 2026-11-12. The coordinating agent decided under the same delegation the order of the
+  black level, and that a scene gets a look only where its picture is clearly better than before in the full view and
+  at 1:1. The owner has not seen the final pictures yet.
+- Date: 2026-12-22. A first build of the same day had a fourth setting, Detail from agents. It is gone (below).
+- Extends [ADR 0110](0110-the-scene-closed-rim.md) and [ADR 0112](0112-the-scene-siege.md): the scenes get display
+  settings; their simulation keeps its bytes.
 - Extends [ADR 0009](0009-rendering-pipeline.md) (the render pass, the gel and the bloom),
   [ADR 0107](0107-less-white-in-thin-gel.md) (how much of the ground thin gel hides) and
   [ADR 0090](0090-the-white-level-is-never-below-the-plasm.md) (the auto levels: a white level of each strain).
+- The scripts are in [research/look](../../research/look/README.md). The logs are in the research archive,
+  `logs/engine/looks-0113/` ([research/flow/README.md](../../research/flow/README.md), The logs).
 
 ## Context
 
-The gel and the glow draw the trail. In the scenes where agents share cells (ADR 0109) that loses detail:
+The gel and the glow draw the trail. In the scenes where agents share cells (ADR 0109) they lose detail that the style
+Agents only shows. What Closed rim loses at the steps 1,000 and 1,500, in the full view and at 1:1 alike:
 
-- A strain whose trail decays fast lays a faint trail, so its lines vanish in the gel, even where many agents walk.
-- One white level for all strains: a strain with little trail looks faint beside one with much.
-- The gel of Closed rim covers the holes between its thick tubes, and the fringe of the rim is lost in it.
+- **The order of thick and thin.** Gel thicker than about 0.5 had one flat colour and hid the ground wholly. A thick
+  tube, the sheet beside it and the heads of the crown looked the same. This is the largest loss.
+- **The net in the holes.** Thin gel is pale (ADR 0107) and hides half of the ground, and it starts at a height of
+  0.02. So the fine lines were wide and pale, and small holes closed.
+- **Dark holes in the glow.** The bloom of the thick tubes fills them with a brown haze.
 
-A prototype on 2026-12-22 tried several knobs on Closed rim and on the settings of the owner's video study. Paleness,
-a saturation of thick gel and a hot core changed little in the pictures, and they were dropped. Four stayed.
+The mean over the pixels when the view is zoomed out is not the cause: both views lose the same.
 
-The raw count of the agents per cell, drawn at once, flickers: each step moves the agents. The flicker was measured
-before the build (jitter: the mean of |f_t − (f_t−1 + f_t+1)/2| over the RGB channels, 0 to 255, on a crop of 500 × 500
-pixels at scale 1, frames as the app draws them). On Closed rim at 4 steps per frame the gel without the looks had a
-jitter of 2.92, the gel with the raw count 4.91. A mean of the count over the frames flickers less than the gel without
-it, because it smooths the trail too.
+In the scenes with several strains one white level holds for all of them. In Siege the trail of red is 73 times as
+strong as that of the other three (white levels 210 and 2.9 at step 1,500), so the gel and the glow showed red alone.
 
 ## Options
 
-1. Change nothing. The detail stays lost.
-2. A curve of the tone (log) on the trail. It lifts faint lines but also the noise of the ground, and it changes every
-   scene.
-3. Four display settings, all off by default, and values per scene:
-   - **Balance strains** (`balance`, 0 to 1): a white level per strain from a histogram per strain (`histogram.wgsl`
-     `strains`; on WebGL2 a second read of the grid of samples). Each strain is scaled up to the highest white level,
-     by the power `balance` of the ratio, at most 50 times. The white levels move as the summed level does
-     (`smooth()`). The bloom takes the same factors.
-   - **Detail from agents** (`detail`, 0 to 1): a mean of the agents per cell over time (`countMean`, an `rgba16float`
-     texture, a share of 0.05 of each new step, the plain mean of the frames until that share falls to 0.05). It is
-     mixed into the height of the gel (through a 3 × 3 binomial filter) and into the glow. It needs 16 B per cell while
-     it is above 0, also in the other styles.
-   - **Gel depth** (`gelDepth`, 0.25 to 2): the scale of the height of the gel.
-   - **Clear thin gel** (`clearGel`, 0 to 1): thin gel shows the ground below it, thick gel hides it.
+Two numbers compare a picture at 1:1 (600 × 600 pixels, step 1,500, seed 1) with Agents only
+(`research/look/measure.ts`). **Dark** is the share of the ground without agents, in and beside the colony, that stays
+as dark as before. **Fine** is the correlation of the fine structure with that of Agents only, and **tone** the
+correlation of the brightness. The pictures decided; the numbers only had to agree with them. The numbers of this table
+come from a prototype of the shader (`prototype.txt` in the logs):
+
+| Closed rim, gel                                        |  dark | fine | tone | The picture                                 |
+| ------------------------------------------------------ | ----: | ---: | ---: | ------------------------------------------- |
+| before                                                 | 1.000 | 0.65 | 0.79 | flat, pale net                              |
+| Detail from agents 0.2, the first build                | 0.812 | 0.60 | 0.72 | worse: a pale veil in the holes             |
+| the mean of the agents only where the trail makes gel  | 0.998 | 0.62 | 0.76 | jagged edges                                |
+| the mean as a factor of the height                     | 1.000 | 0.67 | 0.80 | no gain                                     |
+| the mean minus its own blur, as relief                 | 1.000 | 0.65 | 0.78 | a crinkled surface, no gain                 |
+| clear gel with the mean mixed in                       | 0.900 | 0.74 | 0.85 | the veil again                              |
+| clear gel, all of the ground hidden from thickness 1.0 | 1.000 | 0.86 | 0.95 | good                                        |
+| **clear gel, all hidden from 1.2 (the build)**         | 1.000 | 0.87 | 0.96 | dark holes, a clear net, thick tubes bright |
+| clear gel, all hidden from 1.5                         | 1.000 | 0.88 | 0.96 | the net and the sheet too dark              |
+| clear gel and Gel depth 2                              | 1.000 | 0.75 | 0.87 | the sheet is flat again                     |
+
+### Why Detail from agents drew a veil
+
+The first build mixed a mean of the agents per cell over about 20 frames into the height of the gel and into the glow.
+A test with the parts of the mix one by one gave the cause. The mean in the height alone draws the whole veil, and
+without white in thin gel the veil is brown instead of pale.
+
+The veil is an **afterimage**. `veil.gpu.test.ts` counts the cells that were bare and hold gel with the mean. On Closed
+rim, 10,297 cells: the mean holds 2.2 agents per cell there, but only 0.01 agents are there now. The tubes moved, and
+the mean still shows where they were. With the agents of the current step in place of the mean, 2 cells fill. A first
+guess, that the mean lifts ground below the black level, is wrong: the black level of Closed rim is 0. On the Two-strain
+weave the mean fills 94,836 cells (5.5 agents in the mean, 0.18 now), and 5 % of them lie below the black level.
+
+A shorter mean leaves less of an afterimage but flickers, because every step moves the agents. So no value of the
+setting is good, and what it was made for the other settings do better: Balance strains shows the dots of Dot grid
+without a memory (fine 0.72 against 0.65 in the gel). The setting is gone, and with it a pass, 16 B per cell of GPU
+memory, a sampler of the fullest WebGL2 program, and a notice for small devices.
 
 ## Decision
 
-Option 3. Every setting is display only (`NOT_MODEL`), off at its default, and in a link only when it is not its
-default, so an old link opens as it looked. A device that cannot hold the 16 B per cell of the mean on its grid turns
-Detail from agents off and keeps the grid, with a notice.
+Three display settings. Each is off at its default, stays out of the model (`NOT_MODEL`), and is in a link only when it
+is not at its default, so an old link opens as it looked.
 
-### The order of the black level (review of 2026-12-22)
+- **Balance strains** (`balance`, 0 to 1): a white level per strain from a histogram per strain (`histogram.wgsl`
+  `strains`; on WebGL2 a second read of the grid of samples). Each strain is scaled up to the highest white level, by
+  the power `balance` of the ratio, at most 50 times. The white levels move as the summed level does (`smooth()`). The
+  bloom takes the same factors.
+- **Gel depth** (`gelDepth`, 0.5 to 3): the scale of the height of the gel.
+- **Clear thin gel** (`clearGel`, 0 to 1). At 1:
+  - gel of the thickness t hides u (2 − u) of the ground, with u = min(t / 1.2, 1), so the cover grows with the
+    thickness over the whole range of the tubes;
+  - thin gel holds no white;
+  - the edge of the gel lies between the heights 0.06 and 0.2, not 0.02 and 0.14, so small holes stay open;
+  - the highlight is as strong as the cover, so clear gel has no bright dots.
+
+  A value between 0 and 1 mixes the two. In the first build the setting kept the white and the edge, and drew a grey
+  veil.
+
+### The order of the black level
 
 Balance strains scales each strain by its factor first, and the black level goes off after, in every path that draws
 the trail: the colour of the glow, the gel and paper (`levels()`), the height of the gel (`levelAt()`), the reach of
 the skirt of the growth front, and the bloom (`bloom.wgsl`, `bloom.frag`). Reason: Balance strains exists to lift a weak
-strain into view. The first build took the black level off the unscaled sum in the colour and the bloom, but off the
-scaled sum in the height: a weak strain below the black level got the relief of the gel but no colour. With every
-factor 1 (Balance strains 0, or one strain) a factor changes no bit, and the pictures are those of before:
-`looks.gpu.test.ts` compares them with the shaders without the code of the looks, on both backends, and finds no
-difference.
+strain into view. With the black level off first in some paths, a weak strain got the relief of the gel but no colour.
 
-### The share of the mean (review of 2026-12-22)
+### The white levels of an export and of a paused frame
 
-The reviewer saw the gel of Closed rim crinkled at Detail from agents 0.4. The count of the agents is noisy from cell to
-cell, and the mean carries that noise into the height and so into the light of the gel. A lower share of each new step
-smooths it in time; a wider filter smooths it in space. Measured on Closed rim at step 1,500 in a window of 1,200 ×
-1,200 pixels, seed 1. Fine relief: the mean |luma − mean of its 3 × 3 pixels| over the pixels of bright gel (0 to 255;
-the gel without the looks has 1.15). Jitter / mean change between frames as above, 4 steps per frame, detail 0.4:
-
-| Mean                          | fine relief, detail 0.2 | fine relief, detail 0.4 | jitter / change, detail 0.4 |
-| ----------------------------- | ----------------------: | ----------------------: | --------------------------: |
-| share 0.25, 3 × 3 filter      |                    1.52 |                    1.90 |                 2.54 / 4.22 |
-| share 0.1, 3 × 3 filter       |                    1.28 |                    1.48 |                 1.88 / 3.17 |
-| share 0.1, 5 × 5 filter       |                    1.22 |                    1.33 |                 1.82 / 3.09 |
-| share 0.05, 3 × 3 (the build) |                    1.14 |                    1.22 |                 1.59 / 2.59 |
-
-On the Three-strain weave (2 steps per frame, detail 0.4) the jitter was 2.37, 1.90 and 1.81 at the shares 0.25, 0.1
-and 0.05; the gel without the mean has 2.97. A share of 0.05 is a mean over about 20 frames, a third of a second at 60
-frames per second. The filter of 5 × 5 cells cost 0.7 ms more a frame on WebGPU and 2.8 ms more on WebGL2 than 3 × 3
-(Closed rim), and it smoothed less than the lower share, so the build keeps 3 × 3.
+A measurement counts the white level of each strain only while the picture needs it. At first only a drawn frame said
+so. An export that came before the first frame with Balance strains then drew the picture without it, as the sheets of
+the style Paper showed on 2026-12-22. Now `settle()` and `measured()` get the settings of the picture. A paused canvas
+also draws again when a white level of a strain moves, as it does for the other levels (`Engine.frame()`).
 
 ### The values per scene
 
-Chosen by eye from 1:1 crops at step 1,500 in gel and glow, against the pictures of `main`:
+| Scene      | Values                              | Why                                                                        |
+| ---------- | ----------------------------------- | -------------------------------------------------------------------------- |
+| Closed rim | clear 1, Bloom 0.3 (was 1)          | tubes, sheet and crown stand apart, and the net in the dark holes is clear |
+| Siege      | balance 1, clear 1                  | all four strains show; before, only red did. Its style stays Agents only   |
+| Dot grid   | balance 0.5, Gel depth 1.5, clear 1 | the lattice of dots shows; at balance 1 crumbs of gel lie between the dots |
+| Dunes      | balance 1, Gel depth 1.5, clear 1   | the ridges are whole lines in their colour, without a pale fringe          |
 
-| Scene              | Values     | Why                                                                                           |
-| ------------------ | ---------- | --------------------------------------------------------------------------------------------- |
-| Closed rim         | detail 0.2 | the tubes show stronger in the glow; the gel keeps its crisp heads and open holes             |
-| Three-strain weave | detail 0.2 | the strands are whole lines, not rows of beads; at 0.4 a pale haze of thin gel lay among them |
-| Two-strain weave   | detail 0.4 | the side branches show                                                                        |
-| Dot grid           | detail 0.4 | the lattice of dots shows, which the gel drew faint                                           |
-| Cyclones, Dunes    | none       | the detail fills the small holes of Cyclones; Dunes shows no gain                             |
+The numbers of the build (`detail.jsonl`), before / now:
 
-A Gel depth of 0.5 on Closed rim, the first choice, drew a pale veil in the holes and soft heads at 1:1: less height
-means less gel of the full colour, and thin gel holds white (ADR 0107). No scene sets it now. Clear thin gel at 1 drew a
-flat grey veil over the thin gel of Closed rim; no scene sets it. Balance strains showed no gain in these scenes, whose
-strains lay similar trails; no scene on `main` sets it.
+| Scene, step 1,500 | gel, fine    | gel, tone    | glow, fine  | glow, tone  |
+| ----------------- | ------------ | ------------ | ----------- | ----------- |
+| Closed rim        | 0.65 / 0.87  | 0.79 / 0.96  | 0.92 / 0.91 | 0.96 / 0.97 |
+| Siege             | −0.02 / 0.96 | −0.20 / 0.97 | 0.90 / 0.96 | 0.18 / 0.97 |
+| Dot grid          | 0.64 / 0.74  | 0.85 / 0.90  | 0.78 / 0.89 | 0.89 / 0.96 |
+| Dunes             | 0.72 / 0.79  | 0.92 / 0.94  | 0.87 / 0.91 | 0.93 / 0.96 |
 
-The flicker of the values of the scenes in the build (jitter / mean change between frames, the measure above):
+In the glow of Closed rim the ground in the holes has a mean luma of 17.8 instead of 28.5 (of 255). That is a small
+gain: the glow kept its fine structure before too. All of the ground of Closed rim stays as dark as before in both
+styles. In the glow of Siege 97 % does: the strains that show now have soft edges.
 
-| Scene, steps per frame | gel without | gel, scene value | glow without | glow, scene value |
-| ---------------------- | ----------: | ---------------: | -----------: | ----------------: |
-| Closed rim, 1          | 1.28 / 1.93 |      1.08 / 1.66 |  0.82 / 1.20 |       0.74 / 1.08 |
-| Closed rim, 4          | 2.92 / 4.54 |      2.10 / 3.36 |  1.56 / 2.82 |       1.28 / 2.32 |
-| Three-strain weave, 2  | 2.97 / 4.24 |      2.28 / 3.54 |  1.49 / 2.50 |       1.17 / 1.95 |
-| Two-strain weave, 2    | 0.95 / 1.57 |      0.67 / 1.13 |  0.63 / 1.10 |       0.54 / 0.91 |
-| Dot grid, 2            | 3.38 / 4.39 |      2.59 / 3.41 |  1.66 / 2.26 |       1.03 / 1.39 |
+These scenes stay at the defaults, because their pictures are not clearly better in both views:
 
-A study must keep the mean while it draws a variant without the detail: a frame with Detail from agents at 0 frees the
-mean, and the next frame with it starts a new one, which shows the agents of a single step.
+- The **Two-strain weave** and the **Three-strain weave**. Clear 1 with Gel depth 2 takes the pale fringe off the thin
+  strands and raises fine from 0.80 to 0.86 and from 0.79 to 0.84. But the full view shows hardly a difference, no
+  strand more shows, and the thinnest strands get fainter.
+- **Cyclones**. The pale fringe goes, but the thin links between the forms fade.
 
-The time of a frame of the gel, on the Apple GPU of this machine (Metal 3), a window of 1,200 × 1,200 pixels, at step
-1,500, with nothing else on the GPU. "Draw" draws the same step again; "step and draw" runs one step, the mean and the
-frame. Each value is the median of 5 rounds of 60 frames, in milliseconds:
+### The flicker
 
-| Scene, backend             | without the looks, draw / step and draw | scene value  | balance 1    | clear 1      |
-| -------------------------- | --------------------------------------- | ------------ | ------------ | ------------ |
-| Closed rim, WebGPU         | 2.81 / 9.03                             | 3.05 / 9.22  |              | 2.82 / 9.38  |
-| Closed rim, WebGL2         | 5.11 / 25.09                            | 6.49 / 27.38 |              | 5.14 / 25.01 |
-| Three-strain weave, WebGPU | 4.01 / 15.67                            | 4.74 / 14.96 | 4.16 / 16.08 |              |
-| Three-strain weave, WebGL2 | 6.71 / 31.17                            | 8.94 / 34.36 | 7.04 / 32.86 |              |
-| Two-strain weave, WebGPU   | 4.17 / 11.31                            | 4.69 / 11.31 |              |              |
-| Two-strain weave, WebGL2   | 6.91 / 25.95                            | 9.00 / 28.95 |              |              |
-| Dot grid, WebGPU           | 2.63 / 7.77                             | 2.86 / 8.01  |              |              |
-| Dot grid, WebGL2           | 4.95 / 22.80                            | 5.62 / 23.92 |              |              |
+Measured while the scenes run (`flicker.jsonl`): jitter, the mean |f(t) − (f(t−1) + f(t+1)) / 2| over the RGB channels,
+0 to 255, on 500 × 500 pixels at 1:1, before / now. The steps per frame are those of the speed of each scene at 60
+frames per second, and 4 for Closed rim run fast. Agents only, which no look changes, is the comparison.
 
-Detail from agents costs 0.2 to 0.7 ms a frame on WebGPU and 0.7 to 3.2 ms on WebGL2: the mean pass, and the reads of
-the mean in the gel and the glow. Balance strains and Clear thin gel cost at most about 1 ms, near the spread of the
-rounds.
+| Scene, steps per frame |         gel |        glow | Agents only |
+| ---------------------- | ----------: | ----------: | ----------: |
+| Closed rim, 1          | 1.64 / 1.50 | 0.87 / 0.93 |        23.2 |
+| Closed rim, 4          | 3.88 / 3.52 | 1.89 / 2.05 |        26.5 |
+| Siege, 16              | 2.35 / 9.23 | 1.28 / 6.31 |        20.4 |
+| Dot grid, 2            | 3.33 / 4.47 | 1.58 / 2.68 |        23.6 |
+| Dunes, 2               | 1.94 / 2.04 | 1.01 / 1.16 |        15.5 |
+
+Siege and Dot grid flicker more than before because strains that were hidden show now. Siege runs 960 steps per second,
+and its three fine strains lose 90 % of their trail in each step, so their lines move from frame to frame. That is still
+less than half of the flicker of Agents only, the style in which the scene opens. How it looks while it runs is for the
+owner (`TODO.md`).
+
+### The time of a frame
+
+In a window of 1,200 × 1,200 pixels at step 1,500, on the Apple GPU of this machine (Metal 3). "Draw" draws the same
+step again; "step and draw" runs one step and the frame. The median of 7 rounds of 60 frames, in milliseconds, the
+cases in turns on one state (`time-looks.jsonl`). The times are not clean: 4 CPU processes of another experiment ran
+beside them. That falls on all cases alike, so the differences hold better than the times.
+
+| Scene, backend     | gel before, draw / step and draw | gel now      | glow before  | glow now     |
+| ------------------ | -------------------------------- | ------------ | ------------ | ------------ |
+| Closed rim, WebGPU | 2.00 / 7.56                      | 2.02 / 7.27  | 1.80 / 6.74  | 1.75 / 7.43  |
+| Siege, WebGPU      | 2.44 / 10.78                     | 2.53 / 11.01 | 2.40 / 10.53 | 2.57 / 10.47 |
+| Dot grid, WebGPU   | 2.21 / 6.60                      | 2.17 / 6.59  | 1.80 / 5.95  | 1.73 / 5.93  |
+| Dunes, WebGPU      | 2.14 / 6.19                      | 2.17 / 6.28  | 1.81 / 5.92  | 1.79 / 5.92  |
+| Closed rim, WebGL2 | 3.86 / 21.68                     | 3.83 / 21.03 | 3.93 / 20.62 | 3.92 / 21.46 |
+| Siege, WebGL2      | 4.07 / 29.24                     | 4.29 / 28.51 | 4.17 / 28.34 | 4.40 / 29.08 |
+| Dot grid, WebGL2   | 4.09 / 19.02                     | 4.11 / 19.17 | 3.92 / 18.83 | 3.94 / 18.68 |
+| Dunes, WebGL2      | 4.21 / 18.04                     | 4.14 / 17.71 | 3.95 / 17.32 | 3.90 / 17.69 |
+
+The looks cost at most 0.2 ms a frame for the draw. For a step and the draw the differences lie between −0.7 and
++0.8 ms, inside the spread of the rounds, 0.2 to 7 ms. So no cost shows there.
 
 ## Consequences
 
-- The pictures of Closed rim, the Three-strain weave, the Two-strain weave and the Dot grid change in the gel and the
-  glow. Every other scene keeps its pictures, and no scene changes its simulation.
-- The scene Siege (ADR 0112) has strains with very different trails. It draws in the style Agents, which no look
-  changes; for the gel and the glow it may set Balance strains 1 and Detail from agents about 0.4 (`TODO.md`).
-- A new display setting must stay out of the fit of the grid: the fit turns the look off instead.
-- The fullest render program of WebGL2 (the food, light and walls, the film of the slime, the skirt of the growth front
-  and the scent view) now uses 16 samplers, the least that WebGL2 promises to a fragment shader. The mean of the agents
-  is the 16th; `counts` moved into the samplers of every view pass with it. Binding the mean only where a frame draws
-  the detail would need a program variant of its own, and the builds of the app would double (ADR 0049). The list of
-  the 16 is in `view.glsl`. A new sampler in the render pass needs a variant without another one first.
-- The tests: `looks.gpu.test.ts` holds the CPU references of `look-reference.ts` for the mean of the agents (within the
-  rounding of `rgba16float`) and for the agents style of ADR 0114, compares the pictures of WebGPU and WebGL2 with the
-  looks on, and checks a weak strain below the black level in the colour, the height and the bloom.
+- The pictures of Closed rim, Siege, Dot grid and Dunes change in the gel and the glow. Balance strains also acts in the
+  style Paper. Every other scene keeps its pictures, and no scene changes its simulation.
+- The looks need no memory per cell and no more samplers.
+- The tests: `look-reference.ts` holds the CPU reference of a flat sheet of gel with Gel depth and Clear thin gel.
+  `looks.gpu.test.ts` compares both backends with it and with each other, checks a weak strain below the black level in
+  the colour, the height and the bloom, and finds no changed pixel at the defaults against the shaders without the code
+  of the looks.

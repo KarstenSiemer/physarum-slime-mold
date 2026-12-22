@@ -1,18 +1,16 @@
 // Gel height field, one texel per cell plus a one-cell border, rendered before the main pass
 // (gl/backend.ts). Mirrors `heightField` in ../../shaders/render.wgsl: the summed trail above the
-// black level times the exposure (levelAt), without the looks of ADR 0113 an affine function of the trail, so
-// filtering it equals filtering the trail first. Clamped to keep fp16 finite. In collision mode occupied food cells raise it by up
+// black level times the exposure (levelAt), an affine function of the trail, so filtering it equals
+// filtering the trail first. Clamped to keep fp16 finite. In collision mode occupied food cells raise it by up
 // to PRESENCE, weighted by the spline of render.frag at the cell centre. A wall cell takes the mean of
 // its neighbours outside walls, and of the 5 × 5 cells if it has none (see besideWall in render.wgsl). Prepended
 // with view.glsl.
 
-// The height of cell c: each strain times its factor of Balance strains first, then the black level off, with Detail
-// from agents and Gel depth (levelAt in render.wgsl, ADR 0113).
+// The height of cell c: each strain times its factor of Balance strains first, then the black level off, times Gel
+// depth (levelAt in render.wgsl, ADR 0113).
 float levelAt(ivec2 c) {
   vec4 t = trailAt(c) * V.gains;
-  float y = (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure;
-  if (V.look.x > 0.0) y = mix(y, meanSmooth(c) * V.look.y, V.look.x);
-  return y * V.look.z;
+  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure * V.look.x;
 }
 
 #if ENV

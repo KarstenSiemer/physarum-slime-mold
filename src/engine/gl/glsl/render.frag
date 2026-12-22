@@ -1,6 +1,7 @@
 // Full-screen pass: trail (or agent counts) → color. Mirrors ../../shaders/render.wgsl.
 // Prepended with view.glsl.
 
+uniform sampler2D counts;
 uniform sampler2D bloom;
 uniform sampler2D heights; // gel style: written by height.frag each frame
 uniform sampler2D stream;  // the direction of the flow of the plasm times its speed (tubes.frag PASS 2)
@@ -77,6 +78,12 @@ vec4 trailFiltered(vec2 p) {
 vec4 levels(vec4 v) {
   float t = v.x + v.y + v.z + v.w;
   return v * (max(t - V.fx.y, 0.0) / max(t, 1e-20));
+}
+
+// The share of each strain in the trail v; strain A where there is none.
+vec4 strainMix(vec4 v) {
+  float t = v.x + v.y + v.z + v.w;
+  return t > 1e-6 ? v / t : vec4(1.0, 0.0, 0.0, 0.0);
 }
 
 vec3 tint(vec4 v) {
@@ -188,7 +195,9 @@ struct Flake {
 
 const float GEL_CLEAR = 0.6; // how much of a flake of food shows through the gel style's trail
 const float GEL_HIGH = 4.0;  // cells of height for one unit of the gel's thickness
-const float GEL_OPACITY = 2.0; // Clear thin gel: gel of the thickness 1 hides 1 − e^−2 ≈ 0.86 of the ground (ADR 0113)
+// Clear thin gel (ADR 0113): the thickness of gel that hides the ground wholly, and the heights between which it ends.
+const float CLEAR_FULL = 1.2;
+const vec2 CLEAR_EDGE = vec2(0.06, 0.2);
 
 // A gel with a wet surface (see gel in render.wgsl). Over a flake of food the gel takes in its colour.
 vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
@@ -213,11 +222,13 @@ vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
   float here = heightFiltered(p);
   vec2 around = max(max(east, west), max(south, north));
   float full = smoothstep(0.05, 0.5, max(thick(here), max(around.x, around.y)));
-  vec3 lit = mix(albedo, vec3(1.0), V.gelFx.x * (1.0 - full)) * (0.3 + 0.8 * diffuse);
-  float body = smoothstep(0.02, 0.14, here);
-  // With Clear thin gel the ground shows through as much as the thickness at p lets it (ADR 0113).
-  float hides = mix(mix(V.gelFx.y, 1.0, full), 1.0 - exp(-GEL_OPACITY * thick(here)), V.look.w);
-  return mix(base, lit, body * hides) + spec * body;
+  // Clear thin gel (ADR 0113): no white, an edge a little higher, and it hides and shines by its thickness at p.
+  float clear = V.look.y;
+  vec3 lit = mix(albedo, vec3(1.0), V.gelFx.x * (1.0 - full) * (1.0 - clear)) * (0.3 + 0.8 * diffuse);
+  float body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);
+  float t = min(thick(here) / CLEAR_FULL, 1.0);
+  float hides = t * (2.0 - t);
+  return mix(base, lit, body * mix(mix(V.gelFx.y, 1.0, full), hides, clear)) + spec * body * mix(1.0, hides, clear);
 }
 
 // ---- The stream of the plasm (see render.wgsl) ----
@@ -264,6 +275,16 @@ float streaming(vec2 p) {
   return sqrt(speed) * smoothstep(0.45, 0.8, n) * clamp(3.0 - 2.0 * V.scale, 0.0, 1.0);
 }
 
+// Agents in cell c, per strain; in collision mode also those that stayed put (agentCell in render.wgsl).
+vec4 agentCell(ivec2 c) {
+  ivec2 q = cellXY(c);
+  if (q.x < 0) return vec4(0.0);
+  vec4 moved = texelFetch(counts, q, 0);
+  if (V.frame.w == 0u) return moved;
+  float stayed = max(texelFetch(occ, q, 0).r - (moved.x + moved.y + moved.z + moved.w), 0.0);
+  return moved + strainMix(trailAt(c)) * stayed;
+}
+
 // The agents style at p (agentsAt in render.wgsl, ADR 0114): with one agent per cell the share of the cells near p
 // that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each side.
 vec4 agentsAt(vec2 p) {
@@ -283,22 +304,6 @@ vec4 agentsAt(vec2 p) {
     }
   }
   return sum / max(weight, 1e-6);
-}
-
-// The mean of the agents at p, per strain, bilinear between the cells, and zoomed out four taps spread over the pixel
-// (meanFiltered in render.wgsl, ADR 0113).
-vec4 meanBilinear(vec2 p) {
-  vec2 q = p - 0.5;
-  ivec2 c = ivec2(floor(q));
-  vec2 f = q - floor(q);
-  return mix(mix(meanCell(c), meanCell(c + ivec2(1, 0)), f.x), mix(meanCell(c + ivec2(0, 1)), meanCell(c + ivec2(1, 1)), f.x),
-             f.y);
-}
-vec4 meanFiltered(vec2 p) {
-  if (V.scale <= 1.0) return meanBilinear(p);
-  float o = 0.25 * V.scale;
-  return 0.25 * (meanBilinear(p + vec2(-o, -o)) + meanBilinear(p + vec2(o, -o)) + meanBilinear(p + vec2(-o, o)) +
-                 meanBilinear(p + vec2(o, o)));
 }
 
 // ---- Shared by the food, the walls and the film of the slime (see render.wgsl) ----
@@ -1187,13 +1192,10 @@ vec3 scene(vec2 p, vec2 s) {
   // The veins, while the picture of the tubes shows (ADR 0099). The agents style draws none.
   Veins vein = Veins(vec4(0.0), vec2(0.0));
   if (V.gelFx.z != 0.0 && V.style != 3u) vein = veinsAt(p);
-  // Detail from agents (ADR 0113): a share of the glow, and of the colour of the gel, is the mean of the agents at p
-  // (see render.wgsl).
-  vec4 g = V.look.x > 0.0 ? mix(v, meanFiltered(p) * (V.look.y / V.exposure), V.look.x) : v;
-  if (V.style == 1u) c = gel(p, g, base, f, vein) * (1.0 - STREAM_DARK * grain);
+  if (V.style == 1u) c = gel(p, v, base, f, vein) * (1.0 - STREAM_DARK * grain);
   else if (V.style == 2u) c = paper(v, base, vein.deep);
   else if (V.style == 3u) c = glow(dots, vec4(0.0), base, vec4(0.0));
-  else c = glow(g, halo, base, vein.deep);
+  else c = glow(v, halo, base, vein.deep);
 #if ENV
   if (near) {
     c += e.light * (V.style == 2u ? vec3(-0.04, -0.03, -0.12) : vec3(0.22, 0.2, 0.12));

@@ -115,7 +115,6 @@ function linkSettings(s: Settings): Held {
   // The settings of the looks (ADR 0113) only when they are not at the values that draw the picture of before them.
   const d = defaultSettings();
   if (s.balance === d.balance) delete held.balance;
-  if (s.detail === d.detail) delete held.detail;
   if (s.gelDepth === d.gelDepth) delete held.gelDepth;
   if (s.clearGel === d.clearGel) delete held.clearGel;
   return held;

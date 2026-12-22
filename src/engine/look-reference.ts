@@ -1,19 +1,51 @@
-// CPU references of the passes of the looks (ADR 0113, ADR 0114), for looks.gpu.test.ts: the mean of the agents per
-// cell (`countMean` in render.wgsl, count-mean.frag) and the agents style with one agent per cell (`agentsAt` in
-// render.wgsl and render.frag).
-import { meanShare } from './render';
+// CPU references of the looks (ADR 0113, ADR 0114), for looks.gpu.test.ts: a flat sheet of gel with Gel depth and Clear
+// thin gel (`gel` in render.wgsl and render.frag), and the agents style with one agent per cell (`agentsAt`).
+
+type Rgb = readonly [number, number, number];
+
+const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
+
+function smoothstep(a: number, b: number, x: number) {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+}
+
+/** The thickness of gel of the height `h` (render.wgsl thick()). */
+export const thick = (h: number) => Math.max(h, 0) / (1 + 0.25 * Math.max(h, 0));
+
+/** The share of the ground that clear gel of the thickness `t` hides (Clear thin gel at 1): all of it from 1.2 on. */
+export function clearHides(t: number) {
+  const u = Math.min(t / 1.2, 1);
+  return u * (2 - u);
+}
 
 /**
- * The mean of the agents per cell after the frames `frames` (4 lanes per cell each, the agents of a cell in the frame),
- * as `countMean` keeps it: the frame n (from 0) takes the share meanShare(n), so the first frames give their plain mean.
+ * A pixel of a flat sheet of gel of one strain, as RGB bytes: `trail` above the black level times the exposure, the
+ * linear colour `color`, the ground `base` (linear), `white` and `film` of the Gel color (GEL_FX), and the settings
+ * Gel depth and Clear thin gel. A flat sheet lies square to the view, so its light is one number.
  */
-export function meanReference(frames: readonly Float32Array[]): Float32Array {
-  const mean = new Float32Array(frames[0]?.length ?? 0);
-  frames.forEach((agents, n) => {
-    const share = meanShare(n);
-    for (let i = 0; i < mean.length; i++) mean[i] = (mean[i] ?? 0) + ((agents[i] ?? 0) - (mean[i] ?? 0)) * share;
-  });
-  return mean;
+export function gelSheet(
+  trail: number,
+  color: Rgb,
+  base: Rgb,
+  [white, film]: readonly [number, number],
+  { gelDepth, clearGel }: { gelDepth: number; clearGel: number },
+): [number, number, number] {
+  const h = trail * gelDepth;
+  const mix = (a: number, b: number, k = clearGel) => a + (b - a) * k;
+  // The light l = (−0.45, −0.6, 0.65), and the normal (0, 0, 1).
+  const lz = 0.65 / Math.hypot(0.45, 0.6, 0.65);
+  const diffuse = clamp01((lz + 0.35) / 1.35);
+  const shine = Math.sqrt((1 + lz) / 2); // the cosine of half the angle between the light and the view
+  const full = smoothstep(0.05, 0.5, thick(h));
+  const hides = clearHides(thick(h));
+  const body = smoothstep(mix(0.02, 0.06), mix(0.14, 0.2), h);
+  const cover = body * mix(mix(film, 1, full), hides);
+  const spec = (0.9 * shine ** 120 + 0.1 * shine ** 14) * body * mix(1, hides);
+  return [0, 1, 2].map((k) => {
+    const lit = mix(color[k] ?? 0, 1, white * (1 - full) * (1 - clearGel)) * (0.3 + 0.8 * diffuse);
+    return srgbByte(mix(base[k] ?? 0, lit, cover) + spec);
+  }) as [number, number, number];
 }
 
 /**

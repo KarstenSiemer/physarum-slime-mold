@@ -1,14 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { agentsTent, meanReference } from './look-reference';
-import { MEAN_SHARE } from './render';
+import { agentsTent, clearHides, gelSheet, thick } from './look-reference';
+import { GEL_FX } from './render';
 
 describe('the CPU references of the looks', () => {
-  it('starts the mean of the agents as the plain mean of the frames, then takes MEAN_SHARE of each', () => {
-    // Frames until the share 1 / (n + 1) falls to MEAN_SHARE give their plain mean: 4.5.
-    const frames = Array.from({ length: Math.round(1 / MEAN_SHARE) }, (_, n) => Float32Array.of(n % 10, 0, 0, 0));
-    expect(meanReference(frames)[0]).toBeCloseTo(4.5, 5);
-    const more = [...frames, Float32Array.of(10, 0, 0, 0)];
-    expect(meanReference(more)[0]).toBeCloseTo(4.5 + (10 - 4.5) * MEAN_SHARE, 5);
+  it('hides the ground by the thickness of clear gel, and leaves a very thin sheet bare', () => {
+    expect([clearHides(0), clearHides(0.6), clearHides(1.2), clearHides(3)]).toEqual([0, 0.75, 1, 1]);
+    const red = [1, 0, 0] as const;
+    const black = [0, 0, 0] as const;
+    const clear = { gelDepth: 1, clearGel: 1 };
+    // Below the edge of clear gel nothing shows, where the gel of before draws a pale film.
+    expect(gelSheet(0.055, red, black, GEL_FX.mild, clear)).toEqual([0, 0, 0]);
+    expect(gelSheet(0.055, red, black, GEL_FX.mild, { gelDepth: 1, clearGel: 0 })[1]).toBeGreaterThan(40);
+    // Clear gel holds no white: green and blue get only the highlight, less in thin gel.
+    const sheet = (h: number) => gelSheet(h, red, black, GEL_FX.mild, clear);
+    const [thin, full] = [sheet(0.3), sheet(3)];
+    expect(thin[1]).toBeLessThan(full[1]);
+    expect(thin[0]).toBeLessThan(full[0]);
+    // Gel depth is a factor of the height.
+    expect(gelSheet(0.3, red, black, GEL_FX.mild, { ...clear, gelDepth: 2 })).toEqual(
+      gelSheet(0.6, red, black, GEL_FX.mild, clear),
+    );
+    expect(thick(4)).toBe(2);
   });
 
   it('gives 1 where every cell holds an agent, and less beside the edge of a box', () => {

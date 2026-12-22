@@ -6,9 +6,6 @@ import {
   AGENT_CELL,
   agentExposure,
   BACKGROUND,
-  DETAIL_HEIGHT,
-  MEAN_SHARE,
-  meanShare,
   packView,
   SLIME_BEAD,
   SLIME_LOOK,
@@ -211,20 +208,16 @@ describe('the veins in the uniform of the view and in the render passes', () => 
 // ADR 0113: the looks in the uniform of the view, after the slime.
 describe('the looks in the uniform of the view', () => {
   const view = { center: [32, 24] as [number, number], scale: 1 };
-  const pack = (settings: Settings, gains?: readonly number[], share?: number) => {
+  const pack = (settings: Settings, gains?: readonly number[]) => {
     const data = new ArrayBuffer(VIEW_BYTES);
-    packView(data, 64, 48, view, 1, 0, settings, 0, true, false, 0, undefined, false, undefined, false, gains, share);
+    packView(data, 64, 48, view, 1, 0, settings, 0, true, false, 0, undefined, false, undefined, false, gains);
     return new Float32Array(data);
   };
   const strains = [defaultStrain(0), defaultStrain(1)];
 
-  it('holds Detail from agents only in the styles that draw it, the height of an agent, Gel depth and Clear thin gel', () => {
-    const s = { ...defaultSettings(), detail: 0.4, gelDepth: 0.5, clearGel: 0.25, exposure: 1, density: 2 };
-    const look = (x: Settings) => [...pack(x).slice(68, 72)];
-    const height = Math.fround((DETAIL_HEIGHT / 2) * 2);
-    for (const style of ['gel', 'glow'] as const)
-      expect(look({ ...s, style })).toEqual([Math.fround(0.4), height, 0.5, 0.25]);
-    for (const style of ['paper', 'agents'] as const) expect(look({ ...s, style })).toEqual([0, height, 0.5, 0.25]);
+  it('holds Gel depth and Clear thin gel, which only the gel reads', () => {
+    expect([...pack({ ...defaultSettings(), gelDepth: 0.5, clearGel: 0.25 }).slice(68, 72)]).toEqual([0.5, 0.25, 0, 0]);
+    expect([...pack(defaultSettings()).slice(68, 72)]).toEqual([1, 0, 0, 0]);
   });
 
   it('holds the factors of Balance strains only while it is on and the scene has more than one strain', () => {
@@ -233,13 +226,6 @@ describe('the looks in the uniform of the view', () => {
     expect([...pack({ ...defaultSettings(), balance: 0, strains }, gains).slice(72, 76)]).toEqual([1, 1, 1, 1]);
     expect([...pack({ ...defaultSettings(), balance: 1 }, gains).slice(72, 76)]).toEqual([1, 1, 1, 1]);
     expect([...pack({ ...defaultSettings(), balance: 1, strains }).slice(72, 76)]).toEqual([1, 1, 1, 1]);
-  });
-
-  it('holds the share of a new frame in the mean of the agents, which starts as the plain mean of the frames', () => {
-    expect(pack(defaultSettings())[43]).toBe(Math.fround(MEAN_SHARE));
-    expect(pack(defaultSettings(), undefined, 1)[43]).toBe(1);
-    expect(MEAN_SHARE).toBe(0.05);
-    expect([0, 1, 3, 9, 19, 20, 100].map(meanShare)).toEqual([1, 0.5, 0.25, 0.1, MEAN_SHARE, MEAN_SHARE, MEAN_SHARE]);
   });
 });
 

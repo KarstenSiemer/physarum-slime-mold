@@ -123,14 +123,12 @@ strains (one `vec4` lane each).
 | film of the slime  | `r16float` textures: a map and a coarse map      | 2.5 B × W × H    | renderer only: the thickness of the film (ADR 0057)   |
 | front stamps       | storage `u32` per cell (WebGL2: `R32UI` texture) | 4 B × W × H      | the step at which the front reached a cell (ADR 0060) |
 | map of the front   | `rgba32float` texture, texels of 8 × 8 cells     | 0.25 B × W × H   | renderer only: young plasm and its age (ADR 0060)     |
-| mean of the agents | `rgba16float` texture, two                       | 16 B × W × H     | renderer: Detail from agents (ADR 0113)               |
 | `territory[2]`     | `r32uint`, 4 cells per texel (WebGL2: `R8UI`)    | 2 B × W × H      | the territory of each strain, bit s (ADR 0068)        |
 | `owners`           | storage `u32` per 4 cells (WebGL2: `R8UI`)       | 1 B × W × H      | the strains of the agent of each cell (ADR 0068)      |
 
 The table holds the main resources. `BYTES_PER_CELL` in `src/engine/sizing.ts` counts all of them for the fit of the grid
 to the GPU, also the bloom chain, the gel height field, the two coarse maps of the view and, on WebGL2 without float
-blending, the counting panels. The mean of the agents counts only while Detail from agents is on
-(`DETAIL_BYTES_PER_CELL`); where the grid cannot hold it, the detail is off and the grid stays (ADR 0113).
+blending, the counting panels.
 
 `occ[2]` and `claims` are allocated with the simulation, even with collisions off (WebGL2: only
 with float blending). N is the capacity: the most agents the simulation holds, alive and dead
@@ -244,8 +242,7 @@ limit) show under More settings of a strain in the extended model while One agen
 ahead show only while one of the two extras is above 0.
 
 The section Look also holds the looks of ADR 0113, each shown in the styles that it changes: Balance strains (not in
-the agents style, and only with more than one strain), Detail from agents (gel and glow), Gel depth and Clear thin gel
-(gel).
+the agents style, and only with more than one strain), Gel depth and Clear thin gel (gel).
 
 Scenes (each sets a preset, an environment, a text that says what to watch and, where a figure of its paper shows its
 result, a link to that figure, ADR 0037): the list is `PRESETS` in
@@ -319,9 +316,8 @@ the arrows.
 - Paper style: dark trails on white, like the figures in Jones 2010.
 - Agents style: the agents of the cell under each pixel. With one agent per cell it draws the share of the cells near a
   pixel that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each side, at a fixed level per agent (ADR 0114).
-- More of the look, in the gel and glow styles (ADR 0113, all off by default): Detail from agents mixes a mean of the
-  agents per cell over the last frames into the height of the gel and into the glow; Gel depth scales the height of the
-  gel; Clear thin gel lets thin gel show the ground by its thickness.
+- More of the gel (ADR 0113, off by default): Gel depth scales its height. Clear thin gel lets it hide the ground by its
+  thickness, all of it from a thickness of 1.2 on, without white in thin gel and with an edge a little higher.
 - Food and walls (ADR 0009): outlines rebuilt from distances with a smooth spline, one pixel of
   anti-aliasing at any zoom, every cell centre on the side of the outline that `env` holds. Food
   is an oat flake below the trail (grain, a lit rim), which also shows through the gel style's

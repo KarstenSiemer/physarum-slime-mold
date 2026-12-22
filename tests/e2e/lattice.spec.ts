@@ -34,22 +34,12 @@ async function openSteiner(page: Page, query = '') {
   await page.getByRole('button', { name: 'Pause' }).click();
 }
 
-/** The settings of the page address once it follows the state (App.svelte writes it 400 ms after a change). */
-async function linked(page: Page) {
-  let last = '';
-  await expect
-    .poll(
-      async () => {
-        const now = await page.evaluate(() => location.hash);
-        const same = now === last;
-        last = now;
-        return same;
-      },
-      { timeout: 30_000, intervals: [700] },
-    )
-    .toBe(true);
-  return (await decodeLink(last.slice(1)))?.settings;
-}
+/**
+ * The lattice in the page address. App.svelte writes the address 400 ms after a change, and later while the page is
+ * busy with the start of a simulation, so a test polls this until it follows.
+ */
+const linkedLattice = async (page: Page) =>
+  (await decodeLink(await page.evaluate(() => location.hash.slice(1))))?.settings.lattice;
 
 for (const [backend, query] of [
   ['WebGPU', ''],
@@ -77,7 +67,7 @@ for (const [backend, query] of [
     // The grid choice still lists the paper's lattice.
     await expect(grid(page).locator('option[value="200x200"]')).toHaveText('200 × 200 cells, as in the paper');
     // The link holds the grid shaped like the screen.
-    expect((await linked(page))?.lattice).toBeNull();
+    await expect.poll(() => linkedLattice(page), { timeout: 30_000 }).toBeNull();
 
     // The button removes itself with the hint: the focus goes to the grid choice.
     await hint(page).getByRole('button', { name: 'Use 200 × 200 cells' }).click();
@@ -88,7 +78,7 @@ for (const [backend, query] of [
     await expect(card(page).getByText('changed', { exact: true })).toBeHidden();
 
     // The link holds the lattice. The tests below open such links.
-    expect((await linked(page))?.lattice).toEqual([200, 200]);
+    await expect.poll(() => linkedLattice(page), { timeout: 30_000 }).toEqual([200, 200]);
     expect(errors).toEqual([]);
   });
 
@@ -215,7 +205,7 @@ test('a lattice the device cannot hold runs on a grid shaped like the screen; th
   // The panel and the link follow what runs, so the next setting does not ask for the lattice again
   // (Engine.supported() tells only about a lattice it was asked for).
   await expect(grid(page)).toHaveValue('512');
-  expect((await linked(page))?.lattice).toBeNull();
+  await expect.poll(() => linkedLattice(page), { timeout: 30_000 }).toBeNull();
   // The scene's own lattice is the way back.
   await expect(hint(page)).toContainText('For this figure, Jones used 300 × 300 cells.');
   await hint(page).getByRole('button', { name: 'Use 300 × 300 cells' }).click();

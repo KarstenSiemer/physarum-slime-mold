@@ -8,7 +8,7 @@ import { NO_SITES, type FlowSites } from './sites';
 import { BYTES_PER_AGENT, BYTES_PER_CELL, SINK_BYTES_PER_CELL } from './sizing';
 import { slimeModel, slimeSteps } from './slime';
 import { slimePaint } from './slime-reference';
-import { changesSlime, isPole, paintsEnv, type Backend, type Drawn, type Sim, type Stroke } from './types';
+import { changesSlime, isPole, paintsEnv, type Backend, type Drawn, type Levels, type Sim, type Stroke } from './types';
 
 export class CpuSim implements Sim {
   step = 0;
@@ -287,7 +287,7 @@ export class CpuBackend implements Backend<CpuSim> {
   /** What the next calls of draw() return: false stands for a picture that is still being built (`part`). */
   ready = true;
   /** The levels that levels() gives: a test moves them as a measurement does. */
-  current = { gain: 0, black: 0, strand: 0 };
+  current: Levels = { gain: 0, black: 0, strand: 0 };
 
   draw(): Drawn {
     this.draws++;

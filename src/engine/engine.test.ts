@@ -585,6 +585,10 @@ describe('frames that show nothing new', () => {
     'levels that moved': (e, c, b) => {
       b.current = { gain: 1, black: 0.1, strand: 2 };
     },
+    // Balance strains (ADR 0113): the white level of each strain changes the picture alone too.
+    'white levels of the strains that moved': (e, c, b) => {
+      b.current = { ...b.current, whites: [1, 0.5, 0, 0] };
+    },
     'a step by hand': (e) => {
       e.frame(0, 1);
     },
@@ -613,11 +617,14 @@ describe('frames that show nothing new', () => {
   it('keeps the picture while the levels move less than a picture shows', async () => {
     const { engine, backend, frames, rest } = await start();
     engine.paused = true;
-    backend.current = { gain: 1, black: 0.5, strand: 3 };
+    backend.current = { gain: 1, black: 0.5, strand: 3, whites: [2, 1, 0, 0] };
     rest();
-    backend.current = { gain: 1.0005, black: 0.5002, strand: 3.001 };
+    backend.current = { gain: 1.0005, black: 0.5002, strand: 3.001, whites: [2.001, 1, 0, 0] };
     expect(frames(5)).toBe(0);
-    backend.current = { gain: 1.002, black: 0.5002, strand: 3.001 };
+    backend.current = { ...backend.current, gain: 1.002 };
+    expect(frames(1)).toBe(1);
+    rest();
+    backend.current = { ...backend.current, whites: [2.001, 1.01, 0, 0] };
     expect(frames(1)).toBe(1);
   });
 

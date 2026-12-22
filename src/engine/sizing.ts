@@ -138,14 +138,6 @@ export const GROWTH_BYTES_PER_AGENT = 6;
 export const VIEW_BYTES_PER_CELL = 24;
 
 /**
- * More bytes per cell while Detail from agents is above 0 (ADR 0113): the mean of the agents per cell, 4 strains in
- * 16-bit floats, and the texture that its pass writes, 8 B each (render.ts `mean`, gl/backend.ts `means`). Both
- * backends hold the same, in every style while the setting is above 0. They never lower the grid: where the grid
- * cannot hold them too, Engine.fit() turns the detail off.
- */
-export const DETAIL_BYTES_PER_CELL = 16;
-
-/**
  * More bytes per cell and strain while the flow in the tubes is on (ADR 0029): the memory of each cell in two textures
  * and the pressure of the four lanes in three, 16 B per cell each (sim.ts FlowState, gl/sim.ts `flow`). Both backends
  * hold the same.

@@ -7,8 +7,8 @@
 - Extends [ADR 0009](0009-rendering-pipeline.md), amendment of 2026-11-14, decision 4 (the colour by the thickness of
   the tube).
 - Replaces pull request #198, which took this number first and was closed without a merge.
-- Extended by ADR 0113 (2026-12-22): Gel depth scales the height of the gel, and Clear thin gel lets thin gel show the
-  ground by its thickness.
+- Extended by ADR 0113 (2026-12-22): Gel depth scales the height of the gel, and Clear thin gel lets gel show the ground
+  by its thickness and takes the white out of it.
 
 ## Context
 

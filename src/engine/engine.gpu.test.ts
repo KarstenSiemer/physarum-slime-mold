@@ -127,7 +127,7 @@ it('steps the grid down after an out-of-memory error, also back to the old size'
     if (sizes.length === 1) return Promise.reject(new OutOfMemoryError('test'));
     return createSim(settings, ...rest);
   };
-  const adjusted: (number | undefined)[] = [];
+  const adjusted: number[] = [];
   engine.onAdjust = (_, resolution) => adjusted.push(resolution);
   await engine.apply({ ...engine.settings, resolution: 768 });
   // 768 fails, 512 is the next lower grid: the old one was freed, so a new one must be built.

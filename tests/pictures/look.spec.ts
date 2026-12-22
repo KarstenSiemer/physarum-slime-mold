@@ -14,8 +14,6 @@
 //   SIZE=1200            the side of the square window
 // Two variables change the scene, as JSON: STRAIN the settings of every strain, PATCH the settings of the run. LOOKS,
 // a JSON list of patches, makes one picture per patch at every step (for the settings of a look), named by its index.
-// Detail from agents (ADR 0113) draws the mean of the agents over the last frames. So while a style or a look has it,
-// the last steps before each picture run as the app runs them: WARM frames (30) of PER steps (2), each drawn.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { LOOK_KEYS, type Settings, type Strain, STYLES } from '../../src/model/params';
@@ -32,8 +30,6 @@ const side = Number(process.env.SIZE ?? 1200);
 const strain = JSON.parse(process.env.STRAIN ?? '{}') as Partial<Strain>;
 const patch = JSON.parse(process.env.PATCH ?? '{}') as Partial<Settings>;
 const out = process.env.OUT ?? 'test-results/pictures';
-const per = Number(process.env.PER ?? 2);
-const warmFrames = Number(process.env.WARM ?? 30);
 mkdirSync(out, { recursive: true });
 
 // A square window.
@@ -45,16 +41,9 @@ test(name, async ({ page }) => {
   if (!preset) throw new Error(`no scene ${sceneId}`);
   const scene = preset.settings();
   const settings: Settings = { ...scene, seed, strains: scene.strains.map((s) => ({ ...s, ...strain })), ...patch };
-  // Each look starts from the looks of the scene. The run holds the largest Detail from agents of the looks, so that
-  // a look does not change the fit of the grid, and the mean of the agents stays from one picture to the next.
+  // Each look starts from the looks of the scene.
   const base = Object.fromEntries(LOOK_KEYS.map((k) => [k, settings[k]])) as Partial<Settings>;
-  const detail = Math.max(settings.detail, ...looks.map((l) => l.detail ?? 0));
-  const detailed = detail > 0 && styles.some((st) => st === 'gel' || st === 'glow');
-  const warm = detailed ? warmFrames : 0;
-  // The pictures with the detail first: a look without it frees the mean.
-  const shots = styles
-    .flatMap((style) => looks.map((look, k) => ({ style, look, k })))
-    .sort((a, b) => Number((b.look.detail ?? settings.detail) > 0) - Number((a.look.detail ?? settings.detail) > 0));
+  const shots = styles.flatMap((style) => looks.map((look, k) => ({ style, look, k })));
   await page.goto(backend ? `/?backend=${backend}` : '/');
   await page.waitForFunction(() => globalThis.physarum?.sim !== undefined);
   // Pause through the UI: the startup auto-tune runs only while playing, and it would apply the UI's settings.
@@ -71,48 +60,21 @@ test(name, async ({ page }) => {
       e.fitView();
       return e.backend.kind;
     },
-    [{ ...settings, detail }, preset.env ?? []] as const,
+    [settings, preset.env ?? []] as const,
   );
   if (backend) expect(kind).toBe(backend);
   let done = 0;
   for (const target of steps) {
-    await page.evaluate(
-      async (n) => {
-        const e = globalThis.physarum;
-        if (!e) throw new Error('no engine');
-        for (let i = 0; i < n; i += 16) {
-          e.sim.run(Math.min(16, n - i));
-          // Keep the GPU queue short: a long queue on a busy GPU can trigger a GPU reset.
-          if (i % 64 === 0) await e.sim.finish();
-        }
-        await e.sim.finish();
-      },
-      target - done - Math.min(warm * per, target - done),
-    );
-    // The last steps as frames of the app, each drawn with the detail.
-    await page.evaluate(
-      async ([frames, per, detail]) => {
-        const e = globalThis.physarum;
-        if (!e) throw new Error('no engine');
-        const s = { ...e.settings, style: 'gel' as const, detail };
-        for (let f = 0; f < frames; f++) {
-          e.sim.run(per);
-          e.backend.draw(e.sim, s, e.view, true);
-          await e.sim.finish();
-        }
-      },
-      [Math.floor(Math.min(warm * per, target - done) / Math.max(per, 1)), per, detail] as const,
-    );
-    // Steps that the frames above left out, so that the pictures show the step asked for.
-    await page.evaluate(
-      async (n) => {
-        const e = globalThis.physarum;
-        if (!e) throw new Error('no engine');
-        if (n > 0) e.sim.run(n);
-        await e.sim.finish();
-      },
-      target - (await page.evaluate(() => globalThis.physarum?.sim.step ?? 0)),
-    );
+    await page.evaluate(async (n) => {
+      const e = globalThis.physarum;
+      if (!e) throw new Error('no engine');
+      for (let i = 0; i < n; i += 16) {
+        e.sim.run(Math.min(16, n - i));
+        // Keep the GPU queue short: a long queue on a busy GPU can trigger a GPU reset.
+        if (i % 64 === 0) await e.sim.finish();
+      }
+      await e.sim.finish();
+    }, target - done);
     done = target;
     for (const { style, look, k } of shots) {
       const png = await page.evaluate(

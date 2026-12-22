@@ -34,7 +34,6 @@ import {
   territoryBytesPerCell,
   tubesBytesPerCell,
   VIEW_BYTES_PER_CELL,
-  DETAIL_BYTES_PER_CELL,
   viewTrailOn,
 } from './sizing';
 import { slimeModel } from './slime';
@@ -59,6 +58,9 @@ export const SETTLE_FRAMES = 30;
 /** Levels this close draw the same picture: a share of 1/1024 is below half a step of 8 bits. */
 const LEVELS_NEAR = 1 / 1024;
 const near = (a: number, b: number) => Math.abs(a - b) <= LEVELS_NEAR * Math.max(Math.abs(a), Math.abs(b));
+/** The white levels of the strains (Balance strains, ADR 0113), none on both sides or each one near. */
+const nearAll = (a: readonly number[] = [], b: readonly number[] = []) =>
+  a.length === b.length && a.every((v, i) => near(v, b[i] ?? 0));
 
 /** Everything a frame shows apart from the levels (Engine.frame). */
 interface Shown {
@@ -139,10 +141,9 @@ async function createBackend(canvas: HTMLCanvasElement): Promise<Backend> {
 
 /**
  * The engine lowered the grid to `resolution` cells on the long side to fit the device. `lattice`: the lattice it
- * could not hold, so the grid is shaped like the screen now (ADR 0026). Without `resolution` only a notice: the device
- * cannot hold Detail from agents on the grid (fit(), ADR 0113).
+ * could not hold, so the grid is shaped like the screen now (ADR 0026).
  */
-type Adjust = (message: string, resolution?: number, lattice?: Lattice) => void;
+type Adjust = (message: string, resolution: number, lattice?: Lattice) => void;
 
 /** Backend-independent simulation control: settings, frame loop, view and tools. */
 export class Engine {
@@ -366,21 +367,9 @@ export class Engine {
     const limits = { maxAgents, maxBufferBytes, maxGridSide, bytesPerCell, bytesPerAgent, budget };
     // With the rule the capacity is at most one agent per cell (capacityOf()): count what this backend runs.
     const run = { ...s, collisions };
-    const f =
-      s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)
-        ? constrain(run)
-        : constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
-    // Detail from agents (ADR 0113) needs the mean of the agents per cell, while it is on. It is display only, so it
-    // never changes the grid: it runs where the grid holds its memory too, and is off where not.
-    if (f.detail > 0) {
-      const [w, h] = gridOf(f, aspect);
-      if (!fits(f, w, h, { ...limits, bytesPerCell: bytesPerCell + DETAIL_BYTES_PER_CELL })) return { ...f, detail: 0 };
-    }
-    return f;
+    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return constrain(run);
+    return constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
   }
-
-  /** Whether the last settings asked for Detail from agents that the grid could not hold (supported()). */
-  private detailRefused = false;
 
   private supported(s: Settings): Settings {
     const f = this.fit(s);
@@ -392,11 +381,6 @@ export class Engine {
       );
     else if (f.resolution !== s.resolution)
       this.onAdjust?.(`Lowered the grid to ${f.resolution} cells to fit this device.`, f.resolution);
-    // Once, until the detail runs again or is set to 0.
-    const refused = s.detail > 0 && f.detail === 0;
-    if (refused && !this.detailRefused)
-      this.onAdjust?.('This device cannot hold Detail from agents on this grid: the picture shows the trail alone.');
-    this.detailRefused = refused;
     return f;
   }
 
@@ -946,7 +930,8 @@ export class Engine {
       s.height === height &&
       near(s.levels.gain, levels.gain) &&
       near(s.levels.black, levels.black) &&
-      near(s.levels.strand, levels.strand);
+      near(s.levels.strand, levels.strand) &&
+      nearAll(s.levels.whites, levels.whites);
     if (!same) this.settling = SETTLE_FRAMES;
     if (this.settling === 0) return; // the canvas shows this frame already
     this.settling--;
@@ -1008,7 +993,7 @@ export class Engine {
 
   /** Measures auto levels now instead of waiting for the smoothed per-frame measurement. */
   settle(): Promise<Levels> {
-    return this.ofRun((sim) => this.backend.settle(sim));
+    return this.ofRun((sim) => this.backend.settle(sim, this.settings));
   }
 
   /**
@@ -1023,7 +1008,7 @@ export class Engine {
     const view: View = { center: [this.view.center[0], this.view.center[1]], scale: this.view.scale };
     const img = await this.ofRun(async (sim) => {
       const measure = this.settings.style !== 'agents' || this.settings.showScent;
-      const levels = measure ? await this.backend.measured(sim) : undefined;
+      const levels = measure ? await this.backend.measured(sim, this.settings) : undefined;
       return this.backend.capture(sim, this.settings, view, width, height, levels);
     });
     const canvas = new OffscreenCanvas(img.width, img.height);

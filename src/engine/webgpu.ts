@@ -138,7 +138,8 @@ export class WebGpuBackend implements Backend<Simulation> {
       sim.destroyed ? undefined : [sim.pictureTexture, sim.viewTexture, sim.agentCells, sim.movedCells];
   }
 
-  async settle(sim: Simulation): Promise<Levels> {
+  async settle(sim: Simulation, settings?: Settings): Promise<Levels> {
+    if (settings) this.auto.perStrain = balanced(settings);
     await this.auto.measure(this.trailsOf(sim));
     return this.levels();
   }
@@ -148,7 +149,8 @@ export class WebGpuBackend implements Backend<Simulation> {
     return { gain, black, strand, ...(whites ? { whites } : {}) };
   }
 
-  async measured(sim: Simulation): Promise<Levels> {
+  async measured(sim: Simulation, settings?: Settings): Promise<Levels> {
+    if (settings) this.auto.perStrain = balanced(settings);
     return (await this.auto.read(this.trailsOf(sim))) ?? this.levels();
   }
 
@@ -160,11 +162,6 @@ export class WebGpuBackend implements Backend<Simulation> {
   renderFrom(code?: string) {
     this.renderer.destroy();
     this.renderer = new Renderer(this.gpu.device, this.context, this.format, code);
-  }
-
-  /** For tests: the mean of the agents per cell (Detail from agents, ADR 0113), 4 lanes per cell, or none. */
-  readAgentMean(): Promise<Float32Array | undefined> {
-    return this.renderer.readMean();
   }
 
   forget() {
