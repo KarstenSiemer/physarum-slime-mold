@@ -311,7 +311,7 @@ describe('URL links with food, light and walls', () => {
       return [link?.drawing?.scene ?? '', link?.settings.stepOrder];
     };
     const scene = (id: string) => presetById(id)?.settings() ?? defaultSettings();
-    for (const id of ['network', 'shortest-path', 'steiner', 'wound', 'closed-rim'])
+    for (const id of ['network', 'shortest-path', 'steiner', 'wound', 'closed-rim', 'siege'])
       expect(await old(id, scene(id)), id).toEqual([id, 'move-first']);
     for (const id of ['three-strains', 'maze', 'foraging-maze', 'dunes'])
       expect(await old(id, scene(id)), id).toEqual([id, 'sense-first']);

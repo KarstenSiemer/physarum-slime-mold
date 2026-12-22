@@ -60,7 +60,7 @@ export interface EnvShape {
  *   have the model and the values of their paper, and the Maze has the protocol of Nakagaki et al. 2000: it starts
  *   full and does not grow.
  * - `shared`: the scenes without the rule of one agent per cell, where several agents share a cell: this app's two
- *   scenes in Fogleman's style, its scene Closed rim (ADR 0110), and Fogleman's saved settings.
+ *   scenes in Fogleman's style, its scenes Closed rim (ADR 0110) and Siege (ADR 0112), and Fogleman's saved settings.
  */
 export const GROUPS = [
   { id: 'start', label: 'Start here' },
@@ -260,9 +260,9 @@ const jones = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
     ...extra,
   });
 
-// The scenes of Jones 2010 move first, as his scheduler does there (p. 133), and so does Closed rim, whose values were
-// found in that order (ADR 0110). Every other scene and the default settings sense first, as Jones 2011 (p. 1350) and
-// his later papers, Fogleman and the code before do (owner, 2026-11-12; ADR 0027).
+// The scenes of Jones 2010 move first, as his scheduler does there (p. 133), and so do Closed rim, whose values were
+// found in that order (ADR 0110), and Siege, made from it (ADR 0112). Every other scene and the default settings sense
+// first, as Jones 2011 (p. 1350) and his later papers, Fogleman and the code before do (owner, 2026-11-12; ADR 0027).
 const jones2010 = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
   jones(patch, { stepOrder: 'move-first', ...extra });
 
@@ -404,6 +404,11 @@ const L384 = (): Lattice => [384, 384];
 const L1024 = (): Lattice => [1024, 1024];
 /** The lattice of the scene Closed rim (ADR 0110): the colony has room for its rim until about step 1,500. */
 const L1536 = (): Lattice => [1536, 1536];
+/**
+ * The lattice of the scene Siege (ADR 0112): the grid of the owner's run, with one agent per cell, the most agents that
+ * WebGL2 runs (4,194,304).
+ */
+const L2048 = (): Lattice => [2048, 2048];
 
 /**
  * `count` foods on a ring of radius `radius` around the middle. The first one lies on the right, or `turn` degrees
@@ -1355,7 +1360,7 @@ SCENES.push(
     watch:
       'From step 400 to 2,000, about 7 to 33 seconds after the start, round heads push out at the ends of the tubes, and a fine fringe closes most of the rim between them. Then the rim opens, the net reaches the edges, and by step 8,000 it fills the grid evenly. Press Reset to see the rim again.',
     about:
-      'Agents creep and look near on thin trail, and run and look far on thick trail. That gives a rim that fixed settings did not give in this app’s tests. It is a look, not a claim about the slime mold. The ideas come from “36 Points” by Sage Jenson and the notes of Etienne Jacob, without their code or numbers.',
+      'Agents creep and look near on thin trail, and run and look far on thick trail. Six settings under More settings of the strain card make these rules, and the card shows them only while agents share cells. It is a look, not a claim about the slime mold. The ideas come from “36 Points” by Sage Jenson and the notes of Etienne Jacob, without their code or numbers.',
     strainRoles: ['Runs in thick tubes, creeps at the rim'],
     why: 'Chosen by eye for this app. 1.2 agents per cell give thick tubes and round holes. A Rotation angle just below the Sensor angle gives round heads and a fringe that closes most of the rim. A Random turn of 0.06 leaves fewer gaps than 0.02. With a Look ahead of 5 the colony grows more slowly than with 4, and the rim opens later. The large grid leaves the rim room to grow. Half the usual speed lets you watch it.',
     settings: () =>
@@ -1387,6 +1392,60 @@ SCENES.push(
             deposit: 5,
           },
         ]),
+      }),
+  },
+  {
+    id: 'siege',
+    name: 'Siege',
+    group: 'shared',
+    source: 'Made for this app',
+    summary: 'Four rival strains in a dish: thick red tubes cut a colony of fine lines into islands.',
+    watch:
+      'By step 300 a red star lies in a fringe of yellow, white and green fingers. By step 1,000 thick red tubes split the colony into wedges of fine lines. At about step 2,000 the colony reaches the wall, and the red tubes close into loops around islands of the other three.',
+    about:
+      'Four strains start together in the middle of a dish and repel each other. Yellow, white and green look near and lose most of their trail in each step, so they draw fine lines. Red looks far ahead and keeps its trail, so it builds thick tubes that cut the others into islands. It is a look, not a claim about the slime mold.',
+    strainRoles: [
+      'Fine yellow lines, looks near',
+      'The same settings as A, white',
+      'Thick red tubes, looks far, keeps its trail',
+      'The same settings as A, green',
+    ],
+    why: 'Made in the app from Closed rim, with four strains in a dish. A weight of −2 on the other strains’ trails keeps them apart. Red has Sensor distance 53.5 and Decay 0.0907, the others Sensor distance 5.5 and Decay 0.9. Agents per cell 1 on 2048 × 2048 cells is the most that WebGL2 runs, and Deposit 10 lays about the trail of a crowd of 4 with Deposit 5.',
+    settings: () =>
+      settings({
+        lattice: L2048(),
+        resolution: 2048,
+        layout: 'center',
+        boundary: 'dish',
+        density: 1,
+        stepOrder: 'move-first',
+        style: 'agents',
+        // The agents style draws 0.4 / density per agent: one agent at 0.4 is twice as bright as the owner's 4 agents
+        // per cell at 0.05 each, so the scene halves it (ADR 0112).
+        exposure: -1,
+        // No slime, as in Closed rim: over a long run its film turns the holes grey.
+        slimeLife: 0,
+        speed: 960,
+        strains: strains(
+          (['#d0950b', '#98e2e6', '#df0f0c', '#35a80b'] as const).map((color, i) => ({
+            color,
+            // Red looks far and keeps its trail; the other three look near and lose 90 % of it in a step.
+            ...(i === 2
+              ? { sensorAngle: 35.5, sensorOffset: 53.5, decay: 0.0907 }
+              : { sensorAngle: 72.5, sensorOffset: 5.5, decay: 0.9 }),
+            rotationAngle: 62,
+            randomTurn: 0.06,
+            sensorAdd: 30,
+            stepSize: 0.45,
+            stepAdd: 4.7,
+            thickTrail: 30,
+            lookAhead: 5,
+            stepNoise: 0.7,
+            crowdLimit: 64,
+            deposit: 10,
+            attraction: Array.from({ length: MAX_STRAINS }, (_, j) => (j === i ? 2 : -2)),
+          })),
+        ),
       }),
   },
   {

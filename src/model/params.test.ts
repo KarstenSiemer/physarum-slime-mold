@@ -482,9 +482,11 @@ describe('Slime life time (ADR 0055)', () => {
     expect(globalSpec.slimeLife.help).toContain('With Flow in the tubes');
   });
 
-  it('is the default in every scene but Closed rim, so a scene keeps the time of its starved ground', () => {
-    // Closed rim has no slime: over a long run its film turns the holes of the net grey (ADR 0110).
-    for (const p of PRESETS) expect(p.settings().slimeLife, p.id).toBe(p.id === 'closed-rim' ? 0 : 144);
+  it('is the default in every scene but Closed rim and Siege, so a scene keeps the time of its starved ground', () => {
+    // Closed rim has no slime: over a long run its film turns the holes of the net grey (ADR 0110). Siege was made
+    // from it (ADR 0112).
+    const none = ['closed-rim', 'siege'];
+    for (const p of PRESETS) expect(p.settings().slimeLife, p.id).toBe(none.includes(p.id) ? 0 : 144);
   });
 
   it('is 0 for a link from before the slime field, in the extended model', () => {
@@ -763,11 +765,11 @@ describe('the rules of shared cells', () => {
   });
   const shared = (s: Settings, i = 0) => Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, s.strains[i]?.[k]]));
 
-  it('are off by default, in every scene but Closed rim and for a link without them', () => {
+  it('are off by default, in every scene but Closed rim and Siege and for a link without them', () => {
     expect([...SHARED_CELL_KEYS].sort()).toEqual(Object.keys(rules).sort());
     expect(shared(defaultSettings())).toEqual(off);
-    // Closed rim is the scene of these rules (ADR 0110); presets.test.ts holds its values.
-    for (const p of PRESETS.filter((x) => x.id !== 'closed-rim'))
+    // Closed rim (ADR 0110) and Siege (ADR 0112) are the scenes of these rules; presets.test.ts holds their values.
+    for (const p of PRESETS.filter((x) => !['closed-rim', 'siege'].includes(x.id)))
       for (const s of [p.settings(), sanitize(p.settings())]) {
         expect([thickOn(s), crowdOn(s)], p.id).toEqual([false, false]);
         s.strains.forEach((_, i) => {

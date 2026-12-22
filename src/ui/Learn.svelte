@@ -251,7 +251,7 @@
         can spread in more passes, and walls also block what the sensors read. Walls take in the trail and the scents,
         so nothing spreads through them. Where agents share cells, thick trail can make an agent look farther ahead and
         take longer steps, steps can have uneven lengths, and a crowd in one cell can leave less trail per agent. These
-        rules are off by default. The scene Closed rim runs them.
+        rules are off by default. The scenes Closed rim and Siege run them.
       </p>
       <p>
         With Scent decay 0.1 the scent fades within a few cells, so an agent notices food only when a sensor comes
@@ -315,9 +315,10 @@
         draw the real rail network over the colony. Scenes marked Jones 2010 use the settings of a figure in his paper,
         on the grid of that figure. Paper experiments are the experiments of the papers on Jones’ model, each with the
         model and the values of its paper. Under Agents share cells the rule of one agent per cell is off: Fogleman 2020
-        scenes are his saved settings, and the two weaves and Closed rim were made for this app. Most scenes have a grid
-        of their own on every screen, so a dish stays round, a corridor keeps its width and north stays up on the map of
-        Tokyo. Maze, Foraging maze and the other scenes where agents share cells use a grid shaped like your screen.
+        scenes are his saved settings, and the two weaves, Closed rim and Siege were made for this app. Most scenes have
+        a grid of their own on every screen, so a dish stays round, a corridor keeps its width and north stays up on the
+        map of Tokyo. Maze, Foraging maze and the other scenes where agents share cells, but for Closed rim and Siege,
+        use a grid shaped like your screen.
       </p>
       {#each GROUPS as g (g.id)}
         <h3>{g.label}</h3>
