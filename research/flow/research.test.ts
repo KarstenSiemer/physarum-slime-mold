@@ -183,16 +183,16 @@ describe('the archive of the logs', () => {
     return digest.digest('hex');
   };
 
-  it('holds the 1,079 logs of the record, unchanged', () => {
+  it('holds the 1,087 logs of the record, unchanged', () => {
     const files = readArchive();
-    expect(files).toHaveLength(1079);
+    expect(files).toHaveLength(1087);
     // A new campaign changes the record: pack the archive again (`logs.ts pack`) and put the new number here.
-    expect(digestOf(files)).toBe('c6f092fa8c74413cfd92977670bc13fb950a2e9065c9d64d90b3003eeb704327');
+    expect(digestOf(files)).toBe('8a704753eab9704c2a048b8a69b5ea01928c35c1649085c983d2a4268a3a1d0e');
   });
 
   it('packs a folder so that unpacking gives the same files', () => {
     const again = join(record, 'again.tar.gz');
-    expect(packLogs(record, again)).toBe(1079);
+    expect(packLogs(record, again)).toBe(1087);
     expect(digestOf(readArchive(again))).toBe(digestOf(readArchive()));
   });
 

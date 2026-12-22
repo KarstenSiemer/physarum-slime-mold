@@ -40,14 +40,64 @@ The video is no picture of the organism. So this study asks for a look, and it s
 
 ## What gives which part of the picture
 
-| Part of the picture                             | What gives it                                                    | How sure                                             |
-| ----------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
-| Fans at the ends of the tubes                   | Steps and sensors that grow with the trail                       | 1 seed, one rule left out (list z)                   |
-| An even net out to the rim                      | The deposit by the root of the count                             | 2 seeds, 1 start (see below): the score and by eye   |
-| A round colony, not a diamond                   | Steps of uneven length                                           | 2 seeds, 2 starts: by eye                            |
-| Filled heads, a sharp edge, points in the holes | The look ahead                                                   | 3 seeds, left out alone: score (400, 700) and by eye |
-| Slow and even growth                            | The look ahead                                                   | The same runs: the size of the colony at equal steps |
-| A sharp mesh                                    | One blur pass and Sensor distance 1 to 2 on ground without trail | By eye, 1 seed                                       |
+ADR 0109 (pull request #208) gave each strain six settings: Extra sensor distance, Extra step, Thick trail, Look ahead,
+Uneven steps and Crowd limit. The scene Closed rim sets all six for its one strain. They are easy to miss: they stand
+under More settings of the strain card, and only while agents share cells (`SHARED` in `src/ui/StrainCard.svelte`).
+Thick trail and Look ahead show only while Extra sensor distance or Extra step is above 0. The scene switches nothing
+on: the extended model, and One agent per cell off, are the defaults. Learn, Details of the scene, lists the values.
+
+The study found the parts of the picture with its levers (form A). The column of the setting gives the name in the app
+and the value in the scene Closed rim.
+
+| Part of the picture                             | What gives it                                                    | The setting (Closed rim)                 | How sure                                             |
+| ----------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------- |
+| Fans at the ends of the tubes                   | Steps and sensors that grow with the trail                       | Extra step 4.7, Extra sensor distance 30 | 1 seed, one rule left out (list z)                   |
+| An even net out to the rim                      | The deposit by the root of the count                             | Crowd limit 64                           | 2 seeds, 1 start (see below): the score and by eye   |
+| A round colony, not a diamond                   | Steps of uneven length                                           | Uneven steps 0.7                         | 2 seeds, 2 starts: by eye                            |
+| Filled heads, a sharp edge, points in the holes | The look ahead                                                   | Look ahead 5                             | 3 seeds, left out alone: score (400, 700) and by eye |
+| Slow and even growth                            | The look ahead                                                   | Look ahead 5                             | The same runs: the size of the colony at equal steps |
+| A sharp mesh                                    | One blur pass and Sensor distance 1 to 2 on ground without trail | Diffusion passes 1, Sensor distance 1    | By eye, 1 seed                                       |
+
+What the settings do (`docs/model.md` 6.12 and 7.8). "Trail" is the trail of the agent's own strain. k is the trail at
+a point Look ahead cells in front of the agent over Thick trail (30), at most 1.
+
+- **Extra sensor distance**: the sensors lie farther ahead on thick trail, by the cube of k.
+- **Extra step**: the step is longer on thick trail, by k. An agent creeps at the edge (0.3 cells) and runs in a tube
+  (5 cells).
+- **Thick trail**: the trail at which the two extras act in full. It sets the scale of the other rules.
+- **Look ahead**: k is read 5 cells ahead, so an agent slows down before its tube ends.
+- **Uneven steps**: each step is up to 70 % shorter or longer, at random.
+- **Crowd limit**: the n agents of a strain that move into one cell in a step lay the deposit of √n agents, and of at
+  most √64 = 8.
+
+The rules alone do not give the rim. The values matter too, chosen by eye: 1.2 agents per cell, a Rotation angle of 35°
+just below the Sensor angle of 37°, a Random turn of 0.06 and a Decay of 0.3. A lattice of 1,536 × 1,536 cells gives the
+rim room to grow (ADR 0110, ADR 0111).
+
+### Why only where agents share cells
+
+- **The gate.** The rules run only in the extended model without One agent per cell (`sharesCells()` in
+  `src/model/params.ts`). The agent pass gets the lines of the rules only in `advance`, never in `claim`
+  (`src/engine/sim.ts`). For the rules of thick trail and uneven steps this is a choice: they would need the same k in
+  the claims and in the rules of growth, and no run tested that (ADR 0109, point 2).
+- **The Crowd limit cannot act there.** With One agent per cell, n is 0 or 1 in every cell, and the root of 1 is 1
+  (`laid` in `diffuse.wgsl`, `docs/model.md` 6.12). This follows from the code.
+- **The trail cannot get thick there (computed).** With the rule an agent may claim only a cell that was empty at the
+  start of the step (`docs/model.md` 7.6), so a cell gets at most one deposit in a step. The trail of a cell then never
+  passes Deposit / Decay, 5 / 0.3 ≈ 17, under the Thick trail of 30 (the sums of `docs/model.md` 6.2). k stays at 0.56
+  or less: at most 5 more cells of sensor distance and 2.6 more cells of step. With shared cells and a Crowd limit of 64
+  the trail can reach 5 · 8 / 0.3 ≈ 133. A lower Thick trail would not help much: the trail of a cell then counts how
+  often agents pass it, not how many pass together. This is arithmetic and an argument. No run checked it.
+- **The scene needs more agents than cells.** It has 1.2 agents per cell. With the rule the most is 1 (`constrain()`),
+  and at 1 no agent can move (the help of One agent per cell). Fewer agents give a thinner rim: at step 1,500 the lit
+  share of the outer band is 0.14 with 0.3 agents per cell and 0.25 with 1.2 (ADR 0111, 2 seeds each).
+- **The heads are most likely jams (argued).** The look ahead slows an agent before the end of its tube, and the fast
+  agents behind it catch up and share its cells. With the rule an agent that runs into a full cell is blocked: it
+  leaves no trail and turns to a random heading (`docs/model.md` 7.5). That starts branches, as in Jones' networks, and
+  does not fill a head. No run counted the agents in a head, and no run had the rules with One agent per cell.
+
+The price: growth, the births of agents, needs One agent per cell (`constrain()`). So the scene cannot hold its rim by
+births at the edge (ADR 0111, Open).
 
 The root was left out in two starts, rc-12 and rc-57, and the net got worse in both. But rc-57 lost its cap too, so only
 rc-12 tests the root alone. The form z-d of the list z has no cap, and without the root all its trail goes into a few

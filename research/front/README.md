@@ -213,6 +213,9 @@ the algorithm of 36 Points itself, from a disc),
   pictures are not in the archive; its lines for the runs of the ADR are, in `logs/engine/closed-rim-0110/`. With `band`
   it measures how full the rim is ([ADR 0111](../../docs/adr/0111-look-ahead-five-in-closed-rim.md)); those lines are in
   `logs/engine/closed-rim-0111/`.
+- `siege.py` measures the red net and the tone of pictures of the scene Siege
+  ([ADR 0112](../../docs/adr/0112-the-scene-siege.md)). It needs Python 3 and ffmpeg. Its head has the commands. Its
+  lines for the runs of the ADR are in `logs/engine/siege-0112/`.
 
 The commands, from the root of the repository. Dumps go to `research/front/out/margin/`, which git ignores. A dump of a
 large grid takes many megabytes.

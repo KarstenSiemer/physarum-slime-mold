@@ -156,7 +156,15 @@ describe('presets', () => {
       'electrotaxis',
       'voronoi',
     ]);
-    expect(ids('shared')).toEqual(['three-strains', 'two-strains', 'closed-rim', 'cyclones', 'dunes', 'dot-grid']);
+    expect(ids('shared')).toEqual([
+      'three-strains',
+      'two-strains',
+      'closed-rim',
+      'siege',
+      'cyclones',
+      'dunes',
+      'dot-grid',
+    ]);
     for (const p of PRESETS) {
       const s = p.settings();
       const organism = ['start', 'experiments', 'cities', 'countries'].includes(p.group);
@@ -439,7 +447,7 @@ describe('presets', () => {
       'electrotaxis',
       'voronoi',
     ]);
-    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(6).fill('shared'));
+    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(7).fill('shared'));
   });
 
   it('keep the parameters of Jones 2010 (Table 1 p. 134, Fig. 4 p. 135 to Fig. 22 p. 148)', () => {
@@ -628,6 +636,7 @@ describe('presets', () => {
       'country-germany': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'country-usa': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'closed-rim': [1536, 1536], // room for the rim until about step 2,000 on every screen (ADR 0111)
+      siege: [2048, 2048], // the grid of the owner's run, one agent per cell: the most that WebGL2 runs (ADR 0112)
       network: [200, 200], // Fig. 4, p. 135
       hexagons: [200, 200], // Fig. 5, p. 136
       spots: [200, 200], // Fig. 16 top, p. 144
@@ -643,8 +652,9 @@ describe('presets', () => {
     expect(settingsOf('network').lattice).not.toBe(settingsOf('network').lattice);
     // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). The
     // start scene gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
-    // a grid shaped like the screen, and the largest that fits (ADR 0106). So does Closed rim, up to 1536 (ADR 0110).
-    const larger: Record<string, number> = { 'three-networks': 1024, 'closed-rim': 1536 };
+    // a grid shaped like the screen, and the largest that fits (ADR 0106). So do Closed rim, up to 1536 (ADR 0110), and
+    // Siege, up to 2048 (ADR 0112).
+    const larger: Record<string, number> = { 'three-networks': 1024, 'closed-rim': 1536, siege: 2048 };
     for (const id of Object.keys(lattices)) expect(settingsOf(id).resolution, id).toBe(larger[id] ?? 512);
     // Without glow the holes of the networks stay dark (decided 2026-11-09).
     for (const id of ['network', 'hexagons']) expect(settingsOf(id).bloom, id).toBe(0);
@@ -712,12 +722,13 @@ describe('presets', () => {
   });
 
   // ADR 0027 (owner, 2026-11-12, "Ja, je Paper"): each scene runs the order of a step of its paper.
-  // Closed rim is no scene of a paper: it moves first, as the runs that found its values did (ADR 0110).
-  it('run the scenes of Jones 2010 and Closed rim moving first, and every other scene sensing first', () => {
+  // Closed rim is no scene of a paper: it moves first, as the runs that found its values did (ADR 0110). Siege was made
+  // from it in the app and keeps its order (ADR 0112).
+  it('run the scenes of Jones 2010, Closed rim and Siege moving first, and every other scene sensing first', () => {
     const jones2010 = ['network', 'hexagons', 'spots', 'stripes', 'shortest-path', 'steiner', 'shrinking', 'wound'];
     expect(PRESETS.filter((p) => p.source.startsWith('Jones 2010')).map((p) => p.id)).toEqual(jones2010);
     for (const p of PRESETS) {
-      const order = [...jones2010, 'closed-rim'].includes(p.id) ? 'move-first' : 'sense-first';
+      const order = [...jones2010, 'closed-rim', 'siege'].includes(p.id) ? 'move-first' : 'sense-first';
       expect(p.settings().stepOrder, p.id).toBe(order);
       expect(stepOrderOf(p.id), p.id).toBe(order);
     }
@@ -767,6 +778,68 @@ describe('presets', () => {
     expect([thickOn(s), crowdOn(s), thickAdds(a)]).toEqual([true, true, { sensor: 30, step: 4.7 }]);
     // No grey film in the holes, and the rim of the steps 400 to 2,000 stays on the screen for 27 seconds.
     expect([s.slimeLife, s.speed]).toEqual([0, 60]);
+  });
+
+  // ADR 0112: the owner made Siege in the app from Closed rim and asked for it as a scene. Its values are those of his
+  // link, but for the lattice, Agents per cell and Deposit: his link asked for 33.5 million agents, and the engine ran
+  // 16.8 million. One agent per cell on his grid fits WebGL2, and Deposit 10 lays about the trail of a crowd of 4.
+  it('keep the values of the owner’s Siege', () => {
+    const s = settingsOf('siege');
+    const values = s.strains.map(({ share: _, food: _food, light: _light, ...v }) => v);
+    const common = {
+      rotationAngle: 62,
+      randomTurn: 0.06,
+      sensorAdd: 30,
+      stepSize: 0.45,
+      stepAdd: 4.7,
+      thickTrail: 30,
+      lookAhead: 5,
+      stepNoise: 0.7,
+      crowdLimit: 64,
+      deposit: 10, // 5 in the link, with 4 agents per cell in place of 1
+    };
+    const near = { sensorAngle: 72.5, sensorOffset: 5.5, decay: 0.9 };
+    expect(values).toEqual([
+      { ...common, ...near, color: '#d0950b', attraction: [2, -2, -2, -2] },
+      { ...common, ...near, color: '#98e2e6', attraction: [-2, 2, -2, -2] },
+      {
+        ...common,
+        sensorAngle: 35.5,
+        sensorOffset: 53.5,
+        decay: 0.0907,
+        color: '#df0f0c',
+        attraction: [-2, -2, 2, -2],
+      },
+      { ...common, ...near, color: '#35a80b', attraction: [-2, -2, -2, 2] },
+    ]);
+    expect([s.model, s.collisions, s.stepOrder, s.diffusion, s.boundary, s.layout, s.style]).toEqual([
+      'extended',
+      false,
+      'move-first',
+      1,
+      'dish',
+      'center',
+      'agents',
+    ]);
+    expect([s.growth, s.flow, s.territory, s.slimeLife, s.speed, preset('siege').env]).toEqual([
+      false,
+      false,
+      false,
+      0,
+      960,
+      undefined,
+    ]);
+    // As bright as the owner's run: the agents style draws 0.4 / density per agent (webgpu.ts frame()).
+    expect(s.exposure).toBe(-1);
+    // The most agents that WebGL2 runs (gl/backend.ts maxAgents).
+    expect([s.lattice, s.density, agentCount(s, 2048, 2048)]).toEqual([[2048, 2048], 1, 4_194_304]);
+    // The passes run both rules. The sensors of red lie at most 64 cells away, so its Extra sensor distance of 30 acts
+    // as 10.5, in the owner's run too (thickAdds()).
+    expect([thickOn(s), crowdOn(s), s.strains.map(thickAdds)]).toEqual([
+      true,
+      true,
+      [30, 30, 10.5, 30].map((sensor) => ({ sensor, step: 4.7 })),
+    ]);
   });
 
   it('copy the Fogleman presets exactly (cmd/viewer/main.go:31–42, commit 62342a2)', () => {
@@ -849,7 +922,8 @@ describe('presets', () => {
       // What to watch: for the scenes that change over a run, which are all but the patterns, the weaves and the
       // scenes of Fogleman.
       expect(p.watch !== undefined, p.id).toBe(
-        p.id === 'closed-rim' || ['start', 'experiments', 'cities', 'countries', 'papers'].includes(p.group),
+        ['closed-rim', 'siege'].includes(p.id) ||
+          ['start', 'experiments', 'cities', 'countries', 'papers'].includes(p.group),
       );
       for (const t of [...texts(p), ruleOffNotice(p)]) expect(t, p.id).not.toMatch(/—/);
     }

@@ -240,22 +240,24 @@ node --import ./research/flow/register.mjs research/electrode/outline.ts
 node --import ./research/flow/register.mjs research/electrode/fit.ts
 ```
 
-The second command fits the default settings and the 45 scenes with the 4 B and without them, on three backends, six
-hints of the memory of the device and six canvases: 4,968 cases. It runs the fit of the engine itself on the CPU backend
-of the engine tests. Three grids change, and the command must print:
+The second command fits the default settings and the 46 scenes with the 4 B and without them, on three backends, six
+hints of the memory of the device and six canvases: 5,076 cases. It runs the fit of the engine itself on the CPU backend
+of the engine tests. Five grids change, and the command must print:
 
 ```text
-4968 cases: 3 with another grid
+5076 cases: 5 with another grid
+siege on WebGL2, a memory hint of 0.5 GB, a canvas of 390 × 844: 1024 before, 768 now
 three-strains on WebGL2, a memory hint of 1 GB, a canvas of 390 × 844: 1024 before, 768 now
+siege on WebGL2, a memory hint of 2 GB, a canvas of 390 × 844: 2048 before, 1536 now
 maze on WebGL2, a memory hint of 0.5 GB, a canvas of 1000 × 1000: 512 before, 256 now
 three-networks on WebGL2, a memory hint of 2 GB, a canvas of 1000 × 1000: 768 before, 512 now
 ```
 
 The Three-strain weave (`three-strains`) goes from 1024 to 768 cells on the long side in one case, the Maze from 512 to
-256 in one, and the start scene Three strains (`three-networks`) from 768 to 512 in one. Every other case keeps its
-grid.
+256 in one, the start scene Three strains (`three-networks`) from 768 to 512 in one, and Siege (`siege`) in two: from
+1024 to 768 and from 2048 to 1536. Every other case keeps its grid.
 
-The record changed four times. When ADR 0058 was built, the list held 26 scenes, 2,916 cases, and one grid changed:
+The record changed with each of these ADRs. When ADR 0058 was built, the list held 26 scenes, 2,916 cases, and one grid changed:
 Cyclones on WebGL2 without float blending, with a hint of 2 GB on a canvas of 390 × 844 pixels, went from 1024 to 768
 cells. Then the slime counted 11 B more per cell (ADR 0057, ADR 0060), and two other grids changed in its place: those
 of the Three-strain weave, then the scene Three strains, and of the Maze. Since ADR 0064 the list holds the two new
@@ -266,7 +268,8 @@ lattice has 1,024 × 1,024 cells, which such a device holds neither way. A devic
 a grid shaped like the screen of up to 1024 cells on the long side, and on WebGL2 with a hint of 2 GB on a square canvas
 the 4 B lower that grid from 768 to 512 cells. Since ADR 0104 the list holds the eight cities and three countries on
 1,024 × 1,024 cells too: they add 1,188 cases, and their grids stay. Since ADR 0110 it holds Closed rim on 1,536 × 1,536
-cells: 108 cases, and its grids stay.
+cells: 108 cases, and its grids stay. Since ADR 0112 it holds Siege on 2,048 × 2,048 cells: 108 cases. Two of its grids
+change, both on WebGL2 on the canvas of a phone, where Siege already runs on a grid shaped like the screen.
 
 **The tests.** The CPU copies in Node, then both backends against them in a headless browser:
 

@@ -636,9 +636,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - The slime acts only through the rules of the growth front, which five scenes run: a part of the front with only
   slime around it takes less flux (row 23). Without those rules no rule reads it. Moves and births do not read it.
 - The rules of shared cells ([ADR 0109](adr/0109-rules-of-agents-that-share-cells.md)): sensors and steps that grow with
-  the trail, uneven steps and the limit of a crowd. Only the scene Closed rim runs them, for its look: a net of thick
-  tubes behind an almost closed rim ([ADR 0110](adr/0110-the-scene-closed-rim.md)). Nobody measured them or the scene against the
-  organism.
+  the trail, uneven steps and the limit of a crowd. Only the scenes Closed rim and Siege run them, for their look: a net
+  of thick tubes behind an almost closed rim ([ADR 0110](adr/0110-the-scene-closed-rim.md)), and four rival strains
+  ([ADR 0112](adr/0112-the-scene-siege.md)). Nobody measured them or the scenes against the organism.
 - Light is a repellent source, the rule of Jones' papers for repellents such as salt. The light rule of Jones'
   papers, weaker sensors on a lit agent, is not built (row 13). Dryness is not modelled.
 - Two strains never fuse: no flux passes between strains (row 20; [ADR 0031](adr/0031-a-flow-for-every-strain.md),

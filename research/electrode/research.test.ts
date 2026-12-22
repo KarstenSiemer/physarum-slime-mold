@@ -125,14 +125,17 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
   // and without them, so those six cases no longer change. A device with a hint of 2 GB or less runs it on a grid shaped
   // like the screen of up to 1024 cells on the long side, and one such grid changes. Since ADR 0104 it holds 44 scenes:
   // the eight cities and three countries add 1,188 cases on 1,024 × 1,024 cells, and no grid changes in them. Since ADR
-  // 0110 it holds 45: Closed rim adds 108 cases, and no grid changes in them.
-  it('changes three grids of 4,968 cases with the 4 B per cell of the outlines of the poles', async () => {
+  // 0110 it holds 45: Closed rim adds 108 cases, and no grid changes in them. Since ADR 0112 it holds 46: Siege adds
+  // 108 cases, and two of its grids change, both on WebGL2 on the canvas of a phone.
+  it('changes five grids of 5,076 cases with the 4 B per cell of the outlines of the poles', async () => {
     const lines = await fitReport();
     const text = [ADR, './README.md'].map((file) => readFileSync(here(file), 'utf8').replace(/\s+/g, ' '));
-    expect(lines[0]).toBe('4968 cases: 3 with another grid');
-    // The three cases, as README.md names them; the ADR names the first two.
+    expect(lines[0]).toBe('5076 cases: 5 with another grid');
+    // The five cases, as README.md names them; the ADR names two of them.
     expect(lines.slice(1)).toEqual([
+      'siege on WebGL2, a memory hint of 0.5 GB, a canvas of 390 × 844: 1024 before, 768 now',
       'three-strains on WebGL2, a memory hint of 1 GB, a canvas of 390 × 844: 1024 before, 768 now',
+      'siege on WebGL2, a memory hint of 2 GB, a canvas of 390 × 844: 2048 before, 1536 now',
       'maze on WebGL2, a memory hint of 0.5 GB, a canvas of 1000 × 1000: 512 before, 256 now',
       'three-networks on WebGL2, a memory hint of 2 GB, a canvas of 1000 × 1000: 768 before, 512 now',
     ]);
@@ -144,7 +147,7 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
     // README.md holds the count of now. The ADR keeps the count of its last sentence, of ADR 0066: a new scene goes into
     // its own ADR (ADR 0040): ADR 0087 holds the count with the Crown of veins, and ADR 0088 the count of now.
     expect(text[0]).toContain('3,348 cases');
-    expect(text[1]).toContain('4,968 cases');
+    expect(text[1]).toContain('5,076 cases');
     // README.md prints the lines of the command.
     for (const line of lines) expect(text[1]).toContain(line);
   }, 120_000);
