@@ -162,6 +162,11 @@ export class WebGpuBackend implements Backend<Simulation> {
     this.renderer = new Renderer(this.gpu.device, this.context, this.format, code);
   }
 
+  /** For tests: the mean of the agents per cell (Detail from agents, ADR 0113), 4 lanes per cell, or none. */
+  readAgentMean(): Promise<Float32Array | undefined> {
+    return this.renderer.readMean();
+  }
+
   forget() {
     this.renderer.forget();
     this.auto.reset();

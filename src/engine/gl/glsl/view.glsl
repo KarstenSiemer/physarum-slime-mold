@@ -40,6 +40,10 @@ layout(std140) uniform View {
 // The dish's diameter as a share of the grid's short side (DISH_FILL in common.wgsl, ADR 0027).
 const float DISH_FILL = 0.945;
 
+// The samplers of the view passes. WebGL2 promises 16 samplers to a fragment shader (MAX_TEXTURE_IMAGE_UNITS), and the
+// fullest render program uses all 16 since ADR 0113: these 5, the 5 at the top of render.frag (bloom, heights, stream,
+// trailLevels, veins), and with ENV, SLIME, FRONT and SCENT: poles, film, filmLevels, youngMap, scent and scentLevels.
+// A new sampler in the render pass needs a program variant without another one, or a texture shared by two.
 uniform sampler2D trail;
 uniform sampler2D shape; // outline distances and light (shape.frag)
 uniform sampler2D occ;   // agents per cell, kept in collision mode only

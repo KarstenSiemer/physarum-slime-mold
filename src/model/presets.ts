@@ -1308,7 +1308,8 @@ SCENES.push(
         diffusion: 2,
         layout: 'sectors',
         // The look (ADR 0113): the mean of the agents keeps the thin strands that the trail of 3 agents per cell blurs.
-        detail: 0.4,
+        // At 0.4 it drew a pale haze of thin gel between them.
+        detail: 0.2,
         strains: strains(
           [0, 1, 2].map((i) => ({
             sensorAngle: 35,
@@ -1335,7 +1336,7 @@ SCENES.push(
       settings({
         density: 2,
         layout: 'bands',
-        detail: 0.4, // the look (ADR 0113), as in the Three-strain weave
+        detail: 0.4, // the look (ADR 0113): the side branches show
         strains: strains(
           [0, 1].map((i) => ({
             sensorOffset: 14,
@@ -1366,10 +1367,9 @@ SCENES.push(
         // No slime: over a long run its film turns the holes grey.
         slimeLife: 0,
         speed: 60,
-        // The look (ADR 0113): the mean of the agents shows the fringe and the heads in the gel, and a flatter gel keeps
-        // the thick tubes from hiding the holes between them.
-        detail: 0.4,
-        gelDepth: 0.5,
+        // The look (ADR 0113): the mean of the agents draws the tubes stronger in the glow and keeps the gel as it was.
+        // At 0.4 it filled small holes with thin gel, and a Gel depth of 0.5 drew a pale veil and soft heads.
+        detail: 0.2,
         strains: strains([
           {
             sensorAngle: 37,

@@ -83,11 +83,11 @@ export const balanced = (s: Pick<Settings, 'balance' | 'strains'>) => s.balance 
 export const DETAIL_HEIGHT = 0.2;
 
 /**
- * The share of the count of a new frame in the mean of the agents per cell (ADR 0113): a mean over about 10 frames, a
- * sixth of a second at 60 frames per second. It is updated once per frame that shows a new step, whatever the steps
- * per frame. A share of 0.25 flickered more in the study of ADR 0113.
+ * The share of the count of a new frame in the mean of the agents per cell (ADR 0113): a mean over about 20 frames, a
+ * third of a second at 60 frames per second. It is updated once per frame that shows a new step, whatever the steps
+ * per frame. Shares of 0.1 and 0.25 flickered more and crinkled the light of the gel more (ADR 0113).
  */
-export const MEAN_SHARE = 0.1;
+export const MEAN_SHARE = 0.05;
 
 /**
  * The share of the agents of the `n`-th update of a new mean (from 0): the plain mean of the frames so far, until that
@@ -1299,6 +1299,32 @@ export class Renderer {
   }
 
   /** Bind groups hold textures of one Simulation; drop them when it is replaced. */
+  /**
+   * For tests: the mean of the agents per cell (Detail from agents, ADR 0113), 4 lanes per cell, or none. The texture
+   * that the pass writes holds the same values as the mean after its copy.
+   */
+  async readMean(): Promise<Float32Array | undefined> {
+    if (!this.mean) return undefined;
+    const { width, height } = this.mean.next;
+    const row = Math.ceil((width * 8) / 256) * 256; // 4 halves per texel; copyTextureToBuffer needs 256-byte rows
+    const dst = this.device.createBuffer({
+      size: row * height,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    const enc = this.device.createCommandEncoder();
+    enc.copyTextureToBuffer({ texture: this.mean.next }, { buffer: dst, bytesPerRow: row }, [width, height]);
+    this.device.queue.submit([enc.finish()]);
+    await dst.mapAsync(GPUMapMode.READ);
+    const mapped = dst.getMappedRange();
+    const out = new Float32Array(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      const halves = new Uint16Array(mapped, y * row, width * 4);
+      for (let i = 0; i < width * 4; i++) out[y * width * 4 + i] = fromHalf(halves[i] ?? 0);
+    }
+    dst.destroy();
+    return out;
+  }
+
   forget() {
     this.groups = new WeakMap();
     this.coarseHolds = undefined;
@@ -1320,4 +1346,14 @@ export class Renderer {
     this.young?.texture.destroy();
     this.noCoarse.destroy();
   }
+}
+
+/** An IEEE 754 half float, as its 16 bits, as a number. */
+export function fromHalf(h: number): number {
+  const sign = h & 0x8000 ? -1 : 1;
+  const e = (h >> 10) & 0x1f;
+  const m = h & 0x3ff;
+  if (e === 0) return sign * m * 2 ** -24;
+  if (e === 31) return m ? NaN : sign * Infinity;
+  return sign * (1 + m / 1024) * 2 ** (e - 15);
 }

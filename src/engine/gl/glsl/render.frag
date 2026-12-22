@@ -72,12 +72,13 @@ vec4 trailFiltered(vec2 p) {
   return trailArea(p);
 }
 
+// Auto levels: subtract the black level from the summed trail, keep the strain ratios. The trail comes in with each
+// strain times its factor of Balance strains (levels in render.wgsl, ADR 0113).
 vec4 levels(vec4 v) {
   float t = v.x + v.y + v.z + v.w;
   return v * (max(t - V.fx.y, 0.0) / max(t, 1e-20));
 }
 
-// The strain ratios of a trail value; strain A where there is no trail.
 vec3 tint(vec4 v) {
   vec3 c = vec3(0.0);
   for (int s = 0; s < int(V.frame.y); s++) c += v[s] * V.colors[s].rgb;
@@ -889,7 +890,7 @@ float skirtOpen(vec2 p, vec2 up) {
     float b = mix(wallAt(c + ivec2(0, 1)), wallAt(c + ivec2(1, 1)), u.x);
     open = min(open, 1.0 - smoothstep(-1.0, 0.0, mix(a, b, u.y)));
     if (open <= 0.0) break;
-    vec4 t = trailAt(ivec2(floor(q + 0.5)));
+    vec4 t = trailAt(ivec2(floor(q + 0.5))) * V.gains;
     if (k > 0 && (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure > 0.14) break;
   }
   return open;
@@ -1130,8 +1131,8 @@ vec3 scene(vec2 p, vec2 s) {
 #else
   vec4 raw = trailFiltered(p);
 #endif
-  // Balance strains (ADR 0113): each strain times its factor, 1 while it is off.
-  vec4 v = levels(raw) * V.gains;
+  // Balance strains (ADR 0113): each strain times its factor, 1 while it is off, before the black level goes off.
+  vec4 v = levels(raw * V.gains);
   float grain = V.streamFx.x != 0.0 ? streaming(p) : 0.0;
   v *= 1.0 + STREAM_GAIN * grain;
   vec4 halo = texture(bloom, p / s);

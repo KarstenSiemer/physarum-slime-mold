@@ -6,10 +6,11 @@
 // its neighbours outside walls, and of the 5 × 5 cells if it has none (see besideWall in render.wgsl). Prepended
 // with view.glsl.
 
-// The height of cell c: each strain times its factor of Balance strains, with Detail from agents and Gel depth
-// (levelAt in render.wgsl, ADR 0113).
+// The height of cell c: each strain times its factor of Balance strains first, then the black level off, with Detail
+// from agents and Gel depth (levelAt in render.wgsl, ADR 0113).
 float levelAt(ivec2 c) {
-  float y = (dot(trailAt(c), V.gains) - V.fx.y) * V.exposure;
+  vec4 t = trailAt(c) * V.gains;
+  float y = (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure;
   if (V.look.x > 0.0) y = mix(y, meanSmooth(c) * V.look.y, V.look.x);
   return y * V.look.z;
 }

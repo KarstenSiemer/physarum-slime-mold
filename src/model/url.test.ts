@@ -773,9 +773,14 @@ describe('the looks in a link', () => {
     const d = defaultSettings();
     for (const k of LOOK_KEYS) expect(Object.keys(await heldBy(d))).not.toContain(k);
     const rim = presetById('closed-rim')?.settings() ?? d;
-    expect([rim.detail, rim.gelDepth]).toEqual([0.4, 0.5]);
+    expect([rim.detail, rim.gelDepth]).toEqual([0.2, 1]);
     const held = (await heldBy(rim)) as Record<string, unknown>;
-    expect([held.detail, held.gelDepth, 'balance' in held, 'clearGel' in held]).toEqual([0.4, 0.5, false, false]);
+    expect([held.detail, 'gelDepth' in held, 'balance' in held, 'clearGel' in held]).toEqual([
+      0.2,
+      false,
+      false,
+      false,
+    ]);
     const looks = { ...d, balance: 0.75, detail: 0.3, gelDepth: 1.5, clearGel: 0.25 };
     expect(await decodeSettings(await encodeSettings(looks))).toEqual(looks);
     expect(await decodeSettings(await encodeSettings(rim))).toEqual(rim);

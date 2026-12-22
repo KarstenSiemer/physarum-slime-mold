@@ -24,9 +24,10 @@ void main() {
     for (int y = 0; y < 2; y++) {
       for (int x = 0; x < 2; x++) sum += texelFetch(trail, min(base + ivec2(x, y), size), 0);
     }
-    vec4 avg = 0.25 * sum;
+    // Each strain times its factor of Balance strains first, then the black level off (bloom.wgsl).
+    vec4 avg = 0.25 * sum * gains;
     float t = avg.x + avg.y + avg.z + avg.w;
-    vec4 v = avg * (max(t - black, 0.0) / max(t, 1e-20)) * gain * gains;
+    vec4 v = avg * (max(t - black, 0.0) / max(t, 1e-20)) * gain;
     vec4 bright = max(v - vec4(THRESHOLD), vec4(0.0));
     result = bright / (1.0 + 0.25 * bright);
   } else if (mode == 1) {

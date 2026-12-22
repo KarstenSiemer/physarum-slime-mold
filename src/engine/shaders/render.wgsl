@@ -214,7 +214,9 @@ fn trailFiltered(p: vec2f) -> vec4f {
   return trailArea(p);
 }
 
-// Auto levels: subtract the black level from the summed trail, keep the strain ratios.
+// Auto levels: subtract the black level from the summed trail, keep the strain ratios. The trail comes in with each
+// strain times its factor of Balance strains (V.gains), so a weak strain that the factor lifts above the black level
+// shows (ADR 0113).
 fn levels(v: vec4f) -> vec4f {
   let t = v.x + v.y + v.z + v.w;
   return v * (max(t - V.fx.y, 0.0) / max(t, 1e-20));
@@ -342,11 +344,12 @@ fn paper(v: vec4f, base: vec3f, vein: vec4f) -> vec3f {
   return base * exp(-absorb * V.exposure);
 }
 
-// The height of the gel at cell c: the summed trail, each strain times its factor of Balance strains, above the black
-// level times the exposure. With Detail from agents a share of it is the mean of the agents around c (meanSmooth), and
-// Gel depth scales it (ADR 0113).
+// The height of the gel at cell c: the summed trail, each strain times its factor of Balance strains first, above the
+// black level times the exposure, in the order of levels(). With Detail from agents a share of it is the mean of the
+// agents around c (meanSmooth), and Gel depth scales it (ADR 0113).
 fn levelAt(c: vec2i) -> f32 {
-  var y = (dot(trailAt(c), V.gains) - V.fx.y) * V.exposure;
+  let t = trailAt(c) * V.gains;
+  var y = (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure;
   if (V.look.x > 0.0) { y = mix(y, meanSmooth(c) * V.look.y, V.look.x); }
   return y * V.look.z;
 }
@@ -1327,7 +1330,7 @@ fn skirtOpen(p: vec2f, up: vec2f) -> f32 {
     let b = mix(wallAt(c + vec2i(0, 1)), wallAt(c + vec2i(1, 1)), u.x);
     open = min(open, 1.0 - smoothstep(-1.0, 0.0, mix(a, b, u.y)));
     if (open <= 0.0) { break; }
-    let t = trailAt(vec2i(floor(q + 0.5)));
+    let t = trailAt(vec2i(floor(q + 0.5))) * V.gains;
     if (k > 0 && (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure > 0.14) { break; }
   }
   return open;
@@ -1364,8 +1367,8 @@ fn scene(p: vec2f, s: vec2f) -> vec3f {
   } else {
     raw = trailFiltered(p);
   }
-  // Balance strains (ADR 0113): each strain times its factor, 1 while it is off.
-  var v = levels(raw) * V.gains;
+  // Balance strains (ADR 0113): each strain times its factor, 1 while it is off, before the black level goes off.
+  var v = levels(raw * V.gains);
   var grain = 0.0;
   if (V.streamFx.x != 0.0) { grain = streaming(p); }
   // A grain is more plasm: more trail in the glow and on paper, a darker gel.

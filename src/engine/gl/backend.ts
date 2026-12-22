@@ -75,6 +75,8 @@ export class WebGl2Backend implements Backend<GlSim> {
   private readonly prog: Programs;
   /** For tests: the render programs of another version of render.frag that draw every frame (renderFrom()). */
   private fixed: [Program, Program] | undefined;
+  /** For tests: the gel height pass of renderFrom(), or the shipped one. */
+  private fixedHeight: [Program, Program] | undefined;
   private readonly viewUbo: WebGLBuffer;
   private readonly viewData = new ArrayBuffer(VIEW_BYTES);
   private bloomChain: Target[] = [];
@@ -285,10 +287,16 @@ export class WebGl2Backend implements Backend<GlSim> {
 
   /**
    * For tests: draws every frame with another version of render.frag from now on, as the code before the scent view
-   * did, or as shipped again when `frag` is undefined.
+   * did, or as shipped again when `frag` is undefined. `height`: another version of height.frag too, for the gel.
    */
-  renderFrom(frag?: string) {
+  renderFrom(frag?: string, height?: string) {
     this.fixed = frag === undefined ? undefined : viewPrograms(this.gl, frag);
+    this.fixedHeight = frag === undefined || height === undefined ? undefined : viewPrograms(this.gl, height);
+  }
+
+  /** For tests: the mean of the agents per cell (Detail from agents, ADR 0113), 4 lanes per cell, or none. */
+  async readAgentMean(): Promise<Float32Array | undefined> {
+    return this.means ? readTargetAsync(this.gl, this.means[0]) : undefined;
   }
 
   forget() {
@@ -553,7 +561,7 @@ export class WebGl2Backend implements Backend<GlSim> {
     // The gel style samples its height field nine times per pixel: once per frame at grid
     // resolution here, instead of nine full trail filters per pixel.
     if (s.style === 'gel') {
-      const h = this.prog.height[variant];
+      const h = (this.fixedHeight ?? this.prog.height)[variant];
       gl.bindFramebuffer(gl.FRAMEBUFFER, heights.fbo);
       gl.viewport(0, 0, heights.width, heights.height);
       gl.useProgram(h.program);

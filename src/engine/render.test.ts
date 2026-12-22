@@ -238,7 +238,8 @@ describe('the looks in the uniform of the view', () => {
   it('holds the share of a new frame in the mean of the agents, which starts as the plain mean of the frames', () => {
     expect(pack(defaultSettings())[43]).toBe(Math.fround(MEAN_SHARE));
     expect(pack(defaultSettings(), undefined, 1)[43]).toBe(1);
-    expect([0, 1, 3, 9, 10, 100].map(meanShare)).toEqual([1, 0.5, 0.25, MEAN_SHARE, MEAN_SHARE, MEAN_SHARE]);
+    expect(MEAN_SHARE).toBe(0.05);
+    expect([0, 1, 3, 9, 19, 20, 100].map(meanShare)).toEqual([1, 0.5, 0.25, 0.1, MEAN_SHARE, MEAN_SHARE, MEAN_SHARE]);
   });
 });
 
