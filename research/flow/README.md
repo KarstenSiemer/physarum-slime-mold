@@ -3016,7 +3016,7 @@ from the scene `network`, and the settings replace its model, its grid, its star
 
 ## The logs
 
-The logs are one archive in the repository, `logs.tar.gz`: 1,048 files, 23.5 MB of text. Unpacked,
+The logs are one archive in the repository, `logs.tar.gz`: 1,079 files, 23.7 MB of text. Unpacked,
 they are these folders. After a new campaign, copy its logs from `out/` into `logs/`, and make
 the archive again with `logs.ts pack`. The unit test holds a digest of the archive, so it then
 asks for the new digest.
@@ -3068,6 +3068,7 @@ asks for the new digest.
 | `logs/engine/start-scene-0106/`                      | the runs of ADR 0106 (`research/start-scene/`): the start scene on two lattices, the digests, the time of a step                                                                                                                | 2026-12-20, M3 Pro                                    |
 | `logs/engine/closed-rim-0108/`                       | the study of ADR 0108 (`research/front/`): the lists of cases, their settings and scores, the depth of the sheet, the runs in the app                                                                                           | 2026-12-21, M3 Pro                                    |
 | `logs/engine/closed-rim-0110/`                       | the runs behind the values of the scene Closed rim (ADR 0110): the lists of eight rounds, their logs, the measure of the rim, the time of a step                                                                                | 2026-12-21, M3 Pro                                    |
+| `logs/engine/closed-rim-0111/`                       | the runs behind the Look ahead of 5 in the scene Closed rim (ADR 0111): the lists, their logs, the measures of the rim, the time of a step                                                                                      | 2026-12-21, M3 Pro                                    |
 
 The first row of a prototype log holds the arguments of its run, and `s` in a row is the time of
 the run in seconds. The name of an engine run says what it is: `g-mz-webgpu-i8-s3` is the Maze on
