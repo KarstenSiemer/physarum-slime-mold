@@ -533,6 +533,13 @@ Also open for the owner:
 - [ ] WebGL2 holds at most 4,194,304 agents and cuts more without a notice (`Engine.rebuild()`; the notices of
       `Engine.supported()` are for the grid alone). On a 16:10 window the Three-strain weave (1,536 × 960)
       wants 4,423,680 and Cyclones (1,024 × 640) wants 5,242,880. Say so in a notice, or lower the grid (owner decision).
+      WebGPU cuts at 2^24 the same way: the owner's link of Siege asked for 33.5 million agents (ADR 0112).
+- [x] The scene Siege (ADR 0112, 2026-12-22): the owner made it in the app from Closed rim with four strains. Agents per
+      cell 1 on 2,048 × 2,048 cells and Deposit 10 in place of his 4 agents per cell, so that it runs on WebGL2 too.
+- [ ] The owner's word on Siege: 1 agent per cell on both backends (grainier red tubes, fewer closed red loops), or his
+      run with 16.8 million agents on WebGPU only.
+- [ ] Siege holds its lattice only in Chromium with a memory hint of 8 GB; in Firefox, Safari and with less memory its
+      dish is smaller on every screen (ADR 0112).
 - [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
       a whole run: equal byte for byte (ADR 0108, 2026-12-21).
 

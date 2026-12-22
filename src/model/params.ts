@@ -77,7 +77,7 @@ export const strainSpec = {
   },
   thickTrail: {
     label: 'Thick trail',
-    help: 'The trail from which Extra sensor distance and Extra step act in full. At half of it the extra step is half, and the extra sensor distance an eighth. Only the strain’s own trail counts. A higher Deposit and a lower Decay leave more trail, so they need a higher value here.',
+    help: 'Only the extended model has this setting, and only without One agent per cell. The trail from which Extra sensor distance and Extra step act in full. At half of it the extra step is half, and the extra sensor distance an eighth. Only the strain’s own trail counts. A higher Deposit and a lower Decay leave more trail, so they need a higher value here.',
     min: 1,
     max: 1000,
     step: 1,
@@ -85,7 +85,7 @@ export const strainSpec = {
   lookAhead: {
     label: 'Look ahead',
     unit: 'cells',
-    help: 'How far ahead of itself an agent reads the trail for Extra sensor distance and Extra step. At 0 it reads the cell that it is in. With a few cells an agent slows down before it leaves a thick tube. Walls do not block this look. It changes only the speed and the reach of an agent: walls still stop its moves and block its sensors.',
+    help: 'Only the extended model has this setting, and only without One agent per cell. How far ahead of itself an agent reads the trail for Extra sensor distance and Extra step. At 0 it reads the cell that it is in. With a few cells an agent slows down before it leaves a thick tube. Walls do not block this look. It changes only the speed and the reach of an agent: walls still stop its moves and block its sensors.',
     min: 0,
     max: 16,
     step: 0.5,
@@ -190,7 +190,8 @@ export const MODELS = ['jones', 'extended'] as const;
  * The order of a step (ADR 0027). Move first: every agent moves and deposits, then every agent senses and turns, then
  * the map diffuses (Jones 2010, p. 133). Sense first: every agent senses and turns, then moves and deposits, then the
  * map diffuses (Jones 2011, p. 1350, and his later papers; Fogleman 2020). A scene from a paper uses the order of its
- * paper. The scene Closed rim moves first, the order in which its values were found (ADR 0110).
+ * paper. The scene Closed rim moves first, the order in which its values were found (ADR 0110), and so does Siege,
+ * which was made from it (ADR 0112).
  */
 export const STEP_ORDERS = ['move-first', 'sense-first'] as const;
 export type StepOrder = (typeof STEP_ORDERS)[number];
@@ -540,7 +541,7 @@ export const modelHelp = {
 /** Help for the choice "Step order" (ADR 0027); Learn → Controls lists it with the sliders. */
 export const stepOrderHelp = {
   label: 'Step order',
-  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. A scene from a paper uses the order of its paper. The scenes of Jones 2010 and Closed rim, a scene of this app, move first. All other scenes and the default settings sense first.',
+  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. A scene from a paper uses the order of its paper. The scenes of Jones 2010 and the scenes Closed rim and Siege of this app move first. All other scenes and the default settings sense first.',
   ref: 'Jones 2010, p. 133; Jones 2011, p. 1350; Fogleman 2020',
 } as const;
 
@@ -640,7 +641,7 @@ export const growthHelp = {
 /** Help for the switch "One agent per cell (Jones 2010)"; Learn → Controls lists it with the sliders. */
 export const collisionsHelp = {
   label: 'One agent per cell',
-  help: 'Jones’ rule: a cell holds at most one agent. A blocked agent leaves no trail and turns to a random direction. These turns start new branches, so Jones’ networks need the rule: without it, agents pile up and the Transport network contracts into a few straight lines within a few thousand steps. The Jones model always has the rule, and only the extended model can switch it off. A switch restarts the population. With the rule, Agents per cell is the share of the cells that hold an agent, 1 at most. At 1 every cell is full and no agent can move. So a switch to the rule from 1 agent per cell or more sets Agents per cell to 0.15, Jones’ value, and a switch back puts the value of before back.',
+  help: 'Jones’ rule: a cell holds at most one agent. A blocked agent leaves no trail and turns to a random direction. These turns start new branches, so Jones’ networks need the rule: without it, agents pile up and the Transport network contracts into a few straight lines within a few thousand steps. The Jones model always has the rule, and only the extended model can switch it off. A switch restarts the population. With the rule, Agents per cell is the share of the cells that hold an agent, 1 at most. At 1 every cell is full and no agent can move. So a switch to the rule from 1 agent per cell or more sets Agents per cell to 0.15, Jones’ value, and a switch back puts the value of before back. Without the rule, More settings of a strain card shows the settings for agents that share cells, such as Crowd limit and Extra step.',
   ref: 'Jones 2010, p. 133 and 135',
 } as const;
 
