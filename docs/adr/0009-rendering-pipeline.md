@@ -11,6 +11,10 @@
 - Extended by ADR 0090 (2026-11-22): the white level is never below the plasm.
 - Extended by ADR 0107 (2026-12-21): thin gel holds less white, and a tube has its full colour from a thickness of
   0.5 on.
+- Extended by ADR 0113 (2026-12-22): four display settings of the look (Balance strains, Detail from agents, Gel depth,
+  Clear thin gel), all off by default.
+- Extended by ADR 0114 (2026-12-22): with one agent per cell the agents style draws the share of the cells near a
+  pixel that hold an agent; this replaces item 7 of the amendment of 2026-11-10 for that rule.
 
 ## Context
 

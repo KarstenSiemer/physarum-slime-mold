@@ -236,13 +236,16 @@ periodic grid over all its cells.
 | Slime               | slime life time, show slime, show growth front (extended model only)                                                                         |
 | Tools               | pan/zoom, inoculate (dead agents of a strain), food, light (Jones: repellent), wall, erase, cut, electrode, slime; brush; lines (Shift)      |
 | Look                | style (glow, gel relief, paper, agents), gel color (mild, strong), exposure (auto), bloom, speed (steps per second); scent view (toolbar, S) |
-| Look, more          | balance strains, detail from agents, gel depth, clear thin gel (ADR 0113)                                                                    |
 | Learn               | what Physarum is, Jones 2010 and the six sub-steps, parameter help, every scene with its source and settings                                 |
 | Share               | the page address as a link: settings, scene and the drawing (ADR 0021, ADR 0047); PNG export                                                 |
 
 The rules of shared cells (ADR 0109; Extra sensor distance, Extra step, Thick trail, Look ahead, Uneven steps, Crowd
 limit) show under More settings of a strain in the extended model while One agent per cell is off. Thick trail and Look
 ahead show only while one of the two extras is above 0.
+
+The section Look also holds the looks of ADR 0113, each shown in the styles that it changes: Balance strains (not in
+the agents style, and only with more than one strain), Detail from agents (gel and glow), Gel depth and Clear thin gel
+(gel).
 
 Scenes (each sets a preset, an environment, a text that says what to watch and, where a figure of its paper shows its
 result, a link to that figure, ADR 0037): the list is `PRESETS` in
@@ -302,12 +305,23 @@ the arrows.
   from frame to frame, and a measurement reaches the frames one frame late (ADR 0094). The fixed gain from the density
   is the gain of the frames until the first measurement, and no limit after it. WebGL2 reads the agents of the block of cells of each sample, so a small colony between its
   samples counts too, and its frames start from the fixed gain as those of WebGPU do.
+- White levels per strain (ADR 0113): while Balance strains is above 0 and a scene has more than one strain, each
+  measurement also takes a white level of each strain, the trail of that strain alone that 1 % of all cells exceed (a
+  histogram of each strain, `histogram.wgsl` `strains`; on WebGL2 a second read of the samples). They move as the
+  summed level does. Each strain is scaled up to the highest of them, by the power `balance` of the ratio, at most 50
+  times, before the black level goes off, in the colour, the height of the gel and the bloom. So a weak strain below
+  the black level shows. The black level and the summed white level stay as they were.
 - Bloom: thresholded, normalised mip chain on a half-resolution `rgba16float` target.
 - Gel relief style: the trail as a wet gel on dark agar. A thick tube is higher than a thin one, has the full colour
   of its strain and hides the ground. Thin gel is pale and clear, a little with the mild gel color and much with the
   strong one, a setting of the look (ADR 0009, amendments of 2026-11-14). A tube has its full colour from a thickness
   of 0.5 on, and the thinnest gel holds 0.2 of white with the mild color and 0.6 with the strong one (ADR 0107).
 - Paper style: dark trails on white, like the figures in Jones 2010.
+- Agents style: the agents of the cell under each pixel. With one agent per cell it draws the share of the cells near a
+  pixel that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each side, at a fixed level per agent (ADR 0114).
+- More of the look, in the gel and glow styles (ADR 0113, all off by default): Detail from agents mixes a mean of the
+  agents per cell over the last frames into the height of the gel and into the glow; Gel depth scales the height of the
+  gel; Clear thin gel lets thin gel show the ground by its thickness.
 - Food and walls (ADR 0009): outlines rebuilt from distances with a smooth spline, one pixel of
   anti-aliasing at any zoom, every cell centre on the side of the outline that `env` holds. Food
   is an oat flake below the trail (grain, a lit rim), which also shows through the gel style's

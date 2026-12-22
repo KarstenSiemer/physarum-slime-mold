@@ -536,10 +536,16 @@ Also open for the owner:
 - [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
       a whole run: equal byte for byte (ADR 0108, 2026-12-21).
 - [x] Looks that keep the detail of shared cells: Balance strains, Detail from agents, Gel depth and Clear thin gel,
-      display only (ADR 0113, 2026-12-22). Closed rim, the two weaves and Dot grid set Detail from agents.
+      display only (ADR 0113, 2026-12-22). Closed rim and the Three-strain weave set Detail from agents 0.2, the
+      Two-strain weave and Dot grid 0.4.
 - [ ] The scene Siege (pull request #213): set Balance strains 1 and Detail from agents about 0.4 once it is on `main`,
       and check its sheet (ADR 0113).
 - [ ] The owner's word on the looks of ADR 0113 and on the style Agents with one agent per cell (ADR 0114).
+- [ ] The style Agents with one agent per cell reads 3 × 3 cells per pixel when zoomed in: in a window of 2,400 × 2,400
+      pixels it costs 3.2 ms more a frame on WebGPU and 7.2 ms more on WebGL2 (ADR 0114). A pass that filters the agents
+      once per cell would cost 8 B per cell more (owner decision).
+- [ ] Cyclones: the thin gel at the edges of its yellow strands shows dark brown patches of the ground. `main` draws it
+      so too; the looks of ADR 0113 do not change it. Look at it with the owner.
 
 ## From the papers read on 2026-11-15
 
