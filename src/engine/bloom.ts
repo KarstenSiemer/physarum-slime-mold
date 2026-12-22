@@ -31,7 +31,7 @@ export class Bloom {
   private readonly module: GPUShaderModule;
   readonly samplers: GPUSampler[];
   private chain: Chain | undefined;
-  private readonly gain = new Float32Array(4);
+  private readonly gain = new Float32Array(8);
 
   constructor(private readonly device: GPUDevice) {
     this.module = device.createShaderModule({ code: bloomWgsl });
@@ -75,14 +75,18 @@ export class Bloom {
     return this.build;
   }
 
-  /** Blurs `trail × gain` and returns the half-resolution result for the render pass. Only once ready(). */
-  run(trail: GPUTexture, gain: number, black: number, wrap: boolean): GPUTextureView {
+  /**
+   * Blurs `trail × gain` and returns the half-resolution result for the render pass. Only once ready(). `gains`: the
+   * factor of each strain for Balance strains (ADR 0113), 1 without them.
+   */
+  run(trail: GPUTexture, gain: number, black: number, wrap: boolean, gains?: readonly number[]): GPUTextureView {
     const passes = this.passes;
     if (!passes) throw new Error('The passes of the bloom are not built.');
     const c = this.ensure(trail);
     const groups = at(this.groupsFor(c, trail, passes), wrap ? 1 : 0);
     this.gain[2] = gain;
     this.gain[3] = black;
+    for (let i = 0; i < 4; i++) this.gain[4 + i] = gains?.[i] ?? 1;
     this.device.queue.writeBuffer(at(c.uniforms, 0), 0, this.gain);
     const enc = this.device.createCommandEncoder();
     const draw = (pipeline: GPURenderPipeline, group: number, target: number, load: boolean) => {
@@ -125,8 +129,8 @@ export class Bloom {
     );
     const sources = [trail, ...levels.slice(0, LEVELS - 1), ...levels.slice(1).reverse()];
     const uniforms = sources.map((src) => {
-      const b = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-      this.device.queue.writeBuffer(b, 0, new Float32Array([1 / src.width, 1 / src.height, 0, 0]));
+      const b = this.device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      this.device.queue.writeBuffer(b, 0, new Float32Array([1 / src.width, 1 / src.height, 0, 0, 1, 1, 1, 1]));
       return b;
     });
     const out = at(levels, 0).createView();

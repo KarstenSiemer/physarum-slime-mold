@@ -123,12 +123,14 @@ strains (one `vec4` lane each).
 | film of the slime  | `r16float` textures: a map and a coarse map      | 2.5 B × W × H    | renderer only: the thickness of the film (ADR 0057)   |
 | front stamps       | storage `u32` per cell (WebGL2: `R32UI` texture) | 4 B × W × H      | the step at which the front reached a cell (ADR 0060) |
 | map of the front   | `rgba32float` texture, texels of 8 × 8 cells     | 0.25 B × W × H   | renderer only: young plasm and its age (ADR 0060)     |
+| mean of the agents | `rgba16float` texture, two                       | 16 B × W × H     | renderer: Detail from agents (ADR 0113)               |
 | `territory[2]`     | `r32uint`, 4 cells per texel (WebGL2: `R8UI`)    | 2 B × W × H      | the territory of each strain, bit s (ADR 0068)        |
 | `owners`           | storage `u32` per 4 cells (WebGL2: `R8UI`)       | 1 B × W × H      | the strains of the agent of each cell (ADR 0068)      |
 
 The table holds the main resources. `BYTES_PER_CELL` in `src/engine/sizing.ts` counts all of them for the fit of the grid
 to the GPU, also the bloom chain, the gel height field, the two coarse maps of the view and, on WebGL2 without float
-blending, the counting panels.
+blending, the counting panels. The mean of the agents counts only while Detail from agents is on
+(`DETAIL_BYTES_PER_CELL`); where the grid cannot hold it, the detail is off and the grid stays (ADR 0113).
 
 `occ[2]` and `claims` are allocated with the simulation, even with collisions off (WebGL2: only
 with float blending). N is the capacity: the most agents the simulation holds, alive and dead
@@ -234,6 +236,7 @@ periodic grid over all its cells.
 | Slime               | slime life time, show slime, show growth front (extended model only)                                                                         |
 | Tools               | pan/zoom, inoculate (dead agents of a strain), food, light (Jones: repellent), wall, erase, cut, electrode, slime; brush; lines (Shift)      |
 | Look                | style (glow, gel relief, paper, agents), gel color (mild, strong), exposure (auto), bloom, speed (steps per second); scent view (toolbar, S) |
+| Look, more          | balance strains, detail from agents, gel depth, clear thin gel (ADR 0113)                                                                    |
 | Learn               | what Physarum is, Jones 2010 and the six sub-steps, parameter help, every scene with its source and settings                                 |
 | Share               | the page address as a link: settings, scene and the drawing (ADR 0021, ADR 0047); PNG export                                                 |
 

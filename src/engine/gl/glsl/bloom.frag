@@ -8,6 +8,7 @@ uniform vec2 texel;      // 1 / source size
 uniform vec2 outSize;    // target size
 uniform float gain;
 uniform float black;
+uniform vec4 gains; // the factor of each strain for Balance strains (ADR 0113)
 uniform int mode;
 
 out vec4 result;
@@ -25,7 +26,7 @@ void main() {
     }
     vec4 avg = 0.25 * sum;
     float t = avg.x + avg.y + avg.z + avg.w;
-    vec4 v = avg * (max(t - black, 0.0) / max(t, 1e-20)) * gain;
+    vec4 v = avg * (max(t - black, 0.0) / max(t, 1e-20)) * gain * gains;
     vec4 bright = max(v - vec4(THRESHOLD), vec4(0.0));
     result = bright / (1.0 + 0.25 * bright);
   } else if (mode == 1) {

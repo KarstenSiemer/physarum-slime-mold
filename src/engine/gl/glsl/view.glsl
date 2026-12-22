@@ -20,7 +20,8 @@ layout(std140) uniform View {
   // 1 while an electrode may be painted (ADR 0047).
   vec4 streamFx;
   // gel style: the white in the colour of the thinnest gel, the ground that it hides; z: 1 while the picture draws
-  // the veins (ADR 0099), in every style that draws the trail; w unused
+  // the veins (ADR 0099), in every style that draws the trail; w: the share of the agents of this frame in the mean of
+  // the agents per cell (count-mean.frag, ADR 0113)
   vec4 gelFx;
   vec4 scentFx; // scent view: map level (0 to 3), unused, unused, unused
   vec4 scentHalf;  // scent view: half the spread of the sensors of up to 4 strains (0: none), cells
@@ -30,6 +31,10 @@ layout(std140) uniform View {
   uvec4 slime;
   vec4 slimeFx;    // the slime: the colour of its body, linear RGB, and how much of it full slime shows
   vec4 slimeLight; // the slime: its highlight, its wide light, the height of its relief, the height of its beads
+  // The looks of ADR 0113: Detail from agents (0: off), the height of `density` agents in a cell, Gel depth, Clear thin
+  // gel.
+  vec4 look;
+  vec4 gains; // the factor of each strain for Balance strains (ADR 0113), 1 while it is off
 } V;
 
 // The dish's diameter as a share of the grid's short side (DISH_FILL in common.wgsl, ADR 0027).
@@ -38,6 +43,10 @@ const float DISH_FILL = 0.945;
 uniform sampler2D trail;
 uniform sampler2D shape; // outline distances and light (shape.frag)
 uniform sampler2D occ;   // agents per cell, kept in collision mode only
+uniform sampler2D counts; // the agents that moved into each cell in the step, one strain per channel
+// The mean of the agents per cell over the last frames, 4 strains (count-mean.frag, ADR 0113); read for Detail from
+// agents.
+uniform sampler2D agentMean;
 
 out vec4 result;
 
@@ -67,6 +76,40 @@ ivec2 cellXY(ivec2 c) {
 vec4 trailAt(ivec2 c) {
   ivec2 q = cellXY(c);
   return q.x < 0 ? vec4(0.0) : texelFetch(trail, q, 0);
+}
+
+// The share of each strain in the trail v; strain A where there is none.
+vec4 strainMix(vec4 v) {
+  float t = v.x + v.y + v.z + v.w;
+  return t > 1e-6 ? v / t : vec4(1.0, 0.0, 0.0, 0.0);
+}
+
+// Agents in cell c, per strain; in collision mode also those that stayed put (agentCell in render.wgsl).
+vec4 agentCell(ivec2 c) {
+  ivec2 q = cellXY(c);
+  if (q.x < 0) return vec4(0.0);
+  vec4 moved = texelFetch(counts, q, 0);
+  if (V.frame.w == 0u) return moved;
+  float stayed = max(texelFetch(occ, q, 0).r - (moved.x + moved.y + moved.z + moved.w), 0.0);
+  return moved + strainMix(trailAt(c)) * stayed;
+}
+
+// The mean of the agents in cell c, per strain; none outside the arena (ADR 0113).
+vec4 meanCell(ivec2 c) {
+  ivec2 q = cellXY(c);
+  return q.x < 0 ? vec4(0.0) : texelFetch(agentMean, q, 0);
+}
+
+// The mean of the agents of all strains around cell c, by a binomial filter over 3 × 3 cells: the gel height.
+float meanSmooth(ivec2 c) {
+  float sum = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      float w = float((2 - abs(i)) * (2 - abs(j))) / 16.0;
+      sum += w * dot(meanCell(c + ivec2(i, j)), vec4(1.0));
+    }
+  }
+  return sum;
 }
 
 // Texels per side of a coarse map of level k (1 and up), of the trail or of the scent (see levelSize in render.wgsl).

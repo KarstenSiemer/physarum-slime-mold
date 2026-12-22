@@ -221,9 +221,13 @@ function repulsion(i: number, r: number) {
   return Array.from({ length: MAX_STRAINS }, (_, j) => (j === i ? 1 : -r));
 }
 
-/** Fogleman's presets (cmd/viewer/main.go:30–57, MIT): radians, kept fraction, repulsion factor. */
-function fogleman(rows: number[][], perStrainDensity: number): Settings {
+/**
+ * Fogleman's presets (cmd/viewer/main.go:30–57, MIT): radians, kept fraction, repulsion factor. `look`: the display
+ * settings of the scene (ADR 0113).
+ */
+function fogleman(rows: number[][], perStrainDensity: number, look: Partial<Settings> = {}): Settings {
   return settings({
+    ...look,
     resolution: 1024,
     density: perStrainDensity * rows.length,
     diffusion: 2,
@@ -1303,6 +1307,8 @@ SCENES.push(
         density: 3,
         diffusion: 2,
         layout: 'sectors',
+        // The look (ADR 0113): the mean of the agents keeps the thin strands that the trail of 3 agents per cell blurs.
+        detail: 0.4,
         strains: strains(
           [0, 1, 2].map((i) => ({
             sensorAngle: 35,
@@ -1329,6 +1335,7 @@ SCENES.push(
       settings({
         density: 2,
         layout: 'bands',
+        detail: 0.4, // the look (ADR 0113), as in the Three-strain weave
         strains: strains(
           [0, 1].map((i) => ({
             sensorOffset: 14,
@@ -1359,6 +1366,10 @@ SCENES.push(
         // No slime: over a long run its film turns the holes grey.
         slimeLife: 0,
         speed: 60,
+        // The look (ADR 0113): the mean of the agents shows the fringe and the heads in the gel, and a flatter gel keeps
+        // the thick tubes from hiding the holes between them.
+        detail: 0.4,
+        gelDepth: 0.5,
         strains: strains([
           {
             sensorAngle: 37,
@@ -1434,6 +1445,8 @@ SCENES.push(
           [0.7959472, 33.977413, 0.5246451, 2.2891424, 5, 0.22549233, 1.4248871],
         ],
         1.3333334,
+        // The look (ADR 0113): the mean of the agents shows the lattice of dots, which the gel draws faint without it.
+        { detail: 0.4 },
       ),
   },
 );

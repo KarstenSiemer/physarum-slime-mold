@@ -93,6 +93,10 @@ const NOT_MODEL = new Set<keyof Settings>([
   'showFront',
   'exposure',
   'bloom',
+  'balance',
+  'detail',
+  'gelDepth',
+  'clearGel',
   'speed',
   'strains',
 ]);

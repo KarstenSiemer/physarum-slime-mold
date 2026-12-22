@@ -301,6 +301,8 @@ export interface Levels {
   gain: number;
   black: number;
   strand: number;
+  /** The white level of each strain, for Balance strains (exposure.ts strainWhites(), ADR 0113); none until measured. */
+  whites?: readonly number[] | undefined;
 }
 
 /** A GPU API: creates simulations and draws them. */

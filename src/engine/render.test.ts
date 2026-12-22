@@ -1,8 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hexToLinear } from '../model/color';
-import { defaultSettings, STYLES, type Settings } from '../model/params';
-import { BACKGROUND, packView, SLIME_BEAD, SLIME_LOOK, SLIME_RELIEF, VIEW_BYTES } from './render';
+import { defaultSettings, defaultStrain, STYLES, type Settings } from '../model/params';
+import {
+  AGENT_CELL,
+  agentExposure,
+  BACKGROUND,
+  DETAIL_HEIGHT,
+  MEAN_SHARE,
+  meanShare,
+  packView,
+  SLIME_BEAD,
+  SLIME_LOOK,
+  SLIME_RELIEF,
+  VIEW_BYTES,
+} from './render';
 import { slimeSteps } from './slime';
 import { VEINS } from './tubes';
 
@@ -34,13 +46,16 @@ describe('the uniform of the view', () => {
     expect(wgsl.map(([name]) => name)).toEqual(glsl.map(([name]) => name));
     expect(wgsl.map(([, words]) => words)).toEqual(glsl.map(([, words]) => words));
     expect(wgsl.reduce((sum, [, words]) => sum + words, 0) * 4).toBe(VIEW_BYTES);
-    // The slime comes after every member of the code before, so no pass of the code before reads another value.
-    expect(wgsl.slice(-3)).toEqual([
+    // The slime comes after every member of the code before, so no pass of the code before reads another value. The
+    // looks of ADR 0113 come after the slime, for the same reason.
+    expect(wgsl.slice(-5)).toEqual([
       ['slime', 4],
       ['slimeFx', 4],
       ['slimeLight', 4],
+      ['look', 4],
+      ['gains', 4],
     ]);
-    expect(VIEW_BYTES).toBe(272);
+    expect(VIEW_BYTES).toBe(304);
   });
 });
 
@@ -123,8 +138,8 @@ describe('the film of the slime in the uniform of the view', () => {
     const before = (data: ArrayBuffer) => new Uint8Array(data).slice(0, 56 * 4);
     expect(before(pack(d, 77))).toEqual(before(pack(d)));
     expect(before(pack({ ...d, showSlime: false }, 77))).toEqual(before(pack(d)));
-    // The slime fills the block to its end: 3 members of 16 bytes.
-    expect(68 * 4).toBe(VIEW_BYTES);
+    // The slime ends at float 68: 3 members of 16 bytes. The looks of ADR 0113 follow it, 2 members of 16 bytes.
+    expect(68 * 4 + 2 * 16).toBe(VIEW_BYTES);
   });
 
   // One pale colour: little colour, and a lightness that stands out from the ground of the style. A share above 0
@@ -190,5 +205,48 @@ describe('the veins in the uniform of the view and in the render passes', () => 
         expect(Number(m?.[1]), `${name} in ${path}`).toBe(value);
       }
     }
+  });
+});
+
+// ADR 0113: the looks in the uniform of the view, after the slime.
+describe('the looks in the uniform of the view', () => {
+  const view = { center: [32, 24] as [number, number], scale: 1 };
+  const pack = (settings: Settings, gains?: readonly number[], share?: number) => {
+    const data = new ArrayBuffer(VIEW_BYTES);
+    packView(data, 64, 48, view, 1, 0, settings, 0, true, false, 0, undefined, false, undefined, false, gains, share);
+    return new Float32Array(data);
+  };
+  const strains = [defaultStrain(0), defaultStrain(1)];
+
+  it('holds Detail from agents only in the styles that draw it, the height of an agent, Gel depth and Clear thin gel', () => {
+    const s = { ...defaultSettings(), detail: 0.4, gelDepth: 0.5, clearGel: 0.25, exposure: 1, density: 2 };
+    const look = (x: Settings) => [...pack(x).slice(68, 72)];
+    const height = Math.fround((DETAIL_HEIGHT / 2) * 2);
+    for (const style of ['gel', 'glow'] as const)
+      expect(look({ ...s, style })).toEqual([Math.fround(0.4), height, 0.5, 0.25]);
+    for (const style of ['paper', 'agents'] as const) expect(look({ ...s, style })).toEqual([0, height, 0.5, 0.25]);
+  });
+
+  it('holds the factors of Balance strains only while it is on and the scene has more than one strain', () => {
+    const gains = [1, 3, 2, 1];
+    expect([...pack({ ...defaultSettings(), balance: 1, strains }, gains).slice(72, 76)]).toEqual(gains);
+    expect([...pack({ ...defaultSettings(), balance: 0, strains }, gains).slice(72, 76)]).toEqual([1, 1, 1, 1]);
+    expect([...pack({ ...defaultSettings(), balance: 1 }, gains).slice(72, 76)]).toEqual([1, 1, 1, 1]);
+    expect([...pack({ ...defaultSettings(), balance: 1, strains }).slice(72, 76)]).toEqual([1, 1, 1, 1]);
+  });
+
+  it('holds the share of a new frame in the mean of the agents, which starts as the plain mean of the frames', () => {
+    expect(pack(defaultSettings())[43]).toBe(Math.fround(MEAN_SHARE));
+    expect(pack(defaultSettings(), undefined, 1)[43]).toBe(1);
+    expect([0, 1, 3, 9, 10, 100].map(meanShare)).toEqual([1, 0.5, 0.25, MEAN_SHARE, MEAN_SHARE, MEAN_SHARE]);
+  });
+});
+
+// ADR 0114: the agents style with one agent per cell shows a fixed level per agent, not one from the number of agents.
+describe('the exposure of the agents style', () => {
+  it('takes AGENT_CELL with one agent per cell, and the number of agents per cell without the rule', () => {
+    expect(agentExposure({ ...defaultSettings(), collisions: true, density: 0.15 })).toBe(AGENT_CELL);
+    expect(agentExposure({ ...defaultSettings(), collisions: true, density: 0.5 })).toBe(AGENT_CELL);
+    expect(agentExposure({ ...defaultSettings(), collisions: false, density: 2 })).toBe(0.2);
   });
 });

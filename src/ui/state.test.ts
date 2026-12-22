@@ -336,6 +336,20 @@ describe('the current scene', () => {
     expect([app.settings.lattice, app.gridPicked]).toEqual([[640, 480], true]);
   });
 
+  // ADR 0113: a notice without a grid, when the device cannot hold Detail from agents, changes no setting.
+  it('only shows a notice without a grid', async () => {
+    const { app, deviceAdjusted, loadPreset, sceneChanged } = await fresh();
+    loadPreset('closed-rim');
+    const before = JSON.stringify(app.settings);
+    deviceAdjusted('no detail');
+    expect([JSON.stringify(app.settings), app.maxResolution, sceneChanged(), app.notice]).toEqual([
+      before,
+      4096,
+      false,
+      'no detail',
+    ]);
+  });
+
   // ADR 0026: what the app does when the engine cannot hold a grid (Engine.onAdjust).
   it('drops a lattice the device cannot hold, and counts the scene’s own lattice as no change', async () => {
     const { app, deviceAdjusted, latticeLeft, loadPreset, sceneChanged } = await fresh();

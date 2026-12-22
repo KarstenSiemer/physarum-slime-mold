@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BALANCE_MAX,
   levelAbove,
+  levelWithin,
   levels,
   measureSoon,
   PLASM_EDGE,
   plasmLevel,
   smooth,
   STRAND_BLEND,
+  strainGains,
+  strainWhites,
   strandLevel,
   whiteFloor,
 } from './exposure';
@@ -262,5 +266,38 @@ describe('the floor of the white level', () => {
     expect(measureSoon(undefined)).toBe(true);
     expect(measureSoon({ gain: 0.26, black: 0, strand: 5, white: 5, floor: 5 })).toBe(true);
     expect(measureSoon({ gain: 0.1, black: 0, strand: 13, white: 13, floor: 5 })).toBe(false);
+  });
+});
+
+// ADR 0113: Balance strains scales each strain so that its white level meets the highest white level of the strains.
+describe('Balance strains', () => {
+  it('takes the white level of each strain from its own histogram', () => {
+    const bins = (b: number, n: number) => Array.from({ length: 64 }, (_, i) => (i === b ? n : 0));
+    const strains = [bins(40, 5_000), bins(30, 5_000), bins(20, 500), bins(0, 0)];
+    const whites = strainWhites(strains, 100_000);
+    expect(whites).toEqual(strains.map((b) => levelWithin(b, 100_000, 0.01)));
+    // A strain on fewer than 1 % of the cells, or on none, has no white level.
+    expect([whites[2], whites[3]]).toEqual([0, 0]);
+    expect(whites[0]).toBeGreaterThan(whites[1] ?? 0);
+  });
+
+  it('scales the weaker strains up by the power `balance` of the ratio, and never down', () => {
+    expect(strainGains([8, 2, 4, 0], 1)).toEqual([1, 4, 2, 1]);
+    expect(strainGains([8, 2, 4, 0], 0.5)).toEqual([1, 2, Math.SQRT2, 1]);
+    expect(strainGains([8, 2, 4, 0], 0)).toEqual([1, 1, 1, 1]);
+    expect(strainGains(undefined, 1)).toEqual([1, 1, 1, 1]);
+    expect(strainGains([0, 0, 0, 0], 1)).toEqual([1, 1, 1, 1]);
+    // A strain with almost no trail must not turn to noise.
+    expect(strainGains([1000, 1, 0, 0], 1)).toEqual([1, BALANCE_MAX, 1, 1]);
+  });
+
+  it('moves the white levels of the strains as the gain moves, and takes a new one at once', () => {
+    const now = { gain: 1, black: 0, strand: 2, floor: 0.5, building: false, whites: [4, 0, 2, 0] };
+    const l = { gain: 2, black: 0, strand: 2, white: 1, floor: 0.5, whites: [8, 3, 2, 0] };
+    expect(smooth(now, l, 0.25).whites).toEqual([5, 3, 2, 0]);
+    expect(smooth(now, l, 1).whites).toEqual([8, 3, 2, 0]);
+    // A measurement without the strains keeps the white levels of before.
+    const { whites: _, ...plain } = l;
+    expect(smooth(now, plain, 0.25).whites).toEqual(now.whites);
   });
 });

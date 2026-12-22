@@ -468,26 +468,20 @@ function cutSpan(source: string, start: string, end: string) {
 }
 
 /**
- * The render shaders without the scent view (ADR 0009, amendment 2026-11-11). These give the files of main (f81c4a3)
- * byte for byte, on both backends; view.glsl differs from main only by the fields of the scent view, which no code of
- * main reads.
+ * The render shaders without the scent view (ADR 0009, amendment 2026-11-11). These gave the files of main (f81c4a3)
+ * byte for byte, on both backends, except the fields of the scent view in the uniform, which no code of main reads.
  */
 const WITHOUT_SCENT = {
   wgsl: cutSpan(
     cutSpan(
+      // The members of the scent view stay in the uniform: the slime and the looks of ADR 0113 lie after them.
       once(
         once(
-          once(
-            renderWgsl,
-            '// The scent view (ADR 0009, amendment 2026-11-11), compiled in only while it is on (render.ts).\noverride SCENT: bool = false;\n',
-            '',
-          ),
-          '  }\n  // The view lies below the flake of food and the walls.\n  if (SCENT) { c = mix(scentView(p, c, near, cells), c, f.cover); }\n  if (near) {\n',
+          renderWgsl,
+          '// The scent view (ADR 0009, amendment 2026-11-11), compiled in only while it is on (render.ts).\noverride SCENT: bool = false;\n',
           '',
         ),
-        '  scentFx: vec4f,     // scent view: map level (0 to 3), unused, unused, unused\n' +
-          '  scentHalf: vec4f,   // scent view: half the spread of the sensors of up to 4 strains (0: none), cells\n' +
-          '  scentHolds: vec4f,  // scent view: the hold of a strand of each, as a difference of food scent (scentSensors())\n',
+        '  }\n  // The view lies below the flake of food and the walls.\n  if (SCENT) { c = mix(scentView(p, c, near, cells), c, f.cover); }\n  if (near) {\n',
         '',
       ),
       '@group(0) @binding(9) var scent',
@@ -6746,7 +6740,9 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       expect(luma(on, 34, 74)).toBeGreaterThan(80);
       expect(luma(off, 34, 74)).toBeLessThan(4); // without the rule only agents that moved show
       expect(luma(on, 158, 74)).toBeGreaterThan(80);
-      expect(Math.abs(luma(on, 158, 74) - luma(off, 158, 74))).toBeLessThanOrEqual(2);
+      // Each agent once: the agent that stayed shows as bright as the one that moved. With the rule the style draws
+      // the share of the cells near a pixel that hold an agent (ADR 0114), so its level differs from the style without.
+      expect(Math.abs(luma(on, 34, 74) - luma(on, 158, 74))).toBeLessThanOrEqual(2);
     });
 
     // Paper: the food's rim is a dark outline on a light dish. At 16 pixels per cell, the outline must lie on

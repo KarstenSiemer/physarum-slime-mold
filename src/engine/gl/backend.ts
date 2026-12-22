@@ -1,8 +1,17 @@
 import type { Settings } from '../../model/params';
 import { at } from '../at';
-import { levels, type Measured, measureSoon, smooth, strandLevel, whiteFloor } from '../exposure';
+import {
+  levels,
+  type Measured,
+  measureSoon,
+  smooth,
+  strainGains,
+  strainWhites,
+  strandLevel,
+  whiteFloor,
+} from '../exposure';
 import { GpuUnavailableError, OutOfMemoryError } from '../gpu';
-import { FRONT_LEVEL, packView, trailLevel, VIEW_BYTES } from '../render';
+import { agentExposure, balanced, detailed, FRONT_LEVEL, meanShare, packView, trailLevel, VIEW_BYTES } from '../render';
 import { levelSize, scentLevel, scentLevelSize } from '../scent';
 import { frontShown, slimeShown, slimeSteps } from '../slime';
 import {
@@ -72,6 +81,14 @@ export class WebGl2Backend implements Backend<GlSim> {
   private sampleTarget: Target | undefined;
   /** Gel height field: one texel per cell plus a one-cell border (height.frag). */
   private heights: Target | undefined;
+  /**
+   * The mean of the agents per cell (count-mean.frag, Detail from agents, ADR 0113) and the target that its pass writes
+   * next, while the setting is above 0: 16 B per cell (sizing.ts DETAIL_BYTES_PER_CELL). A frame with the setting at
+   * 0 frees them.
+   */
+  private means: [Target, Target] | undefined;
+  /** The state whose agents the mean took last, and the number of its updates (render.ts meanShare()). */
+  private meanHolds: { sim: GlSim; step: number; updates: number } | undefined;
   /** The scent view's coarse map (scent-down.frag): half the grid's sides, rounded up. */
   private coarse: Target | undefined;
   /** What the coarse map holds: it is filled again only when the scent or the shape changed, or the level or arena. */
@@ -98,6 +115,10 @@ export class WebGl2Backend implements Backend<GlSim> {
   /** The floor of the last measurement, and whether the trail under a new colony still builds up (exposure.ts Frames). */
   private floor = 0;
   private building = false;
+  /** The white level of each strain (Levels.whites), while the measurements count them (`perStrain`). */
+  private whites: readonly number[] | undefined;
+  /** Whether a measurement also samples the trail of each strain, for Balance strains (ADR 0113). */
+  private perStrain = false;
   /** The auto-levels measurement whose readback is still on its way. */
   private measuring: Promise<void> | undefined;
   /** Measure in the next frame, not only in every 15th one (exposure.ts measureSoon()). */
@@ -188,6 +209,8 @@ export class WebGl2Backend implements Backend<GlSim> {
 
   draw(sim: GlSim, settings: Settings, view: View, measure: boolean): Drawn {
     const gl = this.gl;
+    // Balance strains needs the white level of each strain (ADR 0113).
+    this.perStrain = balanced(settings);
     if (measure) {
       // As on WebGPU (exposure.ts AutoExposure.update()): the frames start from the fixed gain until the first
       // measurement, and a measurement brightens them by a quarter of the way. A first measurement that jumped drew a
@@ -223,11 +246,17 @@ export class WebGl2Backend implements Backend<GlSim> {
       ((!slimeShown(settings) || this.prog.slimed()) &&
         (!frontShown(settings) || this.prog.fronted()) &&
         (!settings.showScent || (this.prog.scent() && this.prog.viewed(this.below(sim, settings)))));
-    const built = () => (trailLevel(asked.scale) === 0 || this.prog.trailDown()) && parts();
+    // And with Detail from agents for the program of the mean of the agents (ADR 0113).
+    const built = () =>
+      (trailLevel(asked.scale) === 0 || this.prog.trailDown()) &&
+      (!detailed(settings) || this.prog.countMean() !== undefined) &&
+      parts();
     while (!built() && !gl.isContextLost()) await new Promise((r) => setTimeout(r, 2));
     // A rebuild can destroy the simulation during that wait. Then nothing is left to draw, and the engine asks
     // again for the new one (Engine.ofRun()).
     if (sim.destroyed) return new ImageData(width, height);
+    // As a frame does, and as a capture on WebGPU does: the next measurements count the white level of each strain.
+    this.perStrain = balanced(settings);
     const t = target(gl, width, height, gl.RGBA8);
     this.encode(sim, settings, asked, width, height, t, levels);
     const pixels = new Uint8ClampedArray(width * height * 4);
@@ -246,7 +275,8 @@ export class WebGl2Backend implements Backend<GlSim> {
   }
 
   levels(): Levels {
-    return { gain: this.gain, black: this.black, strand: this.strand };
+    const { gain, black, strand, whites } = this;
+    return { gain, black, strand, ...(whites ? { whites } : {}) };
   }
 
   async measured(sim: GlSim): Promise<Levels> {
@@ -273,10 +303,13 @@ export class WebGl2Backend implements Backend<GlSim> {
     this.strand = 0;
     this.floor = 0;
     this.building = false;
+    this.whites = undefined;
+    this.meanHolds = undefined;
     this.generation++;
   }
 
   destroy() {
+    this.freeMeans();
     for (const t of this.bloomChain) destroyTarget(this.gl, t);
     if (this.sampleTarget) destroyTarget(this.gl, this.sampleTarget);
     if (this.heights) destroyTarget(this.gl, this.heights);
@@ -303,6 +336,7 @@ export class WebGl2Backend implements Backend<GlSim> {
       strand: this.strand,
       floor: this.floor,
       building: this.building,
+      whites: this.whites,
     } = smooth(now, l, blend));
   }
 
@@ -347,22 +381,27 @@ export class WebGl2Backend implements Backend<GlSim> {
     // Without the rule: the cells that an agent moved into in the step (ADR 0090).
     const occ = agentCells ?? sim.movedCells;
     const p = this.prog.sample;
-    const read = (trail: WebGLTexture) => {
+    const perStrain = this.perStrain;
+    const read = (trail: WebGLTexture, strains = false) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
       gl.viewport(0, 0, t.width, t.height);
       gl.useProgram(p.program);
       // A sampler that the program does not read still needs a texture: the trail stands in for the agents per cell.
       textures(gl, p.program, { trail, occ: occ ?? trail });
       gl.uniform1i(p.loc('held'), agentCells ? 1 : occ ? 2 : 0);
+      gl.uniform1i(p.loc('strains'), strains ? 1 : 0);
       gl.uniform2f(p.loc('outSize'), t.width, t.height);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // The pixels go to a buffer of their own now, so the next draw into the target does not change them.
       return readTargetAsync(gl, t);
     };
     const reads = drawn === model ? [read(drawn)] : [read(drawn), read(model)];
+    // The trail of each strain of the trail that the frame draws (ADR 0113).
+    const byStrain = perStrain ? read(drawn, true) : undefined;
     let px: Float32Array[];
+    let strainPx: Float32Array | undefined;
     try {
-      px = await Promise.all(reads);
+      [px, strainPx] = await Promise.all([Promise.all(reads), byStrain]);
     } catch {
       return undefined; // context lost: nothing to measure
     }
@@ -384,7 +423,21 @@ export class WebGl2Backend implements Backend<GlSim> {
     const held = occ && binsOf(at(px, 0), true);
     const l = levels(bins, n, held, agentCells !== undefined);
     const strand = strandLevel(px[1] ? binsOf(px[1]) : bins, n, whiteFloor(px[1] ? occ && binsOf(px[1], true) : held));
-    return l && { ...l, strand, floor: whiteFloor(held) };
+    // One histogram of each strain from its channel of the samples, as histogram.wgsl `strains` counts it.
+    const strainBins = (samples: Float32Array) =>
+      [0, 1, 2, 3].map((k) => {
+        const b = new Array<number>(BINS).fill(0);
+        for (let i = k; i < samples.length; i += 4) {
+          const v = samples[i] ?? 0;
+          if (v > 0) {
+            const j = Math.min(BINS - 1, Math.max(0, Math.floor((Math.log2(v) + 10) * 2)));
+            b[j] = (b[j] ?? 0) + 1;
+          }
+        }
+        return b;
+      });
+    const whites = strainPx ? strainWhites(strainBins(strainPx), n) : undefined;
+    return l && { ...l, strand, floor: whiteFloor(held), ...(whites ? { whites } : {}) };
   }
 
   /**
@@ -418,9 +471,10 @@ export class WebGl2Backend implements Backend<GlSim> {
     const agents = s.style === 'agents';
     const fallback = 0.4 / equilibrium(s);
     const l = given ?? this.levels();
-    const exposure = (agents ? 0.4 / s.density : l.gain || fallback) * 2 ** s.exposure;
+    const exposure = (agents ? agentExposure(s) : l.gain || fallback) * 2 ** s.exposure;
     const black = agents ? 0 : l.black;
-    const bloom = this.runBloom(sim, s, exposure, black, trail);
+    const gains = balanced(s) ? strainGains(l.whites, s.balance) : undefined;
+    const bloom = this.runBloom(sim, s, exposure, black, trail, gains);
     // Collision mode keeps the occupancy up to date; without float blending there is none (and no collisions).
     const occ = s.collisions ? sim.occupancyTexture : undefined;
     // The stream of the plasm, while the view draws the grains: with the picture of the tubes or without it (ADR 0095).
@@ -440,6 +494,15 @@ export class WebGl2Backend implements Backend<GlSim> {
     // without the skirt pays nothing for it. With the film it waits for the programs of the maps of the film.
     const frontReady = stamps && amounts && fronts ? this.prog.fronted() : undefined;
     const grown = frontReady && (!filmy || wet) ? frontReady : undefined;
+    // Detail from agents (ADR 0113): the mean of the agents per cell takes the agents of each new step once, in a frame
+    // that draws the detail. A new mean, and the mean of a new simulation, start as the plain mean of their frames
+    // (render.ts meanShare()). The mean stays while the setting is above 0, also in a style without the detail.
+    if (s.detail <= 0) this.freeMeans();
+    const means = s.detail > 0 ? this.meansFor(sim) : undefined;
+    const meanPass = means && detailed(s) ? this.prog.countMean() : undefined;
+    const held = this.meanHolds;
+    const meanDue = meanPass !== undefined && !(held?.sim === sim && held.step === sim.step);
+    const updates = held?.sim === sim ? held.updates : 0;
     packView(
       this.viewData,
       width,
@@ -456,6 +519,8 @@ export class WebGl2Backend implements Backend<GlSim> {
       sim.hasElectrodes,
       (wet ?? grown) ? sim.step : undefined,
       veins !== undefined,
+      gains,
+      meanShare(updates),
     );
     gl.bindBufferBase(gl.UNIFORM_BUFFER, VIEW_BINDING, this.viewUbo);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, new Uint8Array(this.viewData));
@@ -463,8 +528,28 @@ export class WebGl2Backend implements Backend<GlSim> {
     // Without food, light or walls the environment code would only cost time: the variant without it
     // draws the same pixels.
     const variant = sim.hasEnvironment ? 1 : 0;
-    // A sampler that the program never reads still needs a texture: the counts stand in for the occupancy.
-    const cells = { trail, shape: sim.shapeTexture, occ: occ ?? sim.countsTexture };
+    // A sampler that the program never reads still needs a texture: the counts stand in for the occupancy, and the
+    // trail for the mean of the agents in a frame without Detail from agents.
+    const cells = {
+      trail,
+      shape: sim.shapeTexture,
+      occ: occ ?? sim.countsTexture,
+      counts: sim.countsTexture,
+      agentMean: trail,
+    };
+    // The mean of the agents per cell (count-mean.frag): it reads the mean of before and writes the other target,
+    // which then holds the mean.
+    if (meanDue && means) {
+      this.meanHolds = { sim, step: sim.step, updates: updates + 1 };
+      const [before, next] = means;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo);
+      gl.viewport(0, 0, next.width, next.height);
+      gl.useProgram(meanPass.program);
+      textures(gl, meanPass.program, { ...cells, agentMean: before.texture });
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.means = [next, before];
+    }
+    if (this.means && means) cells.agentMean = this.means[0].texture;
     // The gel style samples its height field nine times per pixel: once per frame at grid
     // resolution here, instead of nine full trail filters per pixel.
     if (s.style === 'gel') {
@@ -581,7 +666,6 @@ export class WebGl2Backend implements Backend<GlSim> {
     const trailLevels = trailCoarse?.texture ?? trail;
     const all = {
       ...cells,
-      counts: sim.countsTexture,
       bloom: bloom.texture,
       heights: heights.texture,
       trailLevels,
@@ -667,6 +751,28 @@ export class WebGl2Backend implements Backend<GlSim> {
     return this.filmCoarse;
   }
 
+  /** The mean of the agents per cell and the target of its pass for this grid size, made anew with the size. */
+  private meansFor(sim: GlSim): [Target, Target] {
+    if (this.means?.[0].width !== sim.width || this.means[0].height !== sim.height) {
+      this.freeMeans();
+      const gl = this.gl;
+      this.means = allOrNothing<[Target, Target]>(gl, (keep) => [
+        keep(target(gl, sim.width, sim.height, gl.RGBA16F)),
+        keep(target(gl, sim.width, sim.height, gl.RGBA16F)),
+      ]);
+      for (const t of this.means) clear(gl, t);
+    }
+    return this.means;
+  }
+
+  /** Frees the mean of the agents per cell: a frame with Detail from agents at 0 needs no memory for it. */
+  private freeMeans(): undefined {
+    if (this.means) for (const t of this.means) destroyTarget(this.gl, t);
+    this.means = undefined;
+    this.meanHolds = undefined;
+    return undefined;
+  }
+
   /** The gel height field for this grid size, made anew when the size changes. */
   private heightsFor(sim: GlSim): Target {
     const [w, h] = [sim.width + 2, sim.height + 2];
@@ -678,7 +784,14 @@ export class WebGl2Backend implements Backend<GlSim> {
   }
 
   /** Glow chain (bloom.frag); returns level 0, or an empty one when the glow is off. */
-  private runBloom(sim: GlSim, s: Settings, gain: number, black: number, trail: WebGLTexture): Target {
+  private runBloom(
+    sim: GlSim,
+    s: Settings,
+    gain: number,
+    black: number,
+    trail: WebGLTexture,
+    gains?: readonly number[],
+  ): Target {
     const gl = this.gl;
     const w = Math.ceil(sim.width / 2);
     const h = Math.ceil(sim.height / 2);
@@ -726,6 +839,7 @@ export class WebGl2Backend implements Backend<GlSim> {
     };
     gl.uniform1f(p.loc('gain'), gain);
     gl.uniform1f(p.loc('black'), black);
+    gl.uniform4f(p.loc('gains'), gains?.[0] ?? 1, gains?.[1] ?? 1, gains?.[2] ?? 1, gains?.[3] ?? 1);
     draw(0, first, undefined, false);
     for (let i = 1; i < BLOOM_LEVELS; i++) draw(1, at(chain, i), at(chain, i - 1), false);
     for (let i = BLOOM_LEVELS - 2; i >= 0; i--) draw(2, at(chain, i), at(chain, i + 1), true);

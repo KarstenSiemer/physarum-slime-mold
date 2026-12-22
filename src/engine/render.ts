@@ -26,6 +26,8 @@ export interface Frame {
   black: number;
   /** The trail of a strand, for the scent view's mark (Levels.strand). */
   strand: number;
+  /** The factor of each strain for Balance strains (strainGains(), ADR 0113); none while it is off. */
+  gains?: readonly number[] | undefined;
   /** Half-resolution blurred trail (bloom.ts) and how to sample it. */
   bloom: GPUTextureView;
   sampler: GPUSampler;
@@ -60,9 +62,49 @@ export const SLIME_RELIEF = 2.5;
 /** The height of a bead on the film, as a share of the full thickness (render.wgsl `slimeBeads`). */
 export const SLIME_BEAD = 0.11;
 
-export const VIEW_BYTES = 272;
+/**
+ * The agents style with one agent per cell (ADR 0114): the radiance of one agent, a full cell, before the Exposure.
+ * The agents are drawn as the share of the cells around a pixel that hold one (render.wgsl agentsAt), so a full cell
+ * keeps the colour of its strain whatever the density of the scene. Without the rule an agent has 0.4 / density.
+ */
+export const AGENT_CELL = 3;
+
+/** The radiance of one agent in the agents style, before the Exposure (AGENT_CELL). */
+export const agentExposure = (s: Pick<Settings, 'collisions' | 'density'>) =>
+  s.collisions ? AGENT_CELL : 0.4 / s.density;
+
+/** Whether a frame scales the strains by Balance strains (ADR 0113): it acts only on more than one strain. */
+export const balanced = (s: Pick<Settings, 'balance' | 'strains'>) => s.balance > 0 && s.strains.length > 1;
+
+/**
+ * Detail from agents (ADR 0113): the height of the gel, or the radiance of the glow, of `density` agents in a cell,
+ * before the Exposure. The white level of the trail has 1.3.
+ */
+export const DETAIL_HEIGHT = 0.2;
+
+/**
+ * The share of the count of a new frame in the mean of the agents per cell (ADR 0113): a mean over about 10 frames, a
+ * sixth of a second at 60 frames per second. It is updated once per frame that shows a new step, whatever the steps
+ * per frame. A share of 0.25 flickered more in the study of ADR 0113.
+ */
+export const MEAN_SHARE = 0.1;
+
+/**
+ * The share of the agents of the `n`-th update of a new mean (from 0): the plain mean of the frames so far, until that
+ * share falls to MEAN_SHARE. So a new mean holds no agents of before, and its first frames do not show the agents of a
+ * single step.
+ */
+export const meanShare = (n: number) => Math.max(MEAN_SHARE, 1 / (n + 1));
+
+/** Whether a frame with these settings mixes the agents into the picture (Detail from agents, ADR 0113). */
+export const detailed = (s: Pick<Settings, 'detail' | 'style'>) =>
+  s.detail > 0 && (s.style === 'gel' || s.style === 'glow');
+
+export const VIEW_BYTES = 304;
 /** Filterable everywhere, unlike 32-bit floats. */
 const HEIGHT_FORMAT: GPUTextureFormat = 'r16float';
+/** The mean of the agents per cell, 4 strains (ADR 0113): 8 B, in two textures, so 16 B per cell (sizing.ts). */
+const MEAN_FORMAT: GPUTextureFormat = 'rgba16float';
 /** The scent view's coarse map: the scent of both layers times the share that holds scent, and that share. */
 const COARSE_FORMAT: GPUTextureFormat = 'rgba32float';
 /** The trail's coarse map: the trail of 4 strains, as the trail texture holds it. */
@@ -116,6 +158,8 @@ export function packView(
   electrodes = false,
   slime?: number,
   veins = false,
+  gains?: readonly number[],
+  share = MEAN_SHARE,
 ) {
   const fl = new Float32Array(data);
   const u = new Uint32Array(data);
@@ -137,7 +181,8 @@ export function packView(
   // scenes do not read their outline distances.
   fl.set(stream === undefined ? [0, 0, 0, 0] : [1, ...phases(stream), 0], 36);
   fl[39] = electrodes ? 1 : 0;
-  fl.set([...GEL_FX[settings.gelColor], veins ? 1 : 0, 0], 40);
+  // w: the share of the count of this frame in the mean of the agents per cell (countMean), 1 at its first frame.
+  fl.set([...GEL_FX[settings.gelColor], veins ? 1 : 0, share], 40);
   // The scent view: the map it reads (scentLevel()), and the sensors of its line, their half spread and the hold of a
   // strand (scentSensors()). It draws the repellent in both models: both read it (ADR 0044).
   const level = settings.showScent ? scentLevel(view.scale) : 0;
@@ -155,6 +200,14 @@ export function packView(
   const look = SLIME_LOOK[settings.style];
   fl.set([...hexToLinear(look.color), look.body], 60);
   fl.set([look.gloss, look.wide, SLIME_RELIEF, SLIME_BEAD], 64);
+  // The looks of ADR 0113: Detail from agents (0 in a frame that does not draw it) and the height of an agent, the gel
+  // depth and Clear thin gel. Then the factor of each strain for Balance strains.
+  const detail = detailed(settings) ? settings.detail : 0;
+  fl.set(
+    [detail, (DETAIL_HEIGHT / settings.density) * 2 ** settings.exposure, settings.gelDepth, settings.clearGel],
+    68,
+  );
+  fl.set(gains && balanced(settings) ? [0, 1, 2, 3].map((i) => gains[i] ?? 1) : [1, 1, 1, 1], 72);
 }
 
 /** How much of the scene the copies around a periodic lattice show (packView). */
@@ -183,6 +236,10 @@ interface Groups {
   front?: { group: GPUBindGroup; stamps: GPUBuffer };
   /** The buffer at the binding of the outline distances of the electrodes (encode()). */
   poles: GPUBuffer;
+  /** The mean of the agents per cell in `group` and `heights` (Detail from agents, ADR 0113), or the empty texture. */
+  mean: GPUTextureView;
+  /** The pass that updates the mean (`countMean` in render.wgsl), made at the first frame that draws the detail. */
+  meanUpdate?: GPUBindGroup;
   /**
    * The stream of the grains in `group`, or none. The grains show with the picture of the tubes or without it
    * (ADR 0095), so the trail does not say which stream a frame reads, and a simulation frees the stream while it lives.
@@ -321,6 +378,25 @@ export class Renderer {
   private readonly layout: GPUBindGroupLayout;
   private readonly heightLayout: GPUBindGroupLayout;
   /**
+   * The pass that updates the mean of the agents per cell (`countMean`, Detail from agents, ADR 0113), built without
+   * blocking at the first frame that draws the detail. Until it is built, frames draw with the mean of before.
+   */
+  private readonly meanLayout: GPUBindGroupLayout;
+  private readonly meanPass: LaterPipeline;
+  /**
+   * The mean of the agents per cell, and the texture that its pass writes and copies into it, while a frame draws
+   * Detail from agents: 16 B per cell (sizing.ts DETAIL_BYTES_PER_CELL). A frame with the setting at 0 frees them.
+   */
+  private mean: { texture: GPUTexture; view: GPUTextureView; next: GPUTexture; nextView: GPUTextureView } | undefined;
+  /**
+   * The state whose agents the mean took last, and the number of its updates: a frame takes the agents of each new
+   * step once (meanShare()).
+   */
+  private meanHolds: { sim: Simulation; step: number; updates: number } | undefined;
+  /** Stands in for the mean in a frame without the detail. */
+  private readonly noMean: GPUTexture;
+  private readonly noMeanView: GPUTextureView;
+  /**
    * The render pass and the gel height pass without (index 0) and with (1) the food, light and walls, each built at
    * the first frame that draws it (ADR 0105): a scene with food never draws the variant without it. Until it is built,
    * frames draw nothing.
@@ -443,6 +519,7 @@ export class Renderer {
         { binding: 15, visibility: F, texture: { sampleType: 'unfilterable-float' } },
         { binding: 17, visibility: F, texture: { sampleType: 'unfilterable-float' } },
         { binding: 20, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+        { binding: 21, visibility: F, texture: { sampleType: 'unfilterable-float' } },
       ],
     });
     // The pass of the map of the growth front: the view, the trail, the stamps and the front field.
@@ -490,8 +567,27 @@ export class Renderer {
         { binding: 1, visibility: F, texture: { sampleType: 'unfilterable-float' } },
         storage(2),
         storage(8),
+        { binding: 21, visibility: F, texture: { sampleType: 'unfilterable-float' } },
       ],
     });
+    // The pass of the mean of the agents per cell: the view, the trail for the strains of the agents that stayed, the
+    // counts, the occupancy and the mean of before.
+    this.meanLayout = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: F, buffer: { type: 'uniform' } },
+        { binding: 1, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+        storage(3),
+        storage(8),
+        { binding: 21, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+      ],
+    });
+    this.meanPass = new LaterPipeline(device, () => ({
+      layout: device.createPipelineLayout({ bindGroupLayouts: [this.meanLayout] }),
+      vertex: { module, entryPoint: 'vs' },
+      fragment: { module, entryPoint: 'countMean', targets: [{ format: MEAN_FORMAT }] },
+    }));
+    this.noMean = device.createTexture({ size: [1, 1], format: MEAN_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING });
+    this.noMeanView = this.noMean.createView();
     const height = (env: boolean) =>
       new LaterPipeline(device, () => ({
         layout: device.createPipelineLayout({ bindGroupLayouts: [this.heightLayout] }),
@@ -568,6 +664,7 @@ export class Renderer {
       const { variant, down, filmy, fanned } = drawn();
       const builds: Promise<unknown>[] = [this.pipelines[variant].wait()];
       if (settings.style === 'gel') builds.push(this.heightPipelines[variant].wait());
+      if (detailed(settings)) builds.push(this.meanPass.wait());
       if (down) builds.push(this.trailDown.wait());
       if (filmy) builds.push(this.slimeNow(true));
       if (fanned) builds.push(this.frontNow(true));
@@ -645,6 +742,16 @@ export class Renderer {
     // factors of the radius of its tubes, for the veins (ADR 0099).
     const trail = sim.pictureTexture;
     const veins = sim.veinTexture;
+    // Detail from agents (ADR 0113): the mean of the agents per cell takes the agents of each new step once, in a frame
+    // that draws the detail. A new mean, and the mean of a new simulation, start as the plain mean of their frames
+    // (meanShare()). The mean stays while the setting is above 0, also in a style without the detail, as the fit
+    // counts it.
+    if (f.settings.detail <= 0) this.freeMean();
+    const mean = f.settings.detail > 0 ? this.meanFor(trail) : undefined;
+    const meanPass = mean && detailed(f.settings) ? this.meanPass.now() : undefined;
+    const held = this.meanHolds;
+    const meanDue = meanPass !== undefined && !(held?.sim === sim && held.step === sim.step);
+    const updates = held?.sim === sim ? held.updates : 0;
     packView(
       this.data,
       width,
@@ -661,6 +768,8 @@ export class Renderer {
       sim.hasElectrodes,
       (wet ?? grown) ? sim.step : undefined,
       veins !== undefined,
+      f.gains,
+      meanShare(updates),
     );
     this.device.queue.writeBuffer(this.uniform, 0, this.data);
 
@@ -694,6 +803,7 @@ export class Renderer {
       byScent.set(scent, byOcc);
     }
     let cached = byOcc.get(occ);
+    const meanView = mean?.view ?? this.noMeanView;
     // Without a pole the simulation holds no outline distances of the electrodes (ADR 0058), and no pass reads their
     // binding then: those of walls and food stand in.
     const poles = sim.poleField ?? sim.shape;
@@ -702,7 +812,8 @@ export class Renderer {
       cached.sampler !== f.sampler ||
       cached.poles !== poles ||
       cached.stream !== stream ||
-      cached.veins !== veins
+      cached.veins !== veins ||
+      cached.mean !== meanView
     ) {
       const trailView = trail.createView();
       const scentView = scent.createView();
@@ -733,6 +844,8 @@ export class Renderer {
           { binding: 17, resource: this.filmCoarse?.view ?? this.noCoarse.createView() },
           // The map of the growth front (ADR 0060).
           { binding: 20, resource: this.young?.view ?? this.noCoarse.createView() },
+          // The mean of the agents per cell (ADR 0113). A frame without the detail reads none.
+          { binding: 21, resource: meanView },
         ],
       });
       const heightGroup = this.device.createBindGroup({
@@ -742,6 +855,7 @@ export class Renderer {
           { binding: 1, resource: trailView },
           { binding: 2, resource: { buffer: sim.shape } },
           { binding: 8, resource: { buffer: occ } },
+          { binding: 21, resource: meanView },
         ],
       });
       const down = this.device.createBindGroup({
@@ -753,7 +867,17 @@ export class Renderer {
           { binding: 9, resource: scentView },
         ],
       });
-      cached = { group, heights: heightGroup, down, bloom: f.bloom, sampler: f.sampler, poles, stream, veins };
+      cached = {
+        group,
+        heights: heightGroup,
+        down,
+        bloom: f.bloom,
+        sampler: f.sampler,
+        poles,
+        stream,
+        veins,
+        mean: meanView,
+      };
       byOcc.set(occ, cached);
     }
     if (wet && stamps && amounts && cached.film?.stamps !== stamps) {
@@ -782,6 +906,29 @@ export class Renderer {
       cached.front = { group, stamps };
     }
     const enc = this.device.createCommandEncoder();
+    // The mean of the agents per cell (countMean in render.wgsl), before the passes that read it: a pass cannot read
+    // the texture that it writes, so it writes the other one, and the copy goes back.
+    if (meanDue && mean) {
+      this.meanHolds = { sim, step: sim.step, updates: updates + 1 };
+      cached.meanUpdate ??= this.device.createBindGroup({
+        layout: this.meanLayout,
+        entries: [
+          { binding: 0, resource: { buffer: this.uniform } },
+          { binding: 1, resource: trail.createView() },
+          { binding: 3, resource: { buffer: sim.counts } },
+          { binding: 8, resource: { buffer: occ } },
+          { binding: 21, resource: mean.view },
+        ],
+      });
+      const update = enc.beginRenderPass({
+        colorAttachments: [{ view: mean.nextView, loadOp: 'clear', storeOp: 'store' }],
+      });
+      update.setPipeline(meanPass);
+      update.setBindGroup(0, cached.meanUpdate);
+      update.draw(3);
+      update.end();
+      enc.copyTextureToTexture({ texture: mean.next }, { texture: mean.texture }, [trail.width, trail.height]);
+    }
     // The gel style samples its height field nine times per pixel: once per frame at grid
     // resolution here, instead of nine full trail filters per pixel.
     if (gel) {
@@ -1108,6 +1255,33 @@ export class Renderer {
     return this.filmCoarse.view;
   }
 
+  /** The mean of the agents per cell for a trail of this size (Detail from agents), made anew when the size changes. */
+  private meanFor(trail: GPUTexture) {
+    if (this.mean?.texture.width !== trail.width || this.mean.texture.height !== trail.height) {
+      this.freeMean();
+      const make = (usage: number) =>
+        this.device.createTexture({ size: [trail.width, trail.height], format: MEAN_FORMAT, usage });
+      const texture = make(GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST);
+      const next = make(GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC);
+      this.mean = { texture, view: texture.createView(), next, nextView: next.createView() };
+      this.meanHolds = undefined;
+      this.groups = new WeakMap();
+    }
+    return this.mean;
+  }
+
+  /** Frees the mean of the agents per cell: a frame with Detail from agents at 0 needs no memory for it. */
+  private freeMean(): undefined {
+    if (this.mean) {
+      this.mean.texture.destroy();
+      this.mean.next.destroy();
+      this.mean = undefined;
+      this.meanHolds = undefined;
+      this.groups = new WeakMap();
+    }
+    return undefined;
+  }
+
   /** The gel height field for a trail of this size, made anew when the size changes. */
   private heightsFor(trail: GPUTexture): GPUTextureView {
     const [width, height] = [trail.width + 2, trail.height + 2];
@@ -1131,10 +1305,13 @@ export class Renderer {
     this.trailHolds = undefined;
     [this.filmHolds, this.filmCoarseHolds] = [undefined, undefined];
     this.youngHolds = undefined;
+    this.meanHolds = undefined;
   }
 
   destroy() {
     this.uniform.destroy();
+    this.freeMean();
+    this.noMean.destroy();
     this.heights?.texture.destroy();
     this.coarse?.texture.destroy();
     this.trailCoarse?.texture.destroy();

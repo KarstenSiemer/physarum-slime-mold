@@ -25,6 +25,7 @@ import {
   BYTES_PER_AGENT_GL,
   BYTES_PER_CELL,
   BYTES_PER_CELL_HALF_FLOAT,
+  DETAIL_BYTES_PER_CELL,
   memoryBudget,
   SLIME_BYTES_PER_CELL as SLIME,
 } from './sizing';
@@ -1699,7 +1700,7 @@ describe('lattices', () => {
     // 10,000 bytes per cell: the 512 MiB budget holds 256 × 144 cells, not 300 × 300 nor 512 × 288.
     const backend = new CpuBackend();
     backend.bytesPerCell = 10_000;
-    const told: [string, number, unknown][] = [];
+    const told: [string, number | undefined, unknown][] = [];
     const s = jones('shrinking').settings();
     const engine = await Engine.create(canvas(1280, 720), s, (m, r, l) => told.push([m, r, l]), backend);
     expect([engine.settings.lattice, engine.settings.resolution]).toEqual([null, 256]);
@@ -1806,7 +1807,7 @@ describe('lattices', () => {
     const run = async (id: string, w: number, h: number, lattice?: [number, number]) => {
       const backend = new CpuBackend();
       backend.before = () => Promise.reject(new OutOfMemoryError('test'));
-      const told: [string, number, unknown][] = [];
+      const told: [string, number | undefined, unknown][] = [];
       const s = { ...jones(id).settings(), ...(lattice ? { lattice } : {}) };
       const engine = await Engine.create(canvas(w, h), s, (m, r, l) => told.push([m, r, l]), backend);
       return { engine, told };
@@ -1962,6 +1963,35 @@ describe('the memory fit of the slime field', () => {
     expect([engine.settings.lattice, told.length]).toEqual([[300, 300], 0]);
     await engine.apply(extended);
     expect([engine.settings.model, engine.settings.lattice, told.length]).toEqual(['extended', null, 1]);
+  });
+});
+
+// ADR 0113: Detail from agents holds a mean of the agents per cell, 16 B per cell, while it is on. It is display only,
+// so it never changes the grid: where the grid cannot hold it too, it is off, and the app says so.
+describe('the memory of Detail from agents', () => {
+  const shrinking = presetById('shrinking');
+  if (!shrinking) throw new Error('no preset shrinking');
+  const s = { ...shrinking.settings(), model: 'extended' as const, detail: 0.4 }; // 300 × 300 cells, 45,000 agents
+  const most = (extra: number) => Math.floor((memoryBudget() - 45_000 * BYTES_PER_AGENT) / (300 * 300)) - extra;
+
+  it('turns it off where the grid cannot hold its 16 B per cell, and keeps the grid', async () => {
+    expect(DETAIL_BYTES_PER_CELL).toBe(16);
+    for (const [bytes, detail] of [
+      [most(SLIME + DETAIL_BYTES_PER_CELL), 0.4],
+      [most(SLIME + DETAIL_BYTES_PER_CELL) + 1, 0],
+      [most(SLIME), 0],
+    ] as const) {
+      const backend = new CpuBackend();
+      backend.bytesPerCell = bytes;
+      const told: (string | number | undefined)[] = [];
+      const engine = await Engine.create(canvas(1280, 720), s, (m, r) => told.push(m, r), backend);
+      expect([engine.settings.lattice, engine.settings.detail], `${bytes} B per cell`).toEqual([[300, 300], detail]);
+      expect(told.length, `${bytes} B per cell`).toBe(detail ? 0 : 2);
+      if (!detail) expect(told[1]).toBeUndefined();
+      // A change of another setting says it no more.
+      await engine.apply({ ...engine.settings, detail: 0.5, speed: 30 });
+      expect(told.length, `${bytes} B per cell`).toBe(detail ? 0 : 2);
+    }
   });
 });
 

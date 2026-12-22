@@ -34,6 +34,7 @@ import {
   territoryBytesPerCell,
   tubesBytesPerCell,
   VIEW_BYTES_PER_CELL,
+  DETAIL_BYTES_PER_CELL,
   viewTrailOn,
 } from './sizing';
 import { slimeModel } from './slime';
@@ -138,9 +139,10 @@ async function createBackend(canvas: HTMLCanvasElement): Promise<Backend> {
 
 /**
  * The engine lowered the grid to `resolution` cells on the long side to fit the device. `lattice`: the lattice it
- * could not hold, so the grid is shaped like the screen now (ADR 0026).
+ * could not hold, so the grid is shaped like the screen now (ADR 0026). Without `resolution` only a notice: the device
+ * cannot hold Detail from agents on the grid (fit(), ADR 0113).
  */
-type Adjust = (message: string, resolution: number, lattice?: Lattice) => void;
+type Adjust = (message: string, resolution?: number, lattice?: Lattice) => void;
 
 /** Backend-independent simulation control: settings, frame loop, view and tools. */
 export class Engine {
@@ -364,9 +366,21 @@ export class Engine {
     const limits = { maxAgents, maxBufferBytes, maxGridSide, bytesPerCell, bytesPerAgent, budget };
     // With the rule the capacity is at most one agent per cell (capacityOf()): count what this backend runs.
     const run = { ...s, collisions };
-    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return constrain(run);
-    return constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
+    const f =
+      s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)
+        ? constrain(run)
+        : constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
+    // Detail from agents (ADR 0113) needs the mean of the agents per cell, while it is on. It is display only, so it
+    // never changes the grid: it runs where the grid holds its memory too, and is off where not.
+    if (f.detail > 0) {
+      const [w, h] = gridOf(f, aspect);
+      if (!fits(f, w, h, { ...limits, bytesPerCell: bytesPerCell + DETAIL_BYTES_PER_CELL })) return { ...f, detail: 0 };
+    }
+    return f;
   }
+
+  /** Whether the last settings asked for Detail from agents that the grid could not hold (supported()). */
+  private detailRefused = false;
 
   private supported(s: Settings): Settings {
     const f = this.fit(s);
@@ -378,6 +392,11 @@ export class Engine {
       );
     else if (f.resolution !== s.resolution)
       this.onAdjust?.(`Lowered the grid to ${f.resolution} cells to fit this device.`, f.resolution);
+    // Once, until the detail runs again or is set to 0.
+    const refused = s.detail > 0 && f.detail === 0;
+    if (refused && !this.detailRefused)
+      this.onAdjust?.('This device cannot hold Detail from agents on this grid: the picture shows the trail alone.');
+    this.detailRefused = refused;
     return f;
   }
 

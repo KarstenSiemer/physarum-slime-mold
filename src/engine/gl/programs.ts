@@ -1,5 +1,6 @@
 import agentsFrag from './glsl/agents.frag?raw';
 import bloomFrag from './glsl/bloom.frag?raw';
+import countMeanFrag from './glsl/count-mean.frag?raw';
 import brushGlsl from './glsl/brush.glsl?raw';
 import common from './glsl/common.glsl?raw';
 import countsFrag from './glsl/counts.frag?raw';
@@ -324,6 +325,11 @@ export interface Programs {
    * then, as on WebGPU.
    */
   trailDown: () => Program | undefined;
+  /**
+   * The pass of the mean of the agents per cell (count-mean.frag, Detail from agents, ADR 0113), once it is built, else
+   * undefined. The first call starts its build, without blocking: until then frames draw with the mean of before.
+   */
+  countMean: () => Program | undefined;
   height: [Program, Program];
   bloom: Program;
   sample: Program;
@@ -587,6 +593,8 @@ export function compile(gl: GL): Programs {
   const viewed: ([Program, Program] | undefined)[] = [undefined, undefined, undefined];
   let trailDownStarted: ReturnType<typeof startProgram> | undefined;
   let trailDown: Program | undefined;
+  let countMeanStarted: ReturnType<typeof startProgram> | undefined;
+  let countMean: Program | undefined;
   let walled: Walled | undefined;
   const sim = simSource;
   const growthPass = (pass: number) => sim(`#define PASS ${String(pass)}\n${growthGlsl}${growthFrag}`);
@@ -812,6 +820,14 @@ export function compile(gl: GL): Programs {
       if (!trailDownStarted.done()) return undefined;
       trailDownStarted.check();
       return (trailDown = wrap(gl, trailDownStarted.program));
+    },
+    countMean: () => {
+      if (countMean || gl.isContextLost()) return countMean;
+      const [vertex, fragment] = plainSource('#define ENV 0\n' + viewGlsl + countMeanFrag);
+      countMeanStarted ??= startProgram(gl, vertex, fragment);
+      if (!countMeanStarted.done()) return undefined;
+      countMeanStarted.check();
+      return (countMean = wrap(gl, countMeanStarted.program));
     },
     height: [one('height0'), one('height1')],
     bloom: one('bloom'),

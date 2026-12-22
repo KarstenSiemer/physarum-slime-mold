@@ -6,6 +6,7 @@ import {
   defaultSettings,
   defaultStrain,
   LINK_RULES,
+  LOOK_KEYS,
   sanitize,
   SHARED_CELL_KEYS,
   type Settings,
@@ -32,6 +33,18 @@ async function heldBy(s: Settings) {
   const inflated = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return JSON.parse(await new Response(inflated).text()) as { strains: Record<string, unknown>[] };
 }
+
+/** Settings without the looks of ADR 0113 while they are at their defaults, as a link of before them holds them. */
+const withoutLooks = (s: object) =>
+  Object.fromEntries(
+    Object.entries(s).filter(
+      ([k, v]) =>
+        !(
+          (LOOK_KEYS as readonly string[]).includes(k) &&
+          v === (defaultSettings() as unknown as Record<string, unknown>)[k]
+        ),
+    ),
+  );
 
 /** A strain without the settings of shared cells, as a link of before them holds it. */
 const withoutShared = (st: Strain) =>
@@ -67,7 +80,7 @@ describe('URL settings', () => {
       const { lightGrowth: _l, slimeLife: _s, ...none } = held;
       // The rules of thick trail and of crowds are in a link only while they are on.
       const strains = s.strains.map(withoutShared);
-      const before = { ...(s.model === 'jones' ? none : held), strains };
+      const before = { ...withoutLooks(s.model === 'jones' ? none : held), strains };
       // A link made now also holds the mark `rules` of ADR 0044.
       expect(await encodeSettings(s)).toBe(await hashPart(JSON.stringify({ ...before, rules: LINK_RULES })));
       expect(await decodeSettings(await encodeSettings(s))).toEqual(s);
@@ -110,7 +123,9 @@ describe('URL settings', () => {
     const { meanWindow: _m, electrodeStrength: _e, slimeLife: _s, territory: _t, drift: _d, ...rest } = old;
     const { frontFlux: _k, flowEdges: _n, flowBase: _b, slimeWeight: _w, freshReach: _r, ...made } = rest;
     expect(await encodeSettings({ ...s, lightGrowth: 0, slimeLife: 0 })).toBe(
-      await hashPart(JSON.stringify({ ...made, strains: s.strains.map(withoutShared), rules: LINK_RULES })),
+      await hashPart(
+        JSON.stringify({ ...withoutLooks(made), strains: s.strains.map(withoutShared), rules: LINK_RULES }),
+      ),
     );
     expect(sanitize({ lightGrowth: 7 }).lightGrowth).toBe(1);
     expect(sanitize({ lightGrowth: -1 }).lightGrowth).toBe(0);
@@ -138,7 +153,9 @@ describe('URL settings', () => {
     const { meanWindow: _m, electrodeStrength: _e, territory: _t, drift: _d, ...rest } = old;
     const { frontFlux: _k, flowEdges: _n, flowBase: _b, slimeWeight: _w, freshReach: _r, ...made } = rest;
     expect(await encodeSettings({ ...s, slimeLife: 0 })).toBe(
-      await hashPart(JSON.stringify({ ...made, strains: s.strains.map(withoutShared), rules: LINK_RULES })),
+      await hashPart(
+        JSON.stringify({ ...withoutLooks(made), strains: s.strains.map(withoutShared), rules: LINK_RULES }),
+      ),
     );
     // Whole hours from 0 to 240, and 0 for anything that is no number.
     expect(sanitize({ slimeLife: 700 }).slimeLife).toBe(240);
@@ -746,5 +763,28 @@ describe('the rules of thick trail and of crowds in a link', () => {
     expect(jones.model).toBe('jones');
     const held = (await heldBy(jones)).strains[0] ?? {};
     expect(SHARED_CELL_KEYS.filter((k) => k in held)).toEqual([]);
+  });
+});
+
+// ADR 0113: the looks are in a link only while they differ from their defaults, so a link without them has the bytes
+// of a link made before them, and such a link opens with the looks off, as it looked when it was made.
+describe('the looks in a link', () => {
+  it('holds a look only when it is not its default, and round-trips it', async () => {
+    const d = defaultSettings();
+    for (const k of LOOK_KEYS) expect(Object.keys(await heldBy(d))).not.toContain(k);
+    const rim = presetById('closed-rim')?.settings() ?? d;
+    expect([rim.detail, rim.gelDepth]).toEqual([0.4, 0.5]);
+    const held = (await heldBy(rim)) as Record<string, unknown>;
+    expect([held.detail, held.gelDepth, 'balance' in held, 'clearGel' in held]).toEqual([0.4, 0.5, false, false]);
+    const looks = { ...d, balance: 0.75, detail: 0.3, gelDepth: 1.5, clearGel: 0.25 };
+    expect(await decodeSettings(await encodeSettings(looks))).toEqual(looks);
+    expect(await decodeSettings(await encodeSettings(rim))).toEqual(rim);
+  });
+
+  it('opens a link without the looks with the looks off', () => {
+    const rim = presetById('closed-rim')?.settings() ?? defaultSettings();
+    const { detail: _d, gelDepth: _g, ...old } = rim;
+    const opened = sanitize(JSON.parse(JSON.stringify(old)));
+    expect([opened.balance, opened.detail, opened.gelDepth, opened.clearGel]).toEqual([0, 0, 1, 0]);
   });
 });

@@ -1,9 +1,9 @@
 import type { Settings } from '../model/params';
 import { at } from './at';
 import { Bloom } from './bloom';
-import { AutoExposure, type Trails } from './exposure';
+import { AutoExposure, strainGains, type Trails } from './exposure';
 import { initGpu, OutOfMemoryError, type Gpu } from './gpu';
-import { Renderer, type Frame } from './render';
+import { agentExposure, balanced, Renderer, type Frame } from './render';
 import { Simulation } from './sim';
 import { BYTES_PER_AGENT, BYTES_PER_CELL, equilibrium, SINK_BYTES_PER_CELL } from './sizing';
 import type { Backend, Drawn, Levels, View } from './types';
@@ -144,7 +144,8 @@ export class WebGpuBackend implements Backend<Simulation> {
   }
 
   levels(): Levels {
-    return { gain: this.auto.gain, black: this.auto.black, strand: this.auto.strand };
+    const { gain, black, strand, whites } = this.auto;
+    return { gain, black, strand, ...(whites ? { whites } : {}) };
   }
 
   async measured(sim: Simulation): Promise<Levels> {
@@ -186,16 +187,19 @@ export class WebGpuBackend implements Backend<Simulation> {
     const fallback = 0.4 / equilibrium(s);
     // The agents style draws without levels, but the scent view's mark needs the strand in every style (ADR 0009). The
     // strand is a level of the trail of the model, with or without the picture of the tubes.
+    // Balance strains needs the white level of each strain (ADR 0113).
+    this.auto.perStrain = balanced(s);
     if (measure && (!agents || s.showScent)) this.auto.update(this.trailsOf(sim), fallback);
     const l = given ?? this.levels();
-    const base = agents ? 0.4 / s.density : l.gain || fallback;
+    const base = agents ? agentExposure(s) : l.gain || fallback;
     const exposure = base * 2 ** s.exposure;
     const black = agents ? 0 : l.black;
+    const gains = balanced(s) ? strainGains(l.whites, s.balance) : undefined;
     const wrap = s.boundary === 'wrap';
     const bloom =
-      glows(s) && this.bloom.ready() ? this.bloom.run(trail, exposure, black, wrap) : this.bloom.view(trail);
+      glows(s) && this.bloom.ready() ? this.bloom.run(trail, exposure, black, wrap, gains) : this.bloom.view(trail);
     const sampler = at(this.bloom.samplers, wrap ? 1 : 0);
-    return { sim, settings: s, view, exposure, black, strand: l.strand, bloom, sampler };
+    return { sim, settings: s, view, exposure, black, strand: l.strand, gains, bloom, sampler };
   }
 }
 

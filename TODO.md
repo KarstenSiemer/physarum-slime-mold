@@ -535,6 +535,11 @@ Also open for the owner:
       wants 4,423,680 and Cyclones (1,024 × 640) wants 5,242,880. Say so in a notice, or lower the grid (owner decision).
 - [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
       a whole run: equal byte for byte (ADR 0108, 2026-12-21).
+- [x] Looks that keep the detail of shared cells: Balance strains, Detail from agents, Gel depth and Clear thin gel,
+      display only (ADR 0113, 2026-12-22). Closed rim, the two weaves and Dot grid set Detail from agents.
+- [ ] The scene Siege (pull request #213): set Balance strains 1 and Detail from agents about 0.4 once it is on `main`,
+      and check its sheet (ADR 0113).
+- [ ] The owner's word on the looks of ADR 0113 and on the style Agents with one agent per cell (ADR 0114).
 
 ## From the papers read on 2026-11-15
 
