@@ -347,7 +347,8 @@ fn levelAt(c: vec2i) -> f32 {
 }
 
 // Gel height field, one texel per cell plus a one-cell border, rendered before the main pass
-// (render.ts): the summed trail above the black level times the exposure (levelAt). At a Gel depth of 1 that is the sum of levels(v) · exposure (levels() keeps the strain ratios) before the max with 0, and an affine
+// (render.ts): the summed trail above the black level times the exposure (levelAt). At a Gel depth of 1 that is
+// the sum of levels(v) · exposure (levels() keeps the strain ratios) before the max with 0, and an affine
 // function of the trail, so filtering it equals filtering the trail first. Clamped to keep fp16
 // finite. In collision mode occupied food cells raise it by up to PRESENCE (see `presence`), weighted as
 // the spline of `envAt` weighs them at the cell centre, so the gel matches the glow and has no sharp dents.

@@ -35,7 +35,8 @@ const edited = (source: string, edits: [string, string][]) => edits.reduce((t, [
 
 /**
  * The render shaders without the code of the looks of ADR 0113: the lines of main before them, as far as the gel, the
- * glow and paper draw them. The gains of Balance strains, Gel depth and Clear thin gel are gone. The bloom keeps its factor of the strains, which is exactly 1 there while Balance strains is off.
+ * glow and paper draw them. The gains of Balance strains, Gel depth and Clear thin gel are gone. The bloom keeps its
+ * factor of the strains, which is exactly 1 there while Balance strains is off.
  */
 const WITHOUT_LOOKS = {
   wgsl: edited(renderWgsl, [

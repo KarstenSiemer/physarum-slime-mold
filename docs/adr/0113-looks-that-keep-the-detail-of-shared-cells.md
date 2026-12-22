@@ -61,7 +61,8 @@ The veil is an **afterimage**. `veil.gpu.test.ts` counts the cells that were bar
 rim, 10,297 cells: the mean holds 2.2 agents per cell there, but only 0.01 agents are there now. The tubes moved, and
 the mean still shows where they were. With the agents of the current step in place of the mean, 2 cells fill. A first
 guess, that the mean lifts ground below the black level, is wrong: the black level of Closed rim is 0. On the Two-strain
-weave the mean fills 94,836 cells (5.5 agents in the mean, 0.18 now), and 5 % of them lie below the black level.
+weave the mean fills 94,836 cells (5.5 agents in the mean, 0.18 now), and 5 % of them lie below the black level. There
+the agents of the current step fill 13,013 cells (14 %), so the afterimage is most of that veil, but not all of it.
 
 A shorter mean leaves less of an afterimage but flickers, because every step moves the agents. So no value of the
 setting is good, and what it was made for the other settings do better: Balance strains shows the dots of Dot grid
@@ -109,7 +110,7 @@ also draws again when a white level of a strain moves, as it does for the other 
 | Closed rim | clear 1, Bloom 0.3 (was 1)          | tubes, sheet and crown stand apart, and the net in the dark holes is clear |
 | Siege      | balance 1, clear 1                  | all four strains show; before, only red did. Its style stays Agents only   |
 | Dot grid   | balance 0.5, Gel depth 1.5, clear 1 | the lattice of dots shows; at balance 1 crumbs of gel lie between the dots |
-| Dunes      | balance 1, Gel depth 1.5, clear 1   | the ridges are whole lines in their colour, without a pale fringe          |
+| Dunes      | balance 1, Gel depth 1.5, clear 1   | the ridges are fuller and in their own colour, without a pale fringe       |
 
 The numbers of the build (`detail.jsonl`), before / now:
 
@@ -122,7 +123,8 @@ The numbers of the build (`detail.jsonl`), before / now:
 
 In the glow of Closed rim the ground in the holes has a mean luma of 17.8 instead of 28.5 (of 255). That is a small
 gain: the glow kept its fine structure before too. All of the ground of Closed rim stays as dark as before in both
-styles. In the glow of Siege 97 % does: the strains that show now have soft edges.
+styles. In the glow of Siege 97 % does: the strains that show now have soft edges. The crops of Dot grid and of Dunes
+hold too little ground without agents to measure it, so there only the pictures show that the ground stays dark.
 
 These scenes stay at the defaults, because their pictures are not clearly better in both views:
 
@@ -168,8 +170,9 @@ beside them. That falls on all cases alike, so the differences hold better than 
 | Dot grid, WebGL2   | 4.09 / 19.02                     | 4.11 / 19.17 | 3.92 / 18.83 | 3.94 / 18.68 |
 | Dunes, WebGL2      | 4.21 / 18.04                     | 4.14 / 17.71 | 3.95 / 17.32 | 3.90 / 17.69 |
 
-The looks cost at most 0.2 ms a frame for the draw. For a step and the draw the differences lie between −0.7 and
-+0.8 ms, inside the spread of the rounds, 0.2 to 7 ms. So no cost shows there.
+The looks cost at most 0.23 ms a frame for the draw (Siege, WebGL2). A second run without a log gave up to 0.4 ms in
+one case. For a step and the draw the differences lie between −0.7 and +0.8 ms, inside the spread of the rounds, 0.2 to
+7 ms. So no cost shows there.
 
 ## Consequences
 
