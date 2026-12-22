@@ -562,6 +562,8 @@ and the scene, and said to keep researching until the look is reached.
 - [x] The rules in the app, on both backends (ADR 0109, 2026-12-21).
 - [x] The scene Closed rim (ADR 0110, 2026-12-21), without slime: the slime that a colony leaves made the holes grey from
       step 4,000 on. What the look still misses stands in the section on ADR 0109.
+- [x] The algorithm of 36 Points itself, from a disc (2026-12-22, [36-points-test.md](research/front/36-points-test.md)):
+      no parameter set keeps a closed rim while its colony grows, so copying it would not give the look.
 - [ ] The closed rim in a box or a dish. Two runs in a dish (Look ahead 4): at step 4,000 a tube lies along nearly the
       whole wall (ADR 0111). Not run: later steps, a Look ahead of 5, a box.
 - [ ] A thin margin with many fine veins in the scenes with the rules of the growth front (point 6 of

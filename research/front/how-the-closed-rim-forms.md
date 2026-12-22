@@ -11,8 +11,8 @@ one cell leaves little more trail than a few agents do.
 
 ## The aim
 
-The owner gave a video of a simulation. It is not in this repository, and nobody knows its source. It shows the window
-of a program. A full disc opens into a net. Thick tubes run through it with large holes between them, single bright
+The owner gave a video of a simulation. It is not in this repository. It comes from Reddit (2022), and its code was
+never published ([36-points-test.md](36-points-test.md)). It shows the window of a program. A full disc opens into a net. Thick tubes run through it with large holes between them, single bright
 points lie in the holes, and the tubes end in filled fans. The fans join to a closed rim with a sharp, lobed edge.
 
 The video is no picture of the organism. So this study asks for a look, and it says nothing about _Physarum_.
