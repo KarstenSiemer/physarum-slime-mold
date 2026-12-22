@@ -26,6 +26,8 @@ export interface Frame {
   black: number;
   /** The trail of a strand, for the scent view's mark (Levels.strand). */
   strand: number;
+  /** The factor of each strain for Balance strains (strainGains(), ADR 0113); none while it is off. */
+  gains?: readonly number[] | undefined;
   /** Half-resolution blurred trail (bloom.ts) and how to sample it. */
   bloom: GPUTextureView;
   sampler: GPUSampler;
@@ -60,7 +62,21 @@ export const SLIME_RELIEF = 2.5;
 /** The height of a bead on the film, as a share of the full thickness (render.wgsl `slimeBeads`). */
 export const SLIME_BEAD = 0.11;
 
-export const VIEW_BYTES = 272;
+/**
+ * The agents style with one agent per cell (ADR 0114): the radiance of one agent, a full cell, before the Exposure.
+ * The agents are drawn as the share of the cells around a pixel that hold one (render.wgsl agentsAt), so a full cell
+ * keeps the colour of its strain whatever the density of the scene. Without the rule an agent has 0.4 / density.
+ */
+export const AGENT_CELL = 3;
+
+/** The radiance of one agent in the agents style, before the Exposure (AGENT_CELL). */
+export const agentExposure = (s: Pick<Settings, 'collisions' | 'density'>) =>
+  s.collisions ? AGENT_CELL : 0.4 / s.density;
+
+/** Whether a frame scales the strains by Balance strains (ADR 0113): it acts only on more than one strain. */
+export const balanced = (s: Pick<Settings, 'balance' | 'strains'>) => s.balance > 0 && s.strains.length > 1;
+
+export const VIEW_BYTES = 304;
 /** Filterable everywhere, unlike 32-bit floats. */
 const HEIGHT_FORMAT: GPUTextureFormat = 'r16float';
 /** The scent view's coarse map: the scent of both layers times the share that holds scent, and that share. */
@@ -116,6 +132,7 @@ export function packView(
   electrodes = false,
   slime?: number,
   veins = false,
+  gains?: readonly number[],
 ) {
   const fl = new Float32Array(data);
   const u = new Uint32Array(data);
@@ -155,6 +172,9 @@ export function packView(
   const look = SLIME_LOOK[settings.style];
   fl.set([...hexToLinear(look.color), look.body], 60);
   fl.set([look.gloss, look.wide, SLIME_RELIEF, SLIME_BEAD], 64);
+  // The looks of ADR 0113: Gel depth and Clear thin gel. Then the factor of each strain for Balance strains.
+  fl.set([settings.gelDepth, settings.clearGel, 0, 0], 68);
+  fl.set(gains && balanced(settings) ? [0, 1, 2, 3].map((i) => gains[i] ?? 1) : [1, 1, 1, 1], 72);
 }
 
 /** How much of the scene the copies around a periodic lattice show (packView). */
@@ -661,6 +681,7 @@ export class Renderer {
       sim.hasElectrodes,
       (wet ?? grown) ? sim.step : undefined,
       veins !== undefined,
+      f.gains,
     );
     this.device.queue.writeBuffer(this.uniform, 0, this.data);
 

@@ -92,7 +92,8 @@ function linkStrain(st: Strain): Partial<Strain> {
  * drift (ADR 0070), the flux of their front (ADR 0086), their weight on slime and their reach to fresh ground (ADR
  * 0088), so a link without them is the link of before them. The neighbours and the base conductance of the flow are
  * in it only while the flow is on (ADR 0086): a link without them runs with 4 neighbours and 0.02, as it was made.
- * linkStrain() says what a link holds of each strain.
+ * linkStrain() says what a link holds of each strain. The settings of the looks are in it only when they are not at
+ * their defaults (ADR 0113): a link without them draws the picture of before them.
  */
 function linkSettings(s: Settings): Held {
   const held: Held = { ...s, strains: s.strains.map(linkStrain) };
@@ -111,6 +112,11 @@ function linkSettings(s: Settings): Held {
   if (s.electrodeStrength === defaultSettings().electrodeStrength) delete held.electrodeStrength;
   if (s.lightGrowth === 0 || s.model === 'jones') delete held.lightGrowth;
   if (s.slimeLife === 0 || s.model === 'jones') delete held.slimeLife;
+  // The settings of the looks (ADR 0113) only when they are not at the values that draw the picture of before them.
+  const d = defaultSettings();
+  if (s.balance === d.balance) delete held.balance;
+  if (s.gelDepth === d.gelDepth) delete held.gelDepth;
+  if (s.clearGel === d.clearGel) delete held.clearGel;
   return held;
 }
 

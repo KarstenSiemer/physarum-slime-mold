@@ -30,6 +30,8 @@ layout(std140) uniform View {
   uvec4 slime;
   vec4 slimeFx;    // the slime: the colour of its body, linear RGB, and how much of it full slime shows
   vec4 slimeLight; // the slime: its highlight, its wide light, the height of its relief, the height of its beads
+  vec4 look;  // the looks of ADR 0113: Gel depth, Clear thin gel, unused, unused
+  vec4 gains; // the factor of each strain for Balance strains (ADR 0113), 1 while it is off
 } V;
 
 // The dish's diameter as a share of the grid's short side (DISH_FILL in common.wgsl, ADR 0027).

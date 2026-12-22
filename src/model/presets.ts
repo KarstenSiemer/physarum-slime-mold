@@ -221,9 +221,13 @@ function repulsion(i: number, r: number) {
   return Array.from({ length: MAX_STRAINS }, (_, j) => (j === i ? 1 : -r));
 }
 
-/** Fogleman's presets (cmd/viewer/main.go:30–57, MIT): radians, kept fraction, repulsion factor. */
-function fogleman(rows: number[][], perStrainDensity: number): Settings {
+/**
+ * Fogleman's presets (cmd/viewer/main.go:30–57, MIT): radians, kept fraction, repulsion factor. `look`: the display
+ * settings of the scene (ADR 0113).
+ */
+function fogleman(rows: number[][], perStrainDensity: number, look: Partial<Settings> = {}): Settings {
   return settings({
+    ...look,
     resolution: 1024,
     density: perStrainDensity * rows.length,
     diffusion: 2,
@@ -1364,6 +1368,10 @@ SCENES.push(
         // No slime: over a long run its film turns the holes grey.
         slimeLife: 0,
         speed: 60,
+        // The look (ADR 0113): in clear gel the thick tubes and the crown stand out from the thin sheet around them, and
+        // the net in the holes is open. A weak bloom keeps the holes dark in the glow.
+        clearGel: 1,
+        bloom: 0.3,
         strains: strains([
           {
             sensorAngle: 37,
@@ -1412,6 +1420,10 @@ SCENES.push(
         // The agents style draws 0.4 / density per agent: one agent at 0.4 is twice as bright as the owner's 4 agents
         // per cell at 0.05 each, so the scene halves it (ADR 0112).
         exposure: -1,
+        // The look of the gel and the glow (ADR 0113). Yellow, white and green lay about 1/70 of the trail of red, so
+        // without Balance strains only red shows.
+        balance: 1,
+        clearGel: 1,
         // No slime, as in Closed rim: over a long run its film turns the holes grey.
         slimeLife: 0,
         speed: 960,
@@ -1473,6 +1485,8 @@ SCENES.push(
           [1.9694986, 1.294038, 0.5384646, 1.1613986, 5, 0.21102181, 1.5123861],
         ],
         2,
+        // The look (ADR 0113): strain A lays half the trail of strain B, and its ridges showed broken and pale.
+        { balance: 1, gelDepth: 1.5, clearGel: 1 },
       ),
   },
   {
@@ -1493,6 +1507,8 @@ SCENES.push(
           [0.7959472, 33.977413, 0.5246451, 2.2891424, 5, 0.22549233, 1.4248871],
         ],
         1.3333334,
+        // The look (ADR 0113): the lattice of dots of strain B lays little trail, and shows only with Balance strains.
+        { balance: 0.5, gelDepth: 1.5, clearGel: 1 },
       ),
   },
 );

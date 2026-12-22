@@ -58,6 +58,9 @@ export const SETTLE_FRAMES = 30;
 /** Levels this close draw the same picture: a share of 1/1024 is below half a step of 8 bits. */
 const LEVELS_NEAR = 1 / 1024;
 const near = (a: number, b: number) => Math.abs(a - b) <= LEVELS_NEAR * Math.max(Math.abs(a), Math.abs(b));
+/** The white levels of the strains (Balance strains, ADR 0113), none on both sides or each one near. */
+const nearAll = (a: readonly number[] = [], b: readonly number[] = []) =>
+  a.length === b.length && a.every((v, i) => near(v, b[i] ?? 0));
 
 /** Everything a frame shows apart from the levels (Engine.frame). */
 interface Shown {
@@ -927,7 +930,8 @@ export class Engine {
       s.height === height &&
       near(s.levels.gain, levels.gain) &&
       near(s.levels.black, levels.black) &&
-      near(s.levels.strand, levels.strand);
+      near(s.levels.strand, levels.strand) &&
+      nearAll(s.levels.whites, levels.whites);
     if (!same) this.settling = SETTLE_FRAMES;
     if (this.settling === 0) return; // the canvas shows this frame already
     this.settling--;
@@ -989,7 +993,7 @@ export class Engine {
 
   /** Measures auto levels now instead of waiting for the smoothed per-frame measurement. */
   settle(): Promise<Levels> {
-    return this.ofRun((sim) => this.backend.settle(sim));
+    return this.ofRun((sim) => this.backend.settle(sim, this.settings));
   }
 
   /**
@@ -1004,7 +1008,7 @@ export class Engine {
     const view: View = { center: [this.view.center[0], this.view.center[1]], scale: this.view.scale };
     const img = await this.ofRun(async (sim) => {
       const measure = this.settings.style !== 'agents' || this.settings.showScent;
-      const levels = measure ? await this.backend.measured(sim) : undefined;
+      const levels = measure ? await this.backend.measured(sim, this.settings) : undefined;
       return this.backend.capture(sim, this.settings, view, width, height, levels);
     });
     const canvas = new OffscreenCanvas(img.width, img.height);

@@ -479,9 +479,36 @@ export const globalSpec = {
     max: 2,
     step: 0.05,
   },
+  balance: {
+    label: 'Balance strains',
+    help: 'Display only. At 1 each strain is drawn against its own brightest trail, so a strain with little trail shows as clearly as one with much. At 0 all strains share one scale, and a strain with little trail looks faint. Values between mix the two. It changes nothing with one strain.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
+  gelDepth: {
+    label: 'Gel depth',
+    help: 'Display only, in the gel style. How high the gel is. Above 1 thin lines show clearer and the light and shade get stronger. Below 1 the gel is flatter, and thin lines fade.',
+    min: 0.5,
+    max: 3,
+    step: 0.05,
+  },
+  clearGel: {
+    label: 'Clear thin gel',
+    help: 'Display only, in the gel style. At 1 gel is as clear as it is thin, and holds no white: thick tubes stand out from the thin sheet around them, and the holes of a fine net stay open. At 0 almost all gel hides the ground, and the Gel color says how pale thin gel is.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
 } as const satisfies Record<string, Spec>;
 
 export type GlobalKey = keyof typeof globalSpec;
+
+/**
+ * The settings of the looks (ADR 0113): display only, and at their defaults the picture is the one of before them. A
+ * link holds them only when they are not at their defaults (linkSettings() in url.ts).
+ */
+export const LOOK_KEYS = ['balance', 'gelDepth', 'clearGel'] as const satisfies readonly GlobalKey[];
 
 /**
  * The reach of the food scent and the light repellent in the extended model (ADR 0036): the cells over which the scent
@@ -853,6 +880,10 @@ export function defaultSettings(): Settings {
     speed: 120,
     exposure: 0,
     bloom: 1,
+    // The looks of ADR 0113 at the values that draw the picture of before them.
+    balance: 0,
+    gelDepth: 1,
+    clearGel: 0,
     strains: [defaultStrain(0)],
   };
 }

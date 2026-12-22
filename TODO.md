@@ -542,6 +542,17 @@ Also open for the owner:
       dish is smaller on every screen (ADR 0112).
 - [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
       a whole run: equal byte for byte (ADR 0108, 2026-12-21).
+- [x] Looks that keep the detail of shared cells: Balance strains, Gel depth and Clear thin gel, display only (ADR
+      0113, 2026-12-22). Closed rim, Siege, Dot grid and Dunes set them. Detail from agents was tried and dropped: it
+      drew an afterimage of tubes that had moved.
+- [ ] The owner's word on the looks of ADR 0113, also whether Siege opens in the gel now that all its strains show (its
+      fine lines flicker there at 960 steps per second), and on the style Agents with one agent per cell (ADR 0114).
+- [ ] The style Agents with one agent per cell reads 3 × 3 cells per pixel when zoomed in: in a window of 2,400 × 2,400
+      pixels it costs 2.5 ms more a frame on WebGPU and 6.5 ms more on WebGL2 (ADR 0114). A pass that filters the agents
+      once per cell would cost 8 B per cell more (owner decision).
+- [ ] Cyclones: the thin gel at the edges of its yellow strands shows dark brown patches of the ground. Clear thin
+      gel takes the pale fringe away but fades the thin links, so the scene keeps the defaults (ADR 0113). Look at it
+      with the owner.
 
 ## From the papers read on 2026-11-15
 

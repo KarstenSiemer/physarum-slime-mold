@@ -8,6 +8,7 @@
 - Extends [ADR 0109](0109-rules-of-agents-that-share-cells.md): the first scene with the rules of shared cells.
 - Extended by [ADR 0111](0111-look-ahead-five-in-closed-rim.md): Look ahead 5 in place of 4, so the rim opens later.
 - Extended by [ADR 0112](0112-the-scene-siege.md): the scene Siege, made from Closed rim with four strains.
+- Extended by [ADR 0113](0113-looks-that-keep-the-detail-of-shared-cells.md): Clear thin gel 1 and Bloom 0.3.
 - The study behind the rules is [ADR 0108](0108-rules-by-the-trail-for-a-closed-rim.md).
 
 ## Context

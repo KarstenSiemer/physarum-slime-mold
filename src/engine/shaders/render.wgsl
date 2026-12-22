@@ -35,6 +35,8 @@ struct View {
   slime: vec4u,
   slimeFx: vec4f,     // the slime: the colour of its body, linear RGB, and how much of it full slime shows
   slimeLight: vec4f,  // the slime: its highlight, its wide light, the height of its relief, the height of its beads
+  look: vec4f,        // the looks of ADR 0113: Gel depth, Clear thin gel, unused, unused
+  gains: vec4f,       // the factor of each strain for Balance strains (ADR 0113), 1 while it is off
 }
 
 // The dish's diameter as a share of the grid's short side (DISH_FILL in common.wgsl, ADR 0027).
@@ -207,7 +209,9 @@ fn trailFiltered(p: vec2f) -> vec4f {
   return trailArea(p);
 }
 
-// Auto levels: subtract the black level from the summed trail, keep the strain ratios.
+// Auto levels: subtract the black level from the summed trail, keep the strain ratios. The trail comes in with each
+// strain times its factor of Balance strains (V.gains), so a weak strain that the factor lifts above the black level
+// shows (ADR 0113).
 fn levels(v: vec4f) -> vec4f {
   let t = v.x + v.y + v.z + v.w;
   return v * (max(t - V.fx.y, 0.0) / max(t, 1e-20));
@@ -335,17 +339,23 @@ fn paper(v: vec4f, base: vec3f, vein: vec4f) -> vec3f {
   return base * exp(-absorb * V.exposure);
 }
 
+// The height of the gel at cell c: the summed trail, each strain times its factor of Balance strains first, above the
+// black level times the exposure, in the order of levels(), times Gel depth (ADR 0113).
+fn levelAt(c: vec2i) -> f32 {
+  let t = trailAt(c) * V.gains;
+  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure * V.look.x;
+}
+
 // Gel height field, one texel per cell plus a one-cell border, rendered before the main pass
-// (render.ts): the summed trail above the black level times the exposure. That is the sum of
-// levels(v) · exposure (levels() keeps the strain ratios) before the max with 0, and an affine
+// (render.ts): the summed trail above the black level times the exposure (levelAt). At a Gel depth of 1 that is
+// the sum of levels(v) · exposure (levels() keeps the strain ratios) before the max with 0, and an affine
 // function of the trail, so filtering it equals filtering the trail first. Clamped to keep fp16
 // finite. In collision mode occupied food cells raise it by up to PRESENCE (see `presence`), weighted as
 // the spline of `envAt` weighs them at the cell centre, so the gel matches the glow and has no sharp dents.
 @fragment
 fn heightField(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let c = vec2i(floor(frag.xy)) - 1;
-  let v = trailAt(c);
-  var y = (v.x + v.y + v.z + v.w - V.fx.y) * V.exposure;
+  var y = levelAt(c);
   if (ENV && V.frame.z != 0u) {
     let own = shape[shapeIndex(c)];
     if ((own & 0xffu) >= 128u && cellAt(c) >= 0) { y = besideWall(c, y); }
@@ -378,8 +388,7 @@ fn besideWall(c: vec2i, y: f32) -> f32 {
       for (var i = -r; i <= r; i++) {
         let k = c + vec2i(i, j);
         if (cellAt(k) < 0 || (shape[shapeIndex(k)] & 0xffu) >= 128u) { continue; }
-        let t = trailAt(k);
-        sum += (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure;
+        sum += levelAt(k);
         n += 1.0;
       }
     }
@@ -457,11 +466,21 @@ fn gel(p: vec2f, v: vec4f, base: vec3f, f: Flake, vein: Veins) -> vec3f {
   // tube has its full colour from a thickness of 0.5 on, so a young tube is not white (ADR 0107).
   let around = max(max(east, west), max(south, north));
   let full = smoothstep(0.05, 0.5, max(thick(here), max(around.x, around.y)));
-  let lit = mix(albedo, vec3f(1.0), V.gelFx.x * (1.0 - full)) * (0.3 + 0.8 * diffuse);
-  // The gel ends at a line, as a drop does.
-  let body = smoothstep(0.02, 0.14, here);
-  return mix(base, lit, body * mix(V.gelFx.y, 1.0, full)) + spec * body;
+  // Clear thin gel (ADR 0113): the colour of thin gel holds no white then.
+  let clear = V.look.y;
+  let lit = mix(albedo, vec3f(1.0), V.gelFx.x * (1.0 - full) * (1.0 - clear)) * (0.3 + 0.8 * diffuse);
+  // The gel ends at a line, as a drop does. Clear gel ends a little higher, so the holes of a fine net stay open.
+  let body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);
+  // Clear gel hides the ground by its thickness at p, up to all of it at CLEAR_FULL, and shines as much as it hides.
+  let t = min(thick(here) / CLEAR_FULL, 1.0);
+  let hides = t * (2.0 - t);
+  return mix(base, lit, body * mix(mix(V.gelFx.y, 1.0, full), hides, clear)) + spec * body * mix(1.0, hides, clear);
 }
+
+// Clear thin gel (ADR 0113): the thickness of gel that hides the ground wholly, and the heights between which clear
+// gel ends.
+const CLEAR_FULL = 1.2;
+const CLEAR_EDGE = vec2f(0.06, 0.2);
 
 // ---- The stream of the plasm (ADR 0034, amendments of 2026-11-14) -----------------------------------------------
 // Grains that move along the flow in each tube, faster where the flow is faster. They go back and forth, as the plasm
@@ -516,16 +535,40 @@ fn streaming(p: vec2f) -> f32 {
   return sqrt(speed) * smoothstep(0.45, 0.8, n) * clamp(3.0 - 2.0 * V.scale, 0.0, 1.0);
 }
 
-// Agents in the cell under p, per strain. `counts` holds the agents that moved this step. In collision
+// Agents in cell c, per strain. `counts` holds the agents that moved this step. In collision
 // mode most agents are blocked and stay put, so the occupancy adds those that stayed, in the strain
 // ratios of the cell's trail (strain A where there is none): the occupancy has no strains.
-fn agentsAt(p: vec2f) -> vec4f {
-  let i = cellAt(vec2i(floor(p)));
+fn agentCell(c: vec2i) -> vec4f {
+  let i = cellAt(c);
   if (i < 0) { return vec4f(0.0); }
   let moved = vec4f(counts[i]);
   if (V.frame.w == 0u) { return moved; }
   let stayed = max(f32(occ[i]) - (moved.x + moved.y + moved.z + moved.w), 0.0);
-  return moved + strainMix(trailAt(vec2i(floor(p)))) * stayed;
+  return moved + strainMix(trailAt(c)) * stayed;
+}
+
+// The agents style at p (ADR 0114). Without the rule, the agents of the cell under p. With one agent per cell a cell
+// holds 0 or 1 agent: one cell per pixel drew a field of equal dots, and square blocks zoomed in. There the picture
+// shows the share of the cells near p that hold an agent: a tent filter 1.5 cells wide on each side, as wide as a
+// pixel when that is wider, up to 4.5 cells. Zoomed out farther it reads part of the pixel. The exposure of the style
+// is AGENT_CELL (render.ts) per agent then.
+fn agentsAt(p: vec2f) -> vec4f {
+  if (V.frame.w == 0u) { return agentCell(vec2i(floor(p))); }
+  let r = clamp(0.5 + V.scale, 1.5, 4.5);
+  let lo = vec2i(floor(p - r));
+  let hi = vec2i(floor(p + r));
+  var sum = vec4f(0.0);
+  var weight = 0.0;
+  for (var y = lo.y; y <= hi.y; y++) {
+    for (var x = lo.x; x <= hi.x; x++) {
+      let d = abs(vec2f(f32(x), f32(y)) + 0.5 - p);
+      let w = max(r - d.x, 0.0) * max(r - d.y, 0.0);
+      if (w <= 0.0) { continue; }
+      sum += w * agentCell(vec2i(x, y));
+      weight += w;
+    }
+  }
+  return sum / max(weight, 1e-6);
 }
 
 // ---- Food, light and walls (ENV) -------------------------------------------------------------------
@@ -1238,7 +1281,7 @@ fn skirtOpen(p: vec2f, up: vec2f) -> f32 {
     let b = mix(wallAt(c + vec2i(0, 1)), wallAt(c + vec2i(1, 1)), u.x);
     open = min(open, 1.0 - smoothstep(-1.0, 0.0, mix(a, b, u.y)));
     if (open <= 0.0) { break; }
-    let t = trailAt(vec2i(floor(q + 0.5)));
+    let t = trailAt(vec2i(floor(q + 0.5))) * V.gains;
     if (k > 0 && (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure > 0.14) { break; }
   }
   return open;
@@ -1275,7 +1318,8 @@ fn scene(p: vec2f, s: vec2f) -> vec3f {
   } else {
     raw = trailFiltered(p);
   }
-  var v = levels(raw);
+  // Balance strains (ADR 0113): each strain times its factor, 1 while it is off, before the black level goes off.
+  var v = levels(raw * V.gains);
   var grain = 0.0;
   if (V.streamFx.x != 0.0) { grain = streaming(p); }
   // A grain is more plasm: more trail in the glow and on paper, a darker gel.

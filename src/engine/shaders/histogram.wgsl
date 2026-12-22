@@ -66,3 +66,22 @@ fn moved(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_in
   let i = (gid.y * size.x + gid.x) * 4u;
   countHeld(gid, li, all(gid.xy < size) && occ[i] + occ[i + 1u] + occ[i + 2u] + occ[i + 3u] != 0u);
 }
+
+// One histogram for each of the 4 strains, BINS bins each, over the trail of that strain alone: the white level of each
+// strain, for Balance strains (exposure.ts strainWhites(), ADR 0113). Empty cells are not counted.
+@group(0) @binding(4) var<storage, read_write> strainBins: array<atomic<u32>, 256>;
+var<workgroup> strainLocal: array<atomic<u32>, 256>;
+
+@compute @workgroup_size(16, 16)
+fn strains(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_index) li: u32) {
+  if (all(gid.xy < textureDimensions(trail))) {
+    let v = textureLoad(trail, gid.xy, 0);
+    for (var s = 0u; s < 4u; s++) {
+      if (v[s] > 0.0) { atomicAdd(&strainLocal[s * BINS + binOf(v[s])], 1u); }
+    }
+  }
+  workgroupBarrier();
+  // 256 invocations, one bin each.
+  let c = atomicLoad(&strainLocal[li]);
+  if (c > 0u) { atomicAdd(&strainBins[li], c); }
+}

@@ -301,6 +301,8 @@ export interface Levels {
   gain: number;
   black: number;
   strand: number;
+  /** The white level of each strain, for Balance strains (exposure.ts strainWhites(), ADR 0113); none until measured. */
+  whites?: readonly number[] | undefined;
 }
 
 /** A GPU API: creates simulations and draws them. */
@@ -363,13 +365,18 @@ export interface Backend<S extends Sim = Sim> {
   prepare?(sim: S, settings: Settings, view: View, whole?: boolean): Promise<void>;
   /** `levels`: levels for this picture alone (measured()), in place of those of the frames. */
   capture(sim: S, settings: Settings, view: View, width: number, height: number, levels?: Levels): Promise<ImageData>;
-  /** Measures auto levels now instead of smoothing over frames; resolves with the levels frames now use. */
-  settle(sim: S): Promise<Levels>;
+  /**
+   * Measures auto levels now instead of smoothing over frames; resolves with the levels frames now use. `settings`:
+   * those of the picture, which say whether it needs the white level of each strain (Balance strains, ADR 0113).
+   * Without them the measurement counts what the last frame needed.
+   */
+  settle(sim: S, settings?: Settings): Promise<Levels>;
   /**
    * Measures auto levels now for one picture, an export, and resolves with them; the levels frames use stay as they
    * are, so the scent view's line goes on from its smoothed strand. The levels frames use if nothing could be measured.
+   * `settings`: see settle().
    */
-  measured(sim: S): Promise<Levels>;
+  measured(sim: S, settings?: Settings): Promise<Levels>;
   /** The levels frames use now. */
   levels(): Levels;
   /** Drops caches tied to a replaced simulation and restarts auto levels. */

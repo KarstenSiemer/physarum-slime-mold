@@ -193,21 +193,14 @@ const GLSL_WET = `#ifdef SLIME
  *
  * Since ADR 0060 the texts also hold no line of the skirt of the growth front, and they differ from that commit in two
  * more ways. The gel reads its height as a smooth spline (heightSmooth), which changes its picture. And `scene` reads
- * the food before the ground, in another order of the same lines.
+ * the food before the ground, in another order of the same lines. Since ADR 0113 the fields of the slime stay in the
+ * WGSL block too: the looks of that ADR lie after them.
  */
 const WITHOUT_SLIME = {
   wgsl: cutSpan(
     rewrite(renderWgsl, [
       [
         '// The film of the slime (ADR 0055, decision 8; ADR 0057), compiled in only while a frame draws it (render.ts).\noverride SLIME: bool = false;\n',
-        '',
-      ],
-      [
-        '  // The slime: the steps that ran so far, the life time of the slime in steps, what the frame draws (1 the film of\n' +
-          '  // the slime, 2 the skirt of the growth front), unused.\n' +
-          '  slime: vec4u,\n' +
-          '  slimeFx: vec4f,     // the slime: the colour of its body, linear RGB, and how much of it full slime shows\n' +
-          '  slimeLight: vec4f,  // the slime: its highlight, its wide light, the height of its relief, the height of its beads\n',
         '',
       ],
       [

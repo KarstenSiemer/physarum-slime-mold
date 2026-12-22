@@ -7,6 +7,7 @@ struct Pass {
   texel: vec2f, // 1 / source size
   gain: f32,    // prefilter only: trail units → radiance
   black: f32,   // prefilter only: summed trail level shown as black
+  gains: vec4f, // prefilter only: the factor of each strain for Balance strains (ADR 0113)
 }
 
 @group(0) @binding(0) var<uniform> U: Pass;
@@ -38,7 +39,8 @@ fn prefilter(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   }
   // Auto levels as in render.wgsl. Only radiance above the threshold glows, so dense networks
   // keep dark lacunae; soft compression keeps a few dense nodes from dominating.
-  let avg = 0.25 * sum;
+  // Each strain times its factor of Balance strains first, then the black level off, as render.wgsl levels() does.
+  let avg = 0.25 * sum * U.gains;
   let t = avg.x + avg.y + avg.z + avg.w;
   let v = avg * (max(t - U.black, 0.0) / max(t, 1e-20)) * U.gain;
   let bright = max(v - vec4f(THRESHOLD), vec4f(0.0));

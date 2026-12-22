@@ -5,6 +5,8 @@
   2026-11-12.
 - Date: 2026-12-22
 - Extends [ADR 0110](0110-the-scene-closed-rim.md): a second scene with the rules of shared cells, made from Closed rim.
+- Extended by [ADR 0113](0113-looks-that-keep-the-detail-of-shared-cells.md): Balance strains 1 and Clear thin gel 1, for
+  the gel and the glow.
 - The logs are in the research archive, `logs/engine/siege-0112/` ([research/flow/README.md](../../research/flow/README.md),
   The logs).
 

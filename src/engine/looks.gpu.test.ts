@@ -1,0 +1,373 @@
+// The looks of ADR 0113 and ADR 0114 on both backends, in Chromium with real GPU APIs (ADR 0010): Balance strains,
+// Gel depth and Clear thin gel, and the agents style with one agent per cell, each against a
+// picture that it must equal, against the CPU references of look-reference.ts, or against the other backend.
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
+import { hexToLinear } from '../model/color';
+import { defaultSettings, defaultStrain, type Settings } from '../model/params';
+import { levelWithin, strainWhites } from './exposure';
+import { WebGl2Backend } from './gl/backend';
+import heightFrag from './gl/glsl/height.frag?raw';
+import renderFrag from './gl/glsl/render.frag?raw';
+import { agentsPixel, agentsTent, gelSheet } from './look-reference';
+import { AGENT_CELL, BACKGROUND, GEL_FX } from './render';
+import renderWgsl from './shaders/render.wgsl?raw';
+import type { Backend, Levels, Sim, View } from './types';
+import { WebGpuBackend } from './webgpu';
+
+const BACKENDS = {
+  webgpu: (c: HTMLCanvasElement): Promise<Backend> => WebGpuBackend.create(c),
+  webgl2: (c: HTMLCanvasElement): Promise<Backend> => Promise.resolve(WebGl2Backend.create(c)),
+};
+
+// WebGL2 measures the levels on a grid of samples 160 wide (gl/backend.ts SAMPLES): on this grid a sample is a cell.
+const [W, H] = [160, 100];
+const CELLS = W * H;
+const SIZE = 160;
+const view: View = { center: [W / 2, H / 2], scale: 1 };
+
+function once(source: string, from: string, to: string) {
+  if (source.split(from).length !== 2) throw new Error(`Not found once: ${from}`);
+  return source.replace(from, to);
+}
+
+/** `source` with each pair [from, to] of `edits` replaced, each found once. */
+const edited = (source: string, edits: [string, string][]) => edits.reduce((t, [a, b]) => once(t, a, b), source);
+
+/**
+ * The render shaders without the code of the looks of ADR 0113: the lines of main before them, as far as the gel, the
+ * glow and paper draw them. The gains of Balance strains, Gel depth and Clear thin gel are gone. The bloom keeps its
+ * factor of the strains, which is exactly 1 there while Balance strains is off.
+ */
+const WITHOUT_LOOKS = {
+  wgsl: edited(renderWgsl, [
+    ['  var v = levels(raw * V.gains);', '  var v = levels(raw);'],
+    [
+      '  let t = trailAt(c) * V.gains;\n  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure * V.look.x;',
+      '  let t = trailAt(c);\n  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure;',
+    ],
+    [
+      '  let body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);',
+      '  let body = smoothstep(0.02, 0.14, here);',
+    ],
+    ['V.gelFx.x * (1.0 - full) * (1.0 - clear)', 'V.gelFx.x * (1.0 - full)'],
+    [
+      '  return mix(base, lit, body * mix(mix(V.gelFx.y, 1.0, full), hides, clear)) + spec * body * mix(1.0, hides, clear);',
+      '  return mix(base, lit, body * mix(V.gelFx.y, 1.0, full)) + spec * body;',
+    ],
+    ['    let t = trailAt(vec2i(floor(q + 0.5))) * V.gains;', '    let t = trailAt(vec2i(floor(q + 0.5)));'],
+  ]),
+  glsl: edited(renderFrag, [
+    ['  vec4 v = levels(raw * V.gains);', '  vec4 v = levels(raw);'],
+    [
+      '  float body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);',
+      '  float body = smoothstep(0.02, 0.14, here);',
+    ],
+    ['V.gelFx.x * (1.0 - full) * (1.0 - clear)', 'V.gelFx.x * (1.0 - full)'],
+    [
+      '  return mix(base, lit, body * mix(mix(V.gelFx.y, 1.0, full), hides, clear)) + spec * body * mix(1.0, hides, clear);',
+      '  return mix(base, lit, body * mix(V.gelFx.y, 1.0, full)) + spec * body;',
+    ],
+    ['    vec4 t = trailAt(ivec2(floor(q + 0.5))) * V.gains;', '    vec4 t = trailAt(ivec2(floor(q + 0.5)));'],
+  ]),
+  height: edited(heightFrag, [
+    [
+      '  vec4 t = trailAt(c) * V.gains;\n  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure * V.look.x;',
+      '  vec4 t = trailAt(c);\n  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure;',
+    ],
+  ]),
+};
+
+const scene = (patch: Partial<Settings>): Settings => ({
+  ...defaultSettings(),
+  boundary: 'box',
+  layout: 'empty',
+  seed: 7,
+  strains: [defaultStrain(0), defaultStrain(1)],
+  bloom: 0,
+  ...patch,
+});
+
+function luma(img: ImageData, x: number, y: number) {
+  const i = (y * img.width + x) * 4;
+  return 0.2126 * (img.data[i] ?? 0) + 0.7152 * (img.data[i + 1] ?? 0) + 0.0722 * (img.data[i + 2] ?? 0);
+}
+
+/** The mean luma of the pixels of `img` in the columns [x0, x1). */
+function band(img: ImageData, x0: number, x1: number) {
+  let sum = 0;
+  for (let y = 10; y < img.height - 10; y++) for (let x = x0; x < x1; x++) sum += luma(img, x, y);
+  return sum / ((img.height - 20) * (x1 - x0));
+}
+
+function maxDiff(a: ImageData, b: ImageData, x0 = 0, x1 = a.width) {
+  let max = 0;
+  for (let y = 0; y < a.height; y++)
+    for (let x = x0; x < x1; x++)
+      for (let k = 0; k < 3; k++) {
+        const i = (y * a.width + x) * 4 + k;
+        max = Math.max(max, Math.abs((a.data[i] ?? 0) - (b.data[i] ?? 0)));
+      }
+  return max;
+}
+
+/** A trail of strain 0 at `a` in the left half of the grid, and of strain 1 at `b` in the right half. */
+function halves(a: number, b: number) {
+  const trail = new Float32Array(CELLS * 4);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const c = y * W + x;
+      // A ramp, so that the gel has a relief to light.
+      const ramp = 0.5 + 0.5 * Math.sin((x * Math.PI) / 20) ** 2;
+      if (x < W / 2) trail[c * 4] = a * ramp;
+      else trail[c * 4 + 1] = b * ramp;
+    }
+  return trail;
+}
+
+describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
+  let backend: Backend;
+  const live: Sim[] = [];
+
+  beforeAll(async () => {
+    backend = await create(document.createElement('canvas'));
+  }, 600_000);
+  afterEach(() => {
+    for (const s of live.splice(0)) s.destroy();
+  });
+  afterAll(() => {
+    backend.destroy();
+  });
+
+  async function make(settings: Settings, agents = 1) {
+    const sim = await backend.createSim(settings, W, H, agents);
+    live.push(sim);
+    return sim;
+  }
+
+  it('measures the white level of each strain as the CPU does from the trail of each strain', async () => {
+    const s = scene({ balance: 1 });
+    const sim = await make(s);
+    sim.writeTrail(halves(4, 0.25));
+    await sim.finish();
+    // No frame with Balance strains was drawn yet: an export right after the switch must still get these levels.
+    const l = await backend.measured(sim, s);
+    const picture = await sim.readPicture();
+    const binOf = (t: number) => Math.min(63, Math.max(0, Math.floor((Math.log2(t) + 10) * 2)));
+    const bins = [0, 1, 2, 3].map((lane) => {
+      const b = new Array<number>(64).fill(0);
+      for (let c = 0; c < CELLS; c++) {
+        const t = picture[c * 4 + lane] ?? 0;
+        if (t > 0) b[binOf(t)] = (b[binOf(t)] ?? 0) + 1;
+      }
+      return b;
+    });
+    const want = strainWhites(bins, CELLS);
+    expect(want[0]).toBe(levelWithin(bins[0] ?? [], CELLS, 0.01));
+    expect([want[0] ?? 0, want[1] ?? 0].every((w) => w > 0)).toBe(true);
+    expect(l.whites).toEqual(want);
+  }, 120_000);
+
+  it('lifts a weak strain below the black level with Balance strains, in the height and the colour', async () => {
+    // Strain 1 lays a tenth of the trail of strain 0, from 0.05 to 0.1, all below the black level 0.3. Each strain is
+    // scaled first and the black level goes off after (ADR 0113): with a factor of 10 on strain 1 the right half must
+    // be the picture of a trail of strain 1 as strong as that of strain 0, in the colour of every style, in the height
+    // of the gel and in the bloom. Black off first drew a relief without colour.
+    const levels: Levels = { gain: 0.5, black: 0.3, strand: 1, whites: [1, 0.1, 0, 0] };
+    const weak = await make(scene({}));
+    weak.writeTrail(halves(1, 0.1));
+    const strong = await make(scene({}));
+    strong.writeTrail(halves(1, 1));
+    await Promise.all([weak.finish(), strong.finish()]);
+    for (const patch of [
+      { style: 'glow' },
+      { style: 'glow', bloom: 1 },
+      { style: 'gel' },
+      { style: 'paper' },
+    ] as Partial<Settings>[]) {
+      const name = JSON.stringify(patch);
+      const off = await backend.capture(weak, scene(patch), view, SIZE, SIZE, levels);
+      const balanced = await backend.capture(weak, scene({ ...patch, balance: 1 }), view, SIZE, SIZE, levels);
+      const want = await backend.capture(strong, scene(patch), view, SIZE, SIZE, levels);
+      // Without Balance strains the weak strain lies below the black level: the right half is bare ground.
+      expect(Math.abs(band(off, 100, 150) - band(off, 152, 158)), name).toBeLessThan(1);
+      expect(Math.abs(band(balanced, 100, 150) - band(off, 100, 150)), name).toBeGreaterThan(10);
+      // The dither of a frame differs by a step at most; the edge between the halves mixes both strains.
+      expect(maxDiff(balanced, want, 90, SIZE), name).toBeLessThanOrEqual(2);
+      // Balance strains 0 changes nothing but the dither of the frame on WebGPU.
+      expect(
+        maxDiff(await backend.capture(weak, scene({ ...patch, balance: 0 }), view, SIZE, SIZE, levels), off),
+        name,
+      ).toBeLessThanOrEqual(2);
+    }
+  }, 120_000);
+
+  it('draws the pixels of the shaders without the looks while they are at their defaults', async () => {
+    // Against the render shaders without the code of the looks (WITHOUT_LOOKS): a path that does not run it. Two
+    // strains, a wall and food (the variant with the environment), collisions (presence), the bloom, and three zooms.
+    const levels: Levels = { gain: 0.5, black: 0.05, strand: 1, whites: [1, 0.3, 0, 0] };
+    const cases: { sim: Sim; settings: Settings; view: View }[] = [];
+    for (const painted of [false, true]) {
+      const s = scene({ bloom: 1, collisions: backend.supportsCollisions });
+      const sim = await make(s, 400);
+      sim.writeTrail(halves(1, 0.3));
+      if (painted)
+        sim.paint([
+          { kind: 'wall', from: [40, 30], to: [60, 34], radius: 1.5 },
+          { kind: 'food', from: [110, 60], to: [110, 60], radius: 6 },
+        ]);
+      for (let i = 0; i < 400; i++)
+        sim.writeAgent(i, { x: 20.5 + ((i * 37) % 120), y: 10.5 + ((i * 11) % 80), heading: 0, bits: 4 | (i % 2) });
+      sim.update(s);
+      await sim.finish();
+      expect(sim.hasEnvironment).toBe(painted);
+      for (const style of ['glow', 'gel', 'paper', 'agents'] as const)
+        for (const scale of [1 / 4, 1, 2])
+          cases.push({ sim, settings: { ...s, style }, view: { center: [W / 2 + 0.3, H / 2 - 0.2], scale } });
+    }
+    const captures = async () => {
+      const out: ImageData[] = [];
+      for (const c of cases) out.push(await backend.capture(c.sim, c.settings, c.view, 64, 48, levels));
+      return out;
+    };
+    const hook = backend as WebGpuBackend | WebGl2Backend;
+    onTestFinished(() => {
+      hook.renderFrom();
+    });
+    // A new WebGPU renderer counts frames from 0, so both runs dither alike; WebGL2 captures keep the frame.
+    if (hook instanceof WebGpuBackend) hook.renderFrom(WITHOUT_LOOKS.wgsl);
+    else hook.renderFrom(WITHOUT_LOOKS.glsl, WITHOUT_LOOKS.height);
+    const before = await captures();
+    hook.renderFrom();
+    const now = await captures();
+    const apart = now.map((img, i) => maxDiff(img, before[i] ?? img));
+    expect(Math.max(...apart), apart.join(' ')).toBe(0);
+  }, 240_000);
+
+  it('draws flat sheets of gel with Gel depth and Clear thin gel as the CPU reference', async () => {
+    // Bands of a flat trail, from bare ground to thick gel, 20 cells wide: the middle of a band is a flat sheet.
+    const heights = [0, 0.05, 0.1, 0.16, 0.3, 0.6, 1.2, 4];
+    const trail = new Float32Array(CELLS * 4);
+    for (let c = 0; c < CELLS; c++) trail[c * 4] = heights[Math.floor((c % W) / 20)] ?? 0;
+    const sim = await make(scene({}));
+    sim.writeTrail(trail);
+    await sim.finish();
+    const s = scene({ style: 'gel' });
+    const color = hexToLinear(s.strains[0]?.color ?? '#ffffff');
+    const ground = hexToLinear(BACKGROUND.gel);
+    const levels: Levels = { gain: 1, black: 0, strand: 1 };
+    for (const gelColor of ['mild', 'strong'] as const)
+      for (const gelDepth of [1, 2])
+        for (const clearGel of [0, 0.5, 1]) {
+          const img = await backend.capture(sim, { ...s, gelColor, gelDepth, clearGel }, view, SIZE, SIZE, levels);
+          heights.forEach((h, i) => {
+            const at = ((SIZE / 2) * SIZE + 20 * i + 10) * 4;
+            const want = gelSheet(h, color, ground, GEL_FX[gelColor], { gelDepth, clearGel });
+            for (let k = 0; k < 3; k++)
+              expect(
+                Math.abs((img.data[at + k] ?? 0) - (want[k] ?? 0)),
+                `${gelColor} depth ${String(gelDepth)} clear ${String(clearGel)} height ${String(h)}`,
+              ).toBeLessThanOrEqual(2);
+          });
+        }
+  }, 120_000);
+
+  it('draws the agents with one agent per cell as the tent filter of the CPU reference', async (ctx) => {
+    if (!backend.supportsCollisions) ctx.skip('WebGL2 without float blending has no collision mode');
+    // Agents in a pattern of rows and gaps, of strain 0, at about a third of the cells, and a full block.
+    const cells = new Float32Array(CELLS * 4);
+    const placed: [number, number][] = [];
+    for (let y = 4; y < H - 4; y++)
+      for (let x = 4; x < W - 4; x++) {
+        const row = Math.floor(y / 6) % 2 === 0;
+        const block = x > 120 && y > 60;
+        if (block || (row && (x * 31 + y * 17) % 3 === 0)) placed.push([x, y]);
+      }
+    const base = scene({ boundary: 'box' });
+    const sim = await make(base, placed.length);
+    placed.forEach(([x, y], i) => {
+      sim.writeAgent(i, { x: x + 0.5, y: y + 0.5, heading: 0, bits: 4 });
+      cells[(y * W + x) * 4] = 1;
+    });
+    const rule = { ...base, collisions: true, style: 'agents' as const };
+    sim.update(rule); // switching the rule on builds the occupancy
+    await sim.finish();
+    const color = hexToLinear(rule.strains[0]?.color ?? '#ffffff');
+    const ground = hexToLinear(BACKGROUND.agents);
+    for (const scale of [1 / 4, 1, 2, 5]) {
+      const v: View = { center: [W / 2 + 0.37, H / 2 - 0.21], scale };
+      const img = await backend.capture(sim, rule, v, SIZE, SIZE);
+      let worst = 0;
+      let lit = 0;
+      for (let py = 0; py < SIZE; py++)
+        for (let px = 0; px < SIZE; px++) {
+          const p: [number, number] = [
+            (px + 0.5 - SIZE / 2) * scale + v.center[0],
+            (py + 0.5 - SIZE / 2) * scale + v.center[1],
+          ];
+          // Away from the edge of the box, which the picture ramps over a pixel.
+          if (Math.min(p[0], p[1], W - p[0], H - p[1]) < 2 * Math.max(scale, 1)) continue;
+          const want = agentsPixel(agentsTent(cells, W, H, p, scale), [color], ground, AGENT_CELL);
+          for (let k = 0; k < 3; k++)
+            worst = Math.max(worst, Math.abs((img.data[(py * SIZE + px) * 4 + k] ?? 0) - (want[k] ?? 0)));
+          if (want[0] + want[1] + want[2] > 120) lit++;
+        }
+      expect(lit, `scale ${String(scale)}`).toBeGreaterThan(200);
+      // The dither moves a channel by 1 at most, and the byte rounds.
+      expect(worst, `scale ${String(scale)}`).toBeLessThanOrEqual(2);
+    }
+  }, 120_000);
+});
+
+describe('the looks on both backends', () => {
+  const backends: Backend[] = [];
+  const live: Sim[] = [];
+
+  beforeAll(async () => {
+    for (const create of Object.values(BACKENDS)) backends.push(await create(document.createElement('canvas')));
+  }, 600_000);
+  afterEach(() => {
+    for (const s of live.splice(0)) s.destroy();
+  });
+  afterAll(() => {
+    for (const b of backends) b.destroy();
+  });
+
+  it('draws the same pictures on WebGPU and WebGL2 with the looks on', async () => {
+    const [gpu, gl] = backends as [Backend, Backend];
+    // Two strains of trail, and agents that the occupancy holds (collisions). WebGL2 without float blending has no
+    // collision mode: there both run without it.
+    const s = scene({ collisions: gl.supportsCollisions, bloom: 1 });
+    const sims: Sim[] = [];
+    for (const b of backends) {
+      const sim = await b.createSim(s, W, H, 3000);
+      live.push(sim);
+      sim.writeTrail(halves(1, 0.1));
+      for (let i = 0; i < 3000; i++)
+        sim.writeAgent(i, { x: 2.5 + ((i * 7919) % 156), y: 2.5 + ((i * 104729) % 96), heading: 0, bits: 4 | (i % 2) });
+      sim.update(s);
+      await sim.finish();
+      sims.push(sim);
+    }
+    const [a, b] = sims as [Sim, Sim];
+    expect(await a.readCounts()).toEqual(await b.readCounts());
+    const levels: Levels = { gain: 0.5, black: 0.03, strand: 1, whites: [1, 0.1, 0, 0] };
+    const looks: Partial<Settings>[] = [
+      { style: 'gel', balance: 1, gelDepth: 1.5, clearGel: 1 },
+      { style: 'gel', gelDepth: 0.5, clearGel: 0.5 },
+      { style: 'glow', balance: 1 },
+      { style: 'paper', balance: 1 },
+      { style: 'agents' },
+    ];
+    for (const look of looks)
+      for (const scale of [1 / 4, 1, 2]) {
+        const v: View = { center: [W / 2 + 0.3, H / 2 - 0.2], scale };
+        const name = `${JSON.stringify(look)} at ${String(scale)}`;
+        const pictures = [
+          await gpu.capture(a, { ...s, ...look }, v, SIZE, SIZE, levels),
+          await gl.capture(b, { ...s, ...look }, v, SIZE, SIZE, levels),
+        ] as const;
+        // Each backend dithers by 1 of 255 in its own way, and rounds a byte (front.gpu.test.ts).
+        expect(maxDiff(pictures[0], pictures[1]), name).toBeLessThanOrEqual(3);
+      }
+  }, 240_000);
+});

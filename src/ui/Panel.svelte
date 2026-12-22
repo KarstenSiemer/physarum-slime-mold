@@ -709,6 +709,14 @@
     {#if s.style === 'glow'}
       <Slider spec={globalSpec.bloom} bind:value={s.bloom} id="bloom" />
     {/if}
+    <!-- The looks of ADR 0113: display only. -->
+    {#if s.style !== 'agents' && s.strains.length > 1}
+      <Slider spec={globalSpec.balance} bind:value={s.balance} id="balance" />
+    {/if}
+    {#if s.style === 'gel'}
+      <Slider spec={globalSpec.gelDepth} bind:value={s.gelDepth} id="gel-depth" />
+      <Slider spec={globalSpec.clearGel} bind:value={s.clearGel} id="clear-gel" />
+    {/if}
     <Slider spec={globalSpec.speed} bind:value={s.speed} id="speed" />
   </Section>
 </aside>

@@ -307,6 +307,34 @@ describe('the scent view', () => {
       expect(await settled).toEqual(old);
       expect(asked).toEqual([first]);
     });
+
+    // A backend measures the white level of each strain only for settings that need it (Balance strains, ADR 0113).
+    // Before the first frame with new settings only this argument tells it so.
+    it('hands the settings of the moment to the backend, for settle() and for a PNG', async () => {
+      const png = {} as Blob;
+      class Canvas {
+        getContext() {
+          return null;
+        }
+        convertToBlob() {
+          return Promise.resolve(png);
+        }
+      }
+      vi.stubGlobal('OffscreenCanvas', Canvas); // Node has none
+      try {
+        const { backend, engine, settings } = await measuring();
+        const settle = vi.spyOn(backend, 'settle').mockResolvedValue(fresh);
+        const measured = vi.spyOn(backend, 'measured').mockResolvedValue(fresh);
+        vi.spyOn(backend, 'capture').mockResolvedValue({ width: 1, height: 1 } as ImageData);
+        await engine.apply({ ...settings, balance: 1 });
+        await engine.settle();
+        expect(settle).toHaveBeenLastCalledWith(engine.sim, expect.objectContaining({ balance: 1 }));
+        expect(await engine.snapshot()).toBe(png);
+        expect(measured).toHaveBeenLastCalledWith(engine.sim, expect.objectContaining({ balance: 1 }));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
   });
 });
 
@@ -585,6 +613,10 @@ describe('frames that show nothing new', () => {
     'levels that moved': (e, c, b) => {
       b.current = { gain: 1, black: 0.1, strand: 2 };
     },
+    // Balance strains (ADR 0113): the white level of each strain changes the picture alone too.
+    'white levels of the strains that moved': (e, c, b) => {
+      b.current = { ...b.current, whites: [1, 0.5, 0, 0] };
+    },
     'a step by hand': (e) => {
       e.frame(0, 1);
     },
@@ -613,11 +645,14 @@ describe('frames that show nothing new', () => {
   it('keeps the picture while the levels move less than a picture shows', async () => {
     const { engine, backend, frames, rest } = await start();
     engine.paused = true;
-    backend.current = { gain: 1, black: 0.5, strand: 3 };
+    backend.current = { gain: 1, black: 0.5, strand: 3, whites: [2, 1, 0, 0] };
     rest();
-    backend.current = { gain: 1.0005, black: 0.5002, strand: 3.001 };
+    backend.current = { gain: 1.0005, black: 0.5002, strand: 3.001, whites: [2.001, 1, 0, 0] };
     expect(frames(5)).toBe(0);
-    backend.current = { gain: 1.002, black: 0.5002, strand: 3.001 };
+    backend.current = { ...backend.current, gain: 1.002 };
+    expect(frames(1)).toBe(1);
+    rest();
+    backend.current = { ...backend.current, whites: [2.001, 1.01, 0, 0] };
     expect(frames(1)).toBe(1);
   });
 

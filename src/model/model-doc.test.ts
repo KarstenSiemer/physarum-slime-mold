@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, strainSpec } from './params';
+import { defaultSettings, LOOK_KEYS, strainSpec } from './params';
 
 // docs/model.md states the rules of the model; its table of parameters must name every setting that changes a result
-// (ADR 0030). The settings below change only the view or the playback.
-const VIEW = new Set([
+// (ADR 0030). The settings below change only the view or the playback, and so do the looks of ADR 0113.
+const VIEW = new Set<string>([
+  ...LOOK_KEYS,
   'style',
   'gelColor',
   'showScent',

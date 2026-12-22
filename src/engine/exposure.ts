@@ -115,6 +115,33 @@ export function levels(
   return { black, gain: TARGET / (white - black), white };
 }
 
+/**
+ * The white level of each strain (ADR 0113): the trail of that strain that 1 % of all cells exceed, read within its bin
+ * as the strand is (levelWithin()), from a histogram of each strain (histogram.wgsl `strains`). 0 for a strain on
+ * fewer than 1 % of the cells.
+ */
+export const strainWhites = (bins: readonly ArrayLike<number>[], cells: number): number[] =>
+  bins.map((b) => levelWithin(b, cells, WHITE));
+
+/** The largest gain that Balance strains gives a strain: a strain with almost no trail must not turn to noise. */
+export const BALANCE_MAX = 50;
+
+/**
+ * The factor of each of the 4 strains for Balance strains (ADR 0113): at `balance` 1 each strain is scaled so that its
+ * white level meets the highest white level of the strains, at 0 none is scaled, and between the two by the power
+ * `balance` of that ratio. A factor is never below 1 nor above BALANCE_MAX. A strain without a white level keeps 1,
+ * and so does every strain without `whites`.
+ */
+export function strainGains(whites: readonly number[] | undefined, balance: number): [number, number, number, number] {
+  const top = Math.max(0, ...(whites ?? []));
+  const gain = (i: number) => {
+    const w = whites?.[i] ?? 0;
+    if (!(w > 0) || !(top > 0) || balance <= 0) return 1;
+    return Math.min(BALANCE_MAX, Math.max(1, (top / w) ** balance));
+  };
+  return [gain(0), gain(1), gain(2), gain(3)];
+}
+
 /** The levels of a measurement, with its white level and the floor of it (levels(), whiteFloor()). */
 export type Measured = Levels & { white: number; floor: number };
 
@@ -144,6 +171,17 @@ export function smooth(now: Frames, l: Measured, blend: number): Frames {
     gain: now.gain + (gain - now.gain) * share,
     black: now.black + (l.black - now.black) * share,
     strand: now.strand + (l.strand - now.strand) * (jump || now.strand === 0 ? 1 : blend && STRAND_BLEND),
+    // The white levels of the strains (ADR 0113) move as the gain does, and a strain without one takes it at once.
+    ...(l.whites
+      ? {
+          whites: l.whites.map((w, i) => {
+            const was = now.whites?.[i] ?? 0;
+            return was > 0 ? was + (w - was) * share : w;
+          }),
+        }
+      : now.whites
+        ? { whites: now.whites }
+        : {}),
     floor: l.floor,
     building,
   };
@@ -170,7 +208,7 @@ export type Trails = [
 ];
 
 /** The entry points of histogram.wgsl. */
-type Histogram = 'histogram' | 'held' | 'moved';
+type Histogram = 'histogram' | 'held' | 'moved' | 'strains';
 
 /** Auto exposure: a GPU histogram every few frames, read back without stalling, smoothed over time. */
 export class AutoExposure {
@@ -183,6 +221,8 @@ export class AutoExposure {
   private readonly pipelines: Partial<Record<Histogram, GPUComputePipeline>> = {};
   private readonly builds: Partial<Record<Histogram, Promise<void>>> = {};
   private readonly bins: GPUBuffer;
+  /** The histograms of the 4 strains (histogram.wgsl `strains`), made anew at the first measurement that needs them. */
+  private strainBins: GPUBuffer | undefined;
   private readonly readback: GPUBuffer;
   /** The measurement whose readback is still on its way. */
   private pending: Promise<void> | undefined;
@@ -203,6 +243,13 @@ export class AutoExposure {
   floor = 0;
   /** The trail under a new colony still builds up (Frames). */
   building = false;
+  /** The white level of each strain (Levels.whites), while the measurements count them (`perStrain`). */
+  whites: readonly number[] | undefined;
+  /**
+   * Whether a measurement also counts the trail of each strain, for Balance strains (ADR 0113). The frames set it from
+   * their settings: only a frame with more than one strain and a balance above 0 needs it.
+   */
+  perStrain = false;
 
   constructor(private readonly device: GPUDevice) {
     this.module = device.createShaderModule({ code: histogramWgsl });
@@ -211,8 +258,8 @@ export class AutoExposure {
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
     });
     // Four histograms: the trail that the frame draws, the trail of the model where that is another one, and the same
-    // two over the cells that hold an agent.
-    this.readback = device.createBuffer({ size: BINS * 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    // two over the cells that hold an agent. Then the 4 of the strains (ADR 0113).
+    this.readback = device.createBuffer({ size: BINS * 32, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
   }
 
   /**
@@ -278,6 +325,7 @@ export class AutoExposure {
       const kinds: Histogram[] = [
         'histogram',
         ...(agentCells ? ['held' as const] : movedCells ? ['moved' as const] : []),
+        ...(this.perStrain ? ['strains' as const] : []),
       ];
       const missing = kinds.filter((k) => !this.pipelines[k]);
       if (missing.length === 0) break;
@@ -285,7 +333,7 @@ export class AutoExposure {
         .then(() => undefined)
         .finally(() => (this.pending = undefined));
     }
-    const run = this.histogram(...textures);
+    const run = this.histogram(this.perStrain, ...textures);
     this.pending = run
       .then(
         () => undefined,
@@ -302,6 +350,7 @@ export class AutoExposure {
       strand: this.strand,
       floor: this.floor,
       building: this.building,
+      whites: this.whites,
     } = smooth(this, l, blend));
   }
 
@@ -312,6 +361,7 @@ export class AutoExposure {
    * into one submission, before any wait: a texture may be freed while the readback is on its way.
    */
   private async histogram(
+    perStrain: boolean,
     trail: GPUTexture,
     model: GPUTexture,
     agentCells?: GPUBuffer,
@@ -349,6 +399,31 @@ export class AutoExposure {
       count(texture, i);
       if (cellsOf) count(texture, 2 + i, cellsOf);
     });
+    // The 4 strains of the trail that the frame draws (ADR 0113), after the 4 histograms above.
+    const strains = perStrain ? this.pipelines.strains : undefined;
+    if (perStrain && !strains) throw new Error('The histogram strains is not built.');
+    if (strains) {
+      this.strainBins ??= this.device.createBuffer({
+        size: BINS * 16,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+      });
+      enc.clearBuffer(this.strainBins);
+      const pass = enc.beginComputePass();
+      pass.setPipeline(strains);
+      pass.setBindGroup(
+        0,
+        this.device.createBindGroup({
+          layout: strains.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: trail.createView() },
+            { binding: 4, resource: { buffer: this.strainBins } },
+          ],
+        }),
+      );
+      pass.dispatchWorkgroups(Math.ceil(trail.width / 16), Math.ceil(trail.height / 16));
+      pass.end();
+      enc.copyBufferToBuffer(this.strainBins, 0, this.readback, 4 * BINS * 4, BINS * 16);
+    }
     this.device.queue.submit([enc.finish()]);
     const cells = trail.width * trail.height;
     try {
@@ -360,8 +435,9 @@ export class AutoExposure {
       const two = textures.length > 1;
       const strand = strandLevel(two ? part(1) : drawn, cells, whiteFloor(two ? cellsOf && part(3) : held));
       const floor = whiteFloor(held);
+      const whites = perStrain ? strainWhites([4, 5, 6, 7].map(part), cells) : undefined;
       this.readback.unmap();
-      return l && generation === this.generation ? { ...l, strand, floor } : undefined;
+      return l && generation === this.generation ? { ...l, strand, floor, ...(whites ? { whites } : {}) } : undefined;
     } catch {
       return undefined; // device lost or buffer destroyed: nothing to measure
     }
@@ -375,11 +451,13 @@ export class AutoExposure {
     this.strand = 0;
     this.floor = 0;
     this.building = false;
+    this.whites = undefined;
     this.generation++;
   }
 
   destroy() {
     this.bins.destroy();
+    this.strainBins?.destroy();
     this.readback.destroy();
   }
 }

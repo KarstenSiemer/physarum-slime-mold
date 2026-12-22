@@ -73,12 +73,14 @@ vec4 trailFiltered(vec2 p) {
   return trailArea(p);
 }
 
+// Auto levels: subtract the black level from the summed trail, keep the strain ratios. The trail comes in with each
+// strain times its factor of Balance strains (levels in render.wgsl, ADR 0113).
 vec4 levels(vec4 v) {
   float t = v.x + v.y + v.z + v.w;
   return v * (max(t - V.fx.y, 0.0) / max(t, 1e-20));
 }
 
-// The strain ratios of a trail value; strain A where there is no trail.
+// The share of each strain in the trail v; strain A where there is none.
 vec4 strainMix(vec4 v) {
   float t = v.x + v.y + v.z + v.w;
   return t > 1e-6 ? v / t : vec4(1.0, 0.0, 0.0, 0.0);
@@ -193,6 +195,9 @@ struct Flake {
 
 const float GEL_CLEAR = 0.6; // how much of a flake of food shows through the gel style's trail
 const float GEL_HIGH = 4.0;  // cells of height for one unit of the gel's thickness
+// Clear thin gel (ADR 0113): the thickness of gel that hides the ground wholly, and the heights between which it ends.
+const float CLEAR_FULL = 1.2;
+const vec2 CLEAR_EDGE = vec2(0.06, 0.2);
 
 // A gel with a wet surface (see gel in render.wgsl). Over a flake of food the gel takes in its colour.
 vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
@@ -217,9 +222,13 @@ vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
   float here = heightFiltered(p);
   vec2 around = max(max(east, west), max(south, north));
   float full = smoothstep(0.05, 0.5, max(thick(here), max(around.x, around.y)));
-  vec3 lit = mix(albedo, vec3(1.0), V.gelFx.x * (1.0 - full)) * (0.3 + 0.8 * diffuse);
-  float body = smoothstep(0.02, 0.14, here);
-  return mix(base, lit, body * mix(V.gelFx.y, 1.0, full)) + spec * body;
+  // Clear thin gel (ADR 0113): no white, an edge a little higher, and it hides and shines by its thickness at p.
+  float clear = V.look.y;
+  vec3 lit = mix(albedo, vec3(1.0), V.gelFx.x * (1.0 - full) * (1.0 - clear)) * (0.3 + 0.8 * diffuse);
+  float body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);
+  float t = min(thick(here) / CLEAR_FULL, 1.0);
+  float hides = t * (2.0 - t);
+  return mix(base, lit, body * mix(mix(V.gelFx.y, 1.0, full), hides, clear)) + spec * body * mix(1.0, hides, clear);
 }
 
 // ---- The stream of the plasm (see render.wgsl) ----
@@ -266,14 +275,35 @@ float streaming(vec2 p) {
   return sqrt(speed) * smoothstep(0.45, 0.8, n) * clamp(3.0 - 2.0 * V.scale, 0.0, 1.0);
 }
 
-// Agents in the cell, per strain; in collision mode also those that stayed put (see render.wgsl).
-vec4 agentsAt(vec2 p) {
-  ivec2 q = cellXY(ivec2(floor(p)));
+// Agents in cell c, per strain; in collision mode also those that stayed put (agentCell in render.wgsl).
+vec4 agentCell(ivec2 c) {
+  ivec2 q = cellXY(c);
   if (q.x < 0) return vec4(0.0);
   vec4 moved = texelFetch(counts, q, 0);
   if (V.frame.w == 0u) return moved;
   float stayed = max(texelFetch(occ, q, 0).r - (moved.x + moved.y + moved.z + moved.w), 0.0);
-  return moved + strainMix(trailAt(ivec2(floor(p)))) * stayed;
+  return moved + strainMix(trailAt(c)) * stayed;
+}
+
+// The agents style at p (agentsAt in render.wgsl, ADR 0114): with one agent per cell the share of the cells near p
+// that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each side.
+vec4 agentsAt(vec2 p) {
+  if (V.frame.w == 0u) return agentCell(ivec2(floor(p)));
+  float r = clamp(0.5 + V.scale, 1.5, 4.5);
+  ivec2 lo = ivec2(floor(p - r));
+  ivec2 hi = ivec2(floor(p + r));
+  vec4 sum = vec4(0.0);
+  float weight = 0.0;
+  for (int y = lo.y; y <= hi.y; y++) {
+    for (int x = lo.x; x <= hi.x; x++) {
+      vec2 d = abs(vec2(float(x), float(y)) + 0.5 - p);
+      float w = max(r - d.x, 0.0) * max(r - d.y, 0.0);
+      if (w <= 0.0) continue;
+      sum += w * agentCell(ivec2(x, y));
+      weight += w;
+    }
+  }
+  return sum / max(weight, 1e-6);
 }
 
 // ---- Shared by the food, the walls and the film of the slime (see render.wgsl) ----
@@ -865,7 +895,7 @@ float skirtOpen(vec2 p, vec2 up) {
     float b = mix(wallAt(c + ivec2(0, 1)), wallAt(c + ivec2(1, 1)), u.x);
     open = min(open, 1.0 - smoothstep(-1.0, 0.0, mix(a, b, u.y)));
     if (open <= 0.0) break;
-    vec4 t = trailAt(ivec2(floor(q + 0.5)));
+    vec4 t = trailAt(ivec2(floor(q + 0.5))) * V.gains;
     if (k > 0 && (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure > 0.14) break;
   }
   return open;
@@ -1106,7 +1136,8 @@ vec3 scene(vec2 p, vec2 s) {
 #else
   vec4 raw = trailFiltered(p);
 #endif
-  vec4 v = levels(raw);
+  // Balance strains (ADR 0113): each strain times its factor, 1 while it is off, before the black level goes off.
+  vec4 v = levels(raw * V.gains);
   float grain = V.streamFx.x != 0.0 ? streaming(p) : 0.0;
   v *= 1.0 + STREAM_GAIN * grain;
   vec4 halo = texture(bloom, p / s);
