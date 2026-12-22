@@ -135,8 +135,8 @@ rounds.
 
 - The pictures of Closed rim, the Three-strain weave, the Two-strain weave and the Dot grid change in the gel and the
   glow. Every other scene keeps its pictures, and no scene changes its simulation.
-- The scene Siege (pull request #213, not yet on `main`) has strains with very different trails. It should set
-  Balance strains 1 and Detail from agents about 0.4 once it is on `main`.
+- The scene Siege (ADR 0112) has strains with very different trails. It draws in the style Agents, which no look
+  changes; for the gel and the glow it may set Balance strains 1 and Detail from agents about 0.4 (`TODO.md`).
 - A new display setting must stay out of the fit of the grid: the fit turns the look off instead.
 - The fullest render program of WebGL2 (the food, light and walls, the film of the slime, the skirt of the growth front
   and the scent view) now uses 16 samplers, the least that WebGL2 promises to a fragment shader. The mean of the agents

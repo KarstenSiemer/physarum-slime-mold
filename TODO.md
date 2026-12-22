@@ -545,8 +545,8 @@ Also open for the owner:
 - [x] Looks that keep the detail of shared cells: Balance strains, Detail from agents, Gel depth and Clear thin gel,
       display only (ADR 0113, 2026-12-22). Closed rim and the Three-strain weave set Detail from agents 0.2, the
       Two-strain weave and Dot grid 0.4.
-- [ ] The scene Siege (pull request #213): set Balance strains 1 and Detail from agents about 0.4 once it is on `main`,
-      and check its sheet (ADR 0113).
+- [ ] The scene Siege (ADR 0112) draws in the style Agents, which no look of ADR 0113 changes. Whether it sets Balance
+      strains 1 and Detail from agents about 0.4 for the gel and the glow: check its sheet (ADR 0113).
 - [ ] The owner's word on the looks of ADR 0113 and on the style Agents with one agent per cell (ADR 0114).
 - [ ] The style Agents with one agent per cell reads 3 × 3 cells per pixel when zoomed in: in a window of 2,400 × 2,400
       pixels it costs 3.2 ms more a frame on WebGPU and 7.2 ms more on WebGL2 (ADR 0114). A pass that filters the agents
