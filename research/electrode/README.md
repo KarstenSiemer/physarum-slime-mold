@@ -257,7 +257,7 @@ The Three-strain weave (`three-strains`) goes from 1024 to 768 cells on the long
 256 in one, the start scene Three strains (`three-networks`) from 768 to 512 in one, and Siege (`siege`) in two: from
 1024 to 768 and from 2048 to 1536. Every other case keeps its grid.
 
-The record changed with each of these ADRs. When ADR 0058 was built, the list held 26 scenes, 2,916 cases, and one grid changed:
+The record changed with each ADR below. When ADR 0058 was built, the list held 26 scenes, 2,916 cases, and one grid changed:
 Cyclones on WebGL2 without float blending, with a hint of 2 GB on a canvas of 390 × 844 pixels, went from 1024 to 768
 cells. Then the slime counted 11 B more per cell (ADR 0057, ADR 0060), and two other grids changed in its place: those
 of the Three-strain weave, then the scene Three strains, and of the Maze. Since ADR 0064 the list holds the two new

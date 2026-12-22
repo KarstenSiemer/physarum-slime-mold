@@ -1399,7 +1399,7 @@ SCENES.push(
       'Thick red tubes, looks far, keeps its trail',
       'The same settings as A, green',
     ],
-    why: 'Made in the app from Closed rim, with four strains in a dish. A weight of −2 on the other strains’ trails keeps them apart. Red has Sensor distance 53.5 and Decay 0.0907, the others Sensor distance 5.5 and Decay 0.9. One agent per cell on 2048 × 2048 cells is the most that WebGL2 runs, and Deposit 10 lays about the trail of a crowd of 4 with Deposit 5.',
+    why: 'Made in the app from Closed rim, with four strains in a dish. A weight of −2 on the other strains’ trails keeps them apart. Red has Sensor distance 53.5 and Decay 0.0907, the others Sensor distance 5.5 and Decay 0.9. Agents per cell 1 on 2048 × 2048 cells is the most that WebGL2 runs, and Deposit 10 lays about the trail of a crowd of 4 with Deposit 5.',
     settings: () =>
       settings({
         lattice: L2048(),

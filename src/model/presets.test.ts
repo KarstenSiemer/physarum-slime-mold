@@ -782,7 +782,7 @@ describe('presets', () => {
 
   // ADR 0112: the owner made Siege in the app from Closed rim and asked for it as a scene. Its values are those of his
   // link, but for the lattice, Agents per cell and Deposit: his link asked for 33.5 million agents, and the engine ran
-  // 16.8 million. One agent per cell on his grid fits WebGL2, and Deposit 10 lays about the trail of a crowd of 4.
+  // 16.8 million. Agents per cell 1 on his grid fits WebGL2, and Deposit 10 lays about the trail of a crowd of 4.
   it('keep the values of the owner’s Siege', () => {
     const s = settingsOf('siege');
     const values = s.strains.map(({ share: _, food: _food, light: _light, ...v }) => v);

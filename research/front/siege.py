@@ -2,7 +2,8 @@
 """The red net and the tone of pictures of the scene Siege (ADR 0112). Needs Python 3 and ffmpeg, nothing else.
 
 The pictures come from the pictures project of Playwright in the style Agents only, in a window of 1,200 × 1,200 pixels
-(tests/pictures/rim.spec.ts with a PATCH, or the scene siege). Then:
+(tests/pictures/look.spec.ts with SCENE=siege and a PATCH, as list-1.sh and list-2.sh in logs/engine/siege-0112).
+Then:
 
   python3 research/front/siege.py holes <png>...   per picture: the red share of the dish, the share lit by the other
                                                    strains, and the holes of the red net (300 × 300 pixels)

@@ -85,7 +85,7 @@ rim room to grow (ADR 0110, ADR 0111).
 - **The trail cannot get thick there (computed).** With the rule an agent may claim only a cell that was empty at the
   start of the step (`docs/model.md` 7.6), so a cell gets at most one deposit in a step. The trail of a cell then never
   passes Deposit / Decay, 5 / 0.3 ≈ 17, under the Thick trail of 30 (the sums of `docs/model.md` 6.2). k stays at 0.56
-  or less: at most 5 more cells of sensor distance and 2.6 more cells of step. With shared cells and a Crowd limit of 64
+  or less: at most 5.1 more cells of sensor distance and 2.6 more cells of step. With shared cells and a Crowd limit of 64
   the trail can reach 5 · 8 / 0.3 ≈ 133. A lower Thick trail would not help much: the trail of a cell then counts how
   often agents pass it, not how many pass together. This is arithmetic and an argument. No run checked it.
 - **The scene needs more agents than cells.** It has 1.2 agents per cell. With the rule the most is 1 (`constrain()`),

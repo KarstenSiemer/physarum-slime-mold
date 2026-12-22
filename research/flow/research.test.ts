@@ -187,7 +187,7 @@ describe('the archive of the logs', () => {
     const files = readArchive();
     expect(files).toHaveLength(1087);
     // A new campaign changes the record: pack the archive again (`logs.ts pack`) and put the new number here.
-    expect(digestOf(files)).toBe('8a704753eab9704c2a048b8a69b5ea01928c35c1649085c983d2a4268a3a1d0e');
+    expect(digestOf(files)).toBe('274038ed626896916babc3dc449fbff4b93098b43c93d8dc1d70c37309e84792');
   });
 
   it('packs a folder so that unpacking gives the same files', () => {

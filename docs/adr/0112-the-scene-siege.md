@@ -32,13 +32,13 @@ The link cannot be the scene as it is:
    slime, 960 steps per second, the style Agents only, the colours of the link. For every strain: Rotation angle 62°,
    Random turn 0.06, Step size 0.45, Extra step 4.7, Extra sensor distance 30, Thick trail 30, Look ahead 5, Uneven
    steps 0.7, Crowd limit 64. Red, and the other three, as in the Context.
-3. **One agent per cell on a lattice of 2,048 × 2,048 cells**: 4,194,304 agents, the most that WebGL2 runs. The
+3. **Agents per cell 1 on a lattice of 2,048 × 2,048 cells**: 4,194,304 agents, the most that WebGL2 runs. The
    lattice keeps the grid of the owner's run on every screen that has the memory (below).
 4. **Deposit 10 in place of 5.** The owner's run had 4 agents per cell, and with the Crowd limit a crowd of 4 lays the
    deposit of √4 = 2. One agent with Deposit 10 lays the same. The trail of the whole map at step 1,000 is 4.8
    million against 5.1 million in the owner's run (seed 1).
-5. **Exposure −1.** The style Agents only draws 0.4 / (agents per cell) for each agent (`frame()` in `webgpu.ts` and
-   `gl/backend.ts`): 0.05 for each of about 4 agents in the owner's run, 0.4 for each single agent here, so a cell is
+5. **Exposure −1.** The style Agents only draws 0.4 / (agents per cell) for each agent (`frame()` in `webgpu.ts`,
+   `encode()` in `gl/backend.ts`): 0.05 for each of about 4 agents in the owner's run, 0.4 for each single agent here, so a cell is
    twice as bright. Exposure −1 halves it. The mean of the lit pixels, owner's run against Siege at Exposure 0 and −1:
    136, 163 and 140 at step 1,000; 121, 148 and 125 at step 2,000 (seed 1, `research/front/siege.py tone`). At
    Exposure 0, 3 % of the lit pixels were white at step 1,000. By eye, Exposure −1 has the tone of the owner's
@@ -50,7 +50,7 @@ Eight candidates ran with seeds 1 and 2 to step 4,000 on WebGPU, in a window of 
 owner's run: 2,048 × 2,048 cells with 16.8 million agents (its numbers equal those of the owner's link, seed 1, to the
 last digit). c1 to c3 keep the lengths of the link on 1,024 × 1,024 or 1,448 × 1,448 cells, with 4.2 to 16.8 million
 agents, so the lengths are larger against the dish. c5 to c7 shrink the lengths with the grid, by 0.5 or 0.707, with
-4.2 million agents (`list-2.sh` in the logs). c8 is the decision. Only c8 fits the 4,194,304 agents of WebGL2, keeps the
+4.2 million agents; c6 and c7 also have Deposit 7 (`list-2.sh` in the logs). c8 is the decision. Only c8 fits the 4,194,304 agents of WebGL2, keeps the
 lengths of the owner and keeps his grid.
 
 The measure (`research/front/siege.py holes`, 300 × 300 pixels of each picture): the share of the dish that is red,
@@ -76,13 +76,17 @@ backends at step 1,000.
   sensor distance of 30 acts as 10.5 on top of its 53.5. The owner's run had the same limit. The scene keeps the 30 of
   the link.
 - **Memory.** The lattice and the agents need 596 MiB on WebGPU, 684 MiB on WebGL2 and 764 MiB on WebGL2 without
-  float blending. Only a browser with a memory hint of 8 GB (Chrome on a computer with 8 GB or more) holds them. Without
+  float blending. Only a browser with a memory hint of 8 GB (Chromium on a computer with 8 GB or more) holds them.
+  Firefox and Safari give no hint, so they get the budget of 512 MiB (`sizing.ts`) and never hold the lattice. Without
   a hint, or with 4 GB or less, the scene runs on the largest grid shaped like the screen that fits, with 1 agent per
-  cell: on a wide screen the dish is then smaller (`src/engine/engine-env.test.ts`, the memory fit of the scene Siege).
+  cell. The dish is then smaller on every screen, a square one too: a window of 1,000 × 1,000 pixels gets 1,536 cells
+  with 4 GB on WebGPU (`src/engine/engine-env.test.ts`, the memory fit of the scene Siege). So the gain "runs on WebGL2
+  too" keeps the owner's grid only in Chromium with 8 GB and without WebGPU.
 - No rule changes, and every other scene keeps its settings and so its bytes.
 
 ## Open
 
-- The owner's word on the trade: c8 on both backends, or c4 with smooth red tubes on WebGPU only.
+- The owner's word on the trade: c8 on both backends, or c4 with smooth red tubes on WebGPU only. Both keep the
+  owner's grid only in Chromium with a memory hint of 8 GB (Consequences, Memory).
 - How Siege looks on a grid shaped like a wide screen, where the dish is smaller. Not run.
 - Not measured: a weak device, and runs past step 8,000.
