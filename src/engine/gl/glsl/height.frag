@@ -48,6 +48,9 @@ float levelAt(ivec2 c) {
   return x * traceLift(c, x) * V.look.x;
 }
 
+// With Fine traces the glow reads the factor of each cell here, in place of a height (ADR 0116).
+float fieldAt(ivec2 c) { return V.style == 0u ? traceLift(c, sumAt(c)) : levelAt(c); }
+
 #if ENV
 float besideWall(ivec2 c, float y) {
   for (int r = 1; r <= 2; r++) {
@@ -57,7 +60,7 @@ float besideWall(ivec2 c, float y) {
       for (int i = -r; i <= r; i++) {
         ivec2 k = c + ivec2(i, j);
         if (cellXY(k).x < 0 || shapeAt(k).r >= 0.5) continue;
-        sum += levelAt(k);
+        sum += fieldAt(k);
         n += 1.0;
       }
     }
@@ -69,18 +72,13 @@ float besideWall(ivec2 c, float y) {
 
 void main() {
   ivec2 c = ivec2(floor(gl_FragCoord.xy)) - 1;
-  // With Fine traces the glow reads the factor of each cell here, in place of a height (ADR 0116).
-  if (V.style == 0u) {
-    result = vec4(traceLift(c, sumAt(c)), 0.0, 0.0, 1.0);
-    return;
-  }
-  float y = levelAt(c);
+  float y = fieldAt(c);
 #if ENV
   if (V.frame.z != 0u) {
     vec4 own = shapeAt(c);
     if (own.r >= 0.5 && cellXY(c).x >= 0) y = besideWall(c, y);
     // A food byte of 0 lies SHAPE_RANGE cells outside the food, so no cell of the 3 × 3 holds food.
-    if (V.frame.w != 0u && own.g > 0.0) {
+    if (V.style != 0u && V.frame.w != 0u && own.g > 0.0) {
       const vec3 b = vec3(0.125, 0.75, 0.125); // the spline of render.frag at a cell centre
       float w = 0.0;
       for (int j = 0; j < 3; j++) {

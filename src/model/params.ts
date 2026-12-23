@@ -502,7 +502,7 @@ export const globalSpec = {
   },
   fineTraces: {
     label: 'Fine traces',
-    help: 'Display only, in the gel and glow styles. Draws the thin lines that single agents walk higher and brighter, so that a fine net shows as lines and not as beads. Thick tubes and single dots stay as they are. At 0 it is off.',
+    help: 'Display only, in the gel and glow styles. Draws the thin lines that single agents walk higher and brighter, so that a fine net shows as lines and not as little balls. Thick tubes and single dots stay as they are. At 0 it is off.',
     min: 0,
     max: 1,
     step: 0.05,

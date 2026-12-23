@@ -1370,7 +1370,7 @@ SCENES.push(
         speed: 60,
         // The look (ADR 0113): in clear gel the thick tubes and the crown stand out from the thin sheet around them, and
         // the net in the holes is open. A weak bloom keeps the holes dark in the glow. The finest lines of the net show
-        // as lines and not as beads, and the tubes look round (ADR 0116).
+        // as lines and not as little balls, and the tubes look round (ADR 0116).
         clearGel: 1,
         fineTraces: 1,
         relief: 1,

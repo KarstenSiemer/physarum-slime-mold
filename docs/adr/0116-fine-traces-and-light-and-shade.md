@@ -62,6 +62,9 @@ needs no memory and no sampler.
 - **Hollows.** Where the gel on the rings is higher than at the pixel, the pixel gets less light.
 - **A shadow.** 12 points on the way to the light, up to 21 cells, look for higher gel. The shadow has a soft edge.
 - **The small highlight** is 0.6 in place of 0.9.
+- **Walls and the edge of the arena** hold no gel. Read as empty ground, they would light a flat sheet beside them as a
+  slope, up to 13 cells wide. So a point there counts as thick as the pixel, and the gel in the 3 cells before a wall
+  goes over to that without a step.
 
 ### The scenes
 
@@ -92,16 +95,17 @@ it. That falls on all cases alike, so the differences hold better than the times
 
 | Backend, window       | gel, ADR 0113 / now | glow, ADR 0113 / now |
 | --------------------- | ------------------: | -------------------: |
-| WebGPU, 1,200 × 1,200 |         2.29 / 2.57 |          2.17 / 2.68 |
-| WebGPU, 2,400 × 2,400 |         3.99 / 5.24 |          2.82 / 3.51 |
-| WebGL2, 1,200 × 1,200 |         4.03 / 4.69 |          4.12 / 5.08 |
-| WebGL2, 2,400 × 2,400 |         5.22 / 6.86 |          4.18 / 5.39 |
+| WebGPU, 1,200 × 1,200 |         2.04 / 2.65 |          1.90 / 2.42 |
+| WebGPU, 2,400 × 2,400 |         3.58 / 5.76 |          2.17 / 3.05 |
+| WebGL2, 1,200 × 1,200 |         3.85 / 4.96 |          3.89 / 4.79 |
+| WebGL2, 2,400 × 2,400 |         5.07 / 7.45 |          3.86 / 5.09 |
 
-A step and its frame take 9 ms on WebGPU and about 25 ms on WebGL2 there. So a pass that computes the light once per
-cell is not worth its memory. This is the Apple GPU of one machine; no weak device was measured.
+So the settings cost 0.5 to 2.4 ms a frame. With both a step and its frame take 8 to 12 ms on WebGPU and 24 to 27 ms on
+WebGL2. A pass that computes the light once per cell is not worth its memory. This is the Apple GPU of one machine; no
+weak device was measured.
 
-**Both backends** draw the same picture: at 1/8, 1/3, 1 and 4 cells per pixel the largest difference of a channel is 2
-of 255, and that is the noise that the last pass adds.
+**Both backends** draw the same picture: at 1/4, 1 and 2 cells per pixel no channel differs by more than 3 of 255
+(`looks.gpu.test.ts`). Each backend adds its own noise of 1 and rounds.
 
 ## Consequences
 

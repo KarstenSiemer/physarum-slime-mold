@@ -39,7 +39,8 @@ export function splineAt(field: Field, [px, py]: readonly [number, number]): num
   return sum;
 }
 
-function bilinearAt(field: Field, px: number, py: number): number {
+/** `field` at a grid point by the mean of the 4 cells around it (a texture with linear filtering). */
+export function bilinearAt(field: Field, px: number, py: number): number {
   const [x, y] = [Math.floor(px - 0.5), Math.floor(py - 0.5)];
   const [u, v] = [px - 0.5 - x, py - 0.5 - y];
   const row = (j: number) => field(x, j) * (1 - u) + field(x + 1, j) * u;
@@ -74,7 +75,8 @@ export function traceLift(trail: Field, x: number, y: number, amount: number): n
  * A pixel of gel of one strain at the grid point p in a view of at most one cell per pixel, as RGB bytes: `height` is
  * the height of each cell (trail × exposure × lift × Gel depth). With Light and shade (`relief`, ADR 0116) the light
  * also takes the slope over two rings of 8 points, 6 and 13 cells away, and p is darker where the gel around it is
- * higher and where higher gel stands between it and the light.
+ * higher and where higher gel stands between it and the light. `beyond` is how far a point lies beyond the edge of the
+ * arena or inside a wall: there is no gel, so the point counts as thick as p.
  */
 export function gelPixel(
   height: Field,
@@ -82,7 +84,7 @@ export function gelPixel(
   color: Rgb,
   base: Rgb,
   gelFx: readonly [number, number],
-  { clearGel, relief }: { clearGel: number; relief: number },
+  { clearGel, relief, beyond }: { clearGel: number; relief: number; beyond: Field },
 ): [number, number, number] {
   const h = splineAt(height, p);
   const at = (dx: number, dy: number) => thick(splineAt(height, [p[0] + dx, p[1] + dy]));
@@ -94,7 +96,11 @@ export function gelPixel(
   const wide: [number, number] = [0, 0];
   let light = 1;
   if (relief > 0) {
-    const flat = (dx: number, dy: number) => thick(bilinearAt(height, p[0] + dx, p[1] + dy));
+    const flat = (dx: number, dy: number) => {
+      const q = [p[0] + dx, p[1] + dy] as const;
+      const there = thick(bilinearAt(height, ...q));
+      return there + (thick(h) - there) * smoothstep(-3, 0, beyond(...q));
+    };
     let mean = 0;
     for (const [r, turn] of [
       [6, 0],

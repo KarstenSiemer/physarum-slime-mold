@@ -8,7 +8,16 @@ import { levelWithin, strainWhites } from './exposure';
 import { WebGl2Backend } from './gl/backend';
 import heightFrag from './gl/glsl/height.frag?raw';
 import renderFrag from './gl/glsl/render.frag?raw';
-import { agentsPixel, agentsTent, type Field, gelPixel, gelSheet, splineAt, traceLift } from './look-reference';
+import {
+  agentsPixel,
+  agentsTent,
+  bilinearAt,
+  type Field,
+  gelPixel,
+  gelSheet,
+  splineAt,
+  traceLift,
+} from './look-reference';
 import { AGENT_CELL, BACKGROUND, GEL_FX } from './render';
 import renderWgsl from './shaders/render.wgsl?raw';
 import type { Backend, Levels, Sim, View } from './types';
@@ -154,6 +163,9 @@ function threads() {
   lay(DOT[0], DOT[1], 0.05);
   for (let y = 0; y < H; y++) for (let x = 110; x < 122; x++) lay(x, y, 1.2);
   for (let y = 0; y < H; y++) lay(130, y, 0.07);
+  // A line with gaps, and a line that stands out little from the ground beside it.
+  for (let x = 10; x < 70; x++) if (x % 5 < 3) lay(x, 5, 0.06);
+  for (let y = 60; y < 90; y++) for (let x = 88; x < 105; x++) lay(x, y, x === 96 ? 0.05 : 0.03);
   return trail;
 }
 const DOT = [96, 40] as const;
@@ -164,19 +176,25 @@ const fieldOf =
   (x, y) =>
     ((x < 0 || y < 0 || x >= W || y >= H ? 0 : (trail[(y * W + x) * 4] ?? 0)) - black) * gain;
 
+/** How far a point lies beyond the edge of the box, in cells. */
+const past: Field = (x, y) => Math.max(-x, -y, x - W, y - H);
+
 /** The grid point under the pixel (px, py) of a picture of SIZE × SIZE pixels. */
 const pointOf = (v: View, px: number, py: number): [number, number] => [
   (px + 0.5 - SIZE / 2) * v.scale + v.center[0],
   (py + 0.5 - SIZE / 2) * v.scale + v.center[1],
 ];
 
-/** The largest difference of a channel of `img` to `want` over the pixels whose point lies inside the box. */
-function apart(img: ImageData, v: View, want: (p: [number, number]) => readonly number[]) {
+/**
+ * The largest difference of a channel of `img` to `want` over the pixels whose point lies more than 2 cells inside the
+ * box, or more than 2 cells before what `beyond` says.
+ */
+function apart(img: ImageData, v: View, want: (p: [number, number]) => readonly number[], beyond = past) {
   let worst = 0;
   for (let py = 0; py < SIZE; py++)
     for (let px = 0; px < SIZE; px++) {
       const p = pointOf(v, px, py);
-      if (Math.min(p[0], p[1], W - p[0], H - p[1]) < 2) continue;
+      if (beyond(...p) > -2) continue;
       const w = want(p);
       for (let k = 0; k < 3; k++)
         worst = Math.max(worst, Math.abs((img.data[(py * SIZE + px) * 4 + k] ?? 0) - (w[k] ?? 0)));
@@ -361,7 +379,7 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
         const gel = await backend.capture(sim, look, v, SIZE, SIZE, levels);
         const high: Field = (i, j) => x(i, j) * lift(i, j) * 1.5;
         const want = (p: [number, number]) =>
-          gelPixel(high, p, color, hexToLinear(BACKGROUND.gel), GEL_FX.mild, { clearGel: 1, relief: 0 });
+          gelPixel(high, p, color, hexToLinear(BACKGROUND.gel), GEL_FX.mild, { clearGel: 1, relief: 0, beyond: past });
         expect(apart(gel, v, want), `gel ${String(fineTraces)} at ${String(v.scale)}`).toBeLessThanOrEqual(4);
       }
     }
@@ -372,9 +390,11 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
     const trail = new Float32Array(CELLS * 4);
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
-        const tube = 2.2 * Math.exp(-(((x - 60 - 0.3 * y) / 8) ** 2));
+        const tube = 2.6 * Math.exp(-(((x - 60 - 0.3 * y) / 7) ** 2));
         const branch = 0.8 * Math.exp(-(((y - 62) / 5) ** 2));
-        trail[(y * W + x) * 4] = 0.25 + Math.max(tube, branch);
+        // A low tube on the side away from the light, where only the last points on the way to the light reach.
+        const low = 0.7 * Math.exp(-(((x - 116 - 0.3 * y) / 4) ** 2));
+        trail[(y * W + x) * 4] = 0.25 + Math.max(tube, branch, low);
       }
     const sim = await make(scene({}));
     sim.writeTrail(trail);
@@ -388,10 +408,68 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
       for (const v of [view, { center: [75.3, 48.2], scale: 1 / 3 }] as View[]) {
         const img = await backend.capture(sim, { ...s, relief }, v, SIZE, SIZE, levels);
         const want = (p: [number, number]) =>
-          gelPixel(fieldOf(trail, levels), p, color, ground, GEL_FX.mild, { clearGel: 1, relief });
+          gelPixel(fieldOf(trail, levels), p, color, ground, GEL_FX.mild, { clearGel: 1, relief, beyond: past });
         expect(apart(img, v, want), `relief ${String(relief)} at ${String(v.scale)}`).toBeLessThanOrEqual(4);
         if (v === view) expect(maxDiff(img, off)).toBeGreaterThan(40);
       }
+  }, 120_000);
+
+  it('takes no slope and no shadow from walls and from the edge with Light and shade', async () => {
+    // A wall 24 cells wide, across the grid from the left edge. Walls hold no trail.
+    const radius = 12;
+    const [y0, x1] = [48, 100];
+    const wall = (x: number, y: number) => radius - Math.hypot(Math.max(x - x1, 0), y - y0);
+    const sheet = (tube: number) => {
+      const trail = new Float32Array(CELLS * 4);
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++)
+          if (wall(x + 0.5, y + 0.5) < 0)
+            trail[(y * W + x) * 4] = 1.2 + tube * Math.exp(-(((y - 24 - 0.1 * x) / 5) ** 2));
+      return trail;
+    };
+    const sim = await make(scene({}));
+    sim.paint([{ kind: 'wall', from: [-20, y0], to: [x1, y0], radius }]);
+    const levels: Levels = { gain: 1, black: 0, strand: 1 };
+    const s = scene({ style: 'gel', clearGel: 1 });
+    const color = hexToLinear(s.strains[0]?.color ?? '#ffffff');
+    const ground = hexToLinear(BACKGROUND.gel);
+    // The distances as the outline holds them: a byte per cell, clamped to 4 cells, with linear filtering.
+    const bytes: Field = (x, y) =>
+      (Math.round((Math.min(Math.max(wall(x + 0.5, y + 0.5) / 4, -1), 1) * 0.5 + 0.5) * 255) / 255 - 0.5) * 8;
+    const beyond: Field = (x, y) => Math.max(past(x, y), bilinearAt(bytes, x, y));
+    for (const tube of [0, 1.5]) {
+      const trail = sheet(tube);
+      sim.writeTrail(trail);
+      await sim.finish();
+      const img = await backend.capture(sim, { ...s, relief: 1 }, view, SIZE, SIZE, levels);
+      const field = fieldOf(trail, levels);
+      const want = (p: [number, number]) =>
+        gelPixel(field, p, color, ground, GEL_FX.mild, { clearGel: 1, relief: 1, beyond });
+      // From 3 cells before the wall on, where the outline and the shade of the wall do not reach.
+      const clear: Field = (x, y) => beyond(x, y) + 1;
+      expect(apart(img, view, want, clear), `tube ${String(tube)}`).toBeLessThanOrEqual(4);
+      if (tube > 0) continue;
+      // The flat sheet has one colour up to the wall and the edge.
+      const flat = gelSheet(1.2, color, ground, GEL_FX.mild, { gelDepth: 1, clearGel: 1 });
+      expect(apart(img, view, () => flat, clear)).toBeLessThanOrEqual(4);
+    }
+  }, 120_000);
+
+  it('keeps the lift of a line right beside a wall in the glow', async () => {
+    // A wall from row 36 on, and the same line in row 35 beside it and in row 20.
+    const trail = new Float32Array(CELLS * 4);
+    for (const y of [20, 35]) for (let x = 0; x < W; x++) trail[(y * W + x) * 4] = 0.05;
+    const sim = await make(scene({}));
+    sim.paint([{ kind: 'wall', from: [-20, 48], to: [W + 20, 48], radius: 12 }]);
+    sim.writeTrail(trail);
+    await sim.finish();
+    const levels: Levels = { gain: 1, black: 0, strand: 1 };
+    const img = await backend.capture(sim, scene({ style: 'glow', fineTraces: 1 }), view, SIZE, SIZE, levels);
+    const at = (y: number) => {
+      const row = [...Array(SIZE).keys()].find((py) => Math.floor(pointOf(view, 0, py)[1]) === y) ?? -1;
+      return luma(img, SIZE / 2, row);
+    };
+    expect(at(35)).toBeGreaterThan(at(20));
   }, 120_000);
 
   it('draws the agents with one agent per cell as the tent filter of the CPU reference', async (ctx) => {

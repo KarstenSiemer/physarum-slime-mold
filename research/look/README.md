@@ -42,7 +42,8 @@ background. The names: `gel0` and `glow0` are the looks of before, `gel.2` and `
 ways to use the mean, `k2b.mix.4` is clear gel with the mean, `t1.2` is the clear gel of the build (`t1.0` and `t1.5`:
 another thickness that hides all), `g` a Gel depth, `b` a Balance strains, and `gl.b.3` in Closed rim is Bloom 0.3.
 
-The logs of ADR 0116 are in `logs/engine/looks-0116/`. The files `prototype-*` there come from a prototype that is not
+The logs of ADR 0116 are in `logs/engine/looks-0116/`. In `detail.jsonl` there `fine` is Fine traces alone, `light` is
+Light and shade alone, `both` is both at 1 and `half` both at 0.5 (`VITE_LOOK_LOOKS`). The files `prototype-*` there come from a prototype that is not
 in the repository. Its names: `now` is ADR 0113, `k5` and `k8` are Fine traces with a lift of 5 and of 8 (`k8` is the
 build), `fine` is `k8` without the light, and `soft`, `mid`, `deep` are Light and shade from weak to strong (`deep` is
 the build); `wet` at the end of a name means the broader highlight.

@@ -3,7 +3,7 @@
 
 uniform sampler2D counts;
 uniform sampler2D bloom;
-uniform sampler2D heights; // gel style: written by height.frag each frame
+uniform sampler2D heights; // written by height.frag each frame (render.ts readsHeights)
 uniform sampler2D stream;  // the direction of the flow of the plasm times its speed (tubes.frag PASS 2)
 uniform sampler2D trailLevels; // the trail on a coarser map (trail-down.frag), zoomed out
 // The fourth root of the strength across the tube of each cell and strain (tubes.frag PASS 0); read for the veins only
@@ -210,10 +210,41 @@ const int RELIEF_STEPS = 12;       // the points on the way to the light
 const float RELIEF_STEP = 1.75;    // and the way between two of them
 const float RELIEF_FALL = 0.03;    // how much lower the shadow lies with each cell from what throws it
 const float RELIEF_GLOSS = 0.3;    // how much weaker the small highlight is, of 0.9
+const float RELIEF_EDGE = 3.0;     // the way before a wall over which the gel goes over to that at p (formAt)
 
 const vec2 RELIEF_RING[8] = vec2[8](vec2(1.0, 0.0), vec2(0.70710678, 0.70710678), vec2(0.0, 1.0),
   vec2(-0.70710678, 0.70710678), vec2(-1.0, 0.0), vec2(-0.70710678, -0.70710678), vec2(0.0, -1.0),
   vec2(0.70710678, -0.70710678));
+
+#if ENV
+// The distance from the centre of cell c to the outline of the walls, in cells, above 0 in a wall (shape.frag).
+float wallAt(ivec2 c) { return (shapeAt(c).r - 0.5) * 2.0 * SHAPE_RANGE; }
+#endif
+
+// How far q lies beyond the edge of the arena or inside a wall, in cells (see render.wgsl).
+float beyond(vec2 q) {
+  vec2 s = vec2(gridSize());
+  float d = -SHAPE_RANGE;
+  if (V.boundary != 0u) {
+    vec2 past = max(-q, q - s);
+    d = max(d, max(past.x, past.y));
+  }
+  if (V.boundary == 2u) d = max(d, distance(q, 0.5 * s) - DISH_FILL * 0.5 * min(s.x, s.y));
+#if ENV
+  if (V.frame.z != 0u) {
+    ivec2 c = ivec2(floor(q - 0.5));
+    vec2 u = fract(q - 0.5);
+    d = max(d, mix(mix(wallAt(c), wallAt(c + ivec2(1, 0)), u.x),
+                   mix(wallAt(c + ivec2(0, 1)), wallAt(c + ivec2(1, 1)), u.x), u.y));
+  }
+#endif
+  return d;
+}
+
+// The thickness of the gel at q; a wall and the ground beyond the edge count as `h` (see render.wgsl).
+float formAt(vec2 q, float h) {
+  return mix(thick(heightAt(q)), h, smoothstep(-RELIEF_EDGE, 0.0, beyond(q)));
+}
 
 struct Relief {
   vec2 slope;  // the slope of the gel over the rings, per cell
@@ -226,15 +257,15 @@ Relief reliefAt(vec2 p, float h) {
   for (int i = 0; i < 8; i++) {
     vec2 a = RELIEF_RING[i];
     vec2 b = vec2(0.92387953 * a.x - 0.38268343 * a.y, 0.38268343 * a.x + 0.92387953 * a.y);
-    float near = thick(heightAt(p + RELIEF_NEAR * a));
-    float wide = thick(heightAt(p + RELIEF_WIDE * b));
+    float near = formAt(p + RELIEF_NEAR * a, h);
+    float wide = formAt(p + RELIEF_WIDE * b, h);
     form.slope += near * a / (8.0 * RELIEF_NEAR) + wide * b / (8.0 * RELIEF_WIDE);
     around += (near + wide) / 16.0;
   }
   float over = 0.0;
   for (int i = 1; i <= RELIEF_STEPS; i++) {
     float t = RELIEF_STEP * float(i);
-    over = max(over, thick(heightAt(p + t * vec2(-0.6, -0.8))) - h - RELIEF_FALL * t);
+    over = max(over, formAt(p + t * vec2(-0.6, -0.8), h) - h - RELIEF_FALL * t);
   }
   float k = V.look.w;
   form.light =
@@ -251,12 +282,12 @@ vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
   vec2 south = vec2(thick(heightFiltered(p + vec2(b, a))), thick(heightFiltered(p + vec2(-b, a))));
   vec2 north = vec2(thick(heightFiltered(p + vec2(b, -a))), thick(heightFiltered(p + vec2(-b, -a))));
   vec2 rise = vec2(east.x + east.y - west.x - west.y, south.x + south.y - north.x - north.y) / (4.0 * a);
-  // A vein is a low ridge on the gel (ADR 0099).
   float here = heightFiltered(p);
   // Light and shade (ADR 0116): off, the light takes the slope at p alone.
   float relief = V.look.w;
   Relief form = Relief(vec2(0.0), 1.0);
   if (relief > 0.0) form = reliefAt(p, thick(here));
+  // A vein is a low ridge on the gel (ADR 0099).
   vec3 n = normalize(vec3(-GEL_HIGH * (rise + relief * RELIEF_SLOPE * form.slope) - VEIN_RISE * vein.slope, 1.0));
   vec3 wet = normalize(vec3(-GEL_HIGH * (rise + relief * RELIEF_WET * form.slope) - VEIN_RISE * vein.slope, 1.0));
   vec3 l = normalize(vec3(-0.45, -0.6, 0.65));
@@ -923,11 +954,6 @@ vec3 skirtOn(vec3 bg, vec2 p, Skirt k) {
 }
 
 #if ENV
-// The distance from the centre of cell c to the outline of the walls, in cells, above 0 in a wall (shape.frag).
-float wallAt(ivec2 c) {
-  return (texelFetch(shape, shapeTexel(c), 0).r - 0.5) * 2.0 * SHAPE_RANGE;
-}
-
 // How much of the skirt of the growth front shows at p, 0 to 1: nothing where a wall stands between p and the young
 // ground that the skirt comes from, up the slope `up` of the young ground around p (skirtOpen in render.wgsl).
 float skirtOpen(vec2 p, vec2 up) {
