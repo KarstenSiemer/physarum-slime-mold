@@ -82,22 +82,35 @@ rim room to grow (ADR 0110, ADR 0111).
   the claims and in the rules of growth, and no run tested that (ADR 0109, point 2).
 - **The Crowd limit cannot act there.** With One agent per cell, n is 0 or 1 in every cell, and the root of 1 is 1
   (`laid` in `diffuse.wgsl`, `docs/model.md` 6.12). This follows from the code.
-- **The trail cannot get thick there (computed).** With the rule an agent may claim only a cell that was empty at the
-  start of the step (`docs/model.md` 7.6), so a cell gets at most one deposit in a step. The trail of a cell then never
-  passes Deposit / Decay, 5 / 0.3 ≈ 17, under the Thick trail of 30 (the sums of `docs/model.md` 6.2). k stays at 0.56
-  or less: at most 5.1 more cells of sensor distance and 2.6 more cells of step. With shared cells and a Crowd limit of 64
-  the trail can reach 5 · 8 / 0.3 ≈ 133. A lower Thick trail would not help much: the trail of a cell then counts how
-  often agents pass it, not how many pass together. This is arithmetic and an argument. No run checked it.
+- **In thick plasm the trail of a cell is thin there (measured 2026-12-22, a copy on the CPU).** The scene needs a trail
+  that is thickest in the thick tubes: agents run there, and creep in the thin net. In the scene the median trail of a
+  cell is 38 in thick plasm and 13 in the net (3 seeds). With the rule a blocked agent lays no trail (`docs/model.md`
+  7.5), and in thick plasm most agents are blocked. So the order turns: 2.6 in thick plasm and 6.1 in the net with moves
+  at once, as in the app, and 3.5 and 6.6 with moves one after the other (3 seeds each, Thick trail 3.75). In a test
+  where a blocked agent lays its trail too, it turns back, to 15.5 and 7.7 at once and 15.8 and 7.6 one after the other
+  (3 seeds each, the same start). That alone gives no heads: the plasm becomes a thick sheet with round holes.
+  [research/worlds](../worlds/README.md) has the runs (ADR 0115).
+- **The trail also has a ceiling there (computed), but that is not the cause.** With the rule an agent may claim only a
+  cell that was empty at the start of the step (`docs/model.md` 7.6), so a cell gets at most one deposit in a step. The
+  trail of a cell then never passes Deposit / Decay, 5 / 0.3 ≈ 17, under the Thick trail of 30 (the sums of
+  `docs/model.md` 6.2). k stays at 0.56 or less: at most 5.1 more cells of sensor distance and 2.6 more cells of step.
+  With shared cells and a Crowd limit of 64 the trail can reach 5 · 8 / 0.3 ≈ 133. A lower Thick trail lifts k, but the
+  scene still fails: with 3.75 there are 0 to 0.8 heads per 1,000 cells of rim at step 1,000 (two starts, 3 seeds each,
+  moves one after the other), against 9.7 to 13.4 in the scene (4 seeds).
 - **The scene needs more agents than cells.** It has 1.2 agents per cell. With the rule the most is 1 (`constrain()`),
   and at 1 no agent can move (the help of One agent per cell). Fewer agents give a thinner rim: at step 1,500 the lit
   share of the outer band is 0.14 with 0.3 agents per cell and 0.25 with 1.2 (ADR 0111, 2 seeds each).
-- **The heads are most likely jams (argued).** The look ahead slows an agent before the end of its tube, and the fast
-  agents behind it catch up and share its cells. With the rule an agent that runs into a full cell is blocked: it
-  leaves no trail and turns to a random heading (`docs/model.md` 7.5). That starts branches, as in Jones' networks, and
-  does not fill a head. No run counted the agents in a head, and no run had the rules with One agent per cell.
+- **The heads are not jams (measured 2026-12-22).** This page first said that they most likely are, without a count. At
+  step 1,000 a head, a wide part at most 40 cells behind the rim, holds 6.2 to 7.2 agents per cell. The tubes 70 to 120
+  cells behind the rim hold 11.2 to 11.8 (4 seeds). The agents run at 4.7 cells per step in the heads and at 4.9 in the
+  tubes (3 seeds). They slow down only in the outer 8 cells of a head, and there the agents are fewest. In 2 of the 3
+  seeds a small pile lies about 25 cells behind the edge, but the agents run there at full speed.
 
-The price: growth, the births of agents, needs One agent per cell (`constrain()`). So the scene cannot hold its rim by
-births at the edge (ADR 0111, Open).
+The price: `constrain()` turns growth, the births of agents, off without One agent per cell. That is an assumption that
+nobody tested in the app (ADR 0025, ADR 0115), not a law. In the copy on the CPU births everywhere keep the look. A gain
+for the rim is not shown: at step 2,500 the outer band has 2.77 agents per occupied cell with births and 2.68 without,
+and 1.57 against 1.28 per cell of ground (1 seed, and the colony with births is a little smaller). Births only at the
+edge are not tested ([TODO.md](../../TODO.md)).
 
 The root was left out in two starts, rc-12 and rc-57, and the net got worse in both. But rc-57 lost its cap too, so only
 rc-12 tests the root alone. The form z-d of the list z has no cap, and without the root all its trail goes into a few

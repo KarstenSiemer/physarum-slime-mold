@@ -5,6 +5,8 @@
 - Date: 2026-12-21
 - Extends [ADR 0022](0022-jones-and-extended-model.md): the extended model gets six settings per strain.
 - Extended by ADR 0110 (2026-12-21): the scene Closed rim runs the rules.
+- Extended by [ADR 0115](0115-both-worlds-stay.md) (2026-12-22): why the rules fail with One agent per cell, and why no
+  limit per cell joins the two.
 - The study behind the form, with its runs and numbers, is
   [ADR 0108](0108-rules-by-the-trail-for-a-closed-rim.md). The scene is a later change.
 

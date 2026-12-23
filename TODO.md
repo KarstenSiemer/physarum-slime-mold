@@ -528,8 +528,18 @@ Also open for the owner:
 - [x] A rim that opens later: a Look ahead of 5 in place of 4 (ADR 0111, 2026-12-21). It stands until about step 2,000
       in place of 1,500, mostly because the colony grows more slowly. The young rim is less smooth (0.52 against 0.60 of
       the rays closed at step 700).
-- [ ] A rim that stays. From about step 2,000 on it opens, and from step 8,000 on an even net fills the grid. More agents
-      add little. Births at the rim need growth, which the rules of shared cells exclude (ADR 0111).
+- [ ] A rim that stays. From about step 2,000 on it opens, and from step 8,000 on an even net fills the grid. More
+      agents add little. Births at the rim need growth, which the rules of shared cells exclude (ADR 0111). That
+      exclusion is an untested assumption (ADR 0115).
+- [x] Which of the two worlds is closer to the organism, and can they be joined? Neither is closer as a whole; both
+      stay, and the app gets no limit per cell (ADR 0115, 2026-12-22, `research/worlds/`).
+- [ ] The next experiment on the two worlds (the owner said yes on 2026-12-22; CPU only, 3 seeds): in Closed rim, for each agent that
+      disappears far behind the edge, one appears at the edge, and the total stays constant. Go on if, in all 3 seeds,
+      the edge is fuller than today at a radius of 600 cells, the plasm is densest near the front, and the owner likes
+      the pictures. Else stop (ADR 0115).
+- [ ] Name the setting by what an agent stands for (owner decision): a choice "What an agent stands for", a piece of
+      area or an amount of plasm, in place of the switch One agent per cell. Texts and panel only; no stored value and
+      no link changes (ADR 0115).
 - [ ] WebGL2 holds at most 4,194,304 agents and cuts more without a notice (`Engine.rebuild()`; the notices of
       `Engine.supported()` are for the grid alone). On a 16:10 window the Three-strain weave (1,536 × 960)
       wants 4,423,680 and Cyclones (1,024 × 640) wants 5,242,880. Say so in a notice, or lower the grid (owner decision).

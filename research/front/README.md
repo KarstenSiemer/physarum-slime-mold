@@ -191,7 +191,8 @@ dish. The owner chooses the form.
 
 The owner wants the look of a video of a simulation: thick tubes, large holes, and filled fans that join to a closed
 rim. [how-the-closed-rim-forms.md](how-the-closed-rim-forms.md) tells the story ([36-points-test.md](36-points-test.md):
-the algorithm of 36 Points itself, from a disc),
+the algorithm of 36 Points itself, from a disc;
+[research/worlds](../worlds/README.md): why it needs shared cells, and a limit per cell),
 [margin-rules-numbers.md](margin-rules-numbers.md) has the numbers, and
 [ADR 0108](../../docs/adr/0108-rules-by-the-trail-for-a-closed-rim.md) the decision. The files:
 

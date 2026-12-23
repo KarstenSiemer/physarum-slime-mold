@@ -265,7 +265,7 @@ had a tooth for each cell. No run changes.
 | The rest of this page                              | 1,900 lines | only to run a step again: it is a list of commands      |
 | `prototype/`                                       | 3,300 lines | no: the CPU program that compared the three solvers     |
 | `solvers.ts`, `rules.ts`, `bounded.ts`, `engine/`  | 3,200 lines | no: the scripts that made the other numbers of the ADR  |
-| `logs.tar.gz`                                      | 3.6 MB      | never: the raw output of the runs, which a script reads |
+| `logs.tar.gz`                                      | 3.7 MB      | never: the raw output of the runs, which a script reads |
 | `summary.ts`                                       | 470 lines   | no: it makes the tables of the ADR from the logs        |
 | `research.test.ts`                                 | 300 lines   | no: it checks that the scripts still give the same rows |
 
@@ -3016,7 +3016,7 @@ from the scene `network`, and the settings replace its model, its grid, its star
 
 ## The logs
 
-The logs are one archive in the repository, `logs.tar.gz`: 1,094 files, 23.7 MB of text. Unpacked,
+The logs are one archive in the repository, `logs.tar.gz`: 1,102 files, 24.1 MB of text. Unpacked,
 they are these folders. After a new campaign, copy its logs from `out/` into `logs/`, and make
 the archive again with `logs.ts pack`. The unit test holds a digest of the archive, so it then
 asks for the new digest.
@@ -3071,6 +3071,7 @@ asks for the new digest.
 | `logs/engine/closed-rim-0111/`                       | the runs behind the Look ahead of 5 in the scene Closed rim (ADR 0111): the lists, their logs, the measures of the rim, the time of a step                                                                                      | 2026-12-21, M3 Pro                                    |
 | `logs/engine/siege-0112/`                            | the runs behind the scene Siege (ADR 0112): the owner's link, the eight candidates, their red nets and the time of a step, both backends, the tone of the pictures, the digests                                                 | 2026-12-22, M3 Pro                                    |
 | `logs/engine/looks-0113/`                            | the looks (ADR 0113) and the style Agents (ADR 0114): the detail, the veil, the flicker, the gaps and the times of `research/look/`, and the variants of the prototype                                                          | 2026-12-22, M3 Pro                                    |
+| `logs/engine/worlds-0115/`                           | the two worlds (ADR 0115, `research/worlds/`): the runs of Closed rim with a room per cell on the CPU, their measures, the profiles behind the rim, and births in shared cells                                                  | 2026-12-22, M3 Pro                                    |
 
 The first row of a prototype log holds the arguments of its run, and `s` in a row is the time of
 the run in seconds. The name of an engine run says what it is: `g-mz-webgpu-i8-s3` is the Maze on
