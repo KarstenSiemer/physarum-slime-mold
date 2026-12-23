@@ -11,7 +11,7 @@ import {
   whiteFloor,
 } from '../exposure';
 import { GpuUnavailableError, OutOfMemoryError } from '../gpu';
-import { agentExposure, balanced, FRONT_LEVEL, packView, trailLevel, VIEW_BYTES } from '../render';
+import { agentExposure, balanced, FRONT_LEVEL, packView, readsHeights, trailLevel, VIEW_BYTES } from '../render';
 import { levelSize, scentLevel, scentLevelSize } from '../scent';
 import { frontShown, slimeShown, slimeSteps } from '../slime';
 import {
@@ -511,9 +511,9 @@ export class WebGl2Backend implements Backend<GlSim> {
     const variant = sim.hasEnvironment ? 1 : 0;
     // A sampler that the program never reads still needs a texture: the counts stand in for the occupancy.
     const cells = { trail, shape: sim.shapeTexture, occ: occ ?? sim.countsTexture };
-    // The gel style samples its height field nine times per pixel: once per frame at grid
-    // resolution here, instead of nine full trail filters per pixel.
-    if (s.style === 'gel') {
+    // The gel reads its height field 9 times per pixel, and 37 times with Light and shade; the glow reads the factor of
+    // Fine traces from it. So the pass runs once per frame at grid resolution, in place of that many trail filters.
+    if (readsHeights(s)) {
       const h = (this.fixedHeight ?? this.prog.height)[variant];
       gl.bindFramebuffer(gl.FRAMEBUFFER, heights.fbo);
       gl.viewport(0, 0, heights.width, heights.height);

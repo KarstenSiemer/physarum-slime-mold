@@ -241,8 +241,9 @@ The rules of shared cells (ADR 0109; Extra sensor distance, Extra step, Thick tr
 limit) show under More settings of a strain in the extended model while One agent per cell is off. Thick trail and Look
 ahead show only while one of the two extras is above 0.
 
-The section Look also holds the looks of ADR 0113, each shown in the styles that it changes: Balance strains (not in
-the agents style, and only with more than one strain), Gel depth and Clear thin gel (gel).
+The section Look also holds the looks of ADR 0113 and ADR 0116, each shown in the styles that it changes: Balance
+strains (not in the agents style, and only with more than one strain), Gel depth, Clear thin gel and Light and shade
+(gel), and Fine traces (gel and glow).
 
 Scenes (each sets a preset, an environment, a text that says what to watch and, where a figure of its paper shows its
 result, a link to that figure, ADR 0037): the list is `PRESETS` in
@@ -318,6 +319,11 @@ the arrows.
   pixel that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each side, at a fixed level per agent (ADR 0114).
 - More of the gel (ADR 0113, off by default): Gel depth scales its height. Clear thin gel lets it hide the ground by its
   thickness, all of it from a thickness of 1.2 on, without white in thin gel and with an edge a little higher.
+- Fine traces (ADR 0116, off by default), in the gel and the glow: a thin line of trail that stands out from the ground
+  on both sides, and goes on along both ends, is drawn up to 9 times as high or as bright. Dots and tubes stay. The
+  height pass finds the lines, one factor per cell; in the glow the height field holds that factor.
+- Light and shade (ADR 0116, off by default), in the gel: the light also takes the slope over 6 and 13 cells, the gel is
+  darker where the gel around it is higher, and a tube throws a soft shadow of up to 21 cells away from the light.
 - Food and walls (ADR 0009): outlines rebuilt from distances with a smooth spline, one pixel of
   anti-aliasing at any zoom, every cell centre on the side of the outline that `env` holds. Food
   is an oat flake below the trail (grain, a lit rim), which also shows through the gel style's

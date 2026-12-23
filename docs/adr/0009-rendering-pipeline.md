@@ -15,6 +15,8 @@
   all off by default.
 - Extended by ADR 0114 (2026-12-22): with one agent per cell the agents style draws the share of the cells near a
   pixel that hold an agent; this replaces item 7 of the amendment of 2026-11-10 for that rule.
+- Extended by ADR 0116 (2026-12-23): Fine traces lifts thin lines, also in the glow through the height field, and Light
+  and shade lights the gel by its form over 13 cells.
 
 ## Context
 

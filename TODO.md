@@ -555,6 +555,9 @@ Also open for the owner:
 - [x] Looks that keep the detail of shared cells: Balance strains, Gel depth and Clear thin gel, display only (ADR
       0113, 2026-12-22). Closed rim, Siege, Dot grid and Dunes set them. Detail from agents was tried and dropped: it
       drew an afterimage of tubes that had moved.
+- [x] Fine traces and Light and shade, display only (ADR 0116, 2026-12-23): the thin lines in the holes of Closed rim
+      show as lines and not as balls, and its tubes look round. Only Closed rim sets them.
+- [ ] The owner's word on the pictures of ADR 0116.
 - [ ] The owner's word on the looks of ADR 0113, also whether Siege opens in the gel now that all its strains show (its
       fine lines flicker there at 960 steps per second), and on the style Agents with one agent per cell (ADR 0114).
 - [ ] The style Agents with one agent per cell reads 3 × 3 cells per pixel when zoomed in: in a window of 2,400 × 2,400

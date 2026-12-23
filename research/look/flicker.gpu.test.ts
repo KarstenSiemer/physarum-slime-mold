@@ -5,7 +5,7 @@ import { it } from 'vitest';
 import type { View } from '../../src/engine/types';
 import type { Settings } from '../../src/model/params';
 import { flicker } from './measure';
-import { BEFORE, BLOOM_BEFORE, levelsOf, list, picture, round, saveRows, start } from './run';
+import { BEFORE, BLOOM_BEFORE, levelsOf, list, picture, PLAIN, round, saveRows, start } from './run';
 
 const RUNS = list('RUNS', 'closed-rim:1,closed-rim:4,siege:16,dot-grid:2,dunes:2');
 const WARM = 60;
@@ -27,6 +27,7 @@ it('measures the flicker of the looks', async () => {
       { style: 'agents', look: 'scene', patch: { style: 'agents' } },
       ...(['gel', 'glow'] as const).flatMap((style) => [
         { style, look: 'before', patch: { ...before, style } },
+        { style, look: 'plain', patch: { ...PLAIN, style } },
         { style, look: 'scene', patch: { style } },
       ]),
     ];

@@ -773,18 +773,24 @@ describe('the looks in a link', () => {
     const d = defaultSettings();
     for (const k of LOOK_KEYS) expect(Object.keys(await heldBy(d))).not.toContain(k);
     const rim = presetById('closed-rim')?.settings() ?? d;
-    expect([rim.clearGel, rim.gelDepth]).toEqual([1, 1]);
+    expect([rim.clearGel, rim.gelDepth, rim.fineTraces, rim.relief]).toEqual([1, 1, 1, 1]);
     const held = (await heldBy(rim)) as Record<string, unknown>;
-    expect([held.clearGel, 'gelDepth' in held, 'balance' in held]).toEqual([1, false, false]);
-    const looks = { ...d, balance: 0.75, gelDepth: 1.5, clearGel: 0.25 };
+    expect([held.clearGel, held.fineTraces, held.relief, 'gelDepth' in held, 'balance' in held]).toEqual([
+      1,
+      1,
+      1,
+      false,
+      false,
+    ]);
+    const looks = { ...d, balance: 0.75, gelDepth: 1.5, clearGel: 0.25, fineTraces: 0.5, relief: 0.35 };
     expect(await decodeSettings(await encodeSettings(looks))).toEqual(looks);
     expect(await decodeSettings(await encodeSettings(rim))).toEqual(rim);
   });
 
   it('opens a link without the looks with the looks off', () => {
     const rim = presetById('closed-rim')?.settings() ?? defaultSettings();
-    const { clearGel: _c, gelDepth: _g, ...old } = rim;
+    const { clearGel: _c, gelDepth: _g, fineTraces: _f, relief: _r, ...old } = rim;
     const opened = sanitize(JSON.parse(JSON.stringify(old)));
-    expect([opened.balance, opened.gelDepth, opened.clearGel]).toEqual([0, 1, 0]);
+    expect(LOOK_KEYS.map((k) => opened[k])).toEqual([0, 1, 0, 0, 0]);
   });
 });

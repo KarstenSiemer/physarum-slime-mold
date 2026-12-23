@@ -172,9 +172,14 @@ export function packView(
   const look = SLIME_LOOK[settings.style];
   fl.set([...hexToLinear(look.color), look.body], 60);
   fl.set([look.gloss, look.wide, SLIME_RELIEF, SLIME_BEAD], 64);
-  // The looks of ADR 0113: Gel depth and Clear thin gel. Then the factor of each strain for Balance strains.
-  fl.set([settings.gelDepth, settings.clearGel, 0, 0], 68);
+  // The looks of ADR 0113 and ADR 0116. Then the factor of each strain for Balance strains.
+  fl.set([settings.gelDepth, settings.clearGel, settings.fineTraces, settings.relief], 68);
   fl.set(gains && balanced(settings) ? [0, 1, 2, 3].map((i) => gains[i] ?? 1) : [1, 1, 1, 1], 72);
+}
+
+/** The height pass runs for the gel, and for the glow with Fine traces, which reads the lift of each line from it. */
+export function readsHeights(settings: Settings): boolean {
+  return settings.style === 'gel' || (settings.style === 'glow' && settings.fineTraces > 0);
 }
 
 /** How much of the scene the copies around a periodic lattice show (packView). */
@@ -552,8 +557,8 @@ export class Renderer {
   }
 
   /**
-   * The render pass and, in the gel style, the height pass of the variant that the frame draws, once they are built;
-   * the first ask starts their build. Undefined until then.
+   * The render pass and, where the picture reads it (readsHeights()), the height pass of the variant that the frame
+   * draws, once they are built; the first ask starts their build. Undefined until then.
    */
   private passesOf(
     f: Frame,
@@ -562,7 +567,7 @@ export class Renderer {
     // pixels.
     const variant = f.sim.hasEnvironment ? 1 : 0;
     const base = this.pipelines[variant].now();
-    const gel = f.settings.style === 'gel' ? this.heightPipelines[variant].now() : null;
+    const gel = readsHeights(f.settings) ? this.heightPipelines[variant].now() : null;
     // Zoomed out, a pixel reads the trail from a coarser map (trailDown in render.wgsl).
     const down = trailLevel(f.view.scale) > 0 ? this.trailDown.now() : null;
     return base && gel !== undefined && down !== undefined ? { base, gel, down } : undefined;
@@ -571,7 +576,7 @@ export class Renderer {
   /**
    * Starts the build of the pipelines that a frame of `sim` with these settings and this view draws, without blocking
    * (ADR 0105), and resolves when they are built. The base of the picture: the render pass of its variant, the height
-   * pass of the gel and the pass of the coarse map of the trail. `whole`: also the film, the skirt and the scent view
+   * pass (readsHeights()) and the pass of the coarse map of the trail. `whole`: also the film, the skirt and the scent view
    * when the frame shows them; a frame starts their build once it draws the base (encode()). All builds start at once.
    * A paint during the wait can change what the frame draws (the variant with the environment, the film), and so can
    * a zoom: the engine changes its view in place (Engine.zoomAt()), and a view zoomed out reads the coarse map of the
@@ -587,7 +592,7 @@ export class Renderer {
     for (;;) {
       const { variant, down, filmy, fanned } = drawn();
       const builds: Promise<unknown>[] = [this.pipelines[variant].wait()];
-      if (settings.style === 'gel') builds.push(this.heightPipelines[variant].wait());
+      if (readsHeights(settings)) builds.push(this.heightPipelines[variant].wait());
       if (down) builds.push(this.trailDown.wait());
       if (filmy) builds.push(this.slimeNow(true));
       if (fanned) builds.push(this.frontNow(true));
@@ -803,8 +808,8 @@ export class Renderer {
       cached.front = { group, stamps };
     }
     const enc = this.device.createCommandEncoder();
-    // The gel style samples its height field nine times per pixel: once per frame at grid
-    // resolution here, instead of nine full trail filters per pixel.
+    // The gel reads its height field 9 times per pixel, and 37 times with Light and shade; the glow reads the factor of
+    // Fine traces from it. So the pass runs once per frame at grid resolution, in place of that many trail filters.
     if (gel) {
       const pre = enc.beginRenderPass({ colorAttachments: [{ view: heights, loadOp: 'clear', storeOp: 'store' }] });
       pre.setPipeline(gel);

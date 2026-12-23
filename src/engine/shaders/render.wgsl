@@ -35,7 +35,7 @@ struct View {
   slime: vec4u,
   slimeFx: vec4f,     // the slime: the colour of its body, linear RGB, and how much of it full slime shows
   slimeLight: vec4f,  // the slime: its highlight, its wide light, the height of its relief, the height of its beads
-  look: vec4f,        // the looks of ADR 0113: Gel depth, Clear thin gel, unused, unused
+  look: vec4f,        // the looks: Gel depth, Clear thin gel (ADR 0113), Fine traces, Light and shade (ADR 0116)
   gains: vec4f,       // the factor of each strain for Balance strains (ADR 0113), 1 while it is off
 }
 
@@ -48,7 +48,7 @@ const DISH_FILL = 0.945;
 @group(0) @binding(3) var<storage, read> counts: array<vec4u>;
 @group(0) @binding(4) var bloom: texture_2d<f32>;
 @group(0) @binding(5) var bloomSampler: sampler;
-@group(0) @binding(6) var heights: texture_2d<f32>; // gel style: written by `heightField` each frame
+@group(0) @binding(6) var heights: texture_2d<f32>; // written by `heightField` each frame (render.ts readsHeights)
 @group(0) @binding(7) var heightSampler: sampler;   // bilinear, clamped
 @group(0) @binding(8) var<storage, read> occ: array<u32>; // agents per cell, kept in collision mode only
 @group(0) @binding(11) var trailLevels: texture_2d<f32>; // the trail on a coarser map (trailDown), zoomed out
@@ -339,11 +339,57 @@ fn paper(v: vec4f, base: vec3f, vein: vec4f) -> vec3f {
   return base * exp(-absorb * V.exposure);
 }
 
-// The height of the gel at cell c: the summed trail, each strain times its factor of Balance strains first, above the
-// black level times the exposure, in the order of levels(), times Gel depth (ADR 0113).
-fn levelAt(c: vec2i) -> f32 {
+// The summed trail of cell c, each strain times its factor of Balance strains first, above the black level times the
+// exposure, in the order of levels() (ADR 0113).
+fn sumAt(c: vec2i) -> f32 {
   let t = trailAt(c) * V.gains;
-  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure * V.look.x;
+  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure;
+}
+
+// ---- Fine traces (ADR 0116) ----------------------------------------------------------------------------------------
+// A line that single agents walk holds far less trail than a tube. The gel does not show it below its edge, so only the
+// spots where agents meet stayed, as little balls, and in the glow the line is almost black. Fine traces lifts such a line.
+const TRACE_GAIN = 8.0;               // the lift of the thinnest line is 1 plus this
+const TRACE_THIN = 0.1;               // the trail (sumAt) at which half of the lift is left: a tube gets none
+const TRACE_SIDES = vec2f(1.2, 2.2);  // a line begins and is whole at these ratios of its trail to that beside it
+const TRACE_ALONG = vec2f(0.2, 0.4);  // and at these shares of its trail along it, on both sides: a dot has none
+
+const TRACE_DIRS = array<vec2i, 8>(vec2i(1, 0), vec2i(1, 1), vec2i(0, 1), vec2i(-1, 1),
+                                   vec2i(-1, 0), vec2i(-1, -1), vec2i(0, -1), vec2i(1, -1));
+
+// The factor of the trail x = sumAt(c) of cell c. Of the four directions of a line through c the best one counts. It
+// reads the trail at 2 and 4 cells from c along the axes, and at 1 and 3 cells along the diagonals.
+fn traceLift(c: vec2i, x: f32) -> f32 {
+  if (V.look.z <= 0.0 || x <= 1e-5) { return 1.0; }
+  var dirs = TRACE_DIRS;
+  var far: array<f32, 8>;
+  var mean: array<f32, 8>;
+  for (var d = 0; d < 8; d++) {
+    let r = select(vec2i(2, 4), vec2i(1, 3), d % 2 == 1);
+    far[d] = max(sumAt(c + dirs[d] * r.y), 0.0);
+    mean[d] = 0.5 * (max(sumAt(c + dirs[d] * r.x), 0.0) + far[d]);
+  }
+  var line = 0.0;
+  for (var d = 0; d < 4; d++) {
+    let beside = max(far[d + 2], far[(d + 6) % 8]);
+    let along = min(mean[d], mean[d + 4]);
+    line = max(line, smoothstep(TRACE_SIDES.x, TRACE_SIDES.y, x / max(beside, 1e-6)) *
+                     smoothstep(TRACE_ALONG.x, TRACE_ALONG.y, along / x));
+  }
+  let u = x / TRACE_THIN;
+  return 1.0 + TRACE_GAIN * V.look.z * line / (1.0 + u * u);
+}
+
+// The height of the gel at cell c: its trail, lifted by Fine traces, times Gel depth.
+fn levelAt(c: vec2i) -> f32 {
+  let x = sumAt(c);
+  return x * traceLift(c, x) * V.look.x;
+}
+
+// What the height field holds for the trail of cell c: its height, or in the glow the factor of Fine traces.
+fn fieldAt(c: vec2i) -> f32 {
+  if (V.style == 0u) { return traceLift(c, sumAt(c)); }
+  return levelAt(c);
 }
 
 // Gel height field, one texel per cell plus a one-cell border, rendered before the main pass
@@ -352,15 +398,16 @@ fn levelAt(c: vec2i) -> f32 {
 // function of the trail, so filtering it equals filtering the trail first. Clamped to keep fp16
 // finite. In collision mode occupied food cells raise it by up to PRESENCE (see `presence`), weighted as
 // the spline of `envAt` weighs them at the cell centre, so the gel matches the glow and has no sharp dents.
+// With Fine traces the glow needs no height, and the field holds the factor of each cell in its place (ADR 0116).
 @fragment
 fn heightField(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let c = vec2i(floor(frag.xy)) - 1;
-  var y = levelAt(c);
+  var y = fieldAt(c);
   if (ENV && V.frame.z != 0u) {
     let own = shape[shapeIndex(c)];
     if ((own & 0xffu) >= 128u && cellAt(c) >= 0) { y = besideWall(c, y); }
     // A food byte of 0 lies SHAPE_RANGE cells outside the food, so no cell of the 3 × 3 holds food.
-    if (V.frame.w != 0u && ((own >> 8u) & 0xffu) != 0u) {
+    if (V.style != 0u && V.frame.w != 0u && ((own >> 8u) & 0xffu) != 0u) {
       let b = spline(0.0);
       var w = 0.0;
       for (var j = 0; j < 3; j++) {
@@ -378,8 +425,9 @@ fn heightField(@builtin(position) frag: vec4f) -> @location(0) vec4f {
 // The height of a wall cell: the mean of its neighbours outside walls. Walls hold no trail in the extended model and
 // less than the cells beside them in the Jones model (diffuse.wgsl, ADR 0027), so their cells would pull the filtered
 // height down in steps of whole cells along a slanted wall, and the gel would light that staircase where the smooth
-// outline of the wall no longer covers it. The wall is drawn over this. The gel reads the height up to 2 cells from a
-// pixel (see gel), so a cell with walls all around it takes the mean of the 5 × 5.
+// outline of the wall no longer covers it. The wall is drawn over this. The slope and the edge of the gel read the height
+// up to 2 cells from a pixel (see gel), so a cell with walls all around it takes the mean of the 5 × 5. Light and shade
+// reads farther, and leaves the walls out itself (formAt).
 fn besideWall(c: vec2i, y: f32) -> f32 {
   for (var r = 1; r <= 2; r++) {
     var sum = 0.0;
@@ -388,7 +436,7 @@ fn besideWall(c: vec2i, y: f32) -> f32 {
       for (var i = -r; i <= r; i++) {
         let k = c + vec2i(i, j);
         if (cellAt(k) < 0 || (shape[shapeIndex(k)] & 0xffu) >= 128u) { continue; }
-        sum += levelAt(k);
+        sum += fieldAt(k);
         n += 1.0;
       }
     }
@@ -437,6 +485,84 @@ fn thick(y: f32) -> f32 {
   return h / (1.0 + 0.25 * h);
 }
 
+// ---- Light and shade (ADR 0116) ------------------------------------------------------------------------------------
+// The slope at a point says little of a thick tube, which rises over many cells: the tube looked flat. Light and shade
+// also reads the gel around the point. Lengths are in cells, heights in the thickness of the gel.
+const RELIEF_NEAR = 6.0;     // the two rings of points around p
+const RELIEF_WIDE = 13.0;
+const RELIEF_SLOPE = 3.5;    // how much of the slope over the rings the light takes, beside the slope at p
+const RELIEF_WET = 0.5;      // and how much of it the highlight takes: more tears the highlight into white spots
+const RELIEF_HOLLOW = 1.4;   // how much darker p is where the gel around it is higher by 1
+const RELIEF_CAST = 0.55;    // how much darker the shadow of a higher tube is
+const RELIEF_STEPS = 12;     // the points on the way to the light
+const RELIEF_STEP = 1.75;    // and the way between two of them
+const RELIEF_FALL = 0.03;    // how much lower the shadow lies with each cell from what throws it
+const RELIEF_GLOSS = 0.3;    // how much weaker the small highlight is, of 0.9
+const RELIEF_EDGE = 3.0;     // the way before a wall over which the gel goes over to that at p (formAt)
+
+const RELIEF_RING = array<vec2f, 8>(vec2f(1.0, 0.0), vec2f(0.70710678, 0.70710678), vec2f(0.0, 1.0),
+  vec2f(-0.70710678, 0.70710678), vec2f(-1.0, 0.0), vec2f(-0.70710678, -0.70710678), vec2f(0.0, -1.0),
+  vec2f(0.70710678, -0.70710678));
+
+// The distance from the centre of cell c to the outline of the walls, in cells, above 0 in a wall (paint.wgsl).
+fn wallAt(c: vec2i) -> f32 {
+  return (f32(shape[shapeIndex(c)] & 0xffu) / 255.0 - 0.5) * 2.0 * SHAPE_RANGE;
+}
+
+// How far q lies beyond the edge of the arena or inside a wall, in cells: below 0 on open ground, and at least −4.
+fn beyond(q: vec2f) -> f32 {
+  let s = vec2f(size());
+  var d = -SHAPE_RANGE;
+  if (V.boundary != 0u) {
+    let past = max(-q, q - s);
+    d = max(d, max(past.x, past.y));
+  }
+  if (V.boundary == 2u) { d = max(d, distance(q, 0.5 * s) - DISH_FILL * 0.5 * min(s.x, s.y)); }
+  if (ENV && V.frame.z != 0u) {
+    let c = vec2i(floor(q - 0.5));
+    let u = fract(q - 0.5);
+    d = max(d, mix(mix(wallAt(c), wallAt(c + vec2i(1, 0)), u.x),
+                   mix(wallAt(c + vec2i(0, 1)), wallAt(c + vec2i(1, 1)), u.x), u.y));
+  }
+  return d;
+}
+
+// The thickness of the gel at q, seen from a point where it is `h` thick. A wall and the ground beyond the edge hold no
+// gel. Read as empty ground they would light a flat sheet beside them as a slope, so they count as `h`, and the gel in
+// front of them goes over to that without a step.
+fn formAt(q: vec2f, h: f32) -> f32 {
+  return mix(thick(heightAt(q)), h, smoothstep(-RELIEF_EDGE, 0.0, beyond(q)));
+}
+
+struct Relief {
+  slope: vec2f, // the slope of the gel over the rings, per cell
+  light: f32,   // the share of the light that p gets: 1 without a shadow
+}
+
+// The relief of the gel around p, where the gel is `h` thick.
+fn reliefAt(p: vec2f, h: f32) -> Relief {
+  var ring = RELIEF_RING;
+  var form: Relief;
+  var around = 0.0;
+  for (var i = 0; i < 8; i++) {
+    let a = ring[i];
+    // The wide ring is turned by half of the angle between two points.
+    let b = vec2f(0.92387953 * a.x - 0.38268343 * a.y, 0.38268343 * a.x + 0.92387953 * a.y);
+    let near = formAt(p + RELIEF_NEAR * a, h);
+    let wide = formAt(p + RELIEF_WIDE * b, h);
+    form.slope += near * a / (8.0 * RELIEF_NEAR) + wide * b / (8.0 * RELIEF_WIDE);
+    around += (near + wide) / 16.0;
+  }
+  var over = 0.0;
+  for (var i = 1; i <= RELIEF_STEPS; i++) {
+    let t = RELIEF_STEP * f32(i);
+    over = max(over, formAt(p + t * vec2f(-0.6, -0.8), h) - h - RELIEF_FALL * t);
+  }
+  let k = V.look.w;
+  form.light = (1.0 - k * RELIEF_HOLLOW * clamp(around - h, 0.0, 0.5)) * (1.0 - k * RELIEF_CAST * smoothstep(0.0, 0.45, over));
+  return form;
+}
+
 // Trail as a gel with a wet surface, over `base` (ADR 0009, amendment 2026-11-14). A thick tube is higher than a thin
 // one, has the full colour of its strain and hides the ground. Thin gel is pale and clear, as much as the setting of
 // the gel colour says (V.gelFx, GEL_FX in render.ts). The gel is clear enough to
@@ -450,25 +576,30 @@ fn gel(p: vec2f, v: vec4f, base: vec3f, f: Flake, vein: Veins) -> vec3f {
   let south = vec2f(thick(heightFiltered(p + vec2f(b, a))), thick(heightFiltered(p + vec2f(-b, a))));
   let north = vec2f(thick(heightFiltered(p + vec2f(b, -a))), thick(heightFiltered(p + vec2f(-b, -a))));
   let rise = vec2f(east.x + east.y - west.x - west.y, south.x + south.y - north.x - north.y) / (4.0 * a);
+  let here = heightFiltered(p);
+  // Light and shade (ADR 0116): off, the light takes the slope at p alone.
+  let relief = V.look.w;
+  var form = Relief(vec2f(0.0), 1.0);
+  if (relief > 0.0) { form = reliefAt(p, thick(here)); }
   // A vein is a low ridge on the gel (ADR 0099).
-  let n = normalize(vec3f(-GEL_HIGH * rise - VEIN_RISE * vein.slope, 1.0));
+  let n = normalize(vec3f(-GEL_HIGH * (rise + relief * RELIEF_SLOPE * form.slope) - VEIN_RISE * vein.slope, 1.0));
+  let wet = normalize(vec3f(-GEL_HIGH * (rise + relief * RELIEF_WET * form.slope) - VEIN_RISE * vein.slope, 1.0));
   let l = normalize(vec3f(-0.45, -0.6, 0.65));
   // Light goes a little way through the gel, so the side away from the light is not black.
   let diffuse = clamp((dot(n, l) + 0.35) / 1.35, 0.0, 1.0);
   // A wet surface: a small bright highlight and a wide weak one.
-  let shine = max(dot(n, normalize(l + vec3f(0.0, 0.0, 1.0))), 0.0);
-  let spec = 0.9 * pow(shine, 120.0) + 0.1 * pow(shine, 14.0);
+  let shine = max(dot(wet, normalize(l + vec3f(0.0, 0.0, 1.0))), 0.0);
+  let spec = (0.9 - RELIEF_GLOSS * relief) * pow(shine, 120.0) + 0.1 * pow(shine, 14.0);
   let total = v.x + v.y + v.z + v.w;
   var albedo = select(V.colors[0].rgb, veined(v, vein.deep) / max(total, 1e-6), total > 1e-6);
   if (ENV && f.cover > 0.0) { albedo = mix(albedo, mix(f.body, f.edge, f.rim * 0.85), GEL_CLEAR * f.cover); }
-  let here = heightFiltered(p);
   // The thickness of the tube that p is a part of: the largest around p, so a tube has one colour up to its rim. A
   // tube has its full colour from a thickness of 0.5 on, so a young tube is not white (ADR 0107).
   let around = max(max(east, west), max(south, north));
   let full = smoothstep(0.05, 0.5, max(thick(here), max(around.x, around.y)));
   // Clear thin gel (ADR 0113): the colour of thin gel holds no white then.
   let clear = V.look.y;
-  let lit = mix(albedo, vec3f(1.0), V.gelFx.x * (1.0 - full) * (1.0 - clear)) * (0.3 + 0.8 * diffuse);
+  let lit = mix(albedo, vec3f(1.0), V.gelFx.x * (1.0 - full) * (1.0 - clear)) * (0.3 + 0.8 * diffuse) * form.light;
   // The gel ends at a line, as a drop does. Clear gel ends a little higher, so the holes of a fine net stay open.
   let body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);
   // Clear gel hides the ground by its thickness at p, up to all of it at CLEAR_FULL, and shines as much as it hides.
@@ -1287,11 +1418,6 @@ fn skirtOpen(p: vec2f, up: vec2f) -> f32 {
   return open;
 }
 
-// The distance from the centre of cell c to the outline of the walls, in cells, above 0 in a wall (paint.wgsl).
-fn wallAt(c: vec2i) -> f32 {
-  return (f32(shape[shapeIndex(c)] & 0xffu) / 255.0 - 0.5) * 2.0 * SHAPE_RANGE;
-}
-
 // How much of the ground the plasm `v` hides, 0 to 1: the film of the slime does not show through a tube, in any
 // style. The plasm hides its ground from the light 0.02 on, and all of it from 0.14 on: the levels at which the gel
 // begins (see gel). So a dim tube hides the film too, and the film comes back only where the light of a tube fades
@@ -1320,6 +1446,8 @@ fn scene(p: vec2f, s: vec2f) -> vec3f {
   }
   // Balance strains (ADR 0113): each strain times its factor, 1 while it is off, before the black level goes off.
   var v = levels(raw * V.gains);
+  // Fine traces in the glow (ADR 0116): the height field holds the factor of each cell. In the gel it is in the height.
+  if (V.style == 0u && V.look.z > 0.0) { v *= heightFiltered(p); }
   var grain = 0.0;
   if (V.streamFx.x != 0.0) { grain = streaming(p); }
   // A grain is more plasm: more trail in the glow and on paper, a darker gel.

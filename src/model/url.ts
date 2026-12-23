@@ -2,6 +2,7 @@ import { kindsOf, packDrawing, sceneOnly, unpackDrawing, type Drawing } from './
 import {
   defaultSettings,
   LINK_RULES,
+  LOOK_KEYS,
   MEAN_WINDOW,
   sanitize,
   type Drawn,
@@ -112,11 +113,9 @@ function linkSettings(s: Settings): Held {
   if (s.electrodeStrength === defaultSettings().electrodeStrength) delete held.electrodeStrength;
   if (s.lightGrowth === 0 || s.model === 'jones') delete held.lightGrowth;
   if (s.slimeLife === 0 || s.model === 'jones') delete held.slimeLife;
-  // The settings of the looks (ADR 0113) only when they are not at the values that draw the picture of before them.
+  // The settings of the looks (LOOK_KEYS) only when they are not at the values that draw the picture of before them.
   const d = defaultSettings();
-  if (s.balance === d.balance) delete held.balance;
-  if (s.gelDepth === d.gelDepth) delete held.gelDepth;
-  if (s.clearGel === d.clearGel) delete held.clearGel;
+  for (const k of LOOK_KEYS) if (s[k] === d[k]) Reflect.deleteProperty(held, k);
   return held;
 }
 
