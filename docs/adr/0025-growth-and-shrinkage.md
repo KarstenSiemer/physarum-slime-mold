@@ -10,6 +10,8 @@
   of Experiments has growth.
 - Extended by [ADR 0066](0066-two-scenes-of-reid-and-the-start-spot.md) (2026-11-19): a start spot of a scene takes the
   place of the food of a strain in the start layout "At the first food".
+- Extended by [ADR 0115](0115-both-worlds-stay.md) (2026-12-22): decision 13, growth needs one agent per cell, is an
+  assumption that nobody tested in the app; it stays in force.
 
 ## Context
 

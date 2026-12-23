@@ -259,6 +259,16 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   about 11,450 steps, 6.4 h: about 1 cm/h.
   The Foraging maze reaches its far food in 10 of 10 seeds, in a median of 3,151 to 4,601 steps sensing first (ADR
   0027, Growth after the merge of ADR 0025); it has no length or time scale.
+- **Measured, the profile behind the front** (2026-12-22, [research/worlds](../research/worlds/README.md), table 1): in
+  the Crown of veins the share of the ground with an agent peaks 5 to 10 cells behind the rim, at 0.53 to 0.54, and
+  falls about 10 times, to 0.05 to 0.06 at 40 to 60 cells (step 16,000, 3 runs). At step 8,000 it falls about 7 times.
+  That is similar in shape to the profile of the organism: a peak near the front, then a fall. In Closed rim, where
+  agents share cells, the agents per cell of ground rise inward: 1.1 at the rim, 6.7 at 25 cells, 9.1 at 100 and 12.0 at
+  200 (step 1,000, 4 seeds, a copy of the scene on the CPU). There is no fall as in the organism.
+- **Limits of this comparison**: agents are not thickness. The fall of the crown is no clean exponential, nobody matched
+  its length in mm, and farther back the share rises again toward the neck. Closed rim starts as a pile in the middle
+  that still lies there, and a round colony is not one front that crawls. So its profile is no proof against shared
+  cells.
 - **Limits**: without the rules of the growth front the model has no sheet at the front and no zones behind it. The
   front is the arms of full plasm that the growth rule makes, and no vein forms toward it, because the flux runs only
   between foods (row 24). Five scenes run the rules (`docs/model.md`, 6.10). There the rim is a sink of the flow. In
@@ -638,7 +648,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - The rules of shared cells ([ADR 0109](adr/0109-rules-of-agents-that-share-cells.md)): sensors and steps that grow with
   the trail, uneven steps and the limit of a crowd. Only the scenes Closed rim and Siege run them, for their look: a net
   of thick tubes behind an almost closed rim ([ADR 0110](adr/0110-the-scene-closed-rim.md)), and four rival strains
-  ([ADR 0112](adr/0112-the-scene-siege.md)). Nobody measured them or the scenes against the organism.
+  ([ADR 0112](adr/0112-the-scene-siege.md)). Nobody measured the rules against the organism. Row 6
+  compares one thing of Closed rim, the profile behind its rim, and it does not match
+  ([ADR 0115](adr/0115-both-worlds-stay.md)).
 - Light is a repellent source, the rule of Jones' papers for repellents such as salt. The light rule of Jones'
   papers, weaker sensors on a lit agent, is not built (row 13). Dryness is not modelled.
 - Two strains never fuse: no flux passes between strains (row 20; [ADR 0031](adr/0031-a-flow-for-every-strain.md),
