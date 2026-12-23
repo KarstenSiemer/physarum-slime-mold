@@ -172,9 +172,14 @@ export function packView(
   const look = SLIME_LOOK[settings.style];
   fl.set([...hexToLinear(look.color), look.body], 60);
   fl.set([look.gloss, look.wide, SLIME_RELIEF, SLIME_BEAD], 64);
-  // The looks of ADR 0113: Gel depth and Clear thin gel. Then the factor of each strain for Balance strains.
-  fl.set([settings.gelDepth, settings.clearGel, 0, 0], 68);
+  // The looks of ADR 0113 and ADR 0116. Then the factor of each strain for Balance strains.
+  fl.set([settings.gelDepth, settings.clearGel, settings.fineTraces, settings.relief], 68);
   fl.set(gains && balanced(settings) ? [0, 1, 2, 3].map((i) => gains[i] ?? 1) : [1, 1, 1, 1], 72);
+}
+
+/** The height pass runs for the gel, and for the glow with Fine traces, which reads the lift of each line from it. */
+export function readsHeights(settings: Settings): boolean {
+  return settings.style === 'gel' || (settings.style === 'glow' && settings.fineTraces > 0);
 }
 
 /** How much of the scene the copies around a periodic lattice show (packView). */
@@ -562,7 +567,7 @@ export class Renderer {
     // pixels.
     const variant = f.sim.hasEnvironment ? 1 : 0;
     const base = this.pipelines[variant].now();
-    const gel = f.settings.style === 'gel' ? this.heightPipelines[variant].now() : null;
+    const gel = readsHeights(f.settings) ? this.heightPipelines[variant].now() : null;
     // Zoomed out, a pixel reads the trail from a coarser map (trailDown in render.wgsl).
     const down = trailLevel(f.view.scale) > 0 ? this.trailDown.now() : null;
     return base && gel !== undefined && down !== undefined ? { base, gel, down } : undefined;
@@ -587,7 +592,7 @@ export class Renderer {
     for (;;) {
       const { variant, down, filmy, fanned } = drawn();
       const builds: Promise<unknown>[] = [this.pipelines[variant].wait()];
-      if (settings.style === 'gel') builds.push(this.heightPipelines[variant].wait());
+      if (readsHeights(settings)) builds.push(this.heightPipelines[variant].wait());
       if (down) builds.push(this.trailDown.wait());
       if (filmy) builds.push(this.slimeNow(true));
       if (fanned) builds.push(this.frontNow(true));

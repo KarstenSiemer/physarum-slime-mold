@@ -7,6 +7,7 @@ import {
   agentExposure,
   BACKGROUND,
   packView,
+  readsHeights,
   SLIME_BEAD,
   SLIME_LOOK,
   SLIME_RELIEF,
@@ -205,7 +206,17 @@ describe('the veins in the uniform of the view and in the render passes', () => 
   });
 });
 
-// ADR 0113: the looks in the uniform of the view, after the slime.
+describe('the height pass', () => {
+  it('runs for the gel, and for the glow only with Fine traces', () => {
+    const runs = (patch: Partial<Settings>) => readsHeights({ ...defaultSettings(), ...patch });
+    expect(STYLES.map((style) => runs({ style, fineTraces: 0 }))).toEqual(STYLES.map((s) => s === 'gel'));
+    expect(STYLES.map((style) => runs({ style, fineTraces: 0.5 }))).toEqual(
+      STYLES.map((s) => s === 'gel' || s === 'glow'),
+    );
+  });
+});
+
+// ADR 0113 and ADR 0116: the looks in the uniform of the view, after the slime.
 describe('the looks in the uniform of the view', () => {
   const view = { center: [32, 24] as [number, number], scale: 1 };
   const pack = (settings: Settings, gains?: readonly number[]) => {
@@ -215,8 +226,9 @@ describe('the looks in the uniform of the view', () => {
   };
   const strains = [defaultStrain(0), defaultStrain(1)];
 
-  it('holds Gel depth and Clear thin gel, which only the gel reads', () => {
-    expect([...pack({ ...defaultSettings(), gelDepth: 0.5, clearGel: 0.25 }).slice(68, 72)]).toEqual([0.5, 0.25, 0, 0]);
+  it('holds Gel depth, Clear thin gel, Fine traces and Light and shade', () => {
+    const looks = { gelDepth: 0.5, clearGel: 0.25, fineTraces: 0.75, relief: 0.125 };
+    expect([...pack({ ...defaultSettings(), ...looks }).slice(68, 72)]).toEqual([0.5, 0.25, 0.75, 0.125]);
     expect([...pack(defaultSettings()).slice(68, 72)]).toEqual([1, 0, 0, 0]);
   });
 

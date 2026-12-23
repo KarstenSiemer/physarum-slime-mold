@@ -11,7 +11,7 @@ import {
   whiteFloor,
 } from '../exposure';
 import { GpuUnavailableError, OutOfMemoryError } from '../gpu';
-import { agentExposure, balanced, FRONT_LEVEL, packView, trailLevel, VIEW_BYTES } from '../render';
+import { agentExposure, balanced, FRONT_LEVEL, packView, readsHeights, trailLevel, VIEW_BYTES } from '../render';
 import { levelSize, scentLevel, scentLevelSize } from '../scent';
 import { frontShown, slimeShown, slimeSteps } from '../slime';
 import {
@@ -513,7 +513,7 @@ export class WebGl2Backend implements Backend<GlSim> {
     const cells = { trail, shape: sim.shapeTexture, occ: occ ?? sim.countsTexture };
     // The gel style samples its height field nine times per pixel: once per frame at grid
     // resolution here, instead of nine full trail filters per pixel.
-    if (s.style === 'gel') {
+    if (readsHeights(s)) {
       const h = (this.fixedHeight ?? this.prog.height)[variant];
       gl.bindFramebuffer(gl.FRAMEBUFFER, heights.fbo);
       gl.viewport(0, 0, heights.width, heights.height);

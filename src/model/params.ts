@@ -500,15 +500,35 @@ export const globalSpec = {
     max: 1,
     step: 0.05,
   },
+  fineTraces: {
+    label: 'Fine traces',
+    help: 'Display only, in the gel and glow styles. Draws the thin lines that single agents walk higher and brighter, so that a fine net shows as lines and not as beads. Thick tubes and single dots stay as they are. At 0 it is off.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
+  relief: {
+    label: 'Light and shade',
+    help: 'Display only, in the gel style. Lights the gel by its shape over a wider area: thick tubes look round, throw a soft shadow, and the gel in the hollows beside them is darker. At 0 it is off.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
 } as const satisfies Record<string, Spec>;
 
 export type GlobalKey = keyof typeof globalSpec;
 
 /**
- * The settings of the looks (ADR 0113): display only, and at their defaults the picture is the one of before them. A
- * link holds them only when they are not at their defaults (linkSettings() in url.ts).
+ * The settings of the looks (ADR 0113, ADR 0116): display only, and at their defaults the picture is the one of before
+ * them. A link holds them only when they are not at their defaults (linkSettings() in url.ts).
  */
-export const LOOK_KEYS = ['balance', 'gelDepth', 'clearGel'] as const satisfies readonly GlobalKey[];
+export const LOOK_KEYS = [
+  'balance',
+  'gelDepth',
+  'clearGel',
+  'fineTraces',
+  'relief',
+] as const satisfies readonly GlobalKey[];
 
 /**
  * The reach of the food scent and the light repellent in the extended model (ADR 0036): the cells over which the scent
@@ -884,6 +904,8 @@ export function defaultSettings(): Settings {
     balance: 0,
     gelDepth: 1,
     clearGel: 0,
+    fineTraces: 0,
+    relief: 0,
     strains: [defaultStrain(0)],
   };
 }

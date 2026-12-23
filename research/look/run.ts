@@ -16,7 +16,10 @@ export const option = (name: string, other: string) => env[`VITE_LOOK_${name}`] 
 export const list = (name: string, other: string) => option(name, other).split(',').filter(Boolean);
 
 /** The settings of the looks at the values that draw the picture of before ADR 0113, and the bloom of before it. */
-export const BEFORE: Partial<Settings> = { balance: 0, gelDepth: 1, clearGel: 0 };
+export const BEFORE: Partial<Settings> = { balance: 0, gelDepth: 1, clearGel: 0, fineTraces: 0, relief: 0 };
+
+/** The looks of ADR 0113 without those of ADR 0116. */
+export const PLAIN: Partial<Settings> = { fineTraces: 0, relief: 0 };
 
 /** The bloom of a scene before ADR 0113, where the ADR changed it. */
 export const BLOOM_BEFORE: Record<string, number> = { 'closed-rim': 1 };

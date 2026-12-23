@@ -8,6 +8,7 @@
 - Date: 2026-12-22. A first build of the same day had a fourth setting, Detail from agents. It is gone (below).
 - Extends [ADR 0110](0110-the-scene-closed-rim.md) and [ADR 0112](0112-the-scene-siege.md): the scenes get display
   settings; their simulation keeps its bytes.
+- Extended by [ADR 0116](0116-fine-traces-and-light-and-shade.md) (2026-12-23): Fine traces and Light and shade.
 - Extends [ADR 0009](0009-rendering-pipeline.md) (the render pass, the gel and the bloom),
   [ADR 0107](0107-less-white-in-thin-gel.md) (how much of the ground thin gel hides) and
   [ADR 0090](0090-the-white-level-is-never-below-the-plasm.md) (the auto levels: a white level of each strain).

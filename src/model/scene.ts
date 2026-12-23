@@ -96,6 +96,8 @@ const NOT_MODEL = new Set<keyof Settings>([
   'balance',
   'gelDepth',
   'clearGel',
+  'fineTraces',
+  'relief',
   'speed',
   'strains',
 ]);

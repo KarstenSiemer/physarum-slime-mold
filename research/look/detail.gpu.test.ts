@@ -6,7 +6,7 @@ import { it } from 'vitest';
 import type { View } from '../../src/engine/types';
 import type { Settings } from '../../src/model/params';
 import { detailOf } from './measure';
-import { BEFORE, BLOOM_BEFORE, levelsOf, list, option, picture, round, savePng, saveRows, start } from './run';
+import { BEFORE, BLOOM_BEFORE, levelsOf, list, option, picture, PLAIN, round, savePng, saveRows, start } from './run';
 
 const SCENES = list('SCENES', 'closed-rim,siege,dot-grid,dunes');
 const STEPS = list('STEPS', '1000,1500').map(Number);
@@ -34,7 +34,7 @@ it('measures the detail that the looks keep', async () => {
         await savePng(`${id}-${String(step)}-agents-${name}`, agents);
         for (const style of ['gel', 'glow'] as const) {
           const old = await picture(run, { ...before, style }, view, side, levels);
-          for (const [look, patch] of Object.entries({ before, scene: {}, ...MORE })) {
+          for (const [look, patch] of Object.entries({ before, plain: PLAIN, scene: {}, ...MORE })) {
             const img = await picture(run, { ...patch, style }, view, side, levels);
             await savePng(`${id}-${String(step)}-${style}-${look}-${name}`, img);
             if (name !== 'crop') continue;

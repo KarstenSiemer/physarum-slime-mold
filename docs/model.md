@@ -1037,7 +1037,7 @@ drawn light opens with `lightStrength` 0: until then drawn light had no effect i
 time of 0 (`slimeSteps()` in `src/engine/slime.ts`).
 
 `speed`, `exposure`, `bloom`, `style`, `gelColor`, `showScent`, `showTubes`, `showSlime` and `showFront` change only
-the view and the playback, not the model. So do the looks of ADR 0113: `balance`, `gelDepth` and `clearGel`. `showTubes` draws the picture of the tubes from the trail and the flow memory of each strain;
+the view and the playback, not the model. So do the looks of ADR 0113 and ADR 0116: `balance`, `gelDepth`, `clearGel`, `fineTraces` and `relief`. `showTubes` draws the picture of the tubes from the trail and the flow memory of each strain;
 its rule is in [design.md](design.md), section 5, and in ADR 0034. While the flow is on, the view also draws grains that
 move with the flux of each strain, with `showTubes` on or off (ADR 0095). With `showTubes` the view also draws the veins, the tubes of strong
 flow, in a deeper shade of the colour of their strain (ADR 0099).

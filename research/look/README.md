@@ -1,7 +1,8 @@
 # The looks of the gel and the glow, and the style Agents
 
-This folder belongs to [ADR 0113](../../docs/adr/0113-looks-that-keep-the-detail-of-shared-cells.md) and
-[ADR 0114](../../docs/adr/0114-the-agents-style-with-one-agent-per-cell.md). The ADRs tell what was found and decided.
+This folder belongs to [ADR 0113](../../docs/adr/0113-looks-that-keep-the-detail-of-shared-cells.md),
+[ADR 0114](../../docs/adr/0114-the-agents-style-with-one-agent-per-cell.md) and
+[ADR 0116](../../docs/adr/0116-fine-traces-and-light-and-shade.md). The ADRs tell what was found and decided.
 This page says which script gives which number.
 
 Each script runs scenes in the real engine, seed 1, in a headless browser. Run it from the root of the repository:
@@ -20,6 +21,7 @@ npx vitest run --config research/vitest.config.ts research/look/<script>.gpu.tes
 
 - "Before" is the picture of the settings of the looks at their defaults (`BEFORE` in `run.ts`), and for the style Agents
   the shader with one cell per pixel. `looks.gpu.test.ts` checks that the defaults change no pixel.
+- "Plain" is the scene without Fine traces and Light and shade (`PLAIN` in `run.ts`): the picture of ADR 0113.
 - The variables of each script stand in its first lines. To try a look:
 
   ```bash
@@ -39,3 +41,8 @@ background. The names: `gel0` and `glow0` are the looks of before, `gel.2` and `
 `iso-h` has the mean in the height only and `iso-white` no white, `gate`, `factor`, `relief` and `reliefT` are the other
 ways to use the mean, `k2b.mix.4` is clear gel with the mean, `t1.2` is the clear gel of the build (`t1.0` and `t1.5`:
 another thickness that hides all), `g` a Gel depth, `b` a Balance strains, and `gl.b.3` in Closed rim is Bloom 0.3.
+
+The logs of ADR 0116 are in `logs/engine/looks-0116/`. The files `prototype-*` there come from a prototype that is not
+in the repository. Its names: `now` is ADR 0113, `k5` and `k8` are Fine traces with a lift of 5 and of 8 (`k8` is the
+build), `fine` is `k8` without the light, and `soft`, `mid`, `deep` are Light and shade from weak to strong (`deep` is
+the build); `wet` at the end of a name means the broader highlight.

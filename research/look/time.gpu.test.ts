@@ -1,4 +1,5 @@
-// The time of a frame with the looks of ADR 0113 and with the style Agents of ADR 0114, against the shader of before.
+// The time of a frame with the looks of ADR 0113 and ADR 0116, and with the style Agents of ADR 0114 against the shader
+// of before.
 // Run it only while nothing else uses the GPU or many cores (README.md). The cases take turns on one state, so a load
 // falls on all of them. A sample is 60 frames; the row holds the median of the samples, and the least and the most.
 // "draw" draws one state again; "step" runs one step and draws. It writes out/time-<case>.jsonl.
@@ -10,7 +11,7 @@ import renderWgsl from '../../src/engine/shaders/render.wgsl?raw';
 import { WebGl2Backend } from '../../src/engine/gl/backend';
 import { WebGpuBackend } from '../../src/engine/webgpu';
 import type { Settings } from '../../src/model/params';
-import { BEFORE, BLOOM_BEFORE, levelsOf, list, option, round, type Run, saveRows, start } from './run';
+import { BEFORE, BLOOM_BEFORE, levelsOf, list, option, PLAIN, round, type Run, saveRows, start } from './run';
 
 const CASE = option('CASE', 'looks');
 const KINDS = list('KINDS', 'webgpu,webgl2');
@@ -59,8 +60,10 @@ it('measures the time of a frame', async () => {
             ]
           : [
               { name: 'gel before', patch: { ...before, style: 'gel' } },
+              { name: 'gel plain', patch: { ...PLAIN, style: 'gel' } },
               { name: 'gel scene', patch: { style: 'gel' } },
               { name: 'glow before', patch: { ...before, style: 'glow' } },
+              { name: 'glow plain', patch: { ...PLAIN, style: 'glow' } },
               { name: 'glow scene', patch: { style: 'glow' } },
             ];
       const times = cases.map(() => ({ draw: [] as number[], step: [] as number[] }));

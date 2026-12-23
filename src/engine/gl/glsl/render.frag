@@ -199,6 +199,49 @@ const float GEL_HIGH = 4.0;  // cells of height for one unit of the gel's thickn
 const float CLEAR_FULL = 1.2;
 const vec2 CLEAR_EDGE = vec2(0.06, 0.2);
 
+// ---- Light and shade (ADR 0116, see render.wgsl) ----
+const float RELIEF_NEAR = 6.0;     // the two rings of points around p
+const float RELIEF_WIDE = 13.0;
+const float RELIEF_SLOPE = 3.5;    // how much of the slope over the rings the light takes, beside the slope at p
+const float RELIEF_WET = 0.5;      // and how much of it the highlight takes
+const float RELIEF_HOLLOW = 1.4;   // how much darker p is where the gel around it is higher by 1
+const float RELIEF_CAST = 0.55;    // how much darker the shadow of a higher tube is
+const int RELIEF_STEPS = 12;       // the points on the way to the light
+const float RELIEF_STEP = 1.75;    // and the way between two of them
+const float RELIEF_FALL = 0.03;    // how much lower the shadow lies with each cell from what throws it
+const float RELIEF_GLOSS = 0.3;    // how much weaker the small highlight is, of 0.9
+
+const vec2 RELIEF_RING[8] = vec2[8](vec2(1.0, 0.0), vec2(0.70710678, 0.70710678), vec2(0.0, 1.0),
+  vec2(-0.70710678, 0.70710678), vec2(-1.0, 0.0), vec2(-0.70710678, -0.70710678), vec2(0.0, -1.0),
+  vec2(0.70710678, -0.70710678));
+
+struct Relief {
+  vec2 slope;  // the slope of the gel over the rings, per cell
+  float light; // the share of the light that p gets: 1 without a shadow
+};
+
+Relief reliefAt(vec2 p, float h) {
+  Relief form = Relief(vec2(0.0), 1.0);
+  float around = 0.0;
+  for (int i = 0; i < 8; i++) {
+    vec2 a = RELIEF_RING[i];
+    vec2 b = vec2(0.92387953 * a.x - 0.38268343 * a.y, 0.38268343 * a.x + 0.92387953 * a.y);
+    float near = thick(heightAt(p + RELIEF_NEAR * a));
+    float wide = thick(heightAt(p + RELIEF_WIDE * b));
+    form.slope += near * a / (8.0 * RELIEF_NEAR) + wide * b / (8.0 * RELIEF_WIDE);
+    around += (near + wide) / 16.0;
+  }
+  float over = 0.0;
+  for (int i = 1; i <= RELIEF_STEPS; i++) {
+    float t = RELIEF_STEP * float(i);
+    over = max(over, thick(heightAt(p + t * vec2(-0.6, -0.8))) - h - RELIEF_FALL * t);
+  }
+  float k = V.look.w;
+  form.light =
+      (1.0 - k * RELIEF_HOLLOW * clamp(around - h, 0.0, 0.5)) * (1.0 - k * RELIEF_CAST * smoothstep(0.0, 0.45, over));
+  return form;
+}
+
 // A gel with a wet surface (see gel in render.wgsl). Over a flake of food the gel takes in its colour.
 vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
   float a = 1.25 * max(V.scale, 1.0);
@@ -209,22 +252,27 @@ vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
   vec2 north = vec2(thick(heightFiltered(p + vec2(b, -a))), thick(heightFiltered(p + vec2(-b, -a))));
   vec2 rise = vec2(east.x + east.y - west.x - west.y, south.x + south.y - north.x - north.y) / (4.0 * a);
   // A vein is a low ridge on the gel (ADR 0099).
-  vec3 n = normalize(vec3(-GEL_HIGH * rise - VEIN_RISE * vein.slope, 1.0));
+  float here = heightFiltered(p);
+  // Light and shade (ADR 0116): off, the light takes the slope at p alone.
+  float relief = V.look.w;
+  Relief form = Relief(vec2(0.0), 1.0);
+  if (relief > 0.0) form = reliefAt(p, thick(here));
+  vec3 n = normalize(vec3(-GEL_HIGH * (rise + relief * RELIEF_SLOPE * form.slope) - VEIN_RISE * vein.slope, 1.0));
+  vec3 wet = normalize(vec3(-GEL_HIGH * (rise + relief * RELIEF_WET * form.slope) - VEIN_RISE * vein.slope, 1.0));
   vec3 l = normalize(vec3(-0.45, -0.6, 0.65));
   float diffuse = clamp((dot(n, l) + 0.35) / 1.35, 0.0, 1.0);
-  float shine = max(dot(n, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0);
-  float spec = 0.9 * pow(shine, 120.0) + 0.1 * pow(shine, 14.0);
+  float shine = max(dot(wet, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0);
+  float spec = (0.9 - RELIEF_GLOSS * relief) * pow(shine, 120.0) + 0.1 * pow(shine, 14.0);
   float total = v.x + v.y + v.z + v.w;
   vec3 albedo = total > 1e-6 ? veined(v, vein.deep) / total : V.colors[0].rgb;
 #if ENV
   if (f.cover > 0.0) albedo = mix(albedo, mix(f.body, f.edge, f.rim * 0.85), GEL_CLEAR * f.cover);
 #endif
-  float here = heightFiltered(p);
   vec2 around = max(max(east, west), max(south, north));
   float full = smoothstep(0.05, 0.5, max(thick(here), max(around.x, around.y)));
   // Clear thin gel (ADR 0113): no white, an edge a little higher, and it hides and shines by its thickness at p.
   float clear = V.look.y;
-  vec3 lit = mix(albedo, vec3(1.0), V.gelFx.x * (1.0 - full) * (1.0 - clear)) * (0.3 + 0.8 * diffuse);
+  vec3 lit = mix(albedo, vec3(1.0), V.gelFx.x * (1.0 - full) * (1.0 - clear)) * (0.3 + 0.8 * diffuse) * form.light;
   float body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);
   float t = min(thick(here) / CLEAR_FULL, 1.0);
   float hides = t * (2.0 - t);
@@ -1138,6 +1186,8 @@ vec3 scene(vec2 p, vec2 s) {
 #endif
   // Balance strains (ADR 0113): each strain times its factor, 1 while it is off, before the black level goes off.
   vec4 v = levels(raw * V.gains);
+  // Fine traces in the glow (ADR 0116): the height field holds the factor of each cell. In the gel it is in the height.
+  if (V.style == 0u && V.look.z > 0.0) v *= heightFiltered(p);
   float grain = V.streamFx.x != 0.0 ? streaming(p) : 0.0;
   v *= 1.0 + STREAM_GAIN * grain;
   vec4 halo = texture(bloom, p / s);
