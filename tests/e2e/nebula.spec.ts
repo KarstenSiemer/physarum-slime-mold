@@ -113,3 +113,128 @@ test('Nebula says that it needs WebGPU, and the slime mold goes on with WebGL2',
   await slimeReaches(page, step + 2);
   expect(errors).toEqual([]);
 });
+
+test('Nebula says when its code does not load, and one Back closes it after a double click', async ({ page }) => {
+  await page.goto((await smallScene()).replace('/#', '/?nebula=tiny#'));
+  await slimeReaches(page, 3);
+  const button = page.getByRole('button', { name: 'Nebula', exact: true });
+  const view = page.getByRole('dialog', { name: 'Nebula' });
+  const css = /Nebula-[^/]*\.css$/;
+  await page.route(css, (route) => route.abort());
+  await button.click();
+  await expect(page.getByText('The nebula could not be loaded.')).toBeVisible();
+  await slimeReaches(page, (await slime(page)).step + 3);
+  await page.unroute(css);
+
+  // While the code loads, the slime mold goes on, and Escape ends the wait.
+  let go: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (go = resolve));
+  await page.route(css, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const entries = await page.evaluate(() => history.length);
+  await button.dblclick();
+  const loading = page.getByRole('button', { name: 'Loading…' });
+  await expect(loading).toBeVisible();
+  await slimeReaches(page, (await slime(page)).step + 3);
+  await page.keyboard.press('Escape');
+  await expect(loading).toBeHidden();
+  await button.dblclick();
+  go();
+  await nebulaReaches(page, 0.05);
+  // The ended try left an entry ahead, and the new one takes its place. A second new one would make the history longer.
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+  await page.goBack();
+  await expect(view).toBeHidden();
+
+  // A link put into the address while the view is open opens its scene.
+  await page.goForward();
+  await nebulaReaches(page, 0.05);
+  const other = (await smallScene({ showScent: true })).slice(1);
+  await page.evaluate((hash) => (location.hash = hash), other);
+  await page.waitForFunction(() => globalThis.physarum?.settings.showScent, undefined, LONG);
+  await expect(view).toBeHidden();
+});
+
+test('quick choices and an early close leave nothing of Nebula behind', async ({ page }) => {
+  const errors = watchErrors(page);
+  // Counts the live buffers and textures of the view, and the frame loops.
+  await page.addInitScript(() => {
+    const live = new Set<object>();
+    const counts = { live, frames: 0 };
+    Object.assign(globalThis, { counts });
+    for (const name of ['createBuffer', 'createTexture'] as const) {
+      const create = Reflect.get(GPUDevice.prototype, name) as (d: { label?: string }) => GPUBuffer | GPUTexture;
+      Object.assign(GPUDevice.prototype, {
+        [name](this: GPUDevice, d: { label?: string }) {
+          const made = create.call(this, d);
+          if (!d.label?.startsWith('nebula')) return made;
+          live.add(made);
+          const destroy = made.destroy.bind(made);
+          made.destroy = () => {
+            live.delete(made);
+            destroy();
+          };
+          return made;
+        },
+      });
+    }
+    const request = requestAnimationFrame;
+    globalThis.requestAnimationFrame = (f) => {
+      counts.frames++;
+      return request(f);
+    };
+  });
+  const live = () => page.evaluate(() => (globalThis as unknown as { counts: { live: Set<object> } }).counts.live.size);
+  /** Frame loops of the page: calls per picture, without the one of this function. */
+  const loops = () =>
+    page.evaluate(async () => {
+      const { counts } = globalThis as unknown as { counts: { frames: number } };
+      const picture = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      await picture();
+      const from = counts.frames;
+      for (let i = 0; i < 20; i++) await picture();
+      return Math.round((counts.frames - from) / 20) - 1;
+    });
+
+  await page.goto((await smallScene()).replace('/#', '/?nebula=tiny#'));
+  await slimeReaches(page, 3);
+  const before = await loops();
+  const button = page.getByRole('button', { name: 'Nebula', exact: true });
+  const view = page.getByRole('dialog', { name: 'Nebula' });
+  await button.click();
+  await nebulaReaches(page, 0.05);
+  const one = await live();
+  expect(one).toBeGreaterThan(20);
+  await view.getByRole('combobox').evaluate((select: HTMLSelectElement) => {
+    for (const value of ['350000', '20000', '350000', '20000']) {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  await nebulaReaches(page, 0.05);
+  expect(await live()).toBe(one);
+  expect(await page.evaluate(() => globalThis.nebula?.settings.agents)).toBe(20_000);
+  await page.keyboard.press('Escape');
+  await expect(view).toBeHidden();
+  expect(await live()).toBe(0);
+
+  // With reduced motion the finished web comes first. Closed before it is there, the view starts no frame loop.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (let i = 0; i < 2; i++) {
+    await button.click();
+    await expect(view).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(view).toBeHidden();
+  }
+  await expect.poll(live).toBe(0);
+  expect(await loops()).toBe(before);
+
+  // Finished, it stands still until Play.
+  await button.click();
+  await view.getByRole('button', { name: 'Play' }).click(LONG);
+  const time = await page.evaluate(() => globalThis.nebula?.time ?? 0);
+  await nebulaReaches(page, time + 0.05);
+  expect(errors).toEqual([]);
+});

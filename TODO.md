@@ -602,7 +602,7 @@ Also open for the owner:
 - [ ] The rules of Closed rim in 3D as a second kind of nebula (the owner asked for it).
 - [ ] WebGL2: sums per pixel by blending of points, and the volume as slices of a 2D texture.
 - [ ] A real phone: speed, heat and touch. So far only a phone screen in Chromium on a Mac.
-- [ ] Runs of more than 2 minutes: a few threads grow heavier with time.
+- [ ] Runs of more than 5 minutes, and more seeds than 21 and 42.
 - [ ] The owner's word on the clouds: how bright, and how many folds.
 
 ## From the papers read on 2026-11-15

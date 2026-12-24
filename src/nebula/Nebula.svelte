@@ -18,26 +18,31 @@
   /** Pictures after the last change while paused: the light settles, then the graphics card rests. */
   const SETTLE_PICTURES = 90;
   /** Steps of a finished web before its first picture, with reduced motion. */
-  const FINISH_STEPS = 360;
+  const FINISH_STEPS = 900;
 
   const query = new URLSearchParams(location.search);
   const tiny = query.get('nebula') === 'tiny';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const budget = memoryBudget((navigator as { deviceMemory?: number }).deviceMemory);
 
-  let plan = $state.raw<Plan>(tiny ? TINY : planFor(budget, matchMedia('(pointer: coarse)').matches));
+  const own = tiny ? TINY : planFor(budget, matchMedia('(pointer: coarse)').matches);
+  const choices = choicesFor(own, budget);
+  let plan = $state.raw<Plan>(own);
   let paused = $state(false);
-  let explain = $state(chosen ?? matchMedia('(min-width: 721px)').matches);
+  let explain = $state(chosen ?? matchMedia('(min-width: 721px) and (pointer: fine)').matches);
   /** A sentence over the picture: what the view waits for, or why there is none. */
   let message = $state('Starting…');
   let failed = $state(false);
-  const choices = $derived(choicesFor(plan, budget));
+  /** The graphics device is there: from then on a person can choose the agents. */
+  let ready = $state(false);
 
   let dialog: HTMLDialogElement;
   let canvas: HTMLCanvasElement;
   let closeButton: HTMLButtonElement;
 
-  let seed = 21;
+  /** The seed in the address (`#nebula=42`). */
+  const asked = () => Number(/^#nebula=(\d{1,9})$/.exec(location.hash)?.[1] ?? 0);
+  let seed = asked() || 21;
   let device: GPUDevice | undefined;
   let context: GPUCanvasContext | undefined;
   let nebula: Nebula | undefined;
@@ -45,8 +50,14 @@
   let last: number | undefined;
   let inFlight = 0;
   let still = 0;
-  /** Counts the starts and the end: work of an older one stops. */
+  /** Counts the ends: work of an older run stops. */
   let run = 0;
+  /** Counts the choices of agents and the ends: only the last choice becomes a nebula. */
+  let making = 0;
+  /** The last build. The next one waits for it, so that two never take memory together. */
+  let building: Promise<unknown> = Promise.resolve();
+  /** Takes the listeners of the last camera from the canvas. */
+  let release: (() => void) | undefined;
 
   onMount(() => {
     dialog.showModal();
@@ -65,12 +76,18 @@
   /** Frees everything on the graphics card. The slime mold has a device of its own and does not notice. */
   function end() {
     run++;
+    making++;
     cancelAnimationFrame(raf);
-    nebula?.destroy();
+    clear();
     context?.unconfigure();
     device?.destroy();
-    nebula = device = context = undefined;
-    globalThis.nebula = undefined;
+    device = context = undefined;
+  }
+
+  function clear() {
+    release?.();
+    nebula?.destroy();
+    release = nebula = globalThis.nebula = undefined;
   }
 
   function fail(text: string) {
@@ -106,7 +123,9 @@
       context = canvas.getContext('webgpu') ?? undefined;
       if (!context) throw new Error('The canvas gives no WebGPU');
       context.configure({ device, format: navigator.gpu.getPreferredCanvasFormat(), alphaMode: 'opaque' });
+      ready = true;
       await make(plan);
+      if (mine !== run) return;
       raf = requestAnimationFrame(loop);
     } catch (err) {
       if (mine !== run) return;
@@ -117,33 +136,46 @@
     }
   }
 
-  /** Makes the nebula of a plan in place of the last one. A plan that does not fit gives way to the next smaller one. */
+  /** Makes the nebula of a plan in place of the last one. A later call or the end makes this one stop. */
   async function make(wanted: Plan) {
-    const mine = run;
-    if (!device) return;
-    nebula?.destroy();
-    nebula = globalThis.nebula = undefined;
+    const mine = ++making;
+    clear();
+    plan = wanted;
     message = 'Starting…';
+    const made = building.then(() => (mine === making ? create(wanted) : undefined));
+    building = made.catch(() => undefined);
     try {
-      const made = await Nebula.create(device, navigator.gpu.getPreferredCanvasFormat(), seed, wanted.settings);
-      if (mine !== run) {
-        made.destroy();
+      const next = await made;
+      if (!next) return;
+      if (mine !== making) {
+        next.nebula.destroy();
         return;
       }
-      if (calm) made.camera.turn = 0;
-      made.camera.attach(canvas);
-      plan = wanted;
-      nebula = globalThis.nebula = made;
+      ({ plan } = next);
+      nebula = globalThis.nebula = next.nebula;
+      if (calm) nebula.camera.turn = 0;
+      release = nebula.camera.attach(canvas);
       fit();
       await begin();
     } catch (err) {
-      const smaller = PLANS[PLANS.indexOf(wanted) + 1];
-      if (mine !== run || !(err instanceof OutOfMemoryError) || !smaller) throw err;
-      await make(smaller);
+      if (mine === making) throw err;
     }
   }
 
-  /** With reduced motion the finished web comes first; the pictures wait for it. */
+  /** A plan that does not fit into the memory gives way to the next smaller one. */
+  async function create(wanted: Plan): Promise<{ plan: Plan; nebula: Nebula } | undefined> {
+    if (!device) return undefined;
+    try {
+      const format = navigator.gpu.getPreferredCanvasFormat();
+      return { plan: wanted, nebula: await Nebula.create(device, format, seed, wanted.settings) };
+    } catch (err) {
+      const smaller = PLANS[PLANS.indexOf(wanted) + 1];
+      if (!(err instanceof OutOfMemoryError) || !smaller) throw err;
+      return create(smaller);
+    }
+  }
+
+  /** With reduced motion the finished web comes first; the pictures wait for it. It stands still until Play. */
   async function begin() {
     const current = nebula;
     if (!current) return;
@@ -154,6 +186,7 @@
       await current.finish(tiny ? 30 : FINISH_STEPS, () => nebula !== current || current.web !== web);
       if (nebula !== current || current.web !== web) return;
       growing = false;
+      paused = true;
     }
     message = '';
     last = undefined;
@@ -193,17 +226,31 @@
 
   function another() {
     if (!nebula) return;
-    // Any other seed; the number names the picture that Save PNG writes.
-    seed = 1 + Math.floor(Math.random() * 999_999);
+    // Any other seed. The address keeps it, so a link brings the same web again, and it names the picture of Save PNG.
+    const next = 1 + Math.floor(Math.random() * 999_999);
+    history.replaceState(history.state, '', `#nebula=${next}`);
+    show(next);
+  }
+
+  function show(next: number) {
+    if (!nebula) return;
+    seed = next;
     nebula.seed(seed);
     paused = false;
     void begin();
+  }
+
+  /** Another seed put into the address while the view is open. */
+  function onpopstate() {
+    const next = asked();
+    if (next && next !== seed) show(next);
   }
 
   async function pick(agents: number) {
     const mine = run;
     const wanted = choices.find((p) => p.settings.agents === agents);
     if (!wanted) return;
+    paused = false;
     try {
       await make(wanted);
     } catch (err) {
@@ -228,6 +275,19 @@
     });
   }
 
+  let text = $state<HTMLElement>();
+  /** More of the explanation follows below: its lower edge fades out. */
+  let more = $state(false);
+  const look = () => (more = !!text && text.scrollHeight - text.scrollTop - text.clientHeight > 8);
+  $effect(() => {
+    if (!text) return;
+    const observer = new ResizeObserver(look);
+    observer.observe(text);
+    return () => {
+      observer.disconnect();
+    };
+  });
+
   function toggleExplanation() {
     explain = chosen = !explain;
   }
@@ -244,6 +304,8 @@
     ev.preventDefault();
   }
 </script>
+
+<svelte:window {onpopstate} />
 
 <!-- A modal dialog: the rest of the page rests and takes no focus, and Escape closes it. -->
 <dialog
@@ -274,14 +336,24 @@
   </div>
 
   {#if explain}
-    <!-- The text scrolls, so the keyboard must reach it. -->
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="explanation" id="nebula-explanation" role="region" aria-label="What is this?" tabindex="0">
-      <Explanation agents={plan.settings.agents} />
+    <div class="explanation" id="nebula-explanation">
+      <!-- The text scrolls, so the keyboard must reach it. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div
+        class="text"
+        class:more
+        role="region"
+        aria-label="What is this?"
+        tabindex="0"
+        bind:this={text}
+        onscroll={look}
+      >
+        <Explanation agents={plan.settings.agents} />
+      </div>
     </div>
   {/if}
 
-  <p class="message" class:failed role={failed ? 'alert' : 'status'}>{message}</p>
+  <p class="message" class:shown={message} class:failed role={failed ? 'alert' : 'status'}>{message}</p>
 
   <div class="toolbar" role="toolbar" aria-label="Nebula controls">
     {#if !failed}
@@ -293,7 +365,11 @@
       </div>
       <label class="group agents">
         <span>Agents</span>
-        <select value={plan.settings.agents} onchange={(ev) => void pick(Number(ev.currentTarget.value))}>
+        <select
+          value={plan.settings.agents}
+          disabled={!ready}
+          onchange={(ev) => void pick(Number(ev.currentTarget.value))}
+        >
           {#each choices as { settings } (settings.agents)}
             <option value={settings.agents}>{settings.agents.toLocaleString('en')}</option>
           {/each}
@@ -397,10 +473,22 @@
     bottom: 68px;
     width: min(360px, 40vw);
     box-sizing: border-box;
-    padding: 16px 18px;
     border-radius: 14px;
+    overflow: hidden;
+  }
+  .text {
+    height: 100%;
+    box-sizing: border-box;
+    padding: 16px 18px;
+    border-radius: 13px;
     line-height: 1.55;
     overflow-y: auto;
+  }
+  .text:focus-visible {
+    outline-offset: -2px;
+  }
+  .text.more {
+    mask-image: linear-gradient(#000 calc(100% - 72px), transparent calc(100% - 4px));
   }
   .message {
     position: absolute;
@@ -410,17 +498,19 @@
     width: max-content;
     max-width: min(420px, calc(100vw - 48px));
     margin: 0;
-    color: var(--muted);
+    box-sizing: border-box;
     text-align: center;
     pointer-events: none;
   }
-  .message.failed {
-    box-sizing: border-box;
-    padding: 16px 20px;
+  .message.shown {
+    padding: 10px 16px;
     border: 1px solid var(--line);
     border-radius: 14px;
     background: var(--glass);
     color: var(--fg);
+  }
+  .message.failed {
+    padding: 16px 20px;
   }
   .toolbar {
     position: absolute;
@@ -452,6 +542,14 @@
   .agents select {
     color: var(--fg);
   }
+  @media (pointer: coarse) {
+    /* Large enough for a thumb. */
+    .group button,
+    header button,
+    .agents select {
+      min-height: 38px;
+    }
+  }
   @media (max-width: 720px) {
     /* The text lies in the lower part, so the nebula stays in sight above it. */
     .explanation {
@@ -463,6 +561,11 @@
     }
     .explain .message.failed {
       top: 26%;
+    }
+  }
+  @media (max-width: 720px) and (pointer: coarse) {
+    .explanation {
+      bottom: 124px; /* above the two taller rows of buttons */
     }
   }
   @media (min-width: 721px) {

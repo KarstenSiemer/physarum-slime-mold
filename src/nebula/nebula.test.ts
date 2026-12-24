@@ -22,6 +22,16 @@ describe('the web of a seed', () => {
     expect(web.sources.length).toBe(web.sourceCount * RECORD);
   });
 
+  it('has the far stars behind the knots, as directions of length 1', () => {
+    const stars = Array.from({ length: web.stars.length / RECORD }, (_, i) =>
+      Array.from(web.stars.slice(i * RECORD, (i + 1) * RECORD)),
+    );
+    expect(stars.findIndex((s) => at(s, 6) === 1)).toBe(web.knots.length);
+    const far = stars.slice(web.knots.length);
+    expect(far.length).toBeGreaterThan(1000);
+    for (const s of far) expect(Math.hypot(at(s, 0), at(s, 1), at(s, 2))).toBeCloseTo(1, 5);
+  });
+
   it('ends in open space: no point needs the repeat of the box, though the shader wraps it', () => {
     const sources = Array.from(web.sources);
     for (let i = 0; i < web.sourceCount; i++)
@@ -32,9 +42,9 @@ describe('the web of a seed', () => {
       }
   });
 
-  it('grows from one knot to the last within the given time', () => {
+  it('grows from a few knots to the last within the given time', () => {
     const births = web.knots.map((k) => k.birth);
-    expect(Math.min(...births)).toBe(0);
+    expect(births.filter((b) => b === 0).length).toBe(5);
     expect(Math.max(...births)).toBeCloseTo(options.growth, 5);
   });
 });
@@ -56,9 +66,10 @@ describe('an agent', () => {
   it('turns that often over many draws', () => {
     // Ahead (along x) the scent is 1; off the axis it is 2.
     const field = ([, y, z]: Vec3) => (Math.hypot(y, z) < 1e-9 ? 1 : 2);
+    const settings = { sense: 9, stride: 0.35, cone: 0.3, exponent: 3, n: 32 };
     let turned = 0;
     for (let i = 0; i < 20_000; i++)
-      turned += Number(choose(i, 20_000, 5, [0, 0, 0], [1, 0, 0], { sense: 9, cone: 0.3, exponent: 3 }, field).turns);
+      turned += Number(choose(i, 20_000, 5, [0, 0, 0], [1, 0, 0], settings, field).turns);
     expect(turned / 20_000).toBeCloseTo(8 / 9, 2);
   });
 
@@ -107,7 +118,7 @@ describe('the camera', () => {
     for (const key of ['ArrowUp', '-']) for (let i = 0; i < 50; i++) camera.key(key);
     run(camera, 5);
     expect(camera.pitch).toBeLessThan(Math.PI / 2);
-    expect(camera.distance).toBeCloseTo(1.7, 3);
+    expect(camera.distance).toBeCloseTo(1, 3);
     const { eye, right, up, forward } = camera.frame();
     const dot = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * at(b, i), 0);
     for (const [a, b] of [
@@ -169,5 +180,7 @@ describe('the size', () => {
     expect(w * h).toBeLessThan(2.61e6);
     expect(w / h).toBeCloseTo(1.5, 2);
     expect(pictureSize(0, 0, 2, 2.6e6)).toEqual([16, 16]);
+    // No side is longer than a texture may be.
+    expect(pictureSize(8000, 120, 2, 2.6e6)).toEqual([8192, 123]);
   });
 });

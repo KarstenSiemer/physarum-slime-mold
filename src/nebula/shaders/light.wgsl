@@ -78,8 +78,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let density = place.x;
   let crest = smoothstep(0.95, 3.0, place.x / (place.y + 0.4));
   let thread = smoothstep(1.0, 9.0, density) * mix(0.05, 1.0, crest);
-  let core = smoothstep(40.0, 260.0, density) * crest;
-  let weight = thread * (0.5 + 1.4 * core);
+  let core = smoothstep(30.0, 150.0, density) * crest;
+  // The light of a dense thread levels off, so that a rope or a short thread full of agents does not outshine all.
+  let weight = thread * (0.5 + 1.4 * core) / (1.0 + density / 45.0);
   if (weight < 0.002) { return; } // lone agents: see dust.wgsl
 
   let warm = smoothstep(F.warm, 2.0 * F.warm, around);
@@ -97,11 +98,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let amount = F.exposure * weight * flux * edge * near / f32(F.samples);
   let value = hue * (amount * UNIT);
   let h = unpack_direction(agent.heading);
+  // The picture is a mean over the last steps. While paused the agents stand still, and each streak moves back by
+  // chance instead: else single streaks would show as hair.
+  let back = -F.slide * log(1.0 - unit3(pcg3(vec3u(i, F.frame, 23u))).x);
 
   let blur = 0.42 + F.aperture * abs(z - V.focus) / z;
   for (var k = 0u; k < F.samples; k++) {
     let r = unit3(pcg3(vec3u(i, F.frame, 32u + k)));
-    let s = e - h * (F.streak * (f32(k) + r.z) / f32(F.samples));
+    let s = e - h * (back + F.streak * (f32(k) + r.z) / f32(F.samples));
     let d = dot(s, V.forward);
     if (d < 1.0) { continue; }
     let lens = blur * sqrt(-2.0 * log(1.0 - r.x));

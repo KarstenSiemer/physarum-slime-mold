@@ -172,7 +172,6 @@ export class Nebula {
     feed: GPUBindGroup;
     relax: GPUBindGroup[];
     region: GPUBindGroup[];
-    stars: GPUBindGroup;
     dust: GPUBindGroup[];
   };
   private steps = 0;
@@ -302,7 +301,6 @@ export class Nebula {
         this.group(P.region, { 4: r0, 5: r1, 6: this.wrap, 7: v1 }),
         this.group(P.region, { 4: r1, 5: r0, 6: this.wrap, 7: v0 }),
       ],
-      stars: this.group(P.stars, { 0: frame, 1: { buffer: this.stars } }),
       dust: [v0, v1].map((v) => this.group(P.dust, { 0: frame, 1: agents, 2: v, 3: this.wrap })),
     };
     this.camera.open(0.45, settings.growth);
@@ -407,7 +405,7 @@ export class Nebula {
    * The uniforms of a step or of a picture. Only a picture (`keep` given) moves the last view on: two steps in one
    * picture must not make the last picture look as if the camera had stood still.
    */
-  private writeFrame(keep?: number): void {
+  private writeFrame(keep?: number, still = false): void {
     const s = this.settings;
     const { width, height } = this.needScreen();
     const n = s.cells;
@@ -453,6 +451,8 @@ export class Nebula {
     f[48] = s.dust * (1 - 0.75 * done * done * (3 - 2 * done));
     u[49] = this.slab;
     f[50] = s.gas;
+    // The kept picture is a mean over 1 / (1 - keep) steps.
+    f[51] = still ? (s.stride * fine) / (1 - s.keep) : 0;
     if (keep !== undefined) this.before = view;
     this.device.queue.writeBuffer(this.frameBuffer, 0, this.data);
   }
@@ -493,7 +493,7 @@ export class Nebula {
     this.late -= steps;
     for (let k = 0; k < steps; k++) this.step();
     this.frames = (this.frames + 1) >>> 0;
-    this.writeFrame(this.fresh ? 0 : settings.keep);
+    this.writeFrame(this.fresh ? 0 : settings.keep, paused);
     this.fresh = false;
 
     const enc = device.createCommandEncoder();
@@ -526,6 +526,14 @@ export class Nebula {
       }
       pass.end();
     };
+    if (!this.stars) throw new Error('The nebula has no web yet.');
+    // Made anew for every picture: it needs a buffer of the web and a texture of the screen, which change apart.
+    const starGroup = this.group(P.stars, {
+      0: { buffer: this.frameBuffer },
+      1: { buffer: this.stars },
+      2: S.gas.createView(),
+      3: this.clamp,
+    });
     const now = this.frames & 1;
     draw('depth', S.depth.createView(), false, [P.depth, S.groups.depth, 3, 1]);
     draw('gas', S.gas.createView(), false, [P.gas, at(S.groups.gas, this.side), 3, 1]);
@@ -536,7 +544,7 @@ export class Nebula {
       false,
       [P.copy, at(S.groups.copy, now), 3, 1],
       [P.dust, at(G.dust, this.side), 4, Math.floor(settings.agents / GRAIN)],
-      [P.stars, G.stars, 4, this.web.stars.length / RECORD],
+      [P.stars, starGroup, 4, this.web.stars.length / RECORD],
     );
     S.glow.forEach((g, i) => {
       draw('down', g.createView(), false, [P.down, at(S.groups.down, i), 3, 1]);
@@ -574,20 +582,25 @@ export class Nebula {
     this.sinceSort = SORT_EVERY;
   }
 
+  /** Puts the agents in the order of their place (sort.wgsl). */
+  private sort(enc: GPUCommandEncoder): void {
+    const { pipelines: P, groups: G, settings } = this;
+    const agentGroups = Math.ceil(settings.agents / 64);
+    this.sinceSort = 0;
+    enc.clearBuffer(this.bins);
+    this.run(enc, 'sort count', P.count, G.sort[0], agentGroups);
+    this.run(enc, 'sort rows', P.rows, G.sort[1], Math.ceil((settings.cells / 8) ** 3 / 128 / 16));
+    this.run(enc, 'sort total', P.total, G.sort[2], 1);
+    this.run(enc, 'sort place', P.place, G.sort[3], agentGroups);
+    enc.copyBufferToBuffer(this.sorted, 0, this.agents, 0, settings.agents * 16);
+  }
+
   private encodeStep(enc: GPUCommandEncoder): void {
     const { pipelines: P, groups: G, settings } = this;
     const agentGroups = Math.ceil(settings.agents / 64);
     const wide = settings.cells / 8;
     if (!this.scattered) this.scatter(enc);
-    if (this.sinceSort++ >= SORT_EVERY) {
-      this.sinceSort = 0;
-      enc.clearBuffer(this.bins);
-      this.run(enc, 'sort count', P.count, G.sort[0], agentGroups);
-      this.run(enc, 'sort rows', P.rows, G.sort[1], Math.ceil(wide ** 3 / 128 / 16));
-      this.run(enc, 'sort total', P.total, G.sort[2], 1);
-      this.run(enc, 'sort place', P.place, G.sort[3], agentGroups);
-      enc.copyBufferToBuffer(this.sorted, 0, this.agents, 0, settings.agents * 16);
-    }
+    if (this.sinceSort++ >= SORT_EVERY) this.sort(enc);
     const { side } = this;
     this.run(enc, 'move', P.move, at(G.move, side), agentGroups);
     this.run(enc, 'feed', P.feed, G.feed, Math.ceil(this.web.sourceCount / 64));

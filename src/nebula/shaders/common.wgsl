@@ -33,7 +33,7 @@ struct Frame {
   dust: f32, // light of a lone agent
   slab: u32, // the part of the volume that this step moves on
   gas: f32, // light of the clouds
-  pad: f32,
+  slide: f32, // while paused: cells that a streak moves back by chance, in the mean
 }
 
 @group(0) @binding(0) var<uniform> F: Frame;

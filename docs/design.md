@@ -272,8 +272,8 @@ Shift and two clicks a straight line, Escape ends it.
 A key is a shortcut unless the focused element uses it: a field takes every key, a button Space and Enter, a slider
 the arrows.
 
-The button Nebula beside Learn opens the view of ADR 0120 over the whole page (`src/nebula/`, address `#nebula`). The
-slime mold rests until it closes. The view has the glass groups of the toolbar: Pause (Space), New nebula (N), the
+The button Nebula beside Learn opens the view of ADR 0120 over the whole page (`src/nebula/`, address `#nebula`, or
+`#nebula=42` for the web of seed 42). The slime mold rests until it closes. The view has the glass groups of the toolbar: Pause (Space), New nebula (N), the
 number of agents, Save PNG and What is this?, which opens the explanation. The explanation lies at the right on a large
 screen and in the lower part on a phone. Drag, wheel, pinch, the arrow keys, `+` and `-` move the camera; Escape or Back
 closes the view. `?nebula=tiny` makes it small for the tests.

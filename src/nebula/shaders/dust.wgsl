@@ -35,7 +35,8 @@ fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> Out {
   let near = smoothstep(0.03, 0.2, z / F.n);
   let flux = min(3.0, (F.n * 0.6 / z) * (F.n * 0.6 / z));
   let blur = 0.6 * F.aperture * abs(z - V.focus) / z;
-  let size = sqrt(0.75 * 0.75 + blur * blur) * V.height / 1200.0;
+  // In a small picture a point must not fall between the pixels.
+  let size = max(0.6, sqrt(0.75 * 0.75 + blur * blur) * V.height / 1200.0);
   let age = f32(age_of(k));
   let alive = smoothstep(0.0, 50.0, age) * (1.0 - smoothstep(f32(LIFE) - 50.0, f32(LIFE), age));
   // At the start all points are there already.

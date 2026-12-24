@@ -22,9 +22,18 @@ export interface Web {
   /** x, y, z, strength, birth, 0, 0, 0 per point: the layout of `Source` in volume.wgsl. */
   sources: Float32Array<ArrayBuffer>;
   sourceCount: number;
-  /** x, y, z, mass, birth, hue, 0, 0 per knot: the layout of `Star` in stars.wgsl. */
+  /**
+   * x, y, z, mass, birth, hue, far, 0 per star, read by stars.wgsl. The knots come first. Behind them come the far stars:
+   * `far` is 1, and x, y, z is a direction.
+   */
   stars: Float32Array<ArrayBuffer>;
 }
+
+/** Knots from which the web grows. One alone makes a small figure in an empty picture. */
+const STARTS = 5;
+
+/** Stars all around, far behind the box: without them its edge shows against an empty sky. */
+const FAR_STARS = 14_000;
 
 /** Floats per source and per star. */
 export const RECORD = 8;
@@ -102,16 +111,18 @@ export function buildWeb(seed: number, n: number, { knots: wanted, growth }: Web
       edges.push({ a, b, l });
     }
 
-  // The growth starts at a large knot close to the middle and runs along the filaments (shortest ways).
-  const start = knots.reduce(
-    (best, k, i) => {
-      const v = k.mass * Math.exp(-60 * (length(sub(k.p, middle)) / half) ** 2);
-      return v > best.v ? { i, v } : best;
-    },
-    { i: 0, v: -1 },
-  ).i;
+  // The growth starts at a few large knots around the middle and runs along the filaments (shortest ways).
   const far = new Array<number>(knots.length).fill(Infinity);
-  far[start] = 0;
+  const starts: Knot[] = [];
+  for (let k = 0; k < STARTS; k++) {
+    const pull = (q: Knot) =>
+      starts.some((s) => length(sub(s.p, q.p)) < n * 0.2)
+        ? 0
+        : q.mass * Math.exp(-10 * (length(sub(q.p, middle)) / half) ** 2);
+    const i = knots.reduce((best, q, j) => (pull(q) > pull(at(knots, best)) ? j : best), 0);
+    starts.push(at(knots, i));
+    far[i] = 0;
+  }
   for (let changed = true; changed;) {
     changed = false;
     for (const { a, b, l } of edges) {
@@ -153,10 +164,13 @@ export function buildWeb(seed: number, n: number, { knots: wanted, growth }: Web
     }
   }
 
-  const stars = new Float32Array(knots.length * RECORD);
+  const stars = new Float32Array((knots.length + FAR_STARS) * RECORD);
   knots.forEach((k, i) => {
     stars.set([...k.p, k.mass, k.birth, rnd()], i * RECORD);
   });
+  // Many faint ones and a few bright ones.
+  for (let i = knots.length; i < knots.length + FAR_STARS; i++)
+    stars.set([...direction(), 0.35 + 2.6 * rnd() ** 12, 0, rnd(), 1], i * RECORD);
   return {
     knots,
     filaments: edges.length,

@@ -1,6 +1,8 @@
 // The knots shine as stars: a small core and a soft glow. Each lights up when the growing web reaches it.
 
 @group(0) @binding(1) var<storage, read> stars: array<f32>;
+@group(0) @binding(2) var gas: texture_2d<f32>;
+@group(0) @binding(3) var smp: sampler;
 
 struct Out {
   @builtin(position) pos: vec4f,
@@ -10,14 +12,34 @@ struct Out {
   @location(3) @interpolate(flat) reach: f32,
 }
 
+/** A star far behind the box: only the turn of the camera moves it. The gas in front of it dims it. */
+fn far_star(direction: vec3f, light: f32, hue: f32, i: u32) -> Out {
+  let V = F.now;
+  var out: Out;
+  out.pos = vec4f(2.0, 2.0, 0.0, 1.0);
+  let z = dot(direction, V.forward);
+  if (z < 0.1) { return out; }
+  let at = vec2f(dot(direction, V.right), dot(direction, V.up)) * (V.focal / z) * 2.0 / vec2f(V.width, V.height);
+  if (any(abs(at) > vec2f(1.02))) { return out; }
+  let clear = textureSampleLevel(gas, smp, at * vec2f(0.5, -0.5) + 0.5, 0.0).a;
+  out.size = 0.75 * max(1.0, V.height / 1200.0);
+  out.reach = 8.0 * out.size + 2.0;
+  out.q = (vec2f(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0) * out.reach;
+  out.pos = vec4f(at + out.q * 2.0 / vec2f(V.width, V.height), 0.0, 1.0);
+  out.color = mix(vec3f(1.0, 0.82, 0.64), vec3f(0.74, 0.86, 1.0), smoothstep(0.2, 0.8, hue)) * (light * clear * clear);
+  return out;
+}
+
 @vertex
 fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> Out {
   let o = k * 8u;
   let mass = stars[o + 3u];
   let age = F.time - stars[o + 4u];
   let hue = stars[o + 5u];
-  let p = sway(vec3f(stars[o], stars[o + 1u], stars[o + 2u]), F.time) - 0.5 * F.n;
   let V = F.now;
+  let place = vec3f(stars[o], stars[o + 1u], stars[o + 2u]);
+  if (stars[o + 6u] > 0.0) { return far_star(place, mass, hue, i); }
+  let p = sway(place, F.time) - 0.5 * F.n;
   let e = p - V.eye;
   let z = dot(e, V.forward);
   var out: Out;

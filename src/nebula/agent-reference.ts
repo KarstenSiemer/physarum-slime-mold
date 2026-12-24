@@ -1,12 +1,16 @@
 import { turnChance } from './rule';
 
-/** CPU copy of the choice in shaders/agents.wgsl `fly`, for its GPU test: the same random numbers, the same rule. */
+/** CPU copy of a step in shaders/agents.wgsl `fly`, for its GPU test: the same random numbers, the same rule. */
 
 export type Vec3 = readonly [number, number, number];
 
 /** As LIFE and GRAIN in shaders/common.wgsl. */
 const LIFE = 900;
-const GRAIN = 20;
+export const GRAIN = 20;
+/** As LOOK, CROWD and PRESS in shaders/agents.wgsl. */
+const LOOK = 16;
+const CROWD = 40;
+const PRESS = 40;
 
 const add = (p: Vec3, d: Vec3, t: number): Vec3 => [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
 const cross = (a: Vec3, b: Vec3): Vec3 => [
@@ -44,27 +48,36 @@ export function unpackDirection(word: number): Vec3 {
 }
 
 export interface Choice {
-  /** The agent begins anew in this step and makes no choice. */
+  /** The agent begins anew in this step and makes no choice; `crowded` when the crowd is the reason. */
   begins: boolean;
+  crowded: boolean;
   /** Angle between ahead and the side, radians. */
   angle: number;
   /** The chance to turn to the side, and whether it turns. */
   chance: number;
   turns: boolean;
+  /** The heading of an agent that did not begin anew, and the place of any agent after the step, in cells. */
+  heading: Vec3;
+  place: Vec3;
 }
 
-/** The choice of agent `i` of `count` in a step, at place `p` with heading `h`, in the field `scent`. */
+/** The step of agent `i` of `count`, at place `p` with heading `h`, in the fields `scent` and `density`. */
 export function choose(
   i: number,
   count: number,
   step: number,
   p: Vec3,
   h: Vec3,
-  { sense, cone, exponent }: { sense: number; cone: number; exponent: number },
+  { sense, stride, cone, exponent, n }: { sense: number; stride: number; cone: number; exponent: number; n: number },
   scent: (p: Vec3) => number,
+  density: (p: Vec3) => number = () => 0,
 ): Choice {
   const single = i < Math.floor(count / GRAIN);
-  const begins = single ? (step + (pcg3(i, 8, 9)[0] % LIFE)) % LIFE === 0 : pcg3(i, step, 3)[0] % LIFE === 0;
+  const r = pcg3(i, step, 3);
+  const over = Math.max(0, density(p) - CROWD) / PRESS;
+  const crowded = !single && r[1] % LOOK === 0 && (r[1] >>> 8) / 2 ** 24 < (over * over * LOOK) / LIFE;
+  const old = single ? (step + (pcg3(i, 8, 9)[0] % LIFE)) % LIFE === 0 : r[0] % LIFE === 0;
+  const begins = old || crowded;
   const a = unit3(pcg3(i, step, 1));
   const b = unit3(pcg3(i, step, 2));
   const g1 = Math.sqrt(-2 * Math.log(1 - a[0]));
@@ -77,7 +90,10 @@ export function choose(
   const ahead = scent(add(p, h, far));
   const side = scent(add(add(p, h, Math.cos(angle) * far), w, Math.sin(angle) * far));
   const chance = turnChance(ahead, side, exponent);
-  return { begins, angle, chance, turns: b[2] < chance };
+  const turns = b[2] < chance;
+  const heading = turns ? normalize(add(add([0, 0, 0], h, Math.cos(angle / 2)), w, Math.sin(angle / 2))) : h;
+  const place = begins ? add([0, 0, 0], unit3(pcg3(i, step, 11)), n) : wrap(add(p, heading, stride * speed), n);
+  return { begins, crowded: crowded && !old, angle, chance, turns, heading, place };
 }
 
 /** A place in the box that repeats: what leaves on one side enters on the other. */

@@ -87,7 +87,8 @@ fn join(@builtin(position) pos: vec4f) -> @location(0) vec4f {
       cloud += textureSampleLevel(gas, smp, uv + vec2f(f32(x), f32(y)) * cell, 0.0) * (f32((2 - abs(x)) * (2 - abs(y))) / 16.0);
     }
   }
-  now += cloud.rgb;
+  // About half of the threads lie behind the gas, and its dust dims them.
+  now = now * mix(1.0, cloud.a, 0.6) + cloud.rgb;
 
   // Where did this light stand in the last picture?
   let size = vec2f(F.now.width, F.now.height);

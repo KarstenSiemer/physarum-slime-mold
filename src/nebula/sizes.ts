@@ -47,11 +47,11 @@ export const DEFAULTS: Readonly<NebulaSettings> = {
   deposit: 0.0002,
   streak: 1.9,
   samples: 5,
-  exposure: 1.5,
+  exposure: 2.6,
   aperture: 1.7,
   keep: 0.92,
   bloom: 0.42,
-  gas: 0.1,
+  gas: 0.17,
   warm: 2,
   dust: 1.2,
 };
@@ -65,12 +65,12 @@ export interface Plan {
 /**
  * From the largest to the smallest; the last one also runs on phones and tablets. The person chooses among them by the
  * number of agents. Few agents in a fine volume look like sand, so the volume and the picture get smaller with them, and
- * each agent lays more points of light.
+ * each agent lays more points of light. A coarse volume holds no such dense regions, so the warm colours begin earlier.
  */
 export const PLANS: readonly Plan[] = [
   { settings: DEFAULTS, pixels: 2.6e6 },
-  { settings: { ...DEFAULTS, agents: 750_000, cells: 160, knots: 300, samples: 6 }, pixels: 2e6 },
-  { settings: { ...DEFAULTS, agents: 350_000, cells: 128, knots: 240, samples: 7 }, pixels: 1.2e6 },
+  { settings: { ...DEFAULTS, agents: 750_000, cells: 160, knots: 300, samples: 6, warm: 1.85 }, pixels: 2e6 },
+  { settings: { ...DEFAULTS, agents: 350_000, cells: 128, knots: 240, samples: 7, warm: 1.7 }, pixels: 1.2e6 },
 ];
 
 /** A nebula that also a processor without a graphics card draws, for the tests (`?nebula=tiny`). */
@@ -101,9 +101,12 @@ export function choicesFor(own: Plan, budget: number): Plan[] {
   return [...new Set(fits)].sort((a, b) => a.settings.agents - b.settings.agents);
 }
 
+/** Pixels of one side at most: the limit of a texture that every WebGPU device has. */
+const WIDEST = 8192;
+
 /** Size of the picture for a window of this size in CSS pixels: sharp up to `most` pixels. */
 export function pictureSize(width: number, height: number, ratio: number, most: number): [number, number] {
   const [w, h] = [Math.max(1, width), Math.max(1, height)];
-  const scale = Math.min(ratio, Math.sqrt(most / (w * h)));
+  const scale = Math.min(ratio, Math.sqrt(most / (w * h)), WIDEST / Math.max(w, h));
   return [Math.max(16, Math.round(w * scale)), Math.max(16, Math.round(h * scale))];
 }

@@ -23,6 +23,20 @@ fn maxwell(a: vec3f, b: vec3f) -> f32 {
   return 0.62666 * sqrt(g1 * g1 + g2 * g2);
 }
 
+// A crowded thread loses agents: each looks at its cell once in LOOK steps, and leaves it the sooner the denser it is.
+// Without this rule a few ropes take over in minutes, and agents pile up on short threads.
+const LOOK = 16u;
+/** The density at which agents begin to leave, and the density above it at which the chance to begin anew doubles. */
+const CROWD = 40.0;
+const PRESS = 40.0;
+
+/** Whether agent `i` leaves a crowded cell in this step. `r` is a random word. */
+fn leaves(p: vec3f, r: u32) -> bool {
+  if (r % LOOK != 0u) { return false; }
+  let over = max(0.0, textureSampleLevel(scent, smp, p / F.n, 0.0).g - CROWD) / PRESS;
+  return f32(r >> 8u) / 16777216.0 < over * over * f32(LOOK) / f32(LIFE);
+}
+
 fn sniff(p: vec3f) -> f32 {
   return textureSampleLevel(scent, smp, p / F.n, 0.0).r;
 }
@@ -50,12 +64,18 @@ fn fly(@builtin(global_invocation_id) id: vec3u) {
   if (i >= arrayLength(&agents)) { return; }
   // Every agent begins anew once in a life. Without this the ropes take all agents in a minute, and the fine
   // threads go out. A single point does so at a known time (age_of), so that its light can fade in and out.
-  let ends = select(pcg3(vec3u(i, F.step, 3u)).x % LIFE == 0u, age_of(i) == 0u, i < arrayLength(&agents) / GRAIN);
+  var agent = agents[i];
+  var ends = false;
+  if (i < arrayLength(&agents) / GRAIN) {
+    ends = age_of(i) == 0u;
+  } else {
+    let r = pcg3(vec3u(i, F.step, 3u));
+    ends = r.x % LIFE == 0u || leaves(agent.p, r.y);
+  }
   if (ends) {
     agents[i] = newborn(i);
     return;
   }
-  var agent = agents[i];
   var h = unpack_direction(agent.heading);
   let a = unit3(pcg3(vec3u(i, F.step, 1u)));
   let b = unit3(pcg3(vec3u(i, F.step, 2u)));

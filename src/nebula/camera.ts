@@ -1,4 +1,11 @@
 /**
+ * How near and how far the camera may go, in sides of the box. Nearer, a thread is wide and shows its agents as sand;
+ * farther, the edge of the web shows all around.
+ */
+const NEAREST = 0.3;
+const FARTHEST = 1;
+
+/**
  * A camera that circles the middle of the box. It turns slowly by itself; a drag turns it, the wheel or a pinch
  * zooms. Every value runs after its target, so nothing jumps.
  */
@@ -44,7 +51,7 @@ export class OrbitCamera {
 
   /** Multiplies the distance of the target. */
   zoom(factor: number): void {
-    this.toDistance = Math.min(1.7, Math.max(0.16, this.toDistance * factor));
+    this.toDistance = Math.min(FARTHEST, Math.max(NEAREST, this.toDistance * factor));
   }
 
   /** Turns or zooms by a key. Returns whether the key does so. */
@@ -111,6 +118,7 @@ export class OrbitCamera {
     element.addEventListener(
       'pointerdown',
       (e) => {
+        if (e.button !== 0) return; // a right click opens a menu, which may take the pointerup
         element.setPointerCapture(e.pointerId);
         this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       },
@@ -121,6 +129,7 @@ export class OrbitCamera {
       (e) => {
         const old = this.fingers.get(e.pointerId);
         if (!old) return;
+        if (e.buttons === 0) return void this.fingers.delete(e.pointerId); // the button went up elsewhere
         const before = span();
         const count = this.fingers.size;
         this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });

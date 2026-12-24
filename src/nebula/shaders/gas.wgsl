@@ -53,7 +53,7 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let b = (0.5 * F.n - V.eye) / ray;
   let start = max(0.05 * F.n, max(max(min(a.x, b.x), min(a.y, b.y)), min(a.z, b.z)));
   let end = min(min(max(a.x, b.x), max(a.y, b.y)), max(a.z, b.z));
-  if (end <= start) { return vec4f(0.0); }
+  if (end <= start) { return vec4f(0.0, 0.0, 0.0, 1.0); }
   let ds = (end - start) / f32(STEPS);
   let shift = fract(52.9829189 * fract(dot(pos.xy + 5.588238 * f32(F.frame % 64u), vec2f(0.06711056, 0.00583715))));
   var light = vec3f(0.0);
@@ -66,22 +66,25 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     let w = whirl(q);
     let at = w.xyz / F.n + 0.5;
     let d = wide(at);
-    let over = max(0.0, d.b * clamp(1.0 + 0.75 * w.w, 0.1, 2.0) - 2.3);
+    // Near the threads the gas is dense, and a thin veil fills the wide places between them. The folds tear it.
+    let over = max(0.0, (0.40 * d.b + 0.30 * d.r + 0.55 * d.g) * exp(1.7 * w.w) - 1.75);
     if (over <= 0.0) { continue; }
     // A soft rim, then a limit: a thread in the cloud does not make it a wall.
-    let body = min(over * over / (over + 2.5), 14.0) * edge;
+    let body = 12.0 * over / (over + 5.0) * smoothstep(0.0, 1.0, over) * edge;
     // The light of a cloud comes from its densest place: the side towards it is lit, the side behind it lies in shade.
     let g = vec3f(wide(at + vec3f(0.03, 0.0, 0.0)).g, wide(at + vec3f(0.0, 0.03, 0.0)).g, wide(at + vec3f(0.0, 0.0, 0.03)).g) - d.g;
     let between = wide(at + 0.04 * g / (length(g) + 0.1)).b;
-    let lit = exp(-0.16 * max(between - 2.0, 0.0)) + 0.25;
+    let lit = exp(-0.20 * max(between - 1.5, 0.0)) + 0.18;
     // Dark dust in the folds takes light and gives none.
-    let clean = mix(0.05, 1.0, smoothstep(-0.45, 0.35, w.w));
+    let clean = smoothstep(-0.40, 0.30, w.w);
     let far = smoothstep(-0.35, 0.45, (z - V.focus) / F.n);
-    let heat = smoothstep(1.5, 3.6, d.g + 0.10 * body) * (1.0 - 0.3 * far);
-    let cold = mix(vec3f(0.03, 0.36, 0.48), vec3f(0.09, 0.14, 0.66), far);
+    let heat = smoothstep(0.7 * F.warm, 1.9 * F.warm, d.g + 0.10 * body) * (1.0 - 0.3 * far);
+    // The thin veil is deep blue, and denser gas goes over teal and orchid to rose.
+    let teal = smoothstep(0.7, 2.0, d.g) * (1.0 - 0.7 * far);
+    let cold = mix(vec3f(0.05, 0.10, 0.60), vec3f(0.02, 0.38, 0.46), teal);
     let hue = mix(mix(cold, vec3f(0.42, 0.09, 0.50), smoothstep(0.0, 0.5, heat)), vec3f(1.0, 0.30, 0.15), smoothstep(0.4, 1.0, heat));
-    let taken = 1.0 - exp(-0.026 * body * ds * 224.0 / F.n);
-    light += clear * taken * hue * (d.g * d.g * lit * clean * mix(1.2, 0.3, far));
+    let taken = 1.0 - exp(-mix(0.120, 0.034, clean) * body * ds * 224.0 / F.n);
+    light += clear * taken * hue * (d.g * d.g / (1.0 + 0.04 * d.g * d.g) * mix(0.5, 1.0, smoothstep(0.8, 2.6, d.g)) * lit * mix(0.04, 1.0, clean) * mix(1.2, 0.3, far));
     clear *= 1.0 - taken;
   }
   return vec4f(light * F.gas, clear);
