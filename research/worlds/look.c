@@ -28,6 +28,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define MAX_SIDE 8192 // the largest side of a grid that a dump may have
+
 typedef uint8_t Mask;
 enum { PAD = 40, K = 1440 }; // the frame around a dump, and the directions of the outline
 static int W, H;
@@ -166,6 +168,7 @@ int main(int count, char **args) {
   FILE *f = count > 1 ? fopen(args[1], "rb") : 0;
   if (!f || fread(h, 4, 8, f) != 8) return fprintf(stderr, "usage: look <dump.bin>\n"), 1;
   int w = h[5], hh = h[6];
+  if (w < 1 || hh < 1 || w > MAX_SIDE || hh > MAX_SIDE) return fprintf(stderr, "no dump: %s\n", args[1]), 1;
   W = w + 2 * PAD;
   H = hh + 2 * PAD;
   cells = (long)W * H;
@@ -298,7 +301,8 @@ int main(int count, char **args) {
       for (int q = -8; q <= 8 && most; q++)
         for (int u = -8; u <= 8; u++) {
           long e = i + q * (long)W + u;
-          if (half[e] > v || (half[e] == v && e < i)) most = 0;
+          int before = q < 0 || (q == 0 && u < 0); // of two equal cells the first one counts
+          if (half[e] > v || (before && half[e] == v)) most = 0;
         }
       if (most) heads[v < 8 ? 0 : v < 12 ? 1 : 2]++;
     }

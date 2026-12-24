@@ -44,11 +44,20 @@
 // At the steps of `snap`, and when the radius first reaches a value of `size`, it prints one line and writes
 // <out>/<name>-t<step>.bin or -r<radius>.bin: 8 int32 (magic, grid, step, x0, y0, width, height, 0), then for the box
 // around the colony the agents per cell and the trail times 200, both uint16.
+#include <fcntl.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define MAX_SIDE 8192 // the largest side of a grid that a dump may have
+
+/** Opens a file to write. Only its owner may change it. */
+static FILE *create(const char *file) {
+  int f = open(file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  return f < 0 ? 0 : fdopen(f, "wb");
+}
 
 #define TAU 6.28318530717959f
 #define PI_F 3.14159265358979f
@@ -624,7 +633,7 @@ static void snapshot(int step, const char *tag) {
   y1 = y1 < G - 5 ? y1 + 4 : G - 1;
   char file[900];
   snprintf(file, 900, "%s/%s-%s.bin", out, name, tag);
-  FILE *f = fopen(file, "wb");
+  FILE *f = create(file);
   if (!f) {
     fprintf(stderr, "cannot write %s\n", file);
     exit(1);
@@ -735,6 +744,9 @@ static int mapsOnly(void) {
   int h[8];
   FILE *f = fopen(mapsOf, "rb");
   if (!f || fread(h, 4, 8, f) != 8 || h[0] != MAGIC) return fprintf(stderr, "no dump %s\n", mapsOf), 1;
+  // The part of the grid that the dump holds must lie in the grid.
+  if (h[1] < 1 || h[1] > MAX_SIDE || h[3] < 0 || h[4] < 0 || h[5] < 1 || h[6] < 1 || h[5] > h[1] - h[3] || h[6] > h[1] - h[4])
+    return fprintf(stderr, "bad sizes in %s\n", mapsOf), 1;
   G = h[1];
   cells = (size_t)G * G;
   T = calloc(cells, 4), row = calloc(cells, 4);
@@ -745,7 +757,7 @@ static int mapsOnly(void) {
   maps();
   char file[900];
   snprintf(file, 900, "%s/%s.maps", out, name);
-  f = fopen(file, "wb");
+  f = create(file);
   if (!f) return fprintf(stderr, "cannot write %s\n", file), 1;
   for (size_t c = 0; c < cells; c++) fwrite((float[4]){Ux[c], Uy[c], D[c], pace[c]}, 4, 4, f);
   return fclose(f);
