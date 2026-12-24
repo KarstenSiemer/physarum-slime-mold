@@ -1,6 +1,7 @@
 <!--
   What is left of the page while all controls are hidden (ADR 0123), in the app and in the view Nebula: a way back, and a
-  pointer that hides when it rests. The button shows while the pointer is near the lower edge. On a touch screen it shows for
+  pointer that hides when it rests. The button shows while the pointer is near the lower edge, and it stays under a pointer
+  that rests on it. On a touch screen it shows for
   a while at first and after a tap: a finger that paints does not bring it into the film.
 -->
 <script module lang="ts">
@@ -24,6 +25,7 @@
   /** A touch screen has no key H to tell about: the button shows in place of the text. */
   const touch = matchMedia('(pointer: coarse)').matches;
   let near = $state(false);
+  let button: HTMLButtonElement;
   let hint = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -32,13 +34,18 @@
     classList.add('pointer-rests');
     near = false;
   }
+  function onButton({ clientX: x, clientY: y }: PointerEvent) {
+    const r = button.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  }
   function moved(ev?: PointerEvent) {
     // A finger is no pointer that comes near.
     if (ev?.pointerType === 'touch') return;
     classList.remove('pointer-rests');
     near = ev !== undefined && innerHeight - ev.clientY <= NEAR;
     clearTimeout(timer);
-    timer = setTimeout(rest, REST_MS);
+    // A button that goes from under the pointer would give the next click to the picture.
+    if (!ev || !onButton(ev)) timer = setTimeout(rest, REST_MS);
   }
 
   /** The button shows after a tap, or at first, until the next stroke or for HINT_MS. */
@@ -78,7 +85,9 @@
 
 <svelte:window onpointermove={moved} onpointerdown={pressed} onpointerup={released} />
 
-<button type="button" class="show" class:near class:tapped class:touch onclick={onshow} title="H">Show controls</button>
+<button bind:this={button} type="button" class="show" class:near class:tapped class:touch onclick={onshow} title="H">
+  Show controls
+</button>
 {#if hint}<p class="hint" role="status">H brings the controls back</p>{/if}
 
 <style>

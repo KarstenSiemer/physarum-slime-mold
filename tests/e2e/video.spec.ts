@@ -50,7 +50,17 @@ test('H hides every control, and nothing but the picture shows; the view stays',
 
   // The button comes when the pointer is near the lower edge; Escape works too.
   await page.mouse.move(300, 590);
-  await page.getByRole('button', { name: 'Show controls' }).click();
+  const show = page.getByRole('button', { name: 'Show controls' });
+  await expect(show).toHaveClass(/near/);
+  // It stays under a pointer that rests on it, for longer than the 2 s after which the pointer hides elsewhere.
+  const box = await show.boundingBox();
+  if (!box) throw new Error('no button');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(2500);
+  await expect(page.locator('html')).not.toHaveClass(/pointer-rests/);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(controls(page)).not.toHaveCount(0);
   expect(await controls(page).count()).toBeGreaterThan(3);
   await page.keyboard.press('h');
   await expect(controls(page)).toHaveCount(0);
