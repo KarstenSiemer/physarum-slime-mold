@@ -225,7 +225,7 @@ export class AutoExposure {
   private strainBins: GPUBuffer | undefined;
   private readonly readback: GPUBuffer;
   /** The measurement whose readback is still on its way. */
-  private pending: Promise<void> | undefined;
+  pending: Promise<void> | undefined;
   /** Counts reset() calls: a readback of a replaced simulation must not change the new levels. */
   private generation = 0;
   private frame = 0;

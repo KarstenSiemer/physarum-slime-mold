@@ -687,6 +687,11 @@ export class Engine {
     this.stale = true;
   }
 
+  /** Whether the last frame drew its whole picture: a part of it can still be being built (Drawn). */
+  get whole(): boolean {
+    return !this.stale;
+  }
+
   fitView() {
     // The page calls this after it set the size of the canvas, which clears the canvas.
     this.stale = true;
@@ -707,12 +712,30 @@ export class Engine {
     this.fitted = { center: [...this.view.center], scale };
   }
 
-  /** Fits the view again after `covered` changed, unless the user moved it. A rebuild fits it by itself. */
-  refit() {
+  /** Whether the view is the one that fitView() set: the user has not moved it since. */
+  get untouched(): boolean {
     const { center, scale } = this.view;
     const { fitted } = this;
-    if (this.rebuilding || scale !== fitted?.scale) return;
-    if (center[0] === fitted.center[0] && center[1] === fitted.center[1]) this.fitView();
+    return scale === fitted?.scale && center[0] === fitted.center[0] && center[1] === fitted.center[1];
+  }
+
+  /** Fits the view again after `covered` changed, unless the user moved it. A rebuild fits it by itself. */
+  refit() {
+    if (!this.rebuilding && this.untouched) this.fitView();
+  }
+
+  /**
+   * The canvas has another size now; `oldW` × `oldH` is the size before. A view that the user moved keeps its middle and
+   * the cells along the short side of the canvas, so that a new window size loses no zoom. A fitted view fits again.
+   */
+  resized(oldW: number, oldH: number) {
+    this.stale = true;
+    if (this.untouched) {
+      this.fitView();
+      return;
+    }
+    const short = Math.min(this.canvas.width, this.canvas.height);
+    this.view.scale *= Math.min(oldW, oldH) / Math.max(1, short);
   }
 
   /** Grid position (cells) under a canvas pixel. */

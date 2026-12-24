@@ -324,6 +324,10 @@ export class WebGl2Backend implements Backend<GlSim> {
     return this.levels();
   }
 
+  get measurement() {
+    return this.measuring;
+  }
+
   levels(): Levels {
     const { gain, black, strand, whites } = this;
     return { gain, black, strand, ...(whites ? { whites } : {}) };
