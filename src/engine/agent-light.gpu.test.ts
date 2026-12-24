@@ -35,9 +35,17 @@ function half(h: number): number {
 
 /**
  * The light after the last of `states`, by the passes of `backend`: 4 lanes a pixel, from the top left. Only for a view
- * smaller than a periodic arena: lightAt() of the render pass repeats the arena.
+ * smaller than a periodic arena: lightAt() of the render pass repeats the arena. `start`: the steps before the first of
+ * `states`.
  */
-async function drawn(backend: Backend, states: States, a: TraceArena, view: Sight, canvas: [number, number]) {
+async function drawn(
+  backend: Backend,
+  states: States,
+  a: TraceArena,
+  view: Sight,
+  canvas: [number, number],
+  start = 0,
+) {
   const slots = states[0]?.length ?? 0;
   const scene = { grid: [a.width, a.height], wrap: a.wrap, strains: a.strains } as const;
   const input = { canvas, view, slots, ...scene };
@@ -68,7 +76,7 @@ async function drawn(backend: Backend, states: States, a: TraceArena, view: Sigh
       });
       device.queue.writeBuffer(agents, 0, data);
       const enc = device.createCommandEncoder();
-      trace.record(enc, agents, step, [Math.ceil(slots / 256), 1], scene);
+      trace.record(enc, agents, start + step, [Math.ceil(slots / 256), 1], scene);
       device.queue.submit([enc.finish()]);
     });
     const row = Math.ceil((w * 8) / 256) * 256;
@@ -89,7 +97,8 @@ async function drawn(backend: Backend, states: States, a: TraceArena, view: Sigh
   const { gl, prog } = backend as unknown as { gl: GL; prog: Programs };
   await whenBuilt(gl, [prog.later.light]);
   const programs = prog.later.light();
-  const [cols, rows] = [32, Math.ceil(slots / 32)];
+  const cols = slots > 4096 ? 1024 : 32;
+  const rows = Math.ceil(slots / cols);
   const agents = target(gl, cols, rows, gl.RGBA32F);
   const [trace, light] = [new GlTrace(gl, programs.remember, slots, cols, rows), new GlAgentLight(gl)];
   states.forEach((state, step) => {
@@ -98,7 +107,7 @@ async function drawn(backend: Backend, states: States, a: TraceArena, view: Sigh
       data.set([agent.x, agent.y, 0, agent.bits], id * 4);
     });
     writeTarget(gl, agents, 0, 0, cols, rows, data);
-    trace.record(agents.texture, step, scene);
+    trace.record(agents.texture, start + step, scene);
   });
   const up = readTarget(gl, light.run(programs, trace, input));
   const out = new Float32Array(up.length);
@@ -199,6 +208,63 @@ describe.each(Object.entries(BACKENDS))('the light of the agents on %s', (_, cre
     120_000,
   );
 
+  // Three networks holds 262,144 slots. With so many an agent keeps 8 places, or 5 in 6 layers at the limit, and two of
+  // them share a point of the crowd.
+  it.each([
+    [2 ** 18, 8],
+    [TRACE.slots, 5],
+  ])(
+    'is that of the CPU reference with %i slots',
+    async (slots, places) => {
+      expect(tracePlaces(slots)).toBe(places);
+      const a: TraceArena = {
+        width: GW,
+        height: GH,
+        wrap: false,
+        strains: [1, 1, 1].map((stepSize) => ({ stepSize })),
+      };
+      // The agents of the other tests, spread over all slots to the last one. The other slots are dead.
+      const dead: TracedAgent = { x: 0, y: 0, bits: DEAD };
+      const states = walk(places + 3, false).map((few) => {
+        const all = Array<TracedAgent>(slots).fill(dead);
+        few.forEach((agent, i) => (all[slots - 1 - i * Math.floor(slots / few.length)] = agent));
+        return all;
+      });
+      // Zoomed out several steps share a part of a line. Closer than 7.5 no line has more parts with so many slots.
+      for (const px of [1.5, 7.5]) {
+        const view: Sight = { center: [47.3, 28.8], scale: 1 / px };
+        const got = await drawn(backend, states, a, view, [150, 110]);
+        const want = traceLight(states, a, view, [150, 110]);
+        const d = apart(got, want);
+        const name = `${String(px)} pixels per cell`;
+        expect(want.filter((v) => v > 0.2).length, name).toBeGreaterThan(100);
+        expect(d.bytes, name).toBeLessThan(3);
+        expect(d.share, name).toBeLessThan(0.08);
+      }
+    },
+    120_000,
+  );
+
+  // The style can be chosen at any step, also at a pause: the memory then knows only the present places.
+  it.each([0, 1, 1500])('is that of the CPU reference when its memory starts at step %i', async (start) => {
+    const a: TraceArena = { width: GW, height: GH, wrap: false, strains: [1, 1, 1].map((stepSize) => ({ stepSize })) };
+    const view: Sight = { center: [47.3, 28.8], scale: 1 / 7.5 };
+    const lights: number[] = [];
+    for (const steps of [1, 4]) {
+      const states = walk(steps, false);
+      const got = await drawn(backend, states, a, view, [150, 110], start);
+      const d = apart(got, traceLight(states, a, view, [150, 110], start));
+      expect(d.bytes, String(steps)).toBeLessThan(3);
+      expect(d.share, String(steps)).toBeLessThan(0.08);
+      lights.push(got.reduce((x, y) => x + y, 0));
+    }
+    // An agent that is new shows its dot, and one that counts as rested the light of its line too.
+    const fresh = await drawn(backend, walk(1, false), a, view, [150, 110]);
+    const whole = fresh.reduce((x, y) => x + y, 0);
+    if (start === 0) expect(lights[0]).toBeCloseTo(whole, 3);
+    else expect(lights[0]).toBeGreaterThan(whole * 1.02);
+  });
+
   it('draws no line of an agent that is dead, new or was born elsewhere, and a line over the edge', async () => {
     const strains = [{ stepSize: 1 }];
     const at = (x: number, bits: number): TracedAgent => ({ x, y: 10.5, bits });
@@ -256,7 +322,13 @@ describe.each(Object.entries(BACKENDS))('the light of the agents on %s', (_, cre
       drawer.traces = true;
     }
   };
-  const traceOf = (sim: Sim) => (sim as unknown as { trace?: unknown }).trace;
+  const traceOf = (sim: Sim) => (sim as unknown as { trace?: { revision: number } }).trace;
+  /** The textures that the light of the look holds beside the simulation. */
+  const lightOf = () => {
+    const parts = backend as unknown as { renderer?: { light?: AgentLight }; light?: GlAgentLight };
+    const { maps, light } = ((parts.renderer ?? parts).light ?? {}) as unknown as { maps?: unknown; light?: unknown };
+    return [maps, light].filter((x) => x !== undefined).length;
+  };
 
   it('repeats a periodic arena in the picture as the CPU reference does', async (ctx) => {
     if (!backend.supportsCollisions) ctx.skip('WebGL2 without float blending has no collision mode');
@@ -303,9 +375,11 @@ describe.each(Object.entries(BACKENDS))('the light of the agents on %s', (_, cre
       sim.run(2);
       await shot({ ...s, ...off });
       expect(traceOf(sim), JSON.stringify(off)).toBeUndefined();
+      expect(lightOf(), JSON.stringify(off)).toBe(0);
       sim.update(s);
       await shot(s);
       expect(traceOf(sim)).toBeDefined();
+      expect(lightOf()).toBe(2);
     }
     const [light, tent] = [await shot(s), await without(() => shot(s))];
     expect(Math.max(...light.data.map((v, i) => Math.abs(v - (tent.data[i] ?? 0))))).toBeGreaterThan(30);
@@ -315,6 +389,48 @@ describe.each(Object.entries(BACKENDS))('the light of the agents on %s', (_, cre
     await backend.capture(crowd, { ...s, density: 0.4 }, view, 64, 64);
     expect(traceOf(crowd)).toBeUndefined();
   }, 120_000);
+
+  it('draws a new simulation with its light from the first picture on', async (ctx) => {
+    if (!backend.supportsCollisions) ctx.skip('WebGL2 without float blending has no collision mode');
+    const view: View = { center: [GW / 2, GH / 2], scale: 0.5 };
+    const s = settings({});
+    // The passes are built for the first scene of the style.
+    await backend.capture(await make(s), s, view, 64, 64);
+    backend.forget();
+    const sim = await make(s);
+    let pictures = 0;
+    for (let k = 0; k < 500 && pictures < 3; k++) {
+      // Without a picture the canvas keeps the scene before. A picture without the memory is the tent, which flashes.
+      if (backend.draw(sim, s, view, false) !== 'none') {
+        pictures++;
+        expect(traceOf(sim)?.revision).toBe(1);
+      }
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    expect(pictures).toBe(3);
+  }, 60_000);
+
+  it('gives its memory back when the engine asks, and stays off until the settings leave the look', async (ctx) => {
+    if (!backend.supportsCollisions) ctx.skip('WebGL2 without float blending has no collision mode');
+    const view: View = { center: [GW / 2, GH / 2], scale: 0.5 };
+    const s = settings({});
+    const draw = async (x: Settings) => {
+      const sim = await make(x);
+      await backend.capture(sim, x, view, 64, 64);
+      return [traceOf(sim) !== undefined, lightOf()];
+    };
+    expect(await draw(s)).toEqual([true, 2]);
+    // Before a new simulation: the next picture makes it again.
+    expect(backend.freeLook?.()).toBe(true);
+    expect(lightOf()).toBe(0);
+    expect(backend.freeLook?.(true)).toBe(false); // it holds none, so it was not in the way
+    expect(await draw(s)).toEqual([true, 2]);
+    expect(backend.freeLook?.(true)).toBe(true);
+    backend.forget();
+    expect(await draw(s)).toEqual([false, 0]);
+    expect(await draw({ ...s, style: 'gel' })).toEqual([false, 0]);
+    expect(await draw(s)).toEqual([true, 2]);
+  }, 60_000);
 
   it('changes no byte of the simulation', async (ctx) => {
     if (!backend.supportsCollisions) ctx.skip('WebGL2 without float blending has no collision mode');

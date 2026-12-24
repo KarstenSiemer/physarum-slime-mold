@@ -895,7 +895,7 @@ export class GlSim implements Sim {
     const switchedOn = settings.collisions && !this.settings.collisions;
     // As sim.ts update().
     if (settings.boundary !== this.settings.boundary) this.trace?.forget();
-    if (!traceOn(settings, this.agents)) this.dropTrace();
+    if (!traceOn(settings, this.agents, this.width * this.height)) this.dropTrace();
     // Moving first new settings make a new view of the same state, and the scent view's coarse map counts it as a change
     // of the scent (ADR 0027); the step after them changes the step count anyway.
     if (settings.stepOrder === 'move-first' || this.settings.stepOrder === 'move-first') this.revision++;

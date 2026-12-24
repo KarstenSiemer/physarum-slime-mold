@@ -562,7 +562,8 @@ Also open for the owner:
       fine lines flicker there at 960 steps per second).
 - [x] The style Agents only with one agent per cell looked coarse: each agent is now a fine line of its last places with a
       dot, display only (ADR 0117, 2026-12-24).
-- [ ] The owner's word on the pictures of ADR 0117.
+- [ ] The owner's word on the pictures of ADR 0117, also on their light: Wound and Stripes have about 0.4 of the mean
+      light of before.
 - [ ] Cyclones: the thin gel at the edges of its yellow strands shows dark brown patches of the ground. Clear thin
       gel takes the pale fringe away but fades the thin links, so the scene keeps the defaults (ADR 0113). Look at it
       with the owner.

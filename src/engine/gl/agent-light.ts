@@ -2,6 +2,7 @@ import {
   crowdGroup,
   LIGHT_BYTES,
   packLight,
+  restedPlaces,
   TRACE,
   traceLayers,
   tracePlaces,
@@ -73,7 +74,7 @@ export class GlTrace {
     gl.useProgram(p.program);
     gl.uniform1i(p.loc('slots'), this.slots);
     gl.uniform1i(p.loc('agentWidth'), this.width);
-    gl.uniform1i(p.loc('places'), this.places);
+    gl.uniform1i(p.loc('places'), anew ? restedPlaces(this.places, step) : this.places);
     gl.uniform1i(p.loc('fill'), anew ? 1 : 0);
     gl.uniform1i(p.loc('periodic'), s.wrap ? 1 : 0);
     gl.uniform2f(p.loc('grid'), ...s.grid);
@@ -193,6 +194,11 @@ export class GlAgentLight {
       this.light = target(this.gl, width, height, this.gl.RGBA16F);
     }
     return this.light;
+  }
+
+  /** Whether it holds targets. */
+  get holds(): boolean {
+    return this.maps !== undefined || this.light !== undefined;
   }
 
   private dropMaps() {

@@ -8,7 +8,8 @@
  * The numbers of the look. Lengths are in cells, unless they say pixels.
  * - `places`, `fewest`, `budget`: an agent keeps its last `places` places, or fewer, down to `fewest`, where the slots
  *   times the places would pass `budget`.
- * - `slots`: above so many slots the look is off, and the style draws as before (ADR 0114).
+ * - `slots`, `cells`: above so many slots, or so many cells of the grid, the look is off, and the style draws as before
+ *   (ADR 0114). The maps of the crowd take 32 bytes per cell, and each shown step blurs them anew.
  * - `points`: the most points of the maps of the crowd. Above it, places in a row share one point, with their weight.
  * - `now`: the share of the light of an agent at its present place.
  * - `line`, `dot`, `least`: the width (sigma) of a line and of the dot, and at least so many pixels.
@@ -27,6 +28,7 @@ export const TRACE = {
   fewest: 5,
   budget: 2 ** 21,
   slots: 3 * 2 ** 17,
+  cells: 2 ** 22,
   points: 2 ** 20,
   now: 0.22,
   line: 0.075,
@@ -64,16 +66,23 @@ interface TraceSettings {
 }
 
 /**
- * Whether a frame with these settings draws the traces: the style Agents only, one agent per cell, and at most
- * TRACE.slots slots (alive and dead). Else nothing is allocated, and no pass of the look runs.
+ * Whether a frame with these settings draws the traces: the style Agents only, one agent per cell, at most TRACE.slots
+ * slots (alive and dead) and at most TRACE.cells cells. Else nothing is allocated, and no pass of the look runs.
  */
-export const traceOn = (s: TraceSettings, slots: number): boolean =>
-  s.style === 'agents' && s.collisions && slots <= TRACE.slots;
+export const traceOn = (s: TraceSettings, slots: number, cells: number): boolean =>
+  s.style === 'agents' && s.collisions && slots <= TRACE.slots && cells <= TRACE.cells;
 
 /** K: how many places the trace of an agent holds, the present one with them. */
 export function tracePlaces(slots: number): number {
   return Math.min(TRACE.places, Math.max(TRACE.fewest, Math.floor(TRACE.budget / Math.max(slots, 1))));
 }
+
+/**
+ * How many places an agent holds that the memory first sees after `step` steps, all of them its present place: it
+ * counts as one that rested there. An agent is not older than its run, so at the start of a run it is new. Both
+ * backends then draw the same first frames, whether their memory starts before the first step or after it.
+ */
+export const restedPlaces = (places: number, step: number): number => Math.min(places, step + 1);
 
 /**
  * The layers of the memory of places, one per step. WebGL2 keeps even and odd layers in two textures, as a pass must
@@ -188,11 +197,6 @@ export function packLight(data: ArrayBuffer, f: LightInput): number {
   return f.slots * (1 + Math.ceil((f.places - 1) / span) * parts);
 }
 
-/** Bytes of the look on the GPU, for the text of the panel and the tests: places, maps of the crowd, the light. */
-export function traceBytes(slots: number, cells: number, pixels: number) {
-  return { places: slots * traceLayers(tracePlaces(slots)) * PLACE_BYTES, crowd: cells * 32, light: pixels * 8 };
-}
-
 // ---- The CPU reference (tests only) --------------------------------------------------------------------------------
 
 /** An agent of the reference: its place in cells, its strain (bits 0 and 1) and whether it is alive (bit 2). */
@@ -215,9 +219,13 @@ const stored = (v: number) => Math.floor(Math.max(v, 0) * PLACE_UNIT) / PLACE_UN
 
 /**
  * The valid places of each agent, the present one first, from its states after each step, the oldest first. The first
- * state fills the memory (`remember` in agent-light.wgsl): the agent counts as one that rested there before.
+ * state is that after `start` steps and fills the memory (restedPlaces()).
  */
-export function traceHistory(states: readonly (readonly TracedAgent[])[], arena: TraceArena): [number, number][][] {
+export function traceHistory(
+  states: readonly (readonly TracedAgent[])[],
+  arena: TraceArena,
+  start = 0,
+): [number, number][][] {
   const slots = states[0]?.length ?? 0;
   const K = tracePlaces(slots);
   const reach = traceReach(arena.strains);
@@ -231,7 +239,7 @@ export function traceHistory(states: readonly (readonly TracedAgent[])[], arena:
       }
       const here: [number, number] = [stored(a.x), stored(a.y)];
       const last = held[0];
-      if (step === 0) out[id] = Array.from({ length: K }, () => here);
+      if (step === 0) out[id] = Array.from({ length: restedPlaces(K, start) }, () => here);
       else if (
         last &&
         Math.hypot(
@@ -380,13 +388,14 @@ export function tracePieces(held: readonly [number, number][], arena: TraceArena
 
 /**
  * The light of the agents at every pixel of a canvas, a lane per strain, before the Exposure and the tone curve: what
- * the target of the light holds. `states`: the agents after each step, the oldest first.
+ * the target of the light holds. `states`: the agents after each step, the oldest first, that after `start` steps.
  */
 export function traceLight(
   states: readonly (readonly TracedAgent[])[],
   arena: TraceArena,
   view: { readonly center: readonly [number, number]; readonly scale: number },
   canvas: readonly [number, number],
+  start = 0,
 ): Float64Array {
   const { width, height, wrap } = arena;
   const now = states[states.length - 1] ?? [];
@@ -396,7 +405,7 @@ export function traceLight(
   const px = 1 / view.scale;
   const w = traceWidths(px, K);
   const reach = traceReach(arena.strains);
-  const histories = traceHistory(states, arena);
+  const histories = traceHistory(states, arena, start);
   const group = crowdGroup(slots, K);
   const lattice = new Float64Array(width * height * 4);
   histories.forEach((held, id) => {

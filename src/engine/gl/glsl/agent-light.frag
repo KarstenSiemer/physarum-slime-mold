@@ -17,8 +17,8 @@ uniform int slots;
 uniform int agentWidth;
 uniform int rowsHere;        // the first row of the layer that this pass writes
 uniform int rowsBefore;      // and of the layer before, in its texture
-uniform int places;          // K
-uniform int fill;            // 1: the agents count as resting here for K places
+uniform int places;          // K, or with `fill` the places that an agent counts as resting here for
+uniform int fill;            // 1: the memory starts anew with the present place
 uniform int periodic;
 uniform vec2 grid;
 uniform float reach;

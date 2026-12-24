@@ -3,6 +3,7 @@ import {
   LIGHT_BYTES,
   packLight,
   PLACE_BYTES,
+  restedPlaces,
   traceLayers,
   tracePlaces,
   traceReach,
@@ -25,6 +26,17 @@ function moduleOf(device: GPUDevice): GPUShaderModule {
   let m = modules.get(device);
   if (!m) modules.set(device, (m = device.createShaderModule({ code: common + lightWgsl })));
   return m;
+}
+
+/** The pass that remembers the places, once per device: the memory of a new simulation waits for no build. */
+const remembers = new WeakMap<GPUDevice, Promise<GPUComputePipeline>>();
+function rememberOf(device: GPUDevice): Promise<GPUComputePipeline> {
+  let p = remembers.get(device);
+  if (!p) {
+    const compute = { module: moduleOf(device), entryPoint: 'remember' };
+    remembers.set(device, (p = device.createComputePipelineAsync({ layout: 'auto', compute })));
+  }
+  return p;
 }
 
 /**
@@ -86,11 +98,7 @@ export class AgentTrace {
     const size = slots * this.layers * PLACE_BYTES;
     const [buffer, fits] = allocate(device, () => device.createBuffer({ size, usage: GPUBufferUsage.STORAGE }));
     this.buffer = buffer;
-    const build = device.createComputePipelineAsync({
-      layout: 'auto',
-      compute: { module: moduleOf(device), entryPoint: 'remember' },
-    });
-    this.made = Promise.all([fits, build]).then(([yes, pipeline]) => {
+    this.made = Promise.all([fits, rememberOf(device)]).then(([yes, pipeline]) => {
       this.pipeline = pipeline;
       this.fits = yes;
       if (!yes) buffer.destroy();
@@ -115,8 +123,8 @@ export class AgentTrace {
 
   /**
    * Writes the places of the state after `step` steps, from `agents`, into the next layer. Where the state before is
-   * not in the memory, every layer gets these places: after K more steps all of them are real. It writes its uniform
-   * through the queue, so one submission takes one call.
+   * not in the memory, every layer gets these places (restedPlaces()): after K more steps all of them are real. It
+   * writes its uniform through the queue, so one submission takes one call.
    */
   record(enc: GPUCommandEncoder, agents: GPUBuffer, step: number, groups: readonly [number, number], s: TraceScene) {
     const { device } = this;
@@ -124,8 +132,9 @@ export class AgentTrace {
     this.head = (this.head + 1) % this.layers;
     this.held = step;
     this.revision++;
+    const places = anew ? restedPlaces(this.places, step) : this.places;
     const data = new ArrayBuffer(MEMORY_BYTES);
-    new Uint32Array(data).set([this.slots, this.layers, this.head, this.places], 0);
+    new Uint32Array(data).set([this.slots, this.layers, this.head, places], 0);
     new Float32Array(data).set([...s.grid, traceReach(s.strains)], 4);
     new Uint32Array(data)[7] = (anew ? 1 : 0) | (s.wrap ? 2 : 0);
     device.queue.writeBuffer(this.uniform, 0, data);
@@ -367,6 +376,11 @@ export class AgentLight {
       this.full = true;
     });
     return made;
+  }
+
+  /** Whether it holds textures. */
+  get holds(): boolean {
+    return this.maps !== undefined || this.light !== undefined;
   }
 
   /** Whether the GPU has answered about all textures. Until then the last frame may be blank. */

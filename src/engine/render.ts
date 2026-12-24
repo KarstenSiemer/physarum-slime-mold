@@ -434,7 +434,9 @@ export class Renderer {
   overlays = true;
   /** The light of the agents in the style Agents only with one agent per cell (exposure-trace.ts). */
   private light: AgentLight | undefined;
-  /** For tests: false draws that style as above TRACE.slots slots (render.wgsl agentsAt(), ADR 0114). */
+  /** The engine took the memory of that light back (freeLook()): the style draws the tent of ADR 0114. */
+  private lightRefused = false;
+  /** For tests: false draws that style as above the limits of TRACE (render.wgsl agentsAt(), ADR 0114). */
   traces = true;
 
   constructor(
@@ -551,7 +553,7 @@ export class Renderer {
 
   /**
    * Draws one frame to the canvas, and says what it drew: nothing while the base of the picture is still being built,
-   * a part of it while the scent view, the film or the skirt is.
+   * a part of it while the scent view, the film, the skirt or the light of the agents is.
    */
   draw(f: Frame): Drawn {
     // The canvas keeps what it shows until the render pass is built. The frame starts the build of the other
@@ -559,6 +561,12 @@ export class Renderer {
     if (!this.passesOf(f)) {
       void this.ready(f.sim, f.settings, f.view, false).catch(() => undefined);
       return 'none';
+    }
+    // For the moment that the GPU needs to say whether it has the memory of the places, the canvas keeps what it shows:
+    // the tent would flash between two scenes. A frame without a picture also holds back the first step of a scene.
+    if (this.traced(f.sim, f.settings) && this.lightPasses.ready() && !this.lightPasses.full) {
+      void f.sim.prepareTrace().catch(() => undefined);
+      if (f.sim.traceFits === undefined) return 'none';
     }
     const { width, height } = this.context.canvas;
     const drawn = this.encode(this.context.getCurrentTexture(), width, height, f);
@@ -617,7 +625,15 @@ export class Renderer {
 
   /** Whether a frame of `sim` with these settings draws the light of the traces. */
   private traced(sim: Simulation, settings: Settings): boolean {
-    return this.traces && traceOn(settings, sim.agents);
+    return this.traces && !this.lightRefused && traceOn(settings, sim.agents, sim.width * sim.height);
+  }
+
+  /** Backend.freeLook(). */
+  freeLook(refuse: boolean): boolean {
+    const held = this.light?.holds === true;
+    this.light?.drop();
+    if (refuse && held) this.lightRefused = true;
+    return held;
   }
 
   private get lightPasses(): AgentLight {
@@ -682,12 +698,13 @@ export class Renderer {
     const { black, strand } = f;
     const enc = this.device.createCommandEncoder();
     // The style Agents only with one agent per cell: until the light can be drawn, and without memory for it, the frame
-    // draws the style as above TRACE.slots slots. The light holds its own levels, so only the Exposure is left.
+    // draws the style as above the limits of TRACE. The light holds its own levels, so only the Exposure is left.
     const traced = this.traced(sim, f.settings);
     if (!traced) this.light?.drop();
+    if (!traceOn(f.settings, sim.agents, sim.width * sim.height)) this.lightRefused = false;
     const light = traced && this.lightPasses.ready() && !this.lightPasses.full ? this.lightPasses : undefined;
     const trace = light && sim.agentTrace(enc);
-    const waits = traced && !trace && !this.lightPasses.full && !sim.traceFull;
+    const waits = traced && !trace && !this.lightPasses.full && sim.traceFits !== false;
     const exposure = trace ? 2 ** f.settings.exposure : f.exposure;
     // The stream of the plasm, while the view draws the grains: with the picture of the tubes or without it (ADR 0095).
     const stream = sim.streamTexture;

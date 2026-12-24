@@ -94,6 +94,7 @@ const LIGHT_WGSL = 'src/engine/shaders/agent-light.wgsl';
 const LIGHT_VERT = 'src/engine/gl/glsl/agent-light.vert';
 const LIGHT_FRAG = 'src/engine/gl/glsl/agent-light.frag';
 const LIGHT_TS = 'src/engine/exposure-trace.ts';
+const [LIGHT_GPU_TS, LIGHT_GL_TS] = ['src/engine/agent-light.ts', 'src/engine/gl/agent-light.ts'];
 const LIGHT_SPEC = 'src/engine/agent-light.gpu.test.ts';
 const LIGHT_UNIT = 'src/engine/exposure-trace.test.ts';
 const [LIGHT_GPU, LIGHT_GL] = ['agents on webgpu', 'agents on webgl2'];
@@ -9364,6 +9365,102 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'peak = weightOf(a); }',
     LIGHT_GPU,
     LIGHT_SPEC,
+  ],
+  [
+    'AL15 exposure-trace.ts: the look has no limit of cells',
+    LIGHT_TS,
+    ' && cells <= TRACE.cells',
+    ' && cells > 0',
+    '',
+    LIGHT_UNIT,
+  ],
+  [
+    'AL16 render.ts: the light keeps its textures when the look goes',
+    RENDER_TS,
+    'if (!traced) this.light?.drop();',
+    'void 0;',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL17 gl/backend.ts: the light keeps its textures when the look goes',
+    GL_BACKEND,
+    '    else this.dropLight();\n',
+    '',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL18 wgsl: a group of places has the weight of one',
+    LIGHT_WGSL,
+    'let end = min(age + L.group, count);',
+    'let end = age + 1u;',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL19 vert: a group of places has the weight of one',
+    LIGHT_VERT,
+    'uint end = min(age + L.group, count);',
+    'uint end = age + 1u;',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL20 wgsl: the layers are as many as the places',
+    LIGHT_WGSL,
+    '((L.head + L.layers - age) % L.layers)',
+    '((L.head + L.places - age) % L.places)',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL21 vert: the layers are as many as the places',
+    LIGHT_VERT,
+    '((L.head + L.layers - age) % L.layers)',
+    '((L.head + L.places - age) % L.places)',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL22 agent-light.ts: an agent at the start of a run counts as rested',
+    LIGHT_GPU_TS,
+    'anew ? restedPlaces(this.places, step) : this.places',
+    'this.places',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL23 gl/agent-light.ts: an agent at the start of a run counts as rested',
+    LIGHT_GL_TS,
+    'anew ? restedPlaces(this.places, step) : this.places',
+    'this.places',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL24 render.ts: the old picture flashes while the memory is made',
+    RENDER_TS,
+    "if (f.sim.traceFits === undefined) return 'none';",
+    '',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL25 engine.ts: the grid shrinks for a look',
+    ENGINE_TS,
+    '!this.backend.freeLook?.(true) && !this.lowerGrid(',
+    '!this.lowerGrid(',
+    '',
+    ENGINE_SPEC,
+  ],
+  [
+    'AL26 engine.ts: a new simulation is made beside the light of the old one',
+    ENGINE_TS,
+    '        this.backend.freeLook?.();\n',
+    '',
+    '',
+    ENGINE_SPEC,
   ],
 ];
 

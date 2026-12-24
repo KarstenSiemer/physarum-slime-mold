@@ -116,7 +116,9 @@ export class WebGl2Backend implements Backend<GlSim> {
   private light: GlAgentLight | undefined;
   /** There was no memory for that light: the style draws the tent of ADR 0114 until forget() or another look. */
   private lightFull = false;
-  /** For tests: false draws that style as above TRACE.slots slots (render.frag agentsAt(), ADR 0114). */
+  /** The engine took the memory of that light back (freeLook()): the tent stays until the settings leave the look. */
+  private lightRefused = false;
+  /** For tests: false draws that style as above the limits of TRACE (render.frag agentsAt(), ADR 0114). */
   traces = true;
   private gain = 0;
   private black = 0;
@@ -247,7 +249,14 @@ export class WebGl2Backend implements Backend<GlSim> {
 
   /** Whether a frame of `sim` with these settings draws the light of the traces. */
   private traced(sim: GlSim, s: Settings): boolean {
-    return this.traces && traceOn(s, sim.agents);
+    return this.traces && !this.lightRefused && traceOn(s, sim.agents, sim.width * sim.height);
+  }
+
+  freeLook(refuse = false) {
+    const held = this.light?.holds === true;
+    this.light?.drop();
+    if (refuse && held) this.lightRefused = true;
+    return held;
   }
 
   draw(sim: GlSim, settings: Settings, view: View, measure: boolean): Drawn {
@@ -515,12 +524,13 @@ export class WebGl2Backend implements Backend<GlSim> {
     const fallback = 0.4 / equilibrium(s);
     const l = given ?? this.levels();
     // The style Agents only with one agent per cell: until the programs of the light are built, and without memory for
-    // it, the frame draws the style as above TRACE.slots slots. The light holds its own levels, so only the Exposure is
+    // it, the frame draws the style as above the limits of TRACE. The light holds its own levels, so only the Exposure is
     // left. The light takes the unit of the bloom, which this style does not use (render.frag agentsAt()).
     const traced = this.traced(sim, s);
     const lightSet = this.prog.later.light;
     if (traced) lightSet.start();
     else this.dropLight();
+    if (!traceOn(s, sim.agents, sim.width * sim.height)) this.lightRefused = false;
     const built = traced && lightSet.done() && !gl.isContextLost();
     const lit = built ? this.lightOf(lightSet(), sim, s, view, [width, height]) : undefined;
     const exposure = (lit ? 1 : agents ? agentExposure(s) : l.gain || fallback) * 2 ** s.exposure;

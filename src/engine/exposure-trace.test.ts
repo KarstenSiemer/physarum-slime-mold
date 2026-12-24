@@ -67,11 +67,14 @@ describe('the uniform of the light of the agents', () => {
 });
 
 describe('the rule of the light of the agents', () => {
-  it('is on in the style Agents only with one agent per cell, up to a number of slots', () => {
-    expect(traceOn({ style: 'agents', collisions: true }, TRACE.slots)).toBe(true);
-    expect(traceOn({ style: 'agents', collisions: true }, TRACE.slots + 1)).toBe(false);
-    expect(traceOn({ style: 'agents', collisions: false }, 1000)).toBe(false);
-    expect(traceOn({ style: 'gel', collisions: true }, 1000)).toBe(false);
+  it('is on in the style Agents only with one agent per cell, up to a number of slots and of cells', () => {
+    const on = { style: 'agents', collisions: true };
+    expect(traceOn(on, TRACE.slots, TRACE.cells)).toBe(true);
+    expect(traceOn(on, TRACE.slots + 1, 1e6)).toBe(false);
+    // Resolution 3,072 with few agents: the maps alone would take 189 MB.
+    expect(traceOn(on, 1000, 3072 * 1920)).toBe(false);
+    expect(traceOn({ ...on, collisions: false }, 1000, 1e6)).toBe(false);
+    expect(traceOn({ ...on, style: 'gel' }, 1000, 1e6)).toBe(false);
   });
 
   it('gives each agent the same light in all: a share now, and the rest along its way', () => {
@@ -118,20 +121,23 @@ describe('the rule of the light of the agents', () => {
 });
 
 describe('the last places of an agent', () => {
-  const path = (states: [number, number][], arena = box) =>
+  const path = (states: [number, number][], start = 0) =>
     traceHistory(
       states.map(([x, bits]): TracedAgent[] => [{ x, y: 5.5, bits }]),
-      arena,
+      box,
+      start,
     )[0]?.map(([x]) => x);
 
-  it('count as rested at the first state, and then follow the agent', () => {
-    expect(path([[5.5, 4]])).toEqual(Array(16).fill(5.5));
-    expect(
-      path([
-        [5.5, 4],
-        [6.5, 4],
-      ])?.slice(0, 3),
-    ).toEqual([6.5, 5.5, 5.5]);
+  it('count as rested at the first state, for no longer than the run lasts, and then follow the agent', () => {
+    expect(path([[5.5, 4]], 1500)).toEqual(Array(16).fill(5.5));
+    expect(path([[5.5, 4]])).toEqual([5.5]);
+    expect(path([[5.5, 4]], 2)).toEqual([5.5, 5.5, 5.5]);
+    const moved: [number, number][] = [
+      [5.5, 4],
+      [6.5, 4],
+    ];
+    expect(path(moved)).toEqual([6.5, 5.5]);
+    expect(path(moved, 1500)).toEqual([6.5, ...Array<number>(15).fill(5.5)]);
   });
 
   it('are gone when it dies, and start anew when it is born or moved farther than a step', () => {
@@ -160,6 +166,7 @@ describe('the last places of an agent', () => {
     const held = traceHistory(
       [199.5, 0.5].map((x): TracedAgent[] => [{ x, y: 5.5, bits: 4 }]),
       wrapped,
+      1500,
     )[0];
     expect(held?.slice(0, 2)).toEqual([
       [0.5, 5.5],

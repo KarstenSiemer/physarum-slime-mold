@@ -317,9 +317,9 @@ the arrows.
 - Paper style: dark trails on white, like the figures in Jones 2010.
 - Agents style: the agents of the cell under each pixel. With one agent per cell each agent is a long exposure: a fine
   line over its last places, up to 16, that fades with age, and a dot at its present place, in the color of its strain
-  (ADR 0117, `src/engine/exposure-trace.ts`). Above 393,216 slots, or without memory for it, the style draws the share
-  of the cells near a pixel that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each side, at a fixed level
-  per agent (ADR 0114).
+  (ADR 0117, `src/engine/exposure-trace.ts`). Above 393,216 slots or 4,194,304 cells, or without memory for it, the
+  style draws the share of the cells near a pixel that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each
+  side, at a fixed level per agent (ADR 0114).
 - More of the gel (ADR 0113, off by default): Gel depth scales its height. Clear thin gel lets it hide the ground by its
   thickness, all of it from a thickness of 1.2 on, without white in thin gel and with an edge a little higher.
 - Fine traces (ADR 0116, off by default), in the gel and the glow: a thin line of trail that stands out from the ground

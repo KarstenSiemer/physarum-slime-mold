@@ -2,7 +2,8 @@
 // against the tent of ADR 0114 (ADR 0117), in turns on one state, in a window of 2,400 × 1,500 pixels.
 // Run it only while nothing else uses the GPU:
 //   VITE_LOOK_RUNS=three-networks:3000 npx vitest run --config research/vitest.config.ts research/look/agents/time.gpu.test.ts
-// VITE_LOOK_RUNS: scene:step, and :zoom:density for a view closer than the fitted one and for more agents.
+// VITE_LOOK_RUNS: scene:step, and :zoom:density:resolution for a view closer than the fitted one, for another count of
+// agents and for a larger grid.
 // VITE_LOOK_KINDS: webgpu,webgl2.
 // "draw" draws one state again, "step" runs one step and draws: ms, the median of the samples, the least, the most.
 import { it } from 'vitest';
@@ -15,8 +16,13 @@ const FRAMES = Number(option('FRAMES', '30'));
 it('measures the time of a frame', async () => {
   for (const kind of list('KINDS', 'webgpu,webgl2'))
     for (const text of list('RUNS', 'six-points:1500,network:1500,three-networks:3000,shrinking:7000')) {
-      const [id = '', step = '1500', zoom = '1', density] = text.split(':');
-      const patch: Partial<Settings> = { collisions: true, style: 'agents', ...(density ? { density: +density } : {}) };
+      const [id = '', step = '1500', zoom = '1', density, resolution] = text.split(':');
+      const patch: Partial<Settings> = {
+        collisions: true,
+        style: 'agents',
+        ...(density ? { density: +density } : {}),
+        ...(resolution ? { resolution: +resolution, lattice: null } : {}),
+      };
       const run = await start(id, [2400, 1500], kind, patch);
       const { sim, settings, view: whole } = run.engine;
       const view = { ...whole, scale: whole.scale / Number(zoom) };

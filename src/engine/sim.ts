@@ -806,7 +806,7 @@ export class Simulation implements Sim {
 
   /**
    * The last places of every agent, for a frame that draws the traces (exposure-trace.ts traceOn()). Made at the first
-   * such frame: the agents then count as having rested. From then on every run() records its last steps, until
+   * such frame: the agents then count as having rested (restedPlaces()). From then on every run() records its last steps, until
    * update() gets settings without the look. Display only: no pass of the simulation reads it. Nothing while the GPU
    * has not said whether it has the memory, and when it has none (traceFull).
    */
@@ -817,9 +817,9 @@ export class Simulation implements Sim {
     return trace;
   }
 
-  /** Whether the GPU has no memory for the last places. */
-  get traceFull(): boolean {
-    return this.trace?.fits === false;
+  /** Whether the GPU has the memory for the last places; undefined until it answers. */
+  get traceFits(): boolean | undefined {
+    return this.trace?.fits;
   }
 
   /** Makes the memory of agentTrace(), and resolves when the GPU has said whether it fits. */
@@ -845,7 +845,7 @@ export class Simulation implements Sim {
     if (settings.stepOrder === 'move-first' || this.settings.stepOrder === 'move-first') this.revision++;
     // A trace across the edge of a periodic grid would cross the whole of a closed arena.
     if (settings.boundary !== this.settings.boundary) this.trace?.forget();
-    if (!traceOn(settings, this.agents)) this.dropTrace();
+    if (!traceOn(settings, this.agents, this.width * this.height)) this.dropTrace();
     this.settings = settings;
     this.changed();
     if (switchedOn) this.rebuildOccupancy();

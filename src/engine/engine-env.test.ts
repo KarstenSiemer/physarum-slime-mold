@@ -159,6 +159,41 @@ describe('food, light and walls on a new simulation', () => {
       expect([sim().width, sim().height]).toEqual([768, 480]);
     });
 
+    // ADR 0117: the light of the agents is a look, and the grid must not shrink for it.
+    it('keep the grid when a look can give its memory back, and step down when it holds none', async () => {
+      const { engine, backend, sim } = await engineWith({ ...maze.settings(), resolution: 1024 });
+      const look = { held: true, refused: false };
+      const calls: string[] = [];
+      const make = backend.createSim.bind(backend);
+      Object.assign(backend, {
+        freeLook: (refuse = false) => {
+          calls.push('free');
+          const { held } = look;
+          look.held = false;
+          look.refused ||= refuse && held;
+          return held;
+        },
+        createSim: (...args: Parameters<typeof make>) => {
+          calls.push('create');
+          return make(...args);
+        },
+      });
+      const before = sim();
+      backend.onOutOfMemory?.('test');
+      await engine.apply(engine.settings);
+      expect(engine.settings.resolution).toBe(1024);
+      expect(sim()).not.toBe(before);
+      expect(look).toEqual({ held: false, refused: true });
+      // Without the light the memory is still too small.
+      backend.onOutOfMemory?.('test');
+      await engine.apply(engine.settings);
+      expect(engine.settings.resolution).toBe(768);
+      // A new simulation is made only once the light is gone.
+      calls.length = 0;
+      await engine.apply({ ...engine.settings, resolution: 512 });
+      expect(calls).toEqual(['free', 'create']);
+    });
+
     it('leave the grid alone when it comes while a new simulation is built', async () => {
       const { engine, backend } = await engineWith({ ...maze.settings(), resolution: 1024 });
       const release = hold(backend);

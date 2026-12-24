@@ -14,7 +14,7 @@ struct Memory {
   slots: u32,
   layers: u32,
   layer: u32,   // the layer that this step writes
-  places: u32,  // K
+  places: u32,  // K, or with flag 1 the places that an agent counts as resting here for
   grid: vec2f,  // cells
   reach: f32,   // an agent that moved this far or farther in one step died and was born again
   flags: u32,   // 1: fill every layer with the present place, 2: the grid is periodic
