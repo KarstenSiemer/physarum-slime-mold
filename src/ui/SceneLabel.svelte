@@ -8,6 +8,8 @@
 
   // Opens the settings at the scene card, with "About this scene" open.
   async function show() {
+    if (app.filming) return;
+    app.video = false;
     app.panel = true;
     app.sceneSection = true;
     app.sceneAbout = true;

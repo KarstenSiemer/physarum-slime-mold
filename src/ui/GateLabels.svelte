@@ -3,9 +3,12 @@
   picture of the slime gate (ADR 0121, ADR 0122). They follow the zoom and the pan.
 -->
 <script lang="ts">
+  import { flushSync } from 'svelte';
+  import type { Engine } from '../engine/engine';
   import { GATE, inputsOf, LABELS, LAMPS, outputsOf, READY } from '../model/gate';
   import { presetById } from '../model/presets';
   import { bothStrains, gate, turned, watchGate } from './gate.svelte';
+  import { layers, type Layer } from './film/layers';
   import Lamp from './Lamp.svelte';
   import { frameToCanvas, railsKey } from './rails';
   import { app, gateDrawing, getEngine } from './state.svelte';
@@ -29,16 +32,13 @@
 
   /**
    * Once per animation frame, while the scene is the gate: reads the outputs when a reading is due, and moves the
-   * names when the view, the canvas or the grid changed. The engine is not reactive, so it is read in the frame.
+   * names when the view, the canvas or the grid changed. The engine is not reactive, so it is read in the frame. While a
+   * film is made, each of its pictures does that instead.
    */
   function follow(layer: HTMLElement) {
     let key = '';
     let raf = 0;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const engine = getEngine();
-      if (!engine) return;
-      watchGate(engine);
+    const move = (engine: Engine) => {
       const arena = app.sceneBase?.boundary ?? 'box';
       const next = railsKey(engine, arena);
       if (next === key) return;
@@ -55,19 +55,40 @@
           label.style.translate = spot.map((v, j) => `calc(${v * k}px + ${(shift[j] ?? 0) * 100}%)`).join(' ');
       });
     };
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const engine = getEngine();
+      if (!engine || app.filming) return;
+      void watchGate(engine);
+      move(engine);
+    };
+    const own: Layer = {
+      root: layer,
+      advance: async () => {
+        const engine = getEngine();
+        if (!engine) return;
+        // The reading that runs is one of an older step.
+        await watchGate(engine);
+        await watchGate(engine);
+        flushSync();
+        move(engine);
+      },
+    };
+    layers.add(own);
     // Not at once: the first turn would tie this attachment to the state that it reads and writes.
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
+      layers.delete(own);
     };
   }
 </script>
 
 {#if shown}
   <!-- The card says the same in words, so a screen reader skips the picture's names while the panel is open. -->
-  <div class="names ui" aria-hidden={app.panel} {@attach follow}>
+  <div class="gate-labels" aria-hidden={app.panel || app.video} {@attach follow}>
     {#each LABELS as { name } (name)}
-      <span class={['text', gate.verdict]} class:state={name === 'state'}>{text(name)}</span>
+      <span class={['text names', gate.verdict]} class:state={name === 'state'}>{text(name)}</span>
     {/each}
     {#each LAMPS as { name }, i (name)}
       <span class="lamp"><Lamp on={bothStrains() && outputs?.[i] === '1'} /></span>
@@ -76,7 +97,7 @@
 {/if}
 
 <style>
-  .names {
+  .gate-labels {
     position: absolute;
     inset: 0;
     overflow: hidden;

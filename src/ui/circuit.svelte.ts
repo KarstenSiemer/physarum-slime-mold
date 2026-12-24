@@ -73,7 +73,7 @@ export function shown() {
     dim: here ? wire.dim : [],
     /** The lamps once they count: right, or wrong for good. */
     answer,
-    word: app.paused && !answer ? 'Paused' : PHASES[phase],
+    word: app.paused && !app.filming && !answer ? 'Paused' : PHASES[phase],
   };
 }
 
@@ -127,7 +127,8 @@ let step: number | undefined;
 /** The switches at the last look, and the ground that `field` holds: the run and app.envVersion of its reading. */
 let row = '';
 let edits = '';
-let reading = false;
+/** The reading that has not ended yet. */
+let reading: Promise<void> | undefined;
 
 const same = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -150,9 +151,12 @@ export function forgetCircuit(all = false) {
 
 /**
  * Reads the circuit: its ground after every change of the light and the walls, and its trail every EVERY steps. The
- * simulation does not wait for a reading, and no reading starts before the last one has ended.
+ * simulation does not wait for a reading, and no reading starts before the last one has ended. Gives the reading that
+ * runs, if any: a film waits for it (ADR 0123).
  */
-export function watchCircuit(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'settings' | 'allPainted'>) {
+export function watchCircuit(
+  e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'settings' | 'allPainted'>,
+): Promise<void> | undefined {
   const c = circuitNow();
   const id = presetById(app.scene)?.circuit;
   // Before the check for a busy engine: while it builds another scene, the lamps of the old one must be gone.
@@ -160,14 +164,14 @@ export function watchCircuit(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'sett
     [circuit, wire.touched] = [id, false];
     forgetCircuit();
   }
-  if (!c || !id || e.busy) return;
+  if (!c || !id || e.busy) return undefined;
   const { sim } = e;
   if (e.restarts !== restarts) {
     forgetCircuit();
     [restarts, run] = [e.restarts, freshRun(c.lamps.length)];
     show();
   }
-  if (reading || !e.allPainted) return;
+  if (reading || !e.allPainted) return reading;
   const now = String(app.envVersion);
   const newGround = edits !== now;
   if (newGround) {
@@ -178,14 +182,13 @@ export function watchCircuit(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'sett
     row = at;
     show();
   }
-  if (!newGround && step !== undefined && sim.step - step < EVERY) return;
+  if (!newGround && step !== undefined && sim.step - step < EVERY) return undefined;
   const strain = e.settings.strains[0];
-  if (!strain) return;
-  reading = true;
+  if (!strain) return undefined;
   const [mine, at, readAt] = [restarts, row, sim.step];
   const [w, h] = [sim.width, sim.height];
   const env = newGround ? sim.readEnv() : undefined;
-  Promise.all([sim.strainTrail(0), env])
+  reading = Promise.all([sim.strainTrail(0), env])
     .then(([trail, bytes]) => {
       // A restart or another scene during the reading makes it one of an older run.
       if (restarts !== mine || e.restarts !== mine) return;
@@ -208,7 +211,8 @@ export function watchCircuit(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'sett
     })
     // The simulation of the reading is gone, or the device was lost, which the app reports.
     .catch(() => undefined)
-    .finally(() => (reading = false));
+    .finally(() => (reading = undefined));
+  return reading;
 }
 
 /** Turns one switch over. */

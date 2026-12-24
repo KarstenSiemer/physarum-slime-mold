@@ -269,7 +269,16 @@ export interface AppState {
   panel: boolean;
   learn: boolean;
   learnTab: LearnTab;
+  /** All controls are hidden, for a film of the screen (ADR 0123): hideControls(), showControls(). */
   hideUi: boolean;
+  /** The names and the results over the picture stay while the controls are hidden, and lie in a film. */
+  names: boolean;
+  /** The card Video is open, in place of the settings (ADR 0123). */
+  video: boolean;
+  /** A film is being made: settings, keys and tools rest. */
+  filming: boolean;
+  /** The page went to full screen for a film, not by the browser's own key: it leaves it with the controls. */
+  fullScreen: boolean;
   /**
    * The real rail network of the scene is drawn over the simulation (Preset.rails, ui/Rails.svelte). A view option,
    * as hideUi: no part of the settings, of a scene or of a link.
@@ -284,6 +293,8 @@ export interface AppState {
   maxResolution: number;
   /** The user picked a grid in the panel; the startup check never lowers it then. */
   gridPicked: boolean;
+  /** The startup check lowered the grid: from which one, to which, and the largest grid before (undoLowering()). */
+  lowered: { from: number | Lattice; to: number; max: number } | undefined;
   /**
    * The lattice of the loaded scene that this device could not hold (ADR 0026), or null. The scene then runs on a grid
    * shaped like the screen, as with a grid the device lowered, and the panel says so without a way back that fails.
@@ -344,12 +355,17 @@ export const app = $state<AppState>({
   learn: false,
   learnTab: 'Physarum',
   hideUi: false,
+  names: false,
+  video: false,
+  filming: false,
+  fullScreen: false,
   rails: false,
   railsOpacity: 0.6,
   error: '',
   notice: '',
   maxResolution: 4096,
   gridPicked: false,
+  lowered: undefined,
   lostLattice: null,
   linkBase: undefined,
   canCollide: true,
@@ -527,7 +543,7 @@ export function startScene(e: Pick<Engine, 'load'>) {
  * The loaded scene's shapes of the revision that the engine's list holds (app.sceneRevision): a shared link paints the
  * shapes it was made with (ADR 0027). None without a scene.
  */
-function sceneShapes() {
+export function sceneShapes() {
   const p = presetById(app.scene);
   return (p && shapesAt(p, app.sceneRevision)) ?? [];
 }
@@ -1228,19 +1244,56 @@ export function autoTune(tuner: GridTuner, e: Engine, now: number, visible: bool
     picked: app.gridPicked,
   });
   if (lower === undefined) return;
+  const { settings, maxResolution } = app;
+  // After a second lowering, the way back goes to the first grid.
+  app.lowered = {
+    from: app.lowered?.from ?? settings.lattice ?? settings.resolution,
+    to: lower,
+    max: app.lowered?.max ?? maxResolution,
+  };
   app.maxResolution = lower;
   app.settings.lattice = null;
   app.settings.resolution = lower;
   showNotice(`Lowered the grid to ${lower} cells for smooth playback. Change it under Scene → Grid.`);
 }
 
+/** Back to the grid from before the startup check, which then never lowers it again (ADR 0123). */
+export function undoLowering() {
+  const { lowered } = app;
+  if (!lowered) return;
+  app.lowered = undefined;
+  app.maxResolution = lowered.max;
+  pickGrid(typeof lowered.from === 'number' ? String(lowered.from) : latticeValue(lowered.from));
+}
+
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+let noticeMs = 0;
+
+/** The time of a notice runs only while it shows: a notice waits until the controls are back. */
+function runNotice() {
+  clearTimeout(noticeTimer);
+  if (!app.hideUi) noticeTimer = setTimeout(() => (app.notice = ''), noticeMs);
+}
 
 /** Shows a short message for a few seconds. */
 export function showNotice(text: string, ms = 7000) {
-  app.notice = text;
-  clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => (app.notice = ''), ms);
+  [app.notice, noticeMs] = [text, ms];
+  runNotice();
+}
+
+/**
+ * Hides everything but the picture, for a film of the screen (ADR 0123). The grid stays from then on: the check at the
+ * start would lower it and start the run again in the middle of the film.
+ */
+export function hideControls() {
+  app.gridPicked = true;
+  app.hideUi = true;
+  runNotice();
+}
+
+export function showControls() {
+  app.hideUi = false;
+  runNotice();
 }
 
 /**

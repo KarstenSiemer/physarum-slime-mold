@@ -10,7 +10,11 @@
   import { decodeLink, encodeLink } from './model/url';
   import CircuitLayer from './ui/CircuitLayer.svelte';
   import { flip, patchUnder } from './ui/circuit.svelte';
+  import { fitBox, SIZES } from './ui/film/film';
+  import { closeVideo, film, openVideo } from './ui/film/state.svelte';
+  import VideoCard from './ui/film/VideoCard.svelte';
   import GateLabels from './ui/GateLabels.svelte';
+  import HiddenControls from './ui/HiddenControls.svelte';
   import { disturbed } from './ui/gate.svelte';
   import Learn from './ui/Learn.svelte';
   import Panel from './ui/Panel.svelte';
@@ -26,11 +30,13 @@
     deadLeft,
     deviceAdjusted,
     getEngine,
+    hideControls,
     keepTool,
     openLink,
     ruleUnavailable,
     setEngine,
     setScene,
+    showControls,
     showNotice,
     startScene,
     strokeKind,
@@ -49,12 +55,41 @@
   /** Heights of the toolbar (one row or more) and the stats: the stats and the scent legend sit above them. */
   let toolbarHeight = $state(52);
   let statsHeight = $state(20);
+  /** Height of the header and the scene name alone: a notice must not move the frame of a film. */
+  let headHeight = $state(72);
+  let [wide, high] = $state([innerWidth, innerHeight]);
+
+  /** The picture shows as in a film: a frame beside the card Video. With the controls hidden it takes the whole page. */
+  const framed = $derived(app.video && !app.hideUi);
+  /** The names over a circuit and over the slime gate go with the controls, unless the user keeps them (ADR 0123). */
+  const noNames = $derived((app.hideUi || app.video) && !app.names);
+  /** While the card Video is open, a drag moves the picture in its frame, and the tools rest. */
+  const tool = $derived(framed ? 'pan' : app.tool);
+
+  /** Room of the card Video at the right, and on a phone the share of the height that the frame gets at most. */
+  const CARD = { width: 364, share: 0.36 } as const;
+  let kept = { left: 0, top: 0, width: 1, height: 1 };
+  /** The frame of the film in CSS pixels. While a film is made it stays, so that every picture has the same layout. */
+  const frame = $derived.by(() => {
+    if (app.filming || !framed) return kept;
+    const phone = wide <= 720;
+    const [side, top] = [phone ? 8 : 12, headHeight + 24];
+    const bottom = phone ? 0 : toolbarHeight + statsHeight + 32;
+    const room = [
+      wide - (phone ? 2 * side : side + CARD.width),
+      phone ? CARD.share * high : high - top - bottom,
+    ] as const;
+    const [width, height] = fitBox(Math.max(1, room[0]), Math.max(1, room[1]), SIZES[film.size]);
+    const left = side + Math.round((room[0] - width) / 2);
+    kept = { left, top: phone ? top : top + Math.round((room[1] - height) / 2), width, height };
+    return kept;
+  });
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
 
   /**
    * The room in CSS pixels above a circuit for its result, and below it for its switches and the toolbar. At the sides,
-   * and below it while the UI is hidden, a small margin keeps the outer lamps off the edge.
+   * and wherever nothing of that shows, a small margin keeps the outer lamps off the edge.
    */
   const CIRCUIT_ROOM = { top: 90, bottom: 130, side: 24 };
 
@@ -64,15 +99,15 @@
    * Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
    */
   function covered() {
-    const [scene, wide] = [presetById(app.scene), canvas.clientWidth];
-    const k = canvas.width / Math.max(1, wide);
-    const open = (scene?.gate ?? scene?.circuit) && !app.hideUi && panelWrap;
-    const panel = open && !matchMedia('(max-width: 720px)').matches ? wide - open.offsetLeft : 0;
+    const [scene, across] = [presetById(app.scene), canvas.clientWidth];
+    const k = canvas.width / Math.max(1, across);
+    const open = (scene?.gate ?? scene?.circuit) && !app.hideUi && !app.video && panelWrap;
+    const panel = open && !matchMedia('(max-width: 720px)').matches ? across - open.offsetLeft : 0;
     if (!scene?.circuit) return { left: 0, right: panel * k, top: 0, bottom: 0 };
-    // The result stays while the UI is hidden, the switches and the toolbar go.
-    const side = Math.min(CIRCUIT_ROOM.side, 0.03 * wide);
-    const bottom = app.hideUi ? CIRCUIT_ROOM.side : CIRCUIT_ROOM.bottom;
-    return { left: side * k, right: (panel + side) * k, top: CIRCUIT_ROOM.top * k, bottom: bottom * k };
+    const side = Math.min(CIRCUIT_ROOM.side, 0.03 * across);
+    const top = noNames ? CIRCUIT_ROOM.side : CIRCUIT_ROOM.top;
+    const bottom = app.hideUi || app.video ? CIRCUIT_ROOM.side : CIRCUIT_ROOM.bottom;
+    return { left: side * k, right: (panel + side) * k, top: top * k, bottom: bottom * k };
   }
 
   /** The page address of the view Nebula, with or without a seed (ADR 0120). It is no link of a scene. */
@@ -90,7 +125,7 @@
   const sceneBehind = () => (history.state as { behind?: string } | null)?.behind;
 
   function openNebula() {
-    if (nebula) return; // a double click
+    if (nebula || app.filming) return; // a double click
     sceneHash = location.hash;
     history.pushState({ behind: sceneHash }, '', '#nebula');
     nebula = true;
@@ -117,6 +152,7 @@
 
   /** Back and forward in the browser, or an address typed by hand, close and open the view. */
   function onpopstate() {
+    if (app.filming) return;
     const { hash } = location;
     const open = NEBULA.test(hash);
     // The entry may hold an old scene behind the view: a reload must bring back the last one.
@@ -140,7 +176,8 @@
   // The frame loop of the slime mold runs only while the view is closed. After an error it stays stopped.
   $effect(() => {
     const engine = ready ? getEngine() : undefined;
-    if (!engine || nebulaShows || untrack(() => app.error)) return;
+    // A film runs its steps itself (makeFilm()).
+    if (!engine || nebulaShows || app.filming || untrack(() => app.error)) return;
     engine.invalidate();
     engine.start();
     return () => {
@@ -148,16 +185,26 @@
     };
   });
 
+  /** The canvas gets the pixels of its place on the page. While a film is made, it has those of the film. */
+  function resize() {
+    if (app.filming) return;
+    const dpr = Math.min(devicePixelRatio, 2);
+    const { width, height } = canvas;
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (w === width && h === height) return;
+    [canvas.width, canvas.height] = [w, h];
+    getEngine()?.resized(width, height);
+  }
+  // The window can have changed while a film was made.
+  $effect(() => {
+    if (!app.filming) untrack(resize);
+  });
+
   onMount(() => {
     const life = new AbortController();
     // Phones: show the simulation first; the settings open on demand.
     if (matchMedia('(max-width: 720px)').matches) app.panel = false;
-    const resize = () => {
-      const dpr = Math.min(devicePixelRatio, 2);
-      canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
-      canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
-      getEngine()?.fitView();
-    };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
@@ -236,9 +283,10 @@
     if (engine) engine.paused = paused;
   });
 
-  // The panel opens or closes, or another scene loads on the same grid: the picture moves to the free part.
+  // The panel opens or closes, or another scene loads on the same grid: the picture moves to the free part. It keeps its
+  // place when the controls hide: a jump would be in the film (ADR 0123).
   $effect(() => {
-    const _free = [app.panel, app.hideUi, app.scene];
+    const _free = [app.panel, app.scene, app.video, app.names];
     untrack(() => getEngine()?.refit());
   });
 
@@ -290,7 +338,7 @@
     if (!e) return;
     // Also while rebuilding: that time must not count.
     if (tuner.running) autoTune(tuner, e, performance.now(), document.visibilityState === 'visible' && !nebulaShows);
-    if (nebulaShows) {
+    if (nebulaShows || app.filming) {
       last = { t: performance.now(), frames: e.frames, step: e.sim.step };
       return;
     }
@@ -349,9 +397,22 @@
     return [(e.clientX - r.left) * k, (e.clientY - r.top) * k];
   }
 
+  /** The controls come back, and the page leaves the full screen that it went to for them. */
+  function showAgain() {
+    showControls();
+    if (!app.fullScreen) return;
+    app.fullScreen = false;
+    if (document.fullscreenElement) void document.exitFullscreen();
+  }
+
+  /** Escape leaves the full screen without a key event: the controls come back then too. */
+  function onfullscreenchange() {
+    if (!document.fullscreenElement && app.fullScreen) showAgain();
+  }
+
   const brushCells = (e: Engine) => app.brush * (canvas.width / canvas.clientWidth) * e.view.scale;
   /** The kind of stroke of the selected tool; the Electrode tool paints the selected pole (ADR 0047). */
-  const strokeOf = () => strokeKind(app.tool, app.pole);
+  const strokeOf = () => strokeKind(tool, app.pole);
 
   function paintTo(e: Engine, p: [number, number]) {
     const kind = strokeOf();
@@ -379,18 +440,18 @@
 
   function onpointerdown(ev: PointerEvent) {
     const e = getEngine();
-    if (!e) return;
+    if (!e || app.filming) return;
     canvas.setPointerCapture(ev.pointerId);
     const p = pos(ev);
     pointers.set(ev.pointerId, p);
-    tap = pointers.size === 1 && ev.button === 0 && app.tool === 'pan' ? p : undefined;
+    tap = pointers.size === 1 && ev.button === 0 && tool === 'pan' ? p : undefined;
     if (pointers.size === 2) {
       const [a, b] = twoPointers();
       pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
       held = undefined;
       return;
     }
-    if (ev.button !== 0 || app.tool === 'pan') return;
+    if (ev.button !== 0 || tool === 'pan') return;
     drag.end();
     const kind = strokeOf();
     if (ev.shiftKey && kind) {
@@ -401,7 +462,7 @@
     }
     endLine();
     paintTo(e, p);
-    if (app.tool === 'inoculate' || app.tool === 'cut') held = p;
+    if (tool === 'inoculate' || tool === 'cut') held = p;
     toldNoDead = false;
   }
 
@@ -410,8 +471,8 @@
     const prev = pointers.get(ev.pointerId);
     const p = pos(ev);
     if (pointers.size <= 1) hover = p;
-    overPatch = e !== undefined && app.tool === 'pan' && patchUnder(e, p) !== undefined;
-    if (!e || !prev) return;
+    overPatch = e !== undefined && tool === 'pan' && patchUnder(e, p) !== undefined;
+    if (!e || !prev || app.filming) return;
     // A tap moves the picture only once it is a drag.
     const far = tap && (Math.hypot(p[0] - tap[0], p[1] - tap[1]) * canvas.clientWidth) / canvas.width;
     if (tap && far !== undefined && far <= TAP && patchUnder(e, tap) !== undefined) return;
@@ -423,7 +484,7 @@
       e.zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / Math.max(1, pinch));
       e.panBy((p[0] - prev[0]) / 2, (p[1] - prev[1]) / 2);
       pinch = d;
-    } else if (app.tool === 'pan' || (ev.buttons & 4) !== 0) {
+    } else if (tool === 'pan' || (ev.buttons & 4) !== 0) {
       e.panBy(p[0] - prev[0], p[1] - prev[1]);
     } else if (!straightPress) {
       paintTo(e, p);
@@ -435,7 +496,7 @@
   function onpointerup(ev: PointerEvent) {
     const e = getEngine();
     const input = e && tap && ev.type === 'pointerup' ? patchUnder(e, tap) : undefined;
-    if (input !== undefined) flip(input);
+    if (input !== undefined && !app.filming) flip(input);
     tap = undefined;
     pointers.delete(ev.pointerId);
     drag.end();
@@ -458,7 +519,7 @@
 
   function onwheel(ev: WheelEvent) {
     ev.preventDefault();
-    getEngine()?.zoomAt(...pos(ev), Math.exp(-ev.deltaY * 0.0015));
+    if (!app.filming) getEngine()?.zoomAt(...pos(ev), Math.exp(-ev.deltaY * 0.0015));
   }
 
   // While a tool is held, the engine applies it in every frame, by the time the frame stands for (Engine.frame). Only
@@ -469,7 +530,7 @@
       const e = getEngine();
       // The view moves by the wheel, a pinch, the F key or a new grid: the preview follows it in every frame.
       if (line.waiting || preview) showPreview(e);
-      if (e && held && (app.tool === 'cut' || app.tool === 'inoculate')) {
+      if (e && held && (tool === 'cut' || tool === 'inoculate')) {
         const [x, y] = e.toGrid(...held);
         const radius = brushCells(e);
         disturbed();
@@ -513,13 +574,21 @@
   }
 
   function onkeydown(ev: KeyboardEvent) {
-    if (nebulaShows || ev.metaKey || ev.ctrlKey || ev.altKey || keyUsed(ev.target as HTMLElement, ev.key)) return;
+    if (
+      nebulaShows ||
+      app.filming ||
+      ev.metaKey ||
+      ev.ctrlKey ||
+      ev.altKey ||
+      keyUsed(ev.target as HTMLElement, ev.key)
+    )
+      return;
     if (nebula && ev.key === 'Escape') {
       closeNebula(); // its code still loads
       return;
     }
-    const tool = toolsFor(app.settings).find((x) => x.key === ev.key);
-    if (tool) app.tool = tool.id;
+    const picked = framed ? undefined : toolsFor(app.settings).find((x) => x.key === ev.key);
+    if (picked) app.tool = picked.id;
     else if (ev.key === 'Escape' && line.waiting) endLine();
     else if (ev.key === ' ') app.paused = !app.paused;
     else if (ev.key === '.') {
@@ -527,7 +596,9 @@
       getEngine()?.frame(performance.now(), 1);
     } else if (ev.key === 'r') getEngine()?.reset();
     else if (ev.key === 'f') getEngine()?.fitView();
-    else if (ev.key === 'h') app.hideUi = !app.hideUi;
+    else if (ev.key === 'h') (app.hideUi ? showAgain : hideControls)();
+    else if (ev.key === 'Escape' && app.hideUi) showAgain();
+    else if (ev.key === 'v' && !app.hideUi) (app.video ? closeVideo : openVideo)();
     else if (ev.key === 's') app.settings.showScent = !app.settings.showScent;
     else if (ev.key === 'l') app.learn = true;
     else if (ev.key === '[') app.brush = Math.max(4, app.brush - 4);
@@ -544,76 +615,128 @@
   const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)} k` : `${n}`);
 </script>
 
-<svelte:window {onkeydown} {onkeyup} onblur={endLine} />
+<svelte:window
+  {onkeydown}
+  {onkeyup}
+  onblur={endLine}
+  bind:innerWidth={wide}
+  bind:innerHeight={high}
+  onbeforeunload={(ev: BeforeUnloadEvent) => {
+    // The browser asks: a film that is being made would be lost.
+    if (app.filming) ev.preventDefault();
+  }}
+/>
+<svelte:document {onfullscreenchange} />
 
 <main
   class="app"
   class:hide={app.hideUi}
-  class:with-panel={app.panel}
+  class:no-names={noNames}
+  class:film={app.video}
+  class:filming={app.filming}
+  class:with-panel={app.panel || app.video}
   style:--top-height="{topHeight}px"
   style:--toolbar-height="{toolbarHeight}px"
   style:--stats-height="{statsHeight}px"
 >
-  <canvas
-    bind:this={canvas}
-    class="tool-{app.tool}"
-    class:patch={overPatch}
-    aria-label="Physarum simulation. Use the toolbar to place food, light, walls, electrodes, slime or agents."
-    {onpointerdown}
-    {onpointermove}
-    {onpointerup}
-    onpointercancel={onpointerup}
-    {onpointerleave}
-    {onwheel}
-  ></canvas>
+  <!-- The picture: the simulation and what lies over it. For a film it is the frame. -->
+  <div
+    class="stage"
+    class:framed
+    style:left={framed ? `${frame.left}px` : null}
+    style:top={framed ? `${frame.top}px` : null}
+    style:width={framed ? `${frame.width}px` : null}
+    style:height={framed ? `${frame.height}px` : null}
+  >
+    <canvas
+      bind:this={canvas}
+      class="tool-{tool}"
+      class:patch={overPatch}
+      aria-label="Physarum simulation. Use the toolbar to place food, light, walls, electrodes, slime or agents."
+      {onpointerdown}
+      {onpointermove}
+      {onpointerup}
+      onpointercancel={onpointerup}
+      {onpointerleave}
+      {onwheel}
+    ></canvas>
 
-  <!-- The real rail network over the simulation: part of the picture, so it stays when the UI is hidden. -->
-  <Rails />
+    <!-- The real rail network over the simulation: part of the picture, so it stays when the UI is hidden. -->
+    <Rails />
 
-  <CircuitLayer />
-  <GateLabels />
+    <CircuitLayer />
+    <GateLabels />
 
-  {#if preview}
-    <!-- A dark rim around a light band: it shows over the dark styles and over the white paper style. -->
-    <svg class="line-preview" aria-hidden="true">
-      <line
-        class="rim"
-        x1={preview.from[0]}
-        y1={preview.from[1]}
-        x2={preview.to[0]}
-        y2={preview.to[1]}
-        stroke-width={preview.width + 3}
-      />
-      <line
-        class="band"
-        x1={preview.from[0]}
-        y1={preview.from[1]}
-        x2={preview.to[0]}
-        y2={preview.to[1]}
-        stroke-width={preview.width}
-      />
-    </svg>
+    {#if preview}
+      <!-- A dark rim around a light band: it shows over the dark styles and over the white paper style. -->
+      <svg class="line-preview" aria-hidden="true">
+        <line
+          class="rim"
+          x1={preview.from[0]}
+          y1={preview.from[1]}
+          x2={preview.to[0]}
+          y2={preview.to[1]}
+          stroke-width={preview.width + 3}
+        />
+        <line
+          class="band"
+          x1={preview.from[0]}
+          y1={preview.from[1]}
+          x2={preview.to[0]}
+          y2={preview.to[1]}
+          stroke-width={preview.width}
+        />
+      </svg>
+    {/if}
+  </div>
+  {#if framed}
+    <p class="caption ui" style:left="{frame.left}px" style:top="{frame.top + frame.height + 6}px">
+      This frame is the film. Drag and wheel move the picture in it.
+    </p>
   {/if}
 
   <!-- One column, so the scene name never covers a notice: header, scene name, notice. -->
   <div class="top ui" bind:clientHeight={topHeight}>
-    <header class="brand">
-      <h1>Physarum</h1>
-      <button type="button" onclick={() => (app.learn = true)}>Learn</button>
-      <button type="button" bind:this={nebulaButton} onclick={openNebula}>
-        {nebula && !nebulaShows ? 'Loading…' : 'Nebula'}
-      </button>
-      <button type="button" aria-expanded={app.panel} aria-controls="settings" onclick={() => (app.panel = !app.panel)}>
-        {app.panel ? 'Hide settings' : 'Settings'}
-      </button>
-    </header>
-    <SceneLabel />
+    <div class="head" bind:clientHeight={headHeight}>
+      <header class="brand">
+        <h1>Physarum</h1>
+        <button type="button" onclick={() => (app.learn = true)}>Learn</button>
+        <button type="button" bind:this={nebulaButton} onclick={openNebula}>
+          {nebula && !nebulaShows ? 'Loading…' : 'Nebula'}
+        </button>
+        <button
+          type="button"
+          aria-expanded={app.video}
+          aria-controls="video"
+          onclick={app.video ? closeVideo : openVideo}
+        >
+          Video
+        </button>
+        <button
+          type="button"
+          aria-expanded={app.panel && !app.video}
+          aria-controls="settings"
+          onclick={() => {
+            // The settings and the card Video share one place.
+            app.panel = app.video || !app.panel;
+            app.video = false;
+          }}
+        >
+          {app.panel && !app.video ? 'Hide settings' : 'Settings'}
+        </button>
+      </header>
+      <SceneLabel />
+    </div>
     {#if app.notice}
       <p class="notice" role="status">{app.notice}</p>
     {/if}
   </div>
 
-  {#if app.panel}
+  {#if app.video}
+    <div class="panel-wrap card" class:ui={!app.filming} id="video" style:--frame-end="{frame.top + frame.height}px">
+      <VideoCard />
+    </div>
+  {:else if app.panel}
     <div class="panel-wrap ui" id="settings" bind:this={panelWrap}><Panel /></div>
   {/if}
 
@@ -647,6 +770,7 @@
 
   <Learn />
 
+  {#if app.hideUi && !nebulaShows}<HiddenControls onshow={showAgain} />{/if}
   {#if nebulaShows && NebulaView}<NebulaView onclose={closeNebula} />{/if}
 </main>
 
@@ -654,6 +778,24 @@
   .app {
     position: fixed;
     inset: 0;
+  }
+  .film {
+    background: #000;
+  }
+  .stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .stage.framed {
+    inset: auto;
+    outline: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  .caption {
+    position: absolute;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
   }
   canvas {
     position: absolute;
@@ -689,7 +831,10 @@
   canvas.tool-pan.patch {
     cursor: pointer;
   }
-  .hide .ui {
+  /* Every part of the page is a control (`ui`), a name over the picture (`names`) or the picture (ADR 0123). */
+  .hide :global(.ui),
+  .filming :global(.ui),
+  .no-names :global(.names) {
     display: none;
   }
   /* Header, scene name and notice share one column, so none of them covers another. */
@@ -706,6 +851,13 @@
   }
   .top > :global(*) {
     pointer-events: auto;
+  }
+  .head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: 100%;
   }
   /* Glass like the toolbar groups: readable over bright trails and the light paper style. */
   .brand {
@@ -741,6 +893,11 @@
     background: var(--glass);
     border: 1px solid var(--line);
     overflow: hidden;
+  }
+  /* The card is as high as it needs. */
+  .panel-wrap.card {
+    bottom: auto;
+    max-height: calc(100% - 80px);
   }
   .toolbar-wrap {
     position: absolute;
@@ -808,6 +965,19 @@
     }
   }
   @media (max-width: 720px) {
+    .brand {
+      box-sizing: border-box;
+      flex-wrap: wrap;
+      max-width: 100%;
+      padding-left: 10px;
+    }
+    .brand button {
+      padding: 5px 7px;
+    }
+    h1 {
+      margin-right: 4px;
+      font-size: 16px;
+    }
     /* Below the header, the scene name and a notice, so none of them covers the panel's controls. */
     .panel-wrap {
       top: calc(12px + var(--top-height) + 8px);
@@ -815,6 +985,14 @@
       right: 8px;
       bottom: 64px;
       width: auto;
+    }
+    .panel-wrap.card {
+      top: calc(var(--frame-end) + 8px);
+      bottom: 64px;
+      max-height: none;
+    }
+    .caption {
+      display: none;
     }
     .notice {
       width: 100%;

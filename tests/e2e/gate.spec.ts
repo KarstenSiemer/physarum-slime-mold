@@ -36,7 +36,7 @@ test('the slime gate: a switch starts it with one colony, the table marks the ro
   // The open panel covers no name of the picture: the gate takes the free part of the canvas.
   const panel = await page.locator('#settings').boundingBox();
   for (const name of ['x = 1', 'y = 1', /^OR = [01]$/, /^AND = [01]$/, /^step [\d,]+ of 8,000$/]) {
-    const box = await page.locator('.names').getByText(name).boundingBox();
+    const box = await page.locator('.gate-labels').getByText(name).boundingBox();
     expect(box && box.x >= 0 && box.x + box.width, String(name)).toBeLessThan(panel?.x ?? 0);
   }
 

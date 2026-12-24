@@ -176,7 +176,7 @@ describe('the switches of a circuit', () => {
 
 /** Lets the app read the run once, without a step. */
 async function look(o: Open, engine: Engine) {
-  o.watchCircuit(engine);
+  void o.watchCircuit(engine);
   await new Promise((done) => setTimeout(done));
 }
 
@@ -187,7 +187,7 @@ describe('the reading of a circuit', () => {
     for (let k = 0; k < steps; k += 10) {
       s.run(10);
       s.trail = Float32Array.from({ length: s.width * s.height }, (_, i) => trail(i));
-      o.watchCircuit(engine);
+      void o.watchCircuit(engine);
       await new Promise((done) => setTimeout(done));
     }
   }
@@ -239,7 +239,7 @@ describe('the reading of a circuit', () => {
     o.loadPreset('stair-light');
     expect([says(), o.shown().lamps]).toEqual([['Lamp …', 'Growing'], []]);
     // The engine builds the new scene: the tube and the lamps of the old one are gone at the next frame.
-    o.watchCircuit({
+    void o.watchCircuit({
       restarts: engine.restarts,
       sim: engine.sim,
       settings: engine.settings,
@@ -290,14 +290,14 @@ describe('the reading of a circuit', () => {
     const engine = await withEngine(o);
     const trail = vi.spyOn(sim(engine), 'strainTrail');
     const [busy, allPainted] = [false, false];
-    o.watchCircuit({ restarts: engine.restarts, sim: engine.sim, settings: engine.settings, busy, allPainted });
+    void o.watchCircuit({ restarts: engine.restarts, sim: engine.sim, settings: engine.settings, busy, allPainted });
     expect(trail).not.toHaveBeenCalled();
-    o.watchCircuit(engine);
+    void o.watchCircuit(engine);
     sim(engine).run(10);
-    o.watchCircuit(engine);
+    void o.watchCircuit(engine);
     expect(trail).toHaveBeenCalledTimes(1);
     await new Promise((done) => setTimeout(done));
-    o.watchCircuit(engine);
+    void o.watchCircuit(engine);
     expect(trail).toHaveBeenCalledTimes(2);
     o.setEngine(undefined);
   });
@@ -309,7 +309,7 @@ describe('the reading of a circuit', () => {
     await go(o, engine, 160, filled(o));
     const count = o.field.count;
     sim(engine).run(10);
-    o.watchCircuit(engine);
+    void o.watchCircuit(engine);
     engine.restarts++;
     await new Promise((done) => setTimeout(done));
     expect(o.field.count).toBe(count);
@@ -353,7 +353,7 @@ describe('the reading of a circuit', () => {
     await go(o, engine, 160, filled(o));
     expect(o.wire.phase).toBe('right');
     await engine.load(structuredClone(o.app.settings), presetById('stair-light')?.env);
-    o.watchCircuit(engine);
+    void o.watchCircuit(engine);
     expect([o.wire.phase, o.wire.lamps]).toEqual(['growing', [false]]);
     o.loadPreset('light');
     await vi.waitFor(() => {

@@ -7,6 +7,7 @@
   import { onMount } from 'svelte';
   import { GpuUnavailableError, initGpu, OutOfMemoryError } from '../engine/gpu';
   import { memoryBudget } from '../engine/sizing';
+  import HiddenControls from '../ui/HiddenControls.svelte';
   import Explanation from './Explanation.svelte';
   import { Nebula } from './nebula';
   import { choicesFor, pictureSize, planFor, PLANS, TINY, type Plan } from './sizes';
@@ -33,6 +34,8 @@
   /** A sentence over the picture: what the view waits for, or why there is none. */
   let message = $state('Starting…');
   let failed = $state(false);
+  /** Only the nebula shows, for a film of the screen (ADR 0123). */
+  let hidden = $state(false);
   /** The graphics device is there: from then on a person can choose the agents. */
   let ready = $state(false);
 
@@ -96,6 +99,7 @@
   function fail(text: string) {
     end();
     failed = true;
+    hidden = false;
     message = `${text} The slime mold goes on when you close this view.`;
     closeButton.focus();
   }
@@ -278,6 +282,12 @@
     });
   }
 
+  function hide(on: boolean) {
+    hidden = on && !failed;
+    // The button that was pressed goes away: the keys must still reach the view.
+    dialog.focus();
+  }
+
   let text = $state<HTMLElement>();
   /** More of the explanation follows below: its lower edge fades out. */
   let more = $state(false);
@@ -303,6 +313,7 @@
     if (ev.key.startsWith('Arrow') && target.closest('.explanation')) return;
     if (ev.key === ' ') paused = !paused;
     else if (ev.key.toLowerCase() === 'n') another();
+    else if (ev.key.toLowerCase() === 'h') hide(!hidden);
     else if (!nebula?.camera.key(ev.key)) return;
     ev.preventDefault();
   }
@@ -315,11 +326,13 @@
   bind:this={dialog}
   tabindex="-1"
   class:explain
+  class:hidden
   aria-labelledby="nebula-title"
   {onkeydown}
   oncancel={(ev) => {
     ev.preventDefault();
-    onclose();
+    if (hidden) hide(false);
+    else onclose();
   }}
   onclose={() => {
     // The browser closed the dialog. The close above also ends here, but late: Forward may have opened the next view.
@@ -381,7 +394,18 @@
           {/each}
         </select>
       </label>
-      <div class="group"><button type="button" onclick={save}>Save PNG</button></div>
+      <div class="group">
+        <button type="button" onclick={save}>Save PNG</button>
+        <button
+          type="button"
+          onclick={() => {
+            hide(true);
+          }}
+          title="H"
+        >
+          Hide controls
+        </button>
+      </div>
     {/if}
     <div class="group">
       <button type="button" aria-expanded={explain} aria-controls="nebula-explanation" onclick={toggleExplanation}>
@@ -389,6 +413,12 @@
       </button>
     </div>
   </div>
+
+  {#if hidden}<HiddenControls
+      onshow={() => {
+        hide(false);
+      }}
+    />{/if}
 </dialog>
 
 <style>
@@ -424,6 +454,9 @@
   }
   canvas:focus-visible {
     outline-offset: -3px;
+  }
+  .hidden :is(.top, .explanation, .toolbar) {
+    display: none;
   }
   .top {
     position: absolute;

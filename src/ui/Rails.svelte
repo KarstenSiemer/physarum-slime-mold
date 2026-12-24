@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { presetById } from '../model/presets';
+  import { layers, type Layer } from './film/layers';
   import { drawRails, frameToCanvas, loadRails, RAILS_ATTRIBUTION, railsKey, type Rails } from './rails';
   import { app, getEngine } from './state.svelte';
 
@@ -23,8 +25,7 @@
       const ctx = overlay.getContext('2d');
       let key = '';
       let raf = 0;
-      const tick = () => {
-        raf = requestAnimationFrame(tick);
+      const draw = () => {
         const engine = getEngine();
         if (!ctx || !engine) return;
         const next = railsKey(engine, arena);
@@ -36,26 +37,54 @@
         if (toCanvas) drawRails(ctx, data, toCanvas, width / Math.max(1, clientWidth));
         else ctx.clearRect(0, 0, width, height);
       };
-      tick();
+      const loop = () => {
+        raf = requestAnimationFrame(loop);
+        draw();
+      };
+      loop();
+      redraw = draw;
       return () => {
         cancelAnimationFrame(raf);
+        redraw = undefined;
       };
+    };
+  }
+
+  /** Draws the rails again if the picture changed. */
+  let redraw: (() => void) | undefined;
+
+  /** The rails and their credit belong to a saved picture and to a film (ADR 0104, ADR 0123). */
+  function joined(root: HTMLElement) {
+    const own: Layer = {
+      root,
+      advance: async () => {
+        await rails?.catch(() => undefined);
+        await tick();
+        redraw?.();
+      },
+    };
+    layers.add(own);
+    return () => {
+      layers.delete(own);
     };
   }
 </script>
 
 {#if rails}
-  {#await rails}
-    <p class="credit">{RAILS_ATTRIBUTION}</p>
-  {:then data}
-    <canvas class="rails" aria-hidden="true" style:opacity={app.railsOpacity} {@attach follow(data)}></canvas>
-    <p class="credit">{data.attribution}</p>
-  {:catch}
-    <p class="credit">The rail network did not load.</p>
-  {/await}
+  <div class="real" {@attach joined}>
+    {#await rails}
+      <p class="credit">{RAILS_ATTRIBUTION}</p>
+    {:then data}
+      <canvas class="rails" aria-hidden="true" style:opacity={app.railsOpacity} {@attach follow(data)}></canvas>
+      <p class="credit">{data.attribution}</p>
+    {:catch}
+      <p class="credit">The rail network did not load.</p>
+    {/await}
+  </div>
 {/if}
 
 <style>
+  .real,
   .rails {
     position: absolute;
     inset: 0;
@@ -83,8 +112,9 @@
       right: 364px;
     }
   }
-  /* With the UI hidden the toolbar is gone: the credit goes to the corner. */
-  :global(.hide) .credit {
+  /* With the controls hidden the toolbar is gone, and in the frame of a film there is none: the corner. */
+  :global(.hide) .credit,
+  :global(.film) .credit {
     bottom: 10px;
     right: 10px;
   }

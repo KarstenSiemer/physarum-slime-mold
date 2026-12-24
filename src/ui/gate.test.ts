@@ -198,7 +198,7 @@ describe('the run of the slime gate', () => {
         return run.restarts;
       },
     };
-    o.watchGate(engine as unknown as Parameters<Open['watchGate']>[0]);
+    void o.watchGate(engine as unknown as Parameters<Open['watchGate']>[0]);
     await settle();
   };
   const set = (row: Bits) => {
