@@ -332,7 +332,6 @@ async function run(j: Job) {
         ...(maps
           ? {
               gaps: maps.gaps,
-              small: maps.small,
               pulled: maps.pulled,
               noEdge: far,
               edge: +(band[0]! / Math.max(1, band[1]!)).toFixed(2),

@@ -530,20 +530,26 @@ Also open for the owner:
       the rays closed at step 700).
 - [ ] A rim that stays. From about step 2,000 on it opens, and from step 8,000 on an even net fills the grid. More
       agents add little. Research code has two ways to a full edge: rules that move plasm, and births at the front in
-      shared cells (ADR 0119). Neither is in the app: the outline keeps a trace of the grid, and the middle empties.
+      shared cells (ADR 0119). Neither is in the app: the outline keeps a trace of the grid, and in Closed rim the first
+      way makes the middle thin (1.5 agents per cell at a radius of 600, 5.3 to 5.5 today, seeds 7 to 9).
 - [x] Which of the two worlds is closer to the organism, and can they be joined? Neither is closer as a whole; both
       stay, and the app gets no limit per cell (ADR 0115, 2026-12-22, `research/worlds/`).
 - [x] The next experiment on the two worlds (ADR 0119, 2026-12-24): in Closed rim, for each agent that disappears far
       behind the edge, one appears at the edge. The edge is fuller in all 8 seeds, but a closed ring tube forms. The
-      owner: the edge looks better, but the ring disturbs the likeness and the outline is angular.
+      owner: the edge looks a little better, but the ring disturbs the likeness, and the look is more angular, and so
+      unnatural.
 - [x] Can both worlds be joined, so that all experiments are solved with the look of Closed rim (the owner's question of
-      2026-12-23; ADR 0119, `research/worlds/JOINING.md`)? Mazes and growth work in shared cells, by the flow and a new
-      birth rule. The look holds only in part. The rim rules do not go into the app now, and both worlds stay.
-- [ ] The research goes on, in this order (ADR 0119). First a rule for the Flow strength that follows the open ground:
-      the mazes need 24, a dish of 1,536 cells needs 90. Second the trace of the grid in the outline: flat sides, and
-      tubes that lie parallel on them. Third the middle that empties while the colony grows. Then Tokyo and the Y-maze.
+      2026-12-23; ADR 0119, `research/worlds/JOINING.md`)? Not yet. Three mazes and growth work in shared cells, by the
+      flow and a new birth rule. The look holds only in part. The rim rules do not go into the app now, and both worlds
+      stay.
+- [ ] The research goes on, in this order (ADR 0119). First the Flow strength. We set 24 in the mazes and 90 in a dish of
+      1,536 cells, where 24 is too weak. The mazes also hold at 48 (one seed each). Try one value from 48 to 90 in all
+      scenes; if none holds, find a rule that follows the open ground. Second the trace of the grid in the outline: flat
+      sides, and tubes that lie parallel on them. Third the middle of the dish, which empties at about step 3,500, with
+      growth alone too. Then Tokyo and the Y-maze.
 - [ ] Growth and flow in shared cells as a stage of their own in the app: the best candidate of ADR 0119, not decided.
-      Before it: 10 seeds, the digests of the old scenes, and the diamond of a colony in the open.
+      Before it: 10 seeds, the digests of the old scenes, the diamond of a colony in the open, its middle that empties,
+      and the Flow strength.
 - [ ] Name the setting by what an agent stands for (owner decision): a choice "What an agent stands for", a piece of
       area or an amount of plasm, in place of the switch One agent per cell. Texts and panel only; no stored value and
       no link changes (ADR 0115).

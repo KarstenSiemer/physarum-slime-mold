@@ -3,13 +3,17 @@
 #
 #   bash research/worlds/joined/go.sh smoke            under a minute
 #   bash research/worlds/joined/go.sh mazes 1,2,3      a list with other seeds than 7, 8 and 9
-#   PLAIN=1 bash research/worlds/joined/go.sh digests  without the hooks of rim.ts
+#   PLAIN=1 bash research/worlds/joined/go.sh digests  without the hooks of rim.ts, to <OUT>/plain
+#
+# To compare the two digests (no line of output means the same bytes):
+#   for f in closed-s7 fm-s7; do diff <(grep -o '"trailSha.*' $OUT/$f.jsonl) <(grep -o '"trailSha.*' $OUT/plain/$f.jsonl); done
 #
 # The output goes to OUT (research/worlds/out/joined, which git ignores): <list>.json, <list>.log, one .jsonl and the
 # dumps of each run, and the measures in <list>.txt. A dish of 20,000 steps writes about 100 MB.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 here=research/worlds/joined out=${OUT:-research/worlds/out/joined} list=$1
+[ -z "${PLAIN:-}" ] || out=$out/plain
 ts() { node --import ./research/flow/register.mjs "$@"; }
 mkdir -p "$out"
 ts $here/jobs.ts "$@" >"$out/$list.json"

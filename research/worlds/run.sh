@@ -124,6 +124,8 @@ cases "$1" | tr '\n' '\0' | xargs -0 -n 1 -P "${JOBS:-4}" bash -c '
 case $1 in
   check) python3 $here/tables.py check ;;
   today | supply | controls | rim | values)
-    cases "$1" | while read -r name _; do echo "$out/runs/${name#name=}-r0600.bin"; done | xargs python3 $here/look.py
+    cases "$1" | while read -r name _; do f=$out/runs/${name#name=}-r0600.bin
+      if [ -e "$f" ]; then echo "$f"; else echo "${name#name=}: a radius of 600 not reached" >&2; fi
+    done | xargs python3 $here/look.py
     ;;
 esac

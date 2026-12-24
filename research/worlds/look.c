@@ -8,7 +8,7 @@
 // holes filled, shrunk back by 12 cells. "Behind the edge" is the distance to its outside.
 //
 //   step, r    the step, and the radius of a circle of the same area
-//   low, rough the outline against a circle, in % of the radius: 2 to 12 waves around it, and 13 to 40
+//   low        the outline against a circle, in % of the radius: 2 to 12 waves around it
 //   lead       how much farther the colony reaches along the axes of the grid than along the diagonals, in %
 //   straight   the longest straight piece of the outline, in degrees round the middle: the longest arc of the convex
 //              hull that stays inside a strip of 1/75 of the radius. A circle gives 19, a circle with teeth about 30, a
@@ -221,7 +221,7 @@ int main(int count, char **args) {
       if (D[y * (long)W + x] > 0) R[a] = q;
     }
   }
-  double mean = 0, low = 0, rough = 0, axes = 0, diagonals = 0;
+  double mean = 0, low = 0, axes = 0, diagonals = 0;
   int onAxis = 0, onDiagonal = 0;
   for (int a = 0; a < K; a++) {
     float v[25];
@@ -234,7 +234,7 @@ int main(int count, char **args) {
     if (q <= 60) axes += smooth[a], onAxis++;
     if (q >= 120) diagonals += smooth[a], onDiagonal++;
   }
-  for (int k = 2; k <= 40; k++) {
+  for (int k = 2; k <= 12; k++) {
     double p = 0, q = 0;
     for (int a = 0; a < K; a++) {
       p += R[a] * cos(k * a * 2 * M_PI / K);
@@ -242,7 +242,7 @@ int main(int count, char **args) {
     }
     p *= 2. / K / mean;
     q *= 2. / K / mean;
-    *(k <= 12 ? &low : &rough) += (p * p + q * q) / 2;
+    low += (p * p + q * q) / 2;
   }
 
   // The direction of the tubes: the structure tensor of the trail. The way to the edge: the slope of D, smoothed.
@@ -317,10 +317,10 @@ int main(int count, char **args) {
     if (D[i] > 80) deep++, net += m[i] && !tubes[i], empty += away[i] > 12;
   }
   printf("{\"step\": %d, \"r\": %.0f, \"arc\": %.0f, \"cover\": %.2f, \"straight\": %.0f, \"low\": %.2f, \"lead\": %.1f, "
-         "\"rough\": %.2f, \"edge\": %.1f, \"next\": %.1f, \"mid\": %.2f, \"net\": %.3f, \"empty\": %.3f, "
+         "\"edge\": %.1f, \"next\": %.1f, \"mid\": %.2f, \"net\": %.3f, \"empty\": %.3f, "
          "\"heads\": [%.1f, %.1f, %.1f]}\n",
          h[2], r, fmin(360, longest / 2.), covered / 720., straightPiece(R, mean) * 360. / K, 100 * sqrt(low),
-         100 * (axes / onAxis / (diagonals / onDiagonal) - 1), 100 * sqrt(rough), band[0] / ground[0], band[1] / ground[1],
+         100 * (axes / onAxis / (diagonals / onDiagonal) - 1), band[0] / ground[0], band[1] / ground[1],
          middle / middleGround, net / deep, empty / deep, 1000 * heads[0] / rim, 1000 * heads[1] / rim,
          1000 * heads[2] / rim);
   return 0;

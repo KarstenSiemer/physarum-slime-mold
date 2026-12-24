@@ -25,6 +25,7 @@ if (dump && ref) {
     const maps = new RimMaps(G, G, new Uint8Array(G * G).fill(1), true, walls, RIM, Number(seed));
     maps.update(trail);
     const off = [0, 0, 0];
+    let [cells, turned] = [0, 0];
     for (let c = 0; c < G * G; c++) {
       if (want[c * 4 + 2]! <= -15 && maps.D[c]! <= -15) continue;
       const [u, v] = [want[c * 4]! - maps.out[c * 4]!, want[c * 4 + 1]! - maps.out[c * 4 + 1]!];
@@ -32,25 +33,32 @@ if (dump && ref) {
         off[0]!,
         Math.abs(want[c * 4 + 2]! - maps.D[c]!) / Math.max(1, walls ? want[c * 4 + 2]! + 15 : 1),
       );
+      cells++;
+      if (Math.hypot(u, v) > 0.2) turned++;
       off[1] = Math.max(off[1]!, Math.hypot(u, v));
       off[2] = Math.max(off[2]!, Math.abs(want[c * 4 + 3]! - maps.out[c * 4 + 3]!));
     }
     const text = off.map((v, i) => `${['D', 'U', 'S'][i]!} ${v.toFixed(4)}`).join(', ');
-    check(walls ? 'along open cells' : 'straight', off[0]! < (walls ? 0.03 : 0.01), `most off ${text}`);
+    check(
+      walls ? 'along open cells' : 'straight',
+      // Along open cells the way outward turns far in some cells deep inside: so the check takes their share.
+      walls ? off[0]! < 0.03 && off[2]! < 0.06 && turned < 0.01 * cells : Math.max(...off) < 0.01,
+      `most off ${text}; U off by more than 0.2 in ${((100 * turned) / cells).toFixed(2)} % of the cells`,
+    );
   }
 }
 
 /** Ground of 200 x 120 cells, closed on every side: the maps at a cell. */
 const [W, H] = [200, 120];
 type At = (x: number, y: number) => boolean;
-function field(wall: At, plasm: At, rim = RIM) {
+function field(wall: At, plasm: At) {
   const [open, trail] = [new Uint8Array(W * H), new Float32Array(W * H)];
   for (let c = 0; c < W * H; c++) {
     const [x, y] = [c % W, (c / W) | 0];
     open[c] = wall(x, y) ? 0 : 1;
     trail[c] = open[c] && plasm(x, y) ? 20 : 0;
   }
-  const maps = new RimMaps(W, H, open, false, open.includes(0), { ...rim, na: 0 }, 1);
+  const maps = new RimMaps(W, H, open, false, open.includes(0), { ...RIM, na: 0 }, 1);
   maps.update(trail);
   return (x: number, y: number) => {
     const c = y * W + x;
@@ -75,6 +83,4 @@ check('everything full: every rule is off', off(v), show(v));
 const gap: At = (x, y) => !(x > 150 && x < 191 && y > 40 && y < 81);
 v = field(none, gap)(40, 60);
 check('a gap far away pulls', v.x > 0.99, show(v));
-v = field(none, gap, { ...RIM, pocket: 700 })(40, 60);
-check('a gap under `pocket` does not', off(v), show(v));
 if (bad > 0) process.exit(1);

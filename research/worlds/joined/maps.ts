@@ -36,8 +36,6 @@ export interface Rim {
   /** 4. Mean of the trail: weight of a corner and variance per axis. kk = 1/9 with kv = 2/3 is the mean of the app. */
   kk: number;
   kv: number;
-  /** Not in the prototype: gaps of open ground with fewer cells than this are no edge. 0: every gap counts. */
-  pocket: number;
   /** 6: rule G gives births only up to this many cells behind the edge, half at 1.25 times it. 0: everywhere. */
   bb: number;
   /** 7: behind the front births go on where the flow has changed the flow memory, up to this trail. 0: none there. */
@@ -64,7 +62,6 @@ export const RIM: Rim = {
   tb2: 50,
   kk: 0.1225,
   kv: 0.6667,
-  pocket: 0,
   bb: 0,
   bf: 0,
 };
@@ -99,9 +96,8 @@ export class RimMaps {
   readonly out: Float32Array<ArrayBuffer>;
   readonly D: Float32Array;
   readonly reached: Uint8Array;
-  /** Open cells never reached, those of them in gaps below `pocket`, and reached cells with an outward way. */
+  /** Open cells never reached, and reached cells with an outward way. */
   gaps = 0;
-  small = 0;
   pulled = 0;
   readonly w: number;
   readonly h: number;
@@ -146,7 +142,6 @@ export class RimMaps {
       seeds[c] = open[c] && !reached[c] ? 1 : 0;
       this.gaps += seeds[c]!;
     }
-    if (rim.pocket > 0) this.dropPockets();
     const d = this.distance(seeds, Infinity);
     for (let c = 0; c < C; c++) D[c] = d[c]! >= FAR ? FAR : d[c]! - rim.reach;
     this.outward();
@@ -275,40 +270,6 @@ export class RimMaps {
     }
     for (let c = 0; c < C; c++) q[c] = cost[c]! >= 0x3fffffff ? 1e6 : cost[c]! / 5;
     return q;
-  }
-
-  /** Gaps of fewer than `pocket` cells are no seeds of the distance. They still count as not reached. */
-  private dropPockets() {
-    const { w, h, wrap, seeds, C, rim } = this;
-    const seen = new Uint8Array(C);
-    this.small = 0;
-    for (let c = 0; c < C; c++) {
-      if (!seeds[c] || seen[c]) continue;
-      const gap = [c];
-      seen[c] = 1;
-      for (const g of gap) {
-        const [x, y] = [g % w, (g / w) | 0];
-        for (const [dx, dy] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ] as const) {
-          let [a, b] = [x + dx, y + dy];
-          if (wrap) [a, b] = [(a + w) % w, (b + h) % h];
-          else if (a < 0 || b < 0 || a >= w || b >= h) continue;
-          const e = b * w + a;
-          if (seeds[e] && !seen[e]) {
-            seen[e] = 1;
-            gap.push(e);
-          }
-        }
-      }
-      if (gap.length < rim.pocket) {
-        for (const e of gap) seeds[e] = 0;
-        this.small += gap.length;
-      }
-    }
   }
 
   /** For each cell the closed cell before and after it on its row or column, up to one period away. */
