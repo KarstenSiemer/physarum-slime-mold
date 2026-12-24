@@ -22,7 +22,8 @@ Quality bar:
 4. Interaction: every parameter changes live; tools work with mouse, touch and keyboard.
 5. Runs in current Chrome, Edge, Safari and Firefox. Static hosting, no backend.
 
-Non-goals: 3-D simulation, server-side rendering, user accounts, analytics.
+Non-goals: a 3-D simulation of the slime mold, server-side rendering, user accounts, analytics. The view Nebula is in
+3D, but it is art (ADR 0120).
 
 ## 2. Architecture
 
@@ -34,6 +35,7 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
                                     ├── flow.ts, tubes.ts, scent.ts   constants and CPU code of the flow, the picture of the tubes, the scent view
                                     ├── *-reference.ts   CPU copies of GPU passes, for the tests
                                     └── gl/         WebGL2 fallback: sim.ts, backend.ts, glsl/*.{vert,frag} (ADR 0003)
+                             ├── nebula/     the view Nebula: engine, web, camera, shaders and its own components, loaded when it opens (ADR 0120)
                              model/ params.ts (schema = single source of truth), presets.ts, scene.ts, tokyo.ts, url.ts, link.ts, color.ts
 ```
 
@@ -269,6 +271,12 @@ Keyboard: Space pause, `.` step, R reset, 1–9 tools, `[`/`]` brush size, F fit
 Shift and two clicks a straight line, Escape ends it.
 A key is a shortcut unless the focused element uses it: a field takes every key, a button Space and Enter, a slider
 the arrows.
+
+The button Nebula beside Learn opens the view of ADR 0120 over the whole page (`src/nebula/`, address `#nebula`, or
+`#nebula=42` for the web of seed 42). The slime mold rests until it closes. The view has the glass groups of the toolbar: Pause (Space), New nebula (N), the
+number of agents, Save PNG and What is this?, which opens the explanation. The explanation lies at the right on a large
+screen and in the lower part on a phone. Drag, wheel, pinch, the arrow keys, `+` and `-` move the camera; Escape or Back
+closes the view. `?nebula=tiny` makes it small for the tests.
 
 ## 5. Look
 

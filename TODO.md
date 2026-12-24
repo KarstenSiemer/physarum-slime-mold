@@ -596,6 +596,15 @@ Also open for the owner:
 - [ ] More than four strains: four are enough for now (the owner, 2026-12-23). The plan lies in
       `research/strains/MORE-STRAINS.md`.
 
+## The view Nebula (ADR 0120)
+
+- [x] The nebula in the app, with its explanation and with clouds (the owner asked for it, 2026-12-24).
+- [ ] The rules of Closed rim in 3D as a second kind of nebula (the owner asked for it).
+- [ ] WebGL2: sums per pixel by blending of points, and the volume as slices of a 2D texture.
+- [ ] A real phone: speed, heat and touch. So far only a phone screen in Chromium on a Mac.
+- [ ] Runs of more than 5 minutes, and more seeds than 21 and 42.
+- [ ] The owner's word on the clouds: how bright, and how many folds.
+
 ## From the papers read on 2026-11-15
 
 Findings of three readers of the papers in `papers/` (untracked) and of later papers of Jones and colleagues; the free links and licences are in [docs/knowledge-base/papers.md](docs/knowledge-base/papers.md). Ordered by value. Check every value on its page before it goes into code.

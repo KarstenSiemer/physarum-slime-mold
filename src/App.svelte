@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick as rendered, untrack, type Component } from 'svelte';
   import { at } from './engine/at';
   import { Engine } from './engine/engine';
   import { MIN_RADIUS } from './engine/environment';
@@ -47,6 +47,79 @@
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
 
+  /** The page address of the view Nebula, with or without a seed (ADR 0120). It is no link of a scene. */
+  const NEBULA = /^#nebula(=\d+)?$/;
+  /** The view is asked for. */
+  let nebula = $state(false);
+  /** The view, once its code is loaded. The start of the app does not load it. */
+  let NebulaView = $state.raw<Component<{ onclose: () => void }> | undefined>();
+  /** The view shows: the slime mold rests, without steps and pictures. Until the code is there, it goes on. */
+  const nebulaShows = $derived(nebula && NebulaView !== undefined);
+  let nebulaButton: HTMLButtonElement;
+  /** The last address of a scene. */
+  let sceneHash = '';
+  /** The entry of the history that this page made for the view holds the address of the scene behind it. */
+  const sceneBehind = () => (history.state as { behind?: string } | null)?.behind;
+
+  function openNebula() {
+    if (nebula) return; // a double click
+    sceneHash = location.hash;
+    history.pushState({ behind: sceneHash }, '', '#nebula');
+    nebula = true;
+  }
+
+  async function loadNebula() {
+    // An await in a try, not then(ok, failed): Vite also loads a CSS file, and then() misses its error.
+    try {
+      NebulaView = (await import('./nebula/Nebula.svelte')).default;
+    } catch {
+      if (!nebula) return;
+      closeNebula();
+      showNotice('The nebula could not be loaded. Check the connection and try again.');
+    }
+  }
+
+  function closeNebula() {
+    if (!nebula) return;
+    nebula = false;
+    // Opened by the button: back to the entry of the scene. Opened by its address: no entry of a scene lies before it.
+    if (sceneBehind() !== undefined) history.back();
+    else history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  /** Back and forward in the browser, or an address typed by hand, close and open the view. */
+  function onpopstate() {
+    const { hash } = location;
+    const open = NEBULA.test(hash);
+    // The entry may hold an old scene behind the view: a reload must bring back the last one.
+    if (open && !nebula) history.replaceState({ behind: sceneHash }, '', hash);
+    // A link of another scene, put into the address while the view is open: start with it, as in a new tab.
+    if (nebula && !open && hash.length > 1 && hash !== sceneHash) location.reload();
+    else nebula = open;
+  }
+
+  $effect(() => {
+    if (!nebula) return;
+    if (!untrack(() => NebulaView)) void loadNebula();
+    // The focus goes back to the button when the view closes.
+    return () => {
+      void rendered().then(() => {
+        nebulaButton.focus();
+      });
+    };
+  });
+
+  // The frame loop of the slime mold runs only while the view is closed. After an error it stays stopped.
+  $effect(() => {
+    const engine = ready ? getEngine() : undefined;
+    if (!engine || nebulaShows || untrack(() => app.error)) return;
+    engine.invalidate();
+    engine.start();
+    return () => {
+      engine.stop();
+    };
+  });
+
   onMount(() => {
     const life = new AbortController();
     // Phones: show the simulation first; the settings open on demand.
@@ -63,7 +136,9 @@
 
     void (async () => {
       // A shared link: its settings, and the scene with its food, light and walls, which startScene() loads.
-      const link = location.hash.length > 1 ? await decodeLink(location.hash.slice(1)) : undefined;
+      nebula = NEBULA.test(location.hash);
+      sceneHash = nebula ? (sceneBehind() ?? '') : location.hash;
+      const link = sceneHash.length > 1 ? await decodeLink(sceneHash.slice(1)) : undefined;
       const start = presetById(START);
       if (link) openLink(link);
       else if (start) setScene(start);
@@ -86,8 +161,7 @@
         // effect below does not run again for the new engine: load what the state holds now, with its environment.
         await startScene(engine);
         engine.paused = app.paused;
-        engine.start();
-        ready = true;
+        ready = true; // starts the frame loop, below the view Nebula later
         void engine.backend.lost.then((message) => {
           app.error = `The graphics device was lost (${message}).`;
         });
@@ -100,6 +174,7 @@
     const stats = setInterval(() => void updateStats(), 500);
     // A frame draws only what is new (Engine.frame): when the tab shows again, the next frame draws in any case.
     document.addEventListener('visibilitychange', () => getEngine()?.invalidate(), { signal: life.signal });
+    window.addEventListener('popstate', onpopstate, { signal: life.signal });
     return () => {
       life.abort();
       clearInterval(stats);
@@ -143,12 +218,13 @@
   $effect(() => {
     const { settings } = shared;
     clearTimeout(urlTimer);
-    if (!addressRead) return;
+    if (!addressRead || nebula) return; // the address of the view stays while it is open
     urlTimer = setTimeout(() => {
       const run = ++urlRuns;
       void encodeLink(settings, currentDrawing()).then(({ hash, dropped: lost }) => {
-        if (run !== urlRuns) return; // a later encoding started meanwhile
-        history.replaceState(null, '', `#${hash}`);
+        if (run !== urlRuns || nebula) return; // a later encoding started meanwhile, or the view opened
+        sceneHash = `#${hash}`;
+        history.replaceState(null, '', sceneHash);
         if (lost && !dropped) showNotice('The drawing is too large for a link.');
         dropped = lost;
       });
@@ -177,7 +253,11 @@
     const e = getEngine();
     if (!e) return;
     // Also while rebuilding: that time must not count.
-    if (tuner.running) autoTune(tuner, e, performance.now(), document.visibilityState === 'visible');
+    if (tuner.running) autoTune(tuner, e, performance.now(), document.visibilityState === 'visible' && !nebulaShows);
+    if (nebulaShows) {
+      last = { t: performance.now(), frames: e.frames, step: e.sim.step };
+      return;
+    }
     // The alive count waits for the GPU, which can take longer than the 500 ms interval under load. So
     // time, frames and steps are read together before it, and two counts never overlap.
     if (e.busy || counting) return;
@@ -379,7 +459,11 @@
   }
 
   function onkeydown(ev: KeyboardEvent) {
-    if (ev.metaKey || ev.ctrlKey || ev.altKey || keyUsed(ev.target as HTMLElement, ev.key)) return;
+    if (nebulaShows || ev.metaKey || ev.ctrlKey || ev.altKey || keyUsed(ev.target as HTMLElement, ev.key)) return;
+    if (nebula && ev.key === 'Escape') {
+      closeNebula(); // its code still loads
+      return;
+    }
     const tool = toolsFor(app.settings).find((x) => x.key === ev.key);
     if (tool) app.tool = tool.id;
     else if (ev.key === 'Escape' && line.waiting) endLine();
@@ -458,6 +542,9 @@
     <header class="brand">
       <h1>Physarum</h1>
       <button type="button" onclick={() => (app.learn = true)}>Learn</button>
+      <button type="button" bind:this={nebulaButton} onclick={openNebula}>
+        {nebula && !nebulaShows ? 'Loading…' : 'Nebula'}
+      </button>
       <button type="button" aria-expanded={app.panel} aria-controls="settings" onclick={() => (app.panel = !app.panel)}>
         {app.panel ? 'Hide settings' : 'Settings'}
       </button>
@@ -501,6 +588,8 @@
   {/if}
 
   <Learn />
+
+  {#if nebulaShows && NebulaView}<NebulaView onclose={closeNebula} />{/if}
 </main>
 
 <style>

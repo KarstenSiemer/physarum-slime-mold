@@ -21,6 +21,7 @@ are in the ADRs it names.
 | `src/engine/*-reference.ts`                  | CPU references that the GPU tests compare with                                         |
 | `src/model/`                                 | settings and their help texts (`params.ts`), scenes (`presets.ts`), links (`link.ts`)  |
 | `src/ui/`                                    | the Svelte panel                                                                       |
+| `src/nebula/`                                | the view Nebula: a small 3D engine of its own, WebGPU only, art (ADR 0120)             |
 | `docs/model.md`                              | the rules of the model in force (ADR 0030)                                             |
 | `docs/fidelity.md`                           | the model against the organism, with sources                                           |
 | `docs/adr/`                                  | the decisions, one file each; `0000-template.md`                                       |
