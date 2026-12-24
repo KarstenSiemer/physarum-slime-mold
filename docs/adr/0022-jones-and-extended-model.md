@@ -10,6 +10,7 @@
 - Extended by ADR 0063 (2026-11-19): the switch to the Jones model gives a scene with 1 agent per cell or more
   Jones' population.
 - Extended by ADR 0109 (2026-12-21): rules of the extended model for agents that share cells.
+- Extended by ADR 0118 (2026-12-24): presets of single strains, in the extended model only.
 
 ## Context
 

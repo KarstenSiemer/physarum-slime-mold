@@ -1,0 +1,21 @@
+[
+  {"name": "d-scene.1", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.2, "global": {"layout": "center"}, "strains": [{}], "weights": [[1]], "seed": 1},
+  {"name": "d0-today.1", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.2, "global": {"layout": "center"}, "strains": [{}, {}], "weights": [[1, -1], [-1, 1]], "seed": 1},
+  {"name": "d1-half-alone.1", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 0.6, "global": {"layout": "center"}, "strains": [{}], "weights": [[1]], "seed": 1},
+  {"name": "d2-own-agents.1", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.74, "global": {"layout": "center"}, "strains": [{}, {}], "weights": [[1, -1], [-1, 1]], "seed": 1},
+  {"name": "d3-colonies.1", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.2, "global": {"layout": "colonies"}, "strains": [{}, {}], "weights": [[1, -1], [-1, 1]], "seed": 1},
+  {"name": "d4-own-agents-colonies.1", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.74, "global": {"layout": "colonies"}, "strains": [{}, {}], "weights": [[1, -1], [-1, 1]], "seed": 1},
+  {"name": "d5-ignore.1", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.74, "global": {"layout": "colonies"}, "strains": [{}, {}], "weights": [[1, 0], [0, 1]], "seed": 1},
+  {"name": "d6-loud-b.1", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.74, "global": {"layout": "colonies"}, "strains": [{}, {"deposit": 15, "thickTrail": 90}], "weights": [[1, -1], [-1, 1]], "seed": 1},
+  {"name": "d-scene.2", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.2, "global": {"layout": "center"}, "strains": [{}], "weights": [[1]], "seed": 2},
+  {"name": "d0-today.2", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.2, "global": {"layout": "center"}, "strains": [{}, {}], "weights": [[1, -1], [-1, 1]], "seed": 2},
+  {"name": "d1-half-alone.2", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 0.6, "global": {"layout": "center"}, "strains": [{}], "weights": [[1]], "seed": 2},
+  {"name": "d2-own-agents.2", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.74, "global": {"layout": "center"}, "strains": [{}, {}], "weights": [[1, -1], [-1, 1]], "seed": 2},
+  {"name": "d3-colonies.2", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.2, "global": {"layout": "colonies"}, "strains": [{}, {}], "weights": [[1, -1], [-1, 1]], "seed": 2},
+  {"name": "d4-own-agents-colonies.2", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.74, "global": {"layout": "colonies"}, "strains": [{}, {}], "weights": [[1, -1], [-1, 1]], "seed": 2},
+  {"name": "d5-ignore.2", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.74, "global": {"layout": "colonies"}, "strains": [{}, {}], "weights": [[1, 0], [0, 1]], "seed": 2},
+  {"name": "d6-loud-b.2", "mode": "shared", "scene": "closed-rim", "steps": [500, 1500, 3000], "density": 1.74, "global": {"layout": "colonies"}, "strains": [{}, {"deposit": 15, "thickTrail": 90}], "weights": [[1, -1], [-1, 1]], "seed": 2},
+  {"name": "level-times-1", "mode": "shared", "scene": "closed-rim", "steps": [300, 800, 1500], "density": 1.2, "global": {"layout": "center"}, "strains": [{"deposit": 5, "thickTrail": 30}], "weights": [[1]], "lattice": [1024, 1024]},
+  {"name": "level-times-4", "mode": "shared", "scene": "closed-rim", "steps": [300, 800, 1500], "density": 1.2, "global": {"layout": "center"}, "strains": [{"deposit": 20, "thickTrail": 120}], "weights": [[1]], "lattice": [1024, 1024]},
+  {"name": "level-times-3", "mode": "shared", "scene": "closed-rim", "steps": [300, 800, 1500], "density": 1.2, "global": {"layout": "center"}, "strains": [{"deposit": 15, "thickTrail": 90}], "weights": [[1]], "lattice": [1024, 1024]}
+]

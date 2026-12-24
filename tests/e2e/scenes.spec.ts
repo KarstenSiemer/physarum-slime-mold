@@ -1,7 +1,8 @@
 // Scene name, scene card, grouped presets, the one-agent-per-cell switch and Learn → Scenes.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { PRESETS } from '../../src/model/presets';
+import { presetById, PRESETS } from '../../src/model/presets';
+import { encodeLink } from '../../src/model/url';
 import { openSmallScene, smallScene, watchErrors } from './helpers';
 
 const serious = async (page: Page, include?: string) => {
@@ -501,6 +502,68 @@ for (const viewport of [
     expect(covered).toEqual([]);
   });
 }
+
+// ADR 0118. The scene Closed rim on a small grid, with the preset that has its best tested pair there.
+test('Add strain offers presets: the new strain brings its agents and lives beside the scene', async ({ page }) => {
+  const errors = watchErrors(page);
+  const rim = presetById('closed-rim')?.settings();
+  if (!rim) throw new Error('no scene');
+  const drawing = { scene: 'closed-rim', revision: 0, origins: [0], shapes: [], strokes: [] };
+  const { hash } = await encodeLink({ ...rim, lattice: null, resolution: 256 }, drawing);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/#${hash}`);
+  const steps = (n: number) =>
+    page.waitForFunction((least) => (globalThis.physarum?.sim.step ?? 0) > least, n, { timeout: 120_000 });
+  await steps(5);
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const a = page.getByRole('article', { name: 'Strain A' });
+  await expect(a.getByRole('button', { name: 'Preset Closed rim' })).toBeVisible();
+  const add = page.getByRole('button', { name: 'Add strain' });
+  await add.click();
+  const presets = page.getByRole('group', { name: 'Presets for the new strain' });
+  await expect(presets.getByRole('button').last()).toContainText('Copy of strain A');
+  // The list fits the narrow panel, and Escape closes it.
+  expect(await presets.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await serious(page, '#settings')).toEqual([]);
+  // From the button that opened it, and from an entry.
+  await page.keyboard.press('Escape');
+  await expect(presets).toBeHidden();
+  await add.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await expect(presets).toBeHidden();
+  await expect(add).toBeFocused();
+  await page.keyboard.press('Enter');
+  await presets.getByRole('button', { name: /^Soft net/ }).press('Enter');
+  await expect(presets).toBeHidden();
+  const b = page.getByRole('article', { name: 'Strain B' }).getByRole('button', { name: 'Preset Soft net' });
+  await expect(b).toBeFocused();
+  await expect(page.getByRole('status')).toContainText('Strain B is Soft net. Rivals:');
+
+  await page.waitForFunction(() => globalThis.physarum?.settings.strains.length === 2);
+  await steps(30);
+  const [agents, trails, weights] = await page.evaluate(async () => {
+    const e = globalThis.physarum;
+    const [w, h] = [e?.sim.width ?? 1, e?.sim.height ?? 1];
+    const alive = [...((await e?.sim.alive()) ?? [])].slice(0, 2);
+    const trails = [0, 0];
+    (await e?.sim.readTrail())?.forEach((v, i) => {
+      if (i % 4 < 2) trails[i % 4] = (trails[i % 4] ?? 0) + v;
+    });
+    return [alive.map((n) => n / (w * h)), trails, e?.settings.strains.map((st) => st.attraction.slice(0, 2))];
+  });
+  // 1.2 agents per cell as before, and one more for the net: no agent dies in shared cells.
+  expect(agents[0]).toBeCloseTo(1.2, 1);
+  expect(agents[1]).toBeCloseTo(1, 1);
+  // Both lay their trail.
+  expect(Math.min(...trails)).toBeGreaterThan(0);
+  expect(weights).toEqual([
+    [1, -1],
+    [-1, 1],
+  ]);
+  expect(errors).toEqual([]);
+});
 
 test.describe('on a 375 × 812 phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });

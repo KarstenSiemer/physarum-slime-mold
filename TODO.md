@@ -581,6 +581,21 @@ Also open for the owner:
       gel takes the pale fringe away but fades the thin links, so the scene keeps the defaults (ADR 0113). Look at it
       with the owner.
 
+## Presets of single strains (ADR 0118)
+
+- [x] Presets on each strain card and in Add strain, 10 for shared cells and 11 for one agent per cell; the buttons at the matrix keep the own weight,
+      and Chase differs from Merge with two strains (2026-12-24, `research/strains/`).
+- [ ] The owner's word: Sponge is the weakest, and beside a net Labyrinth, Islands and Whirls (one agent per cell) look
+      much alike. Drop some?
+- [ ] The owner's word on the presets, on the default relation Lodger, and on names and order in the list.
+- [ ] Pictures in the list, in the color of the strain: a name and a sentence alone say little.
+- [ ] Search good sets of three and four presets, and test the presets on WebGL2 over long runs, with more seeds, and
+      with food and light in shared cells.
+- [ ] Later, if the owner likes the presets: a button for a random tested set, a way back from the last pick, and a
+      short text under the relation that runs.
+- [ ] More than four strains: four are enough for now (the owner, 2026-12-23). The plan lies in
+      `research/strains/MORE-STRAINS.md`.
+
 ## From the papers read on 2026-11-15
 
 Findings of three readers of the papers in `papers/` (untracked) and of later papers of Jones and colleagues; the free links and licences are in [docs/knowledge-base/papers.md](docs/knowledge-base/papers.md). Ordered by value. Check every value on its page before it goes into code.
