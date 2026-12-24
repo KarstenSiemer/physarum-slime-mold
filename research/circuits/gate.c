@@ -3,11 +3,13 @@
 // Keys as in gate.ts: gate rows seeds seed0 steps dep win passes cov n0 food ss gmin. Also snap=<step,step,...> and
 // snapdir=<folder>: writes the agents at these steps (one byte per cell: 0 wall, 1 open, 2 agent, 3 food, 4 agent on food).
 // One line per run: row seed output agents first/first
+#include <fcntl.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #define PAD 4
 #define MAXN 40000
 typedef struct { double x, y, h; int m; } Agent;
@@ -103,7 +105,9 @@ static void snapshot(const char *row, int seed, int k) {
   for (int q = 0; q < 2; q++)
     for (int j = 0; j < nfood[q]; j++) b[food[q][j]] += 2;
   snprintf(f, sizeof f, "%s/%s-%s-%d-%d.bin", snapdir, gate, row, seed, k);
-  FILE *h = fopen(f, "wb");
+  // Only the owner may change the file.
+  int o = open(f, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  FILE *h = o < 0 ? 0 : fdopen(o, "wb");
   if (!h) exit(3);
   fwrite(b, 1, N, h), fclose(h);
 }
