@@ -33,17 +33,8 @@ export async function openSmallScene(page: Page) {
 
 /**
  * Waits until the engine has painted every stroke made so far. A tool only records its strokes, and the next frame
- * paints them (Engine.frame()). On a slow runner a frame can take a second, and a read of the environment before it
- * misses the end of a drag. The second frame starts after the frame that paints has ended.
+ * paints them (Engine.frame()). While the GPU is behind, the loop runs no frame (Engine.tick()): a wait for two
+ * animation frames read the environment before the end of a drag on a slow runner of CI (2026-12-24).
  */
 export const strokesPainted = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            done();
-          }),
-        );
-      }),
-  );
+  page.waitForFunction(() => globalThis.physarum?.allPainted === true, undefined, { timeout: 120_000 });
