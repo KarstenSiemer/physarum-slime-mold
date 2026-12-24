@@ -3016,7 +3016,7 @@ from the scene `network`, and the settings replace its model, its grid, its star
 
 ## The logs
 
-The logs are one archive in the repository, `logs.tar.gz`: 1,123 files, 25.8 MB of text. Unpacked,
+The logs are one archive in the repository, `logs.tar.gz`: 1,152 files, 26.9 MB of text. Unpacked,
 they are these folders. After a new campaign, copy its logs from `out/` into `logs/`, and make
 the archive again with `logs.ts pack`. The unit test holds a digest of the archive, so it then
 asks for the new digest.
@@ -3073,6 +3073,7 @@ asks for the new digest.
 | `logs/engine/looks-0113/`                            | the looks (ADR 0113) and the style Agents (ADR 0114): the detail, the veil, the flicker, the gaps and the times of `research/look/`, and the variants of the prototype                                                          | 2026-12-22, M3 Pro                                    |
 | `logs/engine/worlds-0115/`                           | the two worlds (ADR 0115, `research/worlds/`): the runs of Closed rim with a room per cell on the CPU, their measures, the profiles behind the rim, and births in shared cells                                                  | 2026-12-22, M3 Pro                                    |
 | `logs/engine/worlds-0119/`                           | the study that tried to join the two worlds (ADR 0119, `research/worlds/JOINING.md`): the supply and the rim rules on the CPU; mazes, growth and all rules together in the engine                                               | 2026-12-23 and 2026-12-24, M3 Pro                     |
+| `logs/engine/gates-0121/`                            | the gate OR and AND in the real engine (ADR 0121, `research/circuits/`): two studies, their controls, and an `about.txt`                                                                                                        | 2026-12-24, `run.gpu.test.ts`, `check.gpu.test.ts`    |
 | `logs/engine/looks-0116/`                            | Fine traces and Light and shade (ADR 0116): the detail, the flicker and the times of `research/look/`, and the detail and the flicker of the prototype                                                                          | 2026-12-23, M3 Pro                                    |
 
 The first row of a prototype log holds the arguments of its run, and `s` in a row is the time of

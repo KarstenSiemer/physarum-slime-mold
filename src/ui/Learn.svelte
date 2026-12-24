@@ -17,7 +17,7 @@
     territoryHelp,
     tubeViewHelp,
   } from '../model/params';
-  import { GROUPS, JONES_PDF, PRESETS } from '../model/presets';
+  import { figureLead, GROUPS, JONES_PDF, PRESETS } from '../model/presets';
   import { letter, strainNumbers } from '../model/scene';
   import { app, LEARN_TABS, loadPreset } from './state.svelte';
 
@@ -354,7 +354,7 @@
                   {#if p.watch}<p><strong>What to watch:</strong> {p.watch}</p>{/if}
                   {#if p.figure}
                     <p>
-                      <strong>The result in the paper:</strong>
+                      <strong>{figureLead(p)}:</strong>
                       <a href={p.figure.href} target="_blank" rel="noreferrer">
                         {p.figure.label}<span class="sr-only"> (opens in a new tab)</span>
                       </a>, {p.figure.note}.
@@ -398,6 +398,11 @@
         mold uses an externalized spatial ‘memory’ to navigate in complex environments”, <em>PNAS</em> 109(43):
         17490–17494, 2012,
         <a href="https://doi.org/10.1073/pnas.1215037109" rel="noreferrer">doi:10.1073/pnas.1215037109</a>.
+      </p>
+      <p>
+        The idea of the scene Slime gate: J. Jones and A. Adamatzky, “Towards Physarum binary adders”,
+        <em>BioSystems</em> 101(1): 51–58, 2010,
+        <a href="https://arxiv.org/abs/1005.2303" rel="noreferrer">arXiv:1005.2303</a>.
       </p>
       <p>
         GPU approach and visual inspiration: Sage Jenson,

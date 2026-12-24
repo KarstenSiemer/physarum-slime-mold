@@ -1,5 +1,6 @@
 import { BOUNDARIES, crowdOn, thickOn, type Boundary, type Settings } from '../model/params';
 import { AgentTrace, type TraceScene } from './agent-light';
+import { countOn, type Disc } from './agents-on';
 import { traceOn } from './exposure-trace';
 import { at } from './at';
 import { outlineBox, ownHeldEverywhere, paintBox, paintSegments, type Rect } from './brush';
@@ -1564,6 +1565,12 @@ export class Simulation implements Sim {
   async alive(): Promise<number[]> {
     const counts = new Uint32Array(await readBuffer(this.device, this.stats));
     return Array.from(counts.slice(0, this.settings.strains.length));
+  }
+
+  async agentsOn(discs: readonly Disc[]): Promise<number[]> {
+    const data = await readBuffer(this.device, this.agentBuffer);
+    const bits = new Uint32Array(data);
+    return countOn(new Float32Array(data), (i) => ((bits[i * 4 + 3] ?? 0) & 4) !== 0, discs);
   }
 
   /** Agents in id order, whatever order the sort left them in; `bits` without the id. */

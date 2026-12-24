@@ -1,4 +1,5 @@
 import type { Boundary, Settings } from '../model/params';
+import type { Disc } from './agents-on';
 import type { AgentTool } from './pack';
 import type { FlowSites } from './sites';
 
@@ -146,6 +147,12 @@ export interface Sim {
   finish(): Promise<void>;
   /** Alive agents per strain after the last step or reset (empty if the backend cannot count). */
   alive(): Promise<number[]>;
+  /**
+   * The living agents, of all strains together, on each disc of the grid (agents-on.ts countOn()), after the steps that
+   * were submitted before the call. A reading for the outputs of a slime circuit (ADR 0121): it runs no pass, changes
+   * nothing and does not make the main thread wait for the GPU.
+   */
+  agentsOn(discs: readonly Disc[]): Promise<number[]>;
   readAgents(): Promise<AgentState[]>;
   /** Trail, 4 lanes per cell, rows from y = 0. */
   readTrail(): Promise<Float32Array>;

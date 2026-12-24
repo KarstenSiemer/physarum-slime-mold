@@ -1,8 +1,9 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { flowOn } from '../engine/flow';
-  import { presetById, sourceKind, sourceText } from '../model/presets';
+  import { figureLead, presetById, sourceKind, sourceText } from '../model/presets';
   import { letter, strainNumbers } from '../model/scene';
+  import GateCard from './GateCard.svelte';
   import { app, linkUnchanged, loadPreset, openLearn, sceneChanged, type LearnTab } from './state.svelte';
 
   const scene = $derived(presetById(app.scene));
@@ -43,6 +44,7 @@
     tsuda: 'Physarum',
     voronoi: 'The model',
     reid: 'Physarum',
+    gates: 'About',
     app: 'Scenes',
   };
 </script>
@@ -85,13 +87,14 @@
       </div>
     {/if}
     <p class="summary">{scene.summary}</p>
+    {#if scene.gate}<GateCard />{/if}
     {#if scene.watch}
       <p class="watch"><strong>What to watch:</strong> {scene.watch}</p>
     {/if}
     {#if scene.figure}
       <!-- A link only: no figure has a licence that lets the app show it (ADR 0037). -->
       <p class="figure">
-        The result in the paper:
+        {figureLead(scene)}:
         <a href={scene.figure.href} target="_blank" rel="noreferrer">
           {scene.figure.label}<span class="sr-only"> (opens in a new tab)</span>
         </a>, {scene.figure.note}.

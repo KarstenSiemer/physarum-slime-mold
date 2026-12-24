@@ -8,6 +8,8 @@
   import { presetById, START } from './model/presets';
   import { letter } from './model/scene';
   import { decodeLink, encodeLink } from './model/url';
+  import GateLabels from './ui/GateLabels.svelte';
+  import { disturbed } from './ui/gate.svelte';
   import Learn from './ui/Learn.svelte';
   import Panel from './ui/Panel.svelte';
   import Rails from './ui/Rails.svelte';
@@ -339,6 +341,7 @@
       if (e && held && (app.tool === 'cut' || app.tool === 'inoculate')) {
         const [x, y] = e.toGrid(...held);
         const radius = brushCells(e);
+        disturbed();
         if (app.tool === 'cut') e.agentTool({ kind: AgentToolKind.cut, x, y, radius, strain: 0, rate: 0 });
         else {
           const rate = inoculateRate(radius, app.settings, e.sim.agents, app.strain);
@@ -430,6 +433,8 @@
 
   <!-- The real rail network over the simulation: part of the picture, so it stays when the UI is hidden. -->
   <Rails />
+
+  <GateLabels />
 
   {#if preview}
     <!-- A dark rim around a light band: it shows over the dark styles and over the white paper style. -->

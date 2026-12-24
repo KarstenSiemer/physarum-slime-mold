@@ -35,6 +35,9 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   al. (2000) with its protocol, and from the papers on Jones' model the shortest path, Steiner
   tree, shrinking plasmodium, wound healing, a coarsening network, electrotaxis and a Voronoi
   diagram.
+- Let two colonies **compute**: in the Slime gate they are the inputs x and y, and the foods that
+  they cover are the outputs OR and AND. It computes with growth, and we tuned it by hand
+  ([ADR 0121](docs/adr/0121-a-slime-gate-that-computes-by-growing.md)).
 - Turn on **flow in the tubes**: tubes that carry flow between foods stay, the others starve.
   The Maze then keeps one tube along a short route. The picture draws every tube as wide as its
   flow memory says: a tube that keeps much flow stays thick, the others get thin and faint. Small

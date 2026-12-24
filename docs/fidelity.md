@@ -61,6 +61,7 @@ project read.
 | 22  | A network around repellents: a Voronoi diagram   | Matches the model only                  | Voronoi diagram                       |
 | 23  | Avoidance of its own slime                       | Matches in the Y-maze and the dish      | the Y-maze scenes, Slime everywhere   |
 | 24  | Veins form a tree that follows Murray's law      | Not measured                            | Crown of veins                        |
+| 25  | Gates of channels and food: OR and AND           | Partly: the table only, tuned by hand   | Slime gate: OR and AND                |
 
 Behaviours of the model without a counterpart in the organism: Turing spots and stripes (chemorepulsion) match Jones'
 figures (ADR 0027, Measurements: stripes 15.7 cells against 16.2, 19.7 spots against 20). Several strains with a table
@@ -621,6 +622,21 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   f = Q^μ gives Murray's law at μ = 4/3; an exponent of 1.8 gives n = 2.2 where the flux is small, and no fixed n
   where f saturates. This is an inference of this project, not a measurement.
 - **Measured**: nothing. Nobody measured an exponent at the branchings of the app.
+
+### 25. Gates of channels and food
+
+- **Organism**: two plasmodia are the inputs, and an output is 1 when plasmodium grows into its channel. Adamatzky (2010,
+  arXiv:1005.2301) had 32 of 42 trials right for a gate with the outputs AND and OR: 17 of 22, 9 of 13 and 6 of 7 for the
+  inputs 01, 10 and 11. At a crossing without a gradient a plasmodium went straight on in 21 of 28 trials.
+  Tsuda, Aono and Gunji (2004) built gates from channels with food at the ends; a later paper (Whiting et al. 2014,
+  arXiv:1406.2021) gives 100 % for their OR and 69 % for their AND. Nobody here read the paper of 2004 itself.
+- **Model**: another mechanism. A colony covers the nearest food that is still free. The second colony flees the trail of the
+  first one, and finds the second food because the first is covered. The layout, the weights and the growth were tuned by
+  hand until the table was right (ADR 0121).
+- **Measured**: at step 8,000 each of the rows 01, 10 and 11 was right in 160 of 160 runs on WebGPU and in 35 of 35 on
+  WebGL2. This rate is no match with the organism: the app is right more often, because it was built to be. The time of the
+  answer was not compared. With the plan of Jones and Adamatzky (2010) the row 11 was right in 65 % of 400 runs
+  ([research/circuits](../research/circuits/README.md)).
 
 ## What the model does not do
 

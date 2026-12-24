@@ -9,6 +9,7 @@ import {
   type StepOrder,
   type Strain,
 } from './params';
+import { GATE, gateShapes } from './gate';
 import { type MapData, mapShapes } from './maps';
 import { MAP as BEIJING } from './maps/city-beijing';
 import { MAP as BERLIN } from './maps/city-berlin';
@@ -53,8 +54,10 @@ export interface EnvShape {
  * one rule set:
  * - `start` and `experiments`: this app's rules for the organism. One agent per cell, growth and shrinkage, the flow
  *   in the tubes and the slime, in the extended model.
- * - `cities` and `countries`: the same rules, on maps of famous capitals and of three countries, built as the scene
- *   Tokyo rail network (ADR 0104).
+ * - `circuits`: slime molds that compute by growing (ADR 0121). One agent per cell with growth, without the flow in the
+ *   tubes and the slime.
+ * - `cities` and `countries`: the rules of `experiments`, on maps of famous capitals and of three countries, built as
+ *   the scene Tokyo rail network (ADR 0104).
  * - `jones`: the patterns of Jones 2010, with the values and the model of the paper.
  * - `papers`: the experiments of papers, each as its paper sets it. The experiments of the papers on Jones' model
  *   have the model and the values of their paper, and the Maze has the protocol of Nakagaki et al. 2000: it starts
@@ -65,6 +68,7 @@ export interface EnvShape {
 export const GROUPS = [
   { id: 'start', label: 'Start here' },
   { id: 'experiments', label: 'Experiments' },
+  { id: 'circuits', label: 'Slime circuits' },
   { id: 'cities', label: 'Cities' },
   { id: 'countries', label: 'Countries' },
   { id: 'jones', label: 'Jones 2010' },
@@ -109,6 +113,11 @@ export interface Preset {
    * in the frame of `env` (research/maps/SPEC.md). A view option, not part of the scene's settings or its links.
    */
   rails?: string;
+  /**
+   * The scene is the slime gate OR and AND (gate.ts, ADR 0121): its card has the switches of the inputs, the outputs and
+   * the truth table (ui/GateCard.svelte), and the picture has the names of its places (ui/GateLabels.svelte).
+   */
+  gate?: true;
 }
 
 /** A link to a figure of a paper: the figure's name, and where and how a reader sees it. */
@@ -192,6 +201,12 @@ function electrotaxisShapes(): EnvShape[] {
     }));
   return [...column('cathode', -cathode), ...column('anode', anode)];
 }
+
+/**
+ * Jones and Adamatzky 2010, "Towards Physarum binary adders", on arXiv, free to read (ADR 0121). arXiv states no licence
+ * that lets this app show a figure, so the app links it (ADR 0037).
+ */
+export const GATES_PDF = 'https://arxiv.org/pdf/1005.2303';
 
 /** The revision of a scene's shapes that the scene loads now: the number of its earlier shape lists. */
 export const shapeRevision = (p: Preset) => p.envHistory?.length ?? 0;
@@ -1293,6 +1308,63 @@ SCENES.push(
   },
 );
 
+// The slime circuits (ADR 0121). The values, the layout and the counts in the texts come from research/circuits, which
+// measured them in this engine. A card of its own (ui/GateCard.svelte) sets the inputs and reads the outputs.
+SCENES.push({
+  id: 'gate-or-and',
+  name: 'Slime gate: OR and AND',
+  group: 'circuits',
+  source: 'Idea: Jones and Adamatzky 2010',
+  summary: 'Two colonies are the inputs x and y, and the foods they cover are the outputs.',
+  watch:
+    'With both inputs, y reaches OR first. x flees the trail of y, spreads, takes over most of its ground and OR, and then finds AND. So look at which foods are covered, not at the colors. This row is slow: before step 8,000 it often shows OR alone, which is wrong.',
+  about:
+    'Switch x and y on or off, and the scene starts again. An output is on when plasm covers its food, so this gate computes with growth, not with electricity. In our study, each row with an input was right at step 8,000 in 160 of 160 runs on WebGPU and in 35 of 35 on WebGL2. That takes about 67 seconds at Speed 120.',
+  strainRoles: ['The input x: flees the trail of y', 'The input y: does not notice x'],
+  why: 'The layout and the weights are our own, tuned by hand until the gate was right. x has 350 cells to the crossing and y 170; from there OR is 60 cells away and AND 108. Two rules are needed when both inputs are on: without Covered food releases less, 0 of 15 runs were right, and with an x that ignores y 1 of 15. The flow in the tubes and the slime are off.',
+  figure: { href: GATES_PDF, label: 'Fig. 7', note: 'a gate with another plan, in the free PDF' },
+  settings: () =>
+    settings({
+      resolution: 1536,
+      lattice: [...GATE.lattice],
+      layout: 'food',
+      boundary: 'box',
+      collisions: true,
+      model: 'extended',
+      coveredFood: true,
+      coveredFoodFactor: 0.0001,
+      density: 0.01,
+      capacity: 0.12,
+      diffusion: 1,
+      foodStrength: 0.5,
+      scentDecay: 0.001,
+      growth: true,
+      growthMin: 8,
+      growthMax: 16,
+      flow: false,
+      slimeLife: 0,
+      bloom: 0,
+      strains: [
+        [1, -1, 1, 1],
+        [0, 1, 1, 1],
+      ].map((attraction, i) => ({
+        ...defaultStrain(i),
+        sensorAngle: 45,
+        rotationAngle: 45,
+        sensorOffset: 11,
+        stepSize: 1,
+        deposit: 1,
+        decay: 0.1,
+        randomTurn: 0,
+        food: 2,
+        light: 1,
+        attraction,
+      })),
+    }),
+  env: gateShapes(),
+  gate: true,
+});
+
 // The scenes without the rule of one agent per cell: this app's two scenes in the style of Jenson and Fogleman, which
 // were its start scenes until ADR 0064, its scene with the rules of shared cells (ADR 0109, ADR 0110), and Michael
 // Fogleman's saved settings (MIT).
@@ -1747,7 +1819,11 @@ export function latticeLostNotice(
 }
 
 export type SourceKind =
-  'jones' | 'fogleman' | 'nakagaki' | 'tero' | 'later' | 'coarsening' | 'tsuda' | 'voronoi' | 'reid' | 'app';
+  'jones' | 'fogleman' | 'nakagaki' | 'tero' | 'later' | 'coarsening' | 'tsuda' | 'voronoi' | 'reid' | 'gates' | 'app';
+
+/** What the link to the figure of a scene leads to: the slime gate takes the idea of its paper, not the plan (ADR 0121). */
+export const figureLead = (p: Preset): string =>
+  sourceKind(p) === 'gates' ? 'The idea in the paper' : 'The result in the paper';
 
 export function sourceKind(p: Preset): SourceKind {
   if (p.source.startsWith('Jones 2010')) return 'jones';
@@ -1759,6 +1835,7 @@ export function sourceKind(p: Preset): SourceKind {
   if (p.source.startsWith('Baumgarten')) return 'coarsening';
   if (p.source.startsWith('Tsuda')) return 'tsuda';
   if (p.source.startsWith('Reid')) return 'reid';
+  if (p.source.startsWith('Idea: Jones and Adamatzky 2010')) return 'gates';
   return 'app';
 }
 
@@ -1797,6 +1874,8 @@ export function sourceText(p: Preset): string {
       };
       return `Reid, Latty, Dussutour and Beekman, PNAS 109: 17490 (2012): a real slime mold avoids ground with its own slime, and it uses the slime as a memory to find its way out of a trap. This scene rebuilds ${what[p.id] ?? 'their dish without the trap'}, at 0.54 mm per cell. The agents, their growth, the flow in the tubes and the rules of the growth front are this app’s: its front takes less flux on slime.`;
     }
+    case 'gates':
+      return 'Jones and Adamatzky, BioSystems 101: 51 (2010, arXiv:1005.2303), let the agents of Jones’ model grow through channels to food and read AND and OR from the foods that they reach. This scene takes the idea and the two outputs. The plan, the settings and the two strains are our own: with the plan of the paper the row with both inputs was right less often.';
     case 'app':
       return 'This scene was made for this app. Its settings are not taken from a paper.';
   }

@@ -2,6 +2,7 @@
 // paint shaders (sim.gpu.test.ts compares that mirror with both GPU backends), and with the brush of
 // slime-reference.ts on the slime field (slime.gpu.test.ts compares it with both). It simulates nothing else.
 import type { Settings } from '../model/params';
+import type { Disc } from './agents-on';
 import type { AgentTool } from './pack';
 import { paintReference } from './paint-reference';
 import { NO_SITES, type FlowSites } from './sites';
@@ -178,6 +179,9 @@ export class CpuSim implements Sim {
   }
   alive() {
     return Promise.resolve([]);
+  }
+  agentsOn(discs: readonly Disc[]) {
+    return Promise.resolve(discs.map(() => 0));
   }
   readAgents() {
     return Promise.resolve([]);

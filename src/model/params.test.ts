@@ -239,7 +239,8 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
   it('keeps growth off in the patterns, in the scenes where agents share cells and in a link without it', () => {
     // The scenes of Start here and of Experiments run the rules of the organism, with growth (ADR 0064): each starts
     // as a small colony on a food and grows from it (ADR 0025, 0029, 0031). The Coarsening network and the Voronoi
-    // diagram have the growth and shrinkage of their papers (ADR 0045, ADR 0048). The Maze does not grow (ADR 0052).
+    // diagram have the growth and shrinkage of their papers (ADR 0045, ADR 0048). The Slime gate grows too (ADR 0121).
+    // The Maze does not grow (ADR 0052).
     const grows = [
       'three-networks',
       'two-networks',
@@ -259,6 +260,7 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
       'y-maze-blank',
       'slime-everywhere',
       'crown',
+      'gate-or-and',
       'city-london',
       'city-paris',
       'city-berlin',
@@ -482,10 +484,11 @@ describe('Slime life time (ADR 0055)', () => {
     expect(globalSpec.slimeLife.help).toContain('With Flow in the tubes');
   });
 
-  it('is the default in every scene but Closed rim and Siege, so a scene keeps the time of its starved ground', () => {
+  it('is the default in every scene but Closed rim, Siege and the Slime gate, so a scene keeps the time of its starved ground', () => {
     // Closed rim has no slime: over a long run its film turns the holes of the net grey (ADR 0110). Siege was made
     // from it (ADR 0112).
-    const none = ['closed-rim', 'siege'];
+    // The Slime gate was measured without the slime (ADR 0121).
+    const none = ['closed-rim', 'siege', 'gate-or-and'];
     for (const p of PRESETS) expect(p.settings().slimeLife, p.id).toBe(none.includes(p.id) ? 0 : 144);
   });
 
