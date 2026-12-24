@@ -37,7 +37,9 @@ test('boots from a shared link, simulates and draws a network without errors', a
 test('falls back to WebGL2 and still simulates and draws (ADR 0003)', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto((await smallScene()).replace('/#', '/?backend=webgl2#'));
-  await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 60, undefined, { timeout: 120_000 });
+  // As above, 30 steps suffice for the contrast. On CI 60 steps took 1.5 of the 2 minutes, and a slow runner did not
+  // reach them (2026-12-24).
+  await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 30, undefined, { timeout: 120_000 });
   expect(await page.evaluate(() => globalThis.physarum?.backend.kind)).toBe('webgl2');
   const std = await page.evaluate(async () => {
     const img = await globalThis.physarum?.capture();

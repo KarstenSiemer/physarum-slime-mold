@@ -69,6 +69,7 @@ test('a link holds what was painted: a new page paints the same bytes and shows 
   page,
   context,
 }) => {
+  test.slow(); // two starts of the app: a slow runner of CI needed more than its 4 minutes (2026-12-24)
   const errors = watchErrors(page);
   await openMaze(page);
   await drag(page, 'Food', [0.3, 0.5], [0.42, 0.62]);
@@ -81,6 +82,9 @@ test('a link holds what was painted: a new page paints the same bytes and shows 
   const hash = await settled(() => address(page));
   expect(hash).toMatch(/^#s=[\w-]+&e=[\w-]+$/);
   expect(sent.cells.every((n) => n > 0)).toBe(true);
+  expect(errors).toEqual([]);
+  // On a runner without a GPU both pages would share the cores.
+  await page.close();
 
   const other = await context.newPage();
   const otherErrors = watchErrors(other);
@@ -90,7 +94,6 @@ test('a link holds what was painted: a new page paints the same bytes and shows 
   await expect(card(other).getByText('changed', { exact: true })).toBeVisible();
   // The new page writes the same link back.
   expect(await settled(() => address(other))).toBe(hash);
-  expect(errors).toEqual([]);
   expect(otherErrors).toEqual([]);
 });
 
@@ -140,6 +143,8 @@ test('a drawing too large for a link: a notice, and the link holds the settings 
   const hash = await settled(() => address(page));
   expect(hash).toMatch(/^#s=[\w-]+&e=[\w-]+$/);
   expect(hash.length).toBeLessThanOrEqual(1 + 8192);
+  expect(errors).toEqual([]);
+  await page.close();
 
   const other = await context.newPage();
   const otherErrors = watchErrors(other);
@@ -148,6 +153,5 @@ test('a drawing too large for a link: a notice, and the link holds the settings 
   await expect.poll(() => environment(other), { timeout: 120_000 }).toEqual(scene);
   await expect(card(other).getByRole('heading', { name: 'Maze' })).toBeVisible();
   await expect(card(other).getByText('changed', { exact: true })).toBeHidden();
-  expect(errors).toEqual([]);
   expect(otherErrors).toEqual([]);
 });
