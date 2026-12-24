@@ -1,21 +1,14 @@
 <script lang="ts">
   import { attractionSpec, type Strain } from '../model/params';
   import { letter } from '../model/scene';
-  import { MATRIX_RELATIONS, relate } from '../model/strain-presets';
+  import { MATRIX_RELATIONS } from '../model/strain-presets';
+  import { relateStrains } from './state.svelte';
 
   let { strains = $bindable() }: { strains: Strain[] } = $props();
 
   // Diverging color: blue repels, warm attracts.
   const tint = (v: number) =>
     v >= 0 ? `rgba(242, 160, 70, ${Math.min(1, v / 2) * 0.55})` : `rgba(80, 150, 255, ${Math.min(1, -v / 2) * 0.55})`;
-
-  function setAll(weight: (row: number, col: number, n: number) => number) {
-    const rows = relate(
-      strains.map((s) => s.attraction),
-      weight,
-    );
-    strains.forEach((s, r) => (s.attraction = rows[r] ?? s.attraction));
-  }
 </script>
 
 <table>
@@ -64,7 +57,7 @@
       class="ghost"
       title={r.see}
       onclick={() => {
-        setAll(r.weight);
+        relateStrains(r.weight);
       }}
     >
       {r.name}

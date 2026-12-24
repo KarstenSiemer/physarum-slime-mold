@@ -1,25 +1,46 @@
+<!-- A button that opens the list of the presets of single strains (ADR 0118), on a strain card and as Add strain. -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { StrainPreset } from '../model/strain-presets';
 
   interface Props {
+    /** Id of the button; the list has it with an s. */
     id: string;
+    /** The text of the button, and beside it the preset that the strain holds. */
+    title: string;
+    value?: string;
     label: string;
     presets: StrainPreset[];
     /** The presets that change the start layout: they stand in a group of their own that says so. */
     mixed?: StrainPreset[];
-    /** The preset that the strain holds now. */
+    /** The id of the preset that the strain holds now. */
     current?: string | undefined;
     /** One more entry at the end, without a preset. */
     copy?: { name: string; see: string } | undefined;
+    /** Id of the text that describes the button. */
+    describedby?: string | undefined;
+    /** Between the button and the list. */
+    intro?: Snippet<[open: boolean]>;
     onpick: (id?: string) => void;
-    onclose: () => void;
   }
-  let { id, label, presets, mixed = [], current, copy, onpick, onclose }: Props = $props();
+  let { id, title, value, label, presets, mixed = [], current, copy, describedby, intro, onpick }: Props = $props();
 
+  let open = $state(false);
+  let toggle = $state<HTMLButtonElement>();
+
+  /** The list goes with the entry that has the focus: the focus returns to its button. */
+  function close() {
+    open = false;
+    toggle?.focus();
+  }
+  function pick(preset?: string) {
+    onpick(preset);
+    close();
+  }
   function onkeydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || !open) return;
     e.stopPropagation();
-    onclose();
+    close();
   }
 </script>
 
@@ -30,7 +51,7 @@
       {onkeydown}
       aria-current={preset !== undefined && preset === current ? 'true' : undefined}
       onclick={() => {
-        onpick(preset);
+        pick(preset);
       }}
     >
       <strong>{name}</strong>
@@ -39,22 +60,45 @@
   </li>
 {/snippet}
 
-<div class="presets" {id} role="group" aria-label={label}>
-  <ul>
-    {#each presets as p (p.id)}{@render entry(p.name, p.see, p.id)}{/each}
-  </ul>
-  {#if mixed.length}
-    <p id="{id}-mixed">These need a start on the whole grid. They set Start layout to Mixed everywhere:</p>
-    <ul aria-labelledby="{id}-mixed">
-      {#each mixed as p (p.id)}{@render entry(p.name, p.see, p.id)}{/each}
-    </ul>
+<button
+  bind:this={toggle}
+  type="button"
+  class:toggle={value !== undefined}
+  {id}
+  aria-expanded={open}
+  aria-controls="{id}s"
+  aria-describedby={describedby}
+  {onkeydown}
+  onclick={() => (open = !open)}
+>
+  {#if value === undefined}
+    {title}
+  {:else}
+    <span>{title}</span>
+    <strong>{value}</strong>
   {/if}
-  {#if copy}
-    <ul class="copy">
-      {@render entry(copy.name, copy.see)}
-    </ul>
-  {/if}
-</div>
+</button>
+{@render intro?.(open)}
+{#if open}
+  <div class="presets" id="{id}s" role="group" aria-label={label}>
+    {#if presets.length}
+      <ul>
+        {#each presets as p (p.id)}{@render entry(p.name, p.see, p.id)}{/each}
+      </ul>
+    {/if}
+    {#if mixed.length}
+      <p id="{id}-mixed">These need a start on the whole grid. They set Start layout to Mixed everywhere:</p>
+      <ul aria-labelledby="{id}-mixed">
+        {#each mixed as p (p.id)}{@render entry(p.name, p.see, p.id)}{/each}
+      </ul>
+    {/if}
+    {#if copy}
+      <ul class="copy">
+        {@render entry(copy.name, copy.see)}
+      </ul>
+    {/if}
+  </div>
+{/if}
 
 <style>
   .presets {
@@ -69,7 +113,7 @@
     padding: 0;
   }
   .copy,
-  p {
+  ul + p {
     border-top: 1px solid var(--line);
   }
   p {
@@ -78,7 +122,26 @@
     color: var(--muted);
     font-size: 12px;
   }
-  button {
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 8px 0 4px;
+    text-align: left;
+  }
+  .toggle strong {
+    flex: 1;
+    font-weight: 500;
+  }
+  .toggle::after {
+    content: '▾';
+    color: var(--muted);
+  }
+  .toggle[aria-expanded='true']::after {
+    content: '▴';
+  }
+  li button {
     display: block;
     width: 100%;
     padding: 6px 10px;
@@ -89,19 +152,21 @@
     text-align: left;
   }
   /* The group cuts off what lies outside it, so the ring of the focus lies inside. */
-  button:focus-visible {
+  li button:focus-visible {
     outline-offset: -2px;
   }
-  button[aria-current] {
+  li button[aria-current] {
     border-left-color: var(--accent);
     background: var(--control);
   }
-  strong {
+  li strong {
     display: block;
     font-weight: 500;
   }
   span {
     color: var(--muted);
+  }
+  li span {
     font-size: 12px;
   }
 </style>

@@ -569,8 +569,10 @@ Also open for the owner:
 
 ## Presets of single strains (ADR 0118)
 
-- [x] Presets on each strain card and in Add strain, 11 for each world; the buttons at the matrix keep the own weight,
+- [x] Presets on each strain card and in Add strain, 10 for shared cells and 11 for one agent per cell; the buttons at the matrix keep the own weight,
       and Chase differs from Merge with two strains (2026-12-24, `research/strains/`).
+- [ ] The owner's word: Sponge is the weakest, and beside a net Labyrinth, Islands and Whirls (one agent per cell) look
+      much alike. Drop some?
 - [ ] The owner's word on the presets, on the default relation Lodger, and on names and order in the list.
 - [ ] Pictures in the list, in the color of the strain: a name and a sentence alone say little.
 - [ ] Search good sets of three and four presets, and test the presets on WebGL2 over long runs, with more seeds, and

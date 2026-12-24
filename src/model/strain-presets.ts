@@ -47,8 +47,10 @@ export interface StrainPreset {
   growth?: true;
   /** It needs another strain beside it. */
   partner?: true;
-  /** As the only strain it needs a start on the whole grid, not in one spot. */
+  /** In shared cells: as the only strain it needs a start on the whole grid, not in one spot (needsMixed()). */
   wholeGrid?: true;
+  /** The presets (ids) beside which it gave a dull picture: it is not offered beside a strain that holds one. */
+  notBeside?: readonly string[];
   /** The best relation in each scene that was tested. */
   tested: Partial<Record<string, RelationId>>;
   /**
@@ -71,18 +73,9 @@ export const STRAIN_PRESETS: readonly StrainPreset[] = [
     see: 'Thick tubes with round holes grow behind a fringe of fine heads.',
     source: 'The scene Closed rim, with fewer agents',
     agents: 0.87,
-    tested: { 'closed-rim': 'lodger', dunes: 'rivals', 'two-strains': 'rivals' },
+    notBeside: ['closed-rim'],
+    tested: { dunes: 'rivals', 'two-strains': 'rivals' },
     values: { sensorAngle: 37, rotationAngle: 35, sensorOffset: 1, stepSize: 0.3, decay: 0.3, deposit: 15, randomTurn: 0.06, sensorAdd: 30, stepAdd: 4.7, thickTrail: 90, lookAhead: 5, stepNoise: 0.7, crowdLimit: 64 },
-  },
-  {
-    id: 'large-holes',
-    name: 'Large holes',
-    world: 'shared',
-    see: 'Strong tubes around large holes, with a fine net between them.',
-    source: 'Made for this app (a variant of Closed rim, ADR 0110)',
-    agents: 0.87,
-    tested: { 'closed-rim': 'lodger', dunes: 'rivals' },
-    values: { sensorAngle: 37, rotationAngle: 35, sensorOffset: 1, stepSize: 0.3, decay: 0.3, deposit: 16, randomTurn: 0.06, sensorAdd: 40, stepAdd: 4.7, thickTrail: 96, lookAhead: 5, stepNoise: 0.7, crowdLimit: 64 },
   },
   {
     id: 'coral',
@@ -101,7 +94,7 @@ export const STRAIN_PRESETS: readonly StrainPreset[] = [
     see: 'Thick bare arms with short side twigs, like a tree in winter.',
     source: 'Made for this app (a variant of Closed rim, ADR 0110)',
     agents: 0.8,
-    tested: { 'closed-rim': 'lodger', dunes: 'rivals' },
+    tested: { 'closed-rim': 'host', dunes: 'rivals' },
     values: { sensorAngle: 37, rotationAngle: 60, sensorOffset: 1, stepSize: 0.3, decay: 0.3, deposit: 13, randomTurn: 0.02, sensorAdd: 30, stepAdd: 4.7, thickTrail: 78, lookAhead: 4, stepNoise: 0.7, crowdLimit: 64 },
   },
   {
@@ -153,7 +146,7 @@ export const STRAIN_PRESETS: readonly StrainPreset[] = [
     source: 'From strain B of Cyclones by Michael Fogleman (MIT), with a Crowd limit',
     agents: 2,
     wholeGrid: true,
-    tested: { 'closed-rim': 'lodger', dunes: 'rivals', 'two-strains': 'rivals' },
+    tested: { 'closed-rim': 'neighbours', dunes: 'rivals', 'two-strains': 'rivals' },
     values: { sensorAngle: 99.5, rotationAngle: 17.5, sensorOffset: 17.5, stepSize: 2.15, decay: 0.72, deposit: 33.5, randomTurn: 0, sensorAdd: 0, stepAdd: 0, thickTrail: 37, lookAhead: 0, stepNoise: 0, crowdLimit: 16 },
   },
   {
@@ -216,8 +209,7 @@ export const STRAIN_PRESETS: readonly StrainPreset[] = [
     see: 'A porous film with large round holes.',
     source: 'Made for this app',
     agents: 0.3,
-    growth: true,
-    tested: { network: 'host', 'rival-networks': 'rivals' },
+    tested: { network: 'host' },
     values: { sensorAngle: 45, rotationAngle: 45, sensorOffset: 15, stepSize: 1, decay: 0.1, deposit: 4.5, randomTurn: 0 },
   },
   {
@@ -307,20 +299,52 @@ export const worldOf = (s: Pick<Settings, 'model' | 'collisions'>): World | unde
 export const grows = (s: Pick<Settings, 'model' | 'collisions' | 'growth'>) => s.growth && worldOf(s) === 'one';
 
 /**
- * The presets for a strain of these settings: those of the world that runs. `alone`: it would be the only strain. With
- * growth only those that were good in a scene with growth.
+ * The presets for strain `i` of these settings, or for a new one without `i`: those of the world that runs. With growth
+ * only those that were good in a scene with growth. A preset that needs a partner, or that is dull beside another one,
+ * looks at the other strains. The preset that the strain holds is always there.
  */
-export function presetsFor(s: Settings, alone: boolean): StrainPreset[] {
+export function presetsFor(s: Settings, i?: number): StrainPreset[] {
   const world = worldOf(s);
-  return STRAIN_PRESETS.filter((p) => p.world === world && !(alone && p.partner) && (!grows(s) || p.growth));
+  const others = s.strains.flatMap((_, j) => (j === i ? [] : [presetOf(s, j)?.id]));
+  const held = i === undefined ? undefined : presetOf(s, i);
+  return STRAIN_PRESETS.filter(
+    (p) =>
+      p === held ||
+      (p.world === world &&
+        !(p.partner && !others.length) &&
+        !p.notBeside?.some((id) => others.includes(id)) &&
+        (!grows(s) || p.growth)),
+  );
 }
 
-/** Start layouts that put the only strain of a scene into one spot. */
-const SPOTS: readonly Settings['layout'][] = ['center', 'colonies'];
+/** Start layouts that put the agents of a strain into one spot. */
+export const SPOTS: readonly Settings['layout'][] = ['center', 'colonies'];
 
-/** Whether the preset, as the only strain, needs another start than these settings have: Mixed. */
-export const needsMixed = (p: StrainPreset, s: Pick<Settings, 'layout'>, alone: boolean) =>
-  alone && p.wholeGrid === true && SPOTS.includes(s.layout);
+/** Whether the look of the preset, `alone` or beside others, comes only from a start on the whole grid. */
+const fromWholeGrid = (p: StrainPreset, alone: boolean) => p.world === 'one' || (alone && p.wholeGrid === true);
+
+/**
+ * Whether the preset needs another start than these settings have: Mixed. With one agent per cell every preset does. A
+ * spot holds few of the agents there, and they block each other: a still disc. With growth a colony grows from its spot.
+ */
+export const needsMixed = (p: StrainPreset, s: Settings, alone: boolean) =>
+  !grows(s) && SPOTS.includes(s.layout) && fromWholeGrid(p, alone);
+
+/** Whether a strain of these settings holds a preset whose look comes from a start on the whole grid. */
+export const holdsWholeGrid = (s: Settings) =>
+  s.strains.some((_, i) => {
+    const p = presetOf(s, i);
+    return p !== undefined && (p.world === 'one' || p.wholeGrid === true);
+  });
+
+/**
+ * Whether strain `i` is set for shared cells while each agent has a cell of its own. Its rules for shared cells rest
+ * then, and it makes only small grains, also beside a preset: every preset beside such a strain looked like dust.
+ */
+export const rulesRest = (s: Settings, i: number) => {
+  const [st, plain] = [s.strains[i], defaultStrain(0)];
+  return st !== undefined && worldOf(s) === 'one' && SHARED_CELL_KEYS.some((k) => st[k] !== plain[k]);
+};
 
 /**
  * The trail of a cell that an agent enters at every step, for a Deposit of 1 (engine/flow.ts heldTrail()), with the
@@ -346,8 +370,11 @@ export function fitted(p: StrainPreset, level: number, order: StepOrder): Behavi
     (typeof SHARED_CELL_KEYS)[number],
     number
   >;
-  const { step } = strainSpec.deposit;
-  const deposit = Math.max(step, snap((storedDeposit(p, order) * level) / LEVEL, strainSpec.deposit));
+  const { step, max } = strainSpec.deposit;
+  const stored = storedDeposit(p, order);
+  // A preset with a high Decay that senses first cannot reach each level: Deposit ends at 50. All stop there together.
+  level = Math.min(level, (LEVEL * max) / stored);
+  const deposit = Math.max(step, snap((stored * level) / LEVEL, strainSpec.deposit));
   const weight = Math.max(strainSpec.food.step, snap(level / LEVEL, strainSpec.food));
   return {
     ...shared,
@@ -423,13 +450,66 @@ export function population(wants: readonly number[], most: number) {
   };
 }
 
+/**
+ * Agents per cell of each strain, and which of them a strain brought itself (from its preset). All other strains share
+ * one pool of agents: those of the scene, and the copies.
+ */
+export interface Amounts {
+  agents: number[];
+  own: boolean[];
+}
+
+/** The pool of the strains without agents of their own, scaled to `pool` agents per cell. */
+export function sharePool({ agents, own }: Amounts, pool: number): Amounts {
+  const now = agents.reduce((sum, n, i) => (own[i] ? sum : sum + n), 0);
+  return { agents: agents.map((n, i) => (own[i] || now <= 0 ? n : (n * pool) / now)), own };
+}
+const poolOf = ({ agents, own }: Amounts) => agents.reduce((sum, n, i) => (own[i] ? sum : sum + n), 0);
+
+/** After a copy of strain A at the end: it shares the agents of A, so A stands in the pool from then on. */
+export function copied({ agents, own }: Amounts): Amounts {
+  const pool = { agents, own: own.map((o, i) => o && i > 0) };
+  return sharePool({ agents: [...agents, agents[0] ?? 0], own: [...pool.own, false] }, poolOf(pool));
+}
+
+/** After the removal of strain `i`: its own agents go with it, and those of the pool go to the rest of the pool. */
+export function removed(a: Amounts, i: number): Amounts {
+  const rest = { agents: a.agents.toSpliced(i, 1), own: a.own.toSpliced(i, 1) };
+  return sharePool(rest, poolOf(a));
+}
+
+/** After strain `i` got `agents` of its own. A copy gives those that it had back to the pool. */
+export function brought(a: Amounts, i: number, agents: number, copy: boolean): Amounts {
+  const own = a.own.with(i, true);
+  const rest = { agents: a.agents.with(i, agents), own };
+  return copy && !a.own[i] ? sharePool(rest, poolOf(a)) : rest;
+}
+
 /** The relation of the best tested pair in the scene, else UNTESTED. `scene`: '' when strain A is not the scene's. */
 export const relationFor = (p: StrainPreset, scene: string): RelationId => p.tested[scene] ?? UNTESTED;
 
-/** Puts the behaviour of the preset into strain `i`. Color, share and the weights to and from others stay. */
-export function takePreset(s: Settings, i: number, p: StrainPreset): Strain[] {
-  // The level of the first other strain: the presets of one scene hold one level, so a weight means the same for all.
-  const level = levelOf(s, i === 0 ? 1 : 0);
+/** Whether strain `i` and every strain before it weigh each other as the relation says. */
+export function holdsRelation(strains: readonly Strain[], i: number, relation: RelationId): boolean {
+  const { old, own } = RELATIONS[relation];
+  return strains.slice(0, i).every((st, k) => st.attraction[i] === old && strains[i]?.attraction[k] === own);
+}
+
+/** The strains with the relation between strain `i` and every strain before it. All other weights stay. */
+export function withRelation(strains: readonly Strain[], i: number, relation: RelationId): Strain[] {
+  const { old, own } = RELATIONS[relation];
+  return strains.map((st, r) =>
+    r > i
+      ? st
+      : { ...st, attraction: st.attraction.map((v, c) => (r < i && c === i ? old : r === i && c < i ? own : v)) },
+  );
+}
+
+/**
+ * Puts the behaviour of the preset into strain `i`. Color, share and the weights to and from others stay. The trail
+ * takes the level of the first other strain: the presets of one scene hold one level, so a weight means the same for
+ * all.
+ */
+export function takePreset(s: Settings, i: number, p: StrainPreset, level = levelOf(s, i === 0 ? 1 : 0)): Strain[] {
   return s.strains.map((st, j) =>
     j === i
       ? {
@@ -444,11 +524,10 @@ export function takePreset(s: Settings, i: number, p: StrainPreset): Strain[] {
 /** The strains with a new last one that holds the preset, in `color` and with the relation to every other strain. */
 export function withPreset(s: Settings, p: StrainPreset, relation: RelationId, color: string): Strain[] {
   const n = s.strains.length;
-  const { old, own } = RELATIONS[relation];
   const plain = defaultStrain(n);
-  const strains = s.strains.map((st) => ({ ...st, attraction: st.attraction.map((v, k) => (k === n ? old : v)) }));
-  const attraction = plain.attraction.map((v, k) => (k < n ? own : k === n ? (p.self ?? 1) : v));
-  return [...strains, { ...plain, ...fitted(p, levelOf(s, 0), s.stepOrder), color, attraction }];
+  const attraction = plain.attraction.with(n, p.self ?? 1);
+  const strain = { ...plain, ...fitted(p, levelOf(s, 0), s.stepOrder), color, attraction };
+  return withRelation([...s.strains, strain], n, relation);
 }
 
 /** The buttons below the attraction matrix. `weight` is never asked for the own trail of a strain: it stays. */

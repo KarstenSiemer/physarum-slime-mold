@@ -44,7 +44,8 @@
     PRESETS,
     presetById,
   } from '../model/presets';
-  import { grows, needsMixed, presetOf, presetsFor } from '../model/strain-presets';
+  import { letter, list } from '../model/scene';
+  import { grows, needsMixed, presetOf, presetsFor, rulesRest } from '../model/strain-presets';
   import Matrix from './Matrix.svelte';
   import PresetList from './PresetList.svelte';
   import { RAILS_ATTRIBUTION } from './rails';
@@ -58,6 +59,7 @@
     clearLabel,
     getEngine,
     latticeLeft,
+    LAYOUT_LABEL,
     latticeValue,
     loadPreset,
     pickGrid,
@@ -107,17 +109,6 @@
     ),
   );
 
-  const LAYOUT_LABEL: Record<(typeof LAYOUTS)[number], string> = {
-    mixed: 'Mixed everywhere',
-    bands: 'Side by side',
-    sectors: 'Pie slices',
-    colonies: 'One colony each',
-    ring: 'Ring',
-    center: 'Center spot',
-    empty: 'Empty (inoculate)',
-    food: 'On food or start, one colony each',
-    line: 'Vertical line',
-  };
   const BOUNDARY_LABEL: Record<(typeof BOUNDARIES)[number], string> = {
     wrap: 'Wrap around (no edges)',
     box: 'Closed box',
@@ -138,19 +129,26 @@
     agents: 'Agents only',
   };
 
-  /** The presets that a strain card offers (ADR 0118), and apart from them those that change the start layout. */
-  const alone = $derived(s.strains.length < 2);
-  const cardPresets = $derived(presetsFor(s, alone));
-  const plainPresets = $derived(cardPresets.filter((p) => !needsMixed(p, s, alone)));
-  const mixedPresets = $derived(cardPresets.filter((p) => needsMixed(p, s, alone)));
+  /** The presets of ADR 0118 for strain `i`, or for a new one; apart from the others those that change the start. */
+  function offered(i?: number) {
+    const all = presetsFor(s, i);
+    const alone = i !== undefined && s.strains.length < 2;
+    return { presets: all.filter((p) => !needsMixed(p, s, alone)), mixed: all.filter((p) => needsMixed(p, s, alone)) };
+  }
 
-  let adding = $state(false);
-  let addButton = $state<HTMLButtonElement>();
+  /** For the list of Add strain: strains that are set for shared cells spoil the picture of every preset (ADR 0118). */
+  const restingHint = $derived.by(() => {
+    const names = s.strains.flatMap((_, i) => (rulesRest(s, i) ? [letter(i)] : []));
+    if (names.length === 0) return '';
+    return names.length === 1
+      ? `Strain ${list(names)} is set for shared cells and makes only grains here: first pick a preset on its card.`
+      : `Strains ${list(names)} are set for shared cells and make only grains here: first pick presets on their cards.`;
+  });
+
   /** The new strain gets the focus: with the fourth strain the button and its list go. */
   async function add(id?: string) {
     const n = s.strains.length;
     addStrain(id);
-    adding = false;
     await tick();
     document.getElementById(`s${String(n)}-preset`)?.focus();
   }
@@ -386,8 +384,7 @@
         removable={s.strains.length > 1}
         jones={!extended}
         shares={sharesCells(s)}
-        presets={plainPresets}
-        mixed={mixedPresets}
+        {...offered(i)}
         preset={presetOf(s, i)}
         onpreset={(id: string) => {
           pickPreset(i, id);
@@ -398,34 +395,26 @@
       />
     {/each}
     {#if extended && s.strains.length < MAX_STRAINS}
-      <button
-        bind:this={addButton}
-        type="button"
-        aria-expanded={adding}
-        aria-controls="add-presets"
-        onclick={() => (adding = !adding)}
+      <PresetList
+        id="add-preset"
+        title="Add strain"
+        label="Presets for the new strain"
+        {...offered()}
+        copy={{ name: 'Copy of strain A', see: 'The same numbers in another color. It brings no agents of its own.' }}
+        onpick={add}
       >
-        Add strain
-      </button>
-      {#if adding}
-        <p class="helptext adding">
-          {grows(s)
-            ? 'Only the presets that grow well in a scene with growth.'
-            : 'A preset brings its own agents, so a step takes longer.'}
-          The run starts again.
-        </p>
-        <PresetList
-          id="add-presets"
-          label="Presets for the new strain"
-          presets={presetsFor(s, false)}
-          copy={{ name: 'Copy of strain A', see: 'The same numbers in another color. All strains share the agents.' }}
-          onpick={add}
-          onclose={() => {
-            adding = false;
-            addButton?.focus();
-          }}
-        />
-      {/if}
+        {#snippet intro(open)}
+          {#if open}
+            <p class="helptext adding">
+              {grows(s)
+                ? 'Only the presets that grow well in a scene with growth.'
+                : 'A preset brings its own agents, so a step can take longer.'}
+              The run starts again.
+              {restingHint}
+            </p>
+          {/if}
+        {/snippet}
+      </PresetList>
     {/if}
   </Section>
 

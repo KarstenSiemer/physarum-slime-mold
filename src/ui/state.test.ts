@@ -585,6 +585,20 @@ describe('adding and removing strains', () => {
 // ADR 0118. Without an engine the grid counts as square: Closed rim has a lattice of 1536 × 1536 cells.
 describe('presets of single strains', () => {
   const weights = (s: Settings) => s.strains.map((st) => st.attraction.slice(0, s.strains.length));
+  const LODGER = 'Lodger: it lives in the holes of the others, and they do not notice it.';
+  const cpuEngine = (s: Settings, patch: Partial<CpuBackend> = {}) =>
+    Engine.create(
+      { width: 800, height: 800 } as HTMLCanvasElement,
+      structuredClone(s),
+      undefined,
+      Object.assign(new CpuBackend(), patch),
+    );
+  /** The page opens its own address again: a link. */
+  const reload = async ({ app, currentDrawing, openLink }: Awaited<ReturnType<typeof fresh>>) => {
+    const link = await decodeLink((await encodeLink(structuredClone(app.settings), currentDrawing())).hash);
+    if (!link) throw new Error('no link');
+    openLink(link);
+  };
 
   it('adds a strain with its agents, the level of strain A and the weights of the tested pair', async () => {
     const { addStrain, app, loadPreset } = await fresh();
@@ -636,7 +650,7 @@ describe('presets of single strains', () => {
     addStrain('cables'); // 1.2 + 2 of at most 2^22 / 1536²
     expect(app.settings.density).toBe(1.77);
     expect(app.settings.strains.map((st) => st.share)).toEqual([0.6, 1]);
-    expect(app.notice).toContain('each one runs with 55 % of them.');
+    expect(app.notice).toContain('every strain gets 55 % of its agents.');
     addStrain('wild-scouts'); // the wants count, not what the cut left: 1.2, 2 and 0.3
     expect(app.settings.strains.map((st) => st.share)).toEqual([0.6, 1, 0.15]);
     removeStrain(1);
@@ -693,7 +707,7 @@ describe('presets of single strains', () => {
     expect(app.settings.strains[1]).toMatchObject({ color: b?.color, sensorOffset: 30, share: 0.25 });
     expect(app.settings.strains[1]?.attraction.slice(0, 2)).toEqual([b?.attraction[0], -1]);
     expect(app.settings.density).toBe(2.5);
-    expect([app.settings.layout, app.notice]).toEqual(['mixed', '']);
+    expect([app.settings.layout, app.notice]).toEqual(['mixed', 'Strain B is Honeycomb.']);
     removeStrain(1);
     expect(app.settings.density).toBe(2);
   });
@@ -702,7 +716,8 @@ describe('presets of single strains', () => {
     const { app, loadPreset, pickPreset } = await fresh();
     loadPreset('closed-rim');
     pickPreset(0, 'coral');
-    expect([app.settings.layout, app.settings.density, app.notice]).toEqual(['center', 0.6, '']);
+    expect([app.settings.layout, app.settings.density]).toEqual(['center', 0.6]);
+    expect(app.notice).toBe('Strain A is Coral.');
     // The only strain takes the stored level.
     expect(app.settings.strains[0]?.deposit).toBe(22.5);
     pickPreset(0, 'whirls');
@@ -754,13 +769,297 @@ describe('presets of single strains', () => {
     expect(app.settings.strains.map((_, i) => presetOf(app.settings, i)?.id)).toEqual(['closed-rim', 'coral']);
     expect(app.strainBrought).toEqual([false, true]);
     removeStrain(1);
-    // The link holds the agents after the cut to the limit (1.77 for 1.8), not what strain A had.
-    expect(app.settings.density).toBe(1.18);
-    expect(sceneChanged()).toBe(true);
+    // The link holds the agents after the cut to the limit (1.77 for 1.8). The scene and the preset tell the rest.
+    expect(app.settings.density).toBe(1.2);
+    expect(sceneChanged()).toBe(false);
+  });
+
+  it('says when a new strain has a food to start on, and when not', async () => {
+    const { addStrain, app, loadPreset, setEngine, startScene } = await fresh();
+    loadPreset('rival-networks');
+    const engine = await cpuEngine(app.settings);
+    setEngine(engine);
+    await startScene(engine);
+    addStrain('islands'); // the third strain, and the scene has more foods
+    expect(app.notice).toBe(`Strain C is Islands. ${LODGER}`);
+    setEngine(undefined);
+  });
+
+  // A preset keeps its amount, whichever strain goes: 1.5 would be 5 times what was tested.
+  it('keeps the agents of a preset when strain A goes', async () => {
+    const { addStrain, app, loadPreset, removeStrain } = await fresh();
+    loadPreset('closed-rim');
+    addStrain('wild-scouts');
+    removeStrain(0);
+    expect([app.settings.density, app.settings.strains[0]?.share]).toEqual([0.3, 1]);
+    // The agents of a strain of the scene go to the others of the scene.
+    loadPreset('dunes');
+    addStrain('wild-scouts');
+    removeStrain(0);
+    expect([app.settings.density, app.settings.strains.map((st) => st.share)]).toEqual([4, [1, 0.05]]); // 4 is the limit
+  });
+
+  it('gives the scene its agents back, also with copies', async () => {
+    const { addStrain, app, loadPreset, pickPreset, removeStrain, sceneChanged } = await fresh();
+    const back = (name: string) => {
+      expect([app.settings.density, app.settings.strains[0]?.share], name).toEqual([1.2, 1]);
+      expect(sceneChanged(), name).toBe(false);
+    };
+    loadPreset('closed-rim');
+    addStrain('cables');
+    addStrain();
+    expect(app.notice).toContain('It brings no agents of its own.');
+    removeStrain(1);
+    expect(app.settings.density).toBe(1.2);
+    removeStrain(1);
+    back('Cables, then a copy');
+
+    loadPreset('closed-rim');
+    addStrain();
+    expect([app.settings.density, app.settings.strains[1]?.share]).toEqual([1.2, 1]);
+    pickPreset(1, 'coral');
+    removeStrain(1);
+    back('a copy that became Coral');
+
+    loadPreset('closed-rim');
+    addStrain();
+    addStrain('soft-net');
+    removeStrain(1);
+    expect(app.settings.density).toBe(1.77); // 1.2 and 1, cut to the limit
+    removeStrain(1);
+    back('a copy, then Soft net');
+  });
+
+  it('knows after a reload who brought agents', async () => {
+    const first = await fresh();
+    const { addStrain, app, loadPreset, removeStrain, sceneChanged } = first;
+    loadPreset('closed-rim');
+    addStrain('cables');
+    addStrain('whirls');
+    await reload(first);
+    removeStrain(2);
+    removeStrain(1);
+    expect(app.settings.density).toBe(1.2);
+    expect(sceneChanged()).toBe(false);
+
+    // A strain of the scene that holds a preset takes its agents with it.
+    loadPreset('dunes');
+    first.pickPreset(1, 'honeycomb');
+    await reload(first);
+    removeStrain(1);
+    expect(app.settings.density).toBe(2);
+
+    // A copy brought none, also when the user changed the amount.
+    loadPreset('closed-rim');
+    app.settings.density = 1;
+    addStrain();
+    await reload(first);
+    removeStrain(1);
+    expect(app.settings.density).toBe(1);
+
+    // A preset that the user changed after it brought its agents.
+    loadPreset('closed-rim');
+    addStrain('soft-net');
+    if (app.settings.strains[1]) app.settings.strains[1].sensorOffset = 20;
+    await reload(first);
+    expect(app.strainBrought).toEqual([false, true]);
+
+    // The same numbers as strain A, but it brought its agents.
+    loadPreset('network');
+    first.setModel('extended');
+    addStrain('living-net');
+    await reload(first);
+    expect(app.strainBrought).toEqual([false, true]);
+    removeStrain(1);
+    expect(app.settings.density).toBe(0.15);
+  });
+
+  it('changes nothing for the preset that the strain holds, and gives the scene its own strain back', async () => {
+    const { addStrain, app, loadPreset, pickPreset, sceneChanged } = await fresh();
+    loadPreset('closed-rim');
+    pickPreset(0, 'closed-rim');
+    expect([sceneChanged(), app.notice]).toEqual([false, '']);
+    for (const id of ['whirls', 'coral']) {
+      pickPreset(0, id);
+      expect(sceneChanged()).toBe(true);
+      pickPreset(0, 'closed-rim');
+      expect([app.settings.density, app.settings.layout, sceneChanged()], id).toEqual([1.2, 'center', false]);
+      expect(app.strainBrought).toEqual([false]);
+    }
+    addStrain('soft-net');
+    pickPreset(0, 'coral');
+    pickPreset(0, 'closed-rim');
+    expect(app.settings.strains.map((st) => st.share)).toEqual([1, 0.85]);
+    expect(app.settings.density).toBe(1.77);
+  });
+
+  it('gives the start of before back after Mixed, and says so', async () => {
+    const first = await fresh();
+    const { addStrain, app, loadPreset, pickPreset } = first;
+    loadPreset('closed-rim');
+    pickPreset(0, 'whirls');
+    addStrain('soft-net'); // Whirls keep the start that they need
+    expect(app.settings.layout).toBe('mixed');
+    loadPreset('closed-rim');
+    pickPreset(0, 'whirls');
+    pickPreset(0, 'coral');
+    expect([app.settings.layout, app.notice]).toEqual([
+      'center',
+      'Strain A is Coral. The start layout is Center spot again.',
+    ]);
+    pickPreset(0, 'whirls');
+    await reload(first);
+    pickPreset(0, 'coral');
+    expect(app.settings.layout).toBe('center');
+    // A start that the user chose stays.
+    pickPreset(0, 'whirls');
+    app.settings.layout = 'ring';
+    pickPreset(0, 'coral');
+    expect(app.settings.layout).toBe('ring');
+    app.settings.layout = 'mixed';
+    pickPreset(0, 'silk');
+    expect(app.settings.layout).toBe('mixed');
+    loadPreset('dunes');
+    pickPreset(0, 'whirls');
+    pickPreset(0, 'coral');
+    expect(app.settings.layout).toBe('mixed');
+  });
+
+  it('starts one agent per cell on the whole grid, alone and beside a strain', async () => {
+    const { addStrain, app, loadPreset, pickPreset, setRule } = await fresh();
+    loadPreset('closed-rim');
+    setRule(true);
+    pickPreset(0, 'labyrinth');
+    expect([app.settings.layout, app.settings.density]).toEqual(['mixed', 0.2]);
+    loadPreset('closed-rim');
+    setRule(true);
+    addStrain('labyrinth');
+    expect([app.settings.layout, app.settings.density]).toEqual(['mixed', 0.35]);
+    expect(app.notice).toContain('Mixed everywhere');
+    // Back in shared cells, a preset that grows from a spot gets the spot again.
+    setRule(false);
+    pickPreset(0, 'coral');
+    expect(app.settings.layout).toBe('center');
+  });
+
+  it('gives a preset on an added strain the relation of its own pair, unless the user changed the weights', async () => {
+    const first = await fresh();
+    const { addStrain, app, loadPreset, pickPreset, relateStrains } = first;
+    const rivals = [
+      [1, -1],
+      [-1, 1],
+    ];
+    const lodger = [
+      [1, 0],
+      [-1.5, 1],
+    ];
+    loadPreset('closed-rim');
+    addStrain('soft-net');
+    expect(weights(app.settings)).toEqual(rivals);
+    pickPreset(1, 'coral');
+    expect(weights(app.settings)).toEqual(lodger);
+    expect(app.notice).toContain(`Strain B is Coral. ${LODGER}`);
+    await reload(first);
+    pickPreset(1, 'soft-net');
+    expect(weights(app.settings)).toEqual(rivals);
+    // Without the strain A of the scene no pair was tested.
+    pickPreset(0, 'wild-scouts');
+    expect(weights(app.settings)).toEqual(lodger);
+    expect(app.notice).toContain('Strain B changes to Lodger:');
+    pickPreset(0, 'closed-rim');
+    expect(weights(app.settings)).toEqual(rivals);
+
+    loadPreset('closed-rim');
+    addStrain();
+    expect(weights(app.settings)).toEqual(rivals);
+    pickPreset(0, 'coral'); // the weights of a copy stay
+    expect(weights(app.settings)).toEqual(rivals);
+    pickPreset(1, 'coral');
+    expect(weights(app.settings)).toEqual(lodger);
+
+    relateStrains(() => -0.3);
+    expect(app.notice).toBe('');
+    pickPreset(1, 'honeycomb');
+    expect(weights(app.settings)).toEqual([
+      [1, -0.3],
+      [-0.3, -1],
+    ]);
+    expect(app.notice).not.toContain('Lodger');
+  });
+
+  it('takes the level of the other strain with a pick', async () => {
+    const { addStrain, app, loadPreset, pickPreset } = await fresh();
+    loadPreset('closed-rim');
+    addStrain('soft-net');
+    pickPreset(1, 'honeycomb');
+    expect(app.settings.strains[1]).toMatchObject({ deposit: 8, food: 0.35 }); // 24 / 3
+  });
+
+  it('takes its notice away when it no longer holds', async () => {
+    const { addStrain, app, loadPreset, removeStrain, showNotice } = await fresh();
+    loadPreset('closed-rim');
+    addStrain('coral');
+    removeStrain(1);
+    expect(app.notice).toBe('');
+    addStrain('coral');
+    loadPreset('dunes');
+    expect(app.notice).toBe('');
+    showNotice('another');
+    removeStrain(1);
+    expect(app.notice).toBe('another');
+  });
+
+  it('stays within the agents of the backend and the memory of the grid', async () => {
+    const { addStrain, app, loadPreset, removeStrain, setEngine, startScene } = await fresh();
+    loadPreset('closed-rim');
+    const cells = 1536 ** 2;
+    const engine = await cpuEngine(app.settings, { maxAgents: 1.5 * cells });
+    setEngine(engine);
+    await startScene(engine);
+    addStrain('cables');
+    expect(app.settings.density).toBe(1.5);
+    removeStrain(1);
+    Object.assign(engine.backend, { maxAgents: 2 ** 24 });
+    // More than 1.4 agents per cell lower the grid.
+    vi.spyOn(engine, 'fit').mockImplementation((s) => (s.density > 1.4 ? { ...s, lattice: null } : s));
+    addStrain('cables');
+    expect(app.settings.density).toBeLessThanOrEqual(1.4);
+    expect(app.settings.density).toBeGreaterThan(1.3);
+    expect(app.notice).toContain('more agents than this app runs here');
+    setEngine(undefined);
+  });
+
+  it('gives presets of shared cells Jones’ population under the rule, and theirs back after it', async () => {
+    const { app, loadPreset, pickPreset, setModel, setRule } = await fresh();
+    loadPreset('closed-rim');
+    pickPreset(0, 'coral');
+    setRule(true);
+    expect(app.settings.density).toBe(0.15);
+    expect(app.notice).toContain('It changed from 0.6 to 0.15');
+    expect(app.notice).toContain('The preset of strain A is made for shared cells: pick another one on its card.');
+    setRule(false);
+    expect([app.settings.density, app.notice.includes('preset')]).toEqual([0.6, false]);
+    setRule(true);
+    pickPreset(0, 'film-with-holes');
+    expect(app.settings.density).toBe(0.3);
+    setRule(false);
+    expect(app.settings.density).toBe(0.6);
+    expect(app.notice).toContain('The preset of strain A is made for one agent per cell');
+    pickPreset(0, 'coral');
+    setModel('jones');
+    expect(app.settings.density).toBe(0.15);
+  });
+
+  it('keeps one flag for each strain in a switch to the Jones model', async () => {
+    const { addStrain, app, loadPreset, setModel } = await fresh();
+    loadPreset('closed-rim');
+    addStrain('coral');
+    setModel('jones');
+    expect([app.strainBrought, app.strainRelation, app.strainOrigin]).toEqual([[false], [undefined], [0]]);
   });
 
   it('starts the run again, also when only the behaviour changed', async () => {
-    const { app, loadPreset, pickPreset, setEngine, startScene } = await fresh();
+    const { addStrain, app, loadPreset, pickPreset, setEngine, startScene } = await fresh();
     loadPreset('rival-networks');
     const canvas = { width: 800, height: 800 } as HTMLCanvasElement;
     const engine = await Engine.create(canvas, structuredClone(app.settings), undefined, new CpuBackend());
@@ -770,6 +1069,11 @@ describe('presets of single strains', () => {
     pickPreset(0, 'islands');
     await vi.waitFor(() => {
       expect(engine.restarts).toBe(runs + 1);
+    });
+    app.settings.strains.pop();
+    addStrain('islands');
+    await vi.waitFor(() => {
+      expect(engine.restarts).toBe(runs + 2);
     });
     setEngine(undefined);
   });

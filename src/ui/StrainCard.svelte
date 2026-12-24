@@ -48,14 +48,6 @@
     ...(jones ? [] : (['food', 'light'] as const)),
   ]);
   let more = $state(false);
-  let listOpen = $state(false);
-  let toggle = $state<HTMLButtonElement>();
-
-  /** The list goes with the entry that has the focus: the focus returns to its button. */
-  function closeList() {
-    listOpen = false;
-    toggle?.focus();
-  }
 </script>
 
 <article class="card" aria-label={name} style:--c={strain.color}>
@@ -67,36 +59,25 @@
     {/if}
   </header>
   {#if presets.length || mixed.length}
-    <button
-      bind:this={toggle}
-      type="button"
-      class="preset"
+    <PresetList
       id="s{index}-preset"
-      aria-expanded={listOpen}
-      aria-controls="s{index}-presets"
-      aria-describedby={preset ? `s${index}-see` : undefined}
-      onclick={() => (listOpen = !listOpen)}
+      title="Preset"
+      value={preset?.name ?? 'Own settings'}
+      label="Presets for strain {letter(index)}"
+      {presets}
+      {mixed}
+      current={preset?.id}
+      describedby={preset ? `s${String(index)}-see` : undefined}
+      onpick={(id?: string) => {
+        if (id !== undefined) onpreset(id);
+      }}
     >
-      <span>Preset</span>
-      <strong>{preset?.name ?? 'Own settings'}</strong>
-    </button>
-    {#if preset}
-      <p class="helptext" id="s{index}-see">{preset.see} <cite>{preset.source}</cite></p>
-    {/if}
-    {#if listOpen}
-      <PresetList
-        id="s{index}-presets"
-        label="Presets for strain {letter(index)}"
-        {presets}
-        {mixed}
-        current={preset?.id}
-        onpick={(id?: string) => {
-          if (id !== undefined) onpreset(id);
-          closeList();
-        }}
-        onclose={closeList}
-      />
-    {/if}
+      {#snippet intro()}
+        {#if preset}
+          <p class="helptext" id="s{index}-see">{preset.see} <cite>{preset.source}</cite></p>
+        {/if}
+      {/snippet}
+    </PresetList>
   {/if}
   <SensorDiagram sa={strain.sensorAngle} so={strain.sensorOffset} ra={strain.rotationAngle} color={strain.color} />
   {#each MAIN as key (key)}
@@ -136,28 +117,6 @@
   }
   .more {
     margin-top: 2px;
-  }
-  .preset {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    margin: 8px 0 4px;
-    text-align: left;
-  }
-  .preset span {
-    color: var(--muted);
-  }
-  .preset strong {
-    flex: 1;
-    font-weight: 500;
-  }
-  .preset::after {
-    content: '▾';
-    color: var(--muted);
-  }
-  .preset[aria-expanded='true']::after {
-    content: '▴';
   }
   .helptext {
     margin: 0 0 6px;

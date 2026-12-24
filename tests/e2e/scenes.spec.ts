@@ -526,6 +526,10 @@ test('Add strain offers presets: the new strain brings its agents and lives besi
   // The list fits the narrow panel, and Escape closes it.
   expect(await presets.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   expect(await serious(page, '#settings')).toEqual([]);
+  // From the button that opened it, and from an entry.
+  await page.keyboard.press('Escape');
+  await expect(presets).toBeHidden();
+  await add.press('Enter');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Escape');
   await expect(presets).toBeHidden();
