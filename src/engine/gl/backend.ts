@@ -10,6 +10,7 @@ import {
   strandLevel,
   whiteFloor,
 } from '../exposure';
+import { traceOn } from '../exposure-trace';
 import { GpuUnavailableError, OutOfMemoryError } from '../gpu';
 import { agentExposure, balanced, FRONT_LEVEL, packView, readsHeights, trailLevel, VIEW_BYTES } from '../render';
 import { levelSize, scentLevel, scentLevelSize } from '../scent';
@@ -25,6 +26,7 @@ import {
   TUBE_MAP_BYTES_PER_CELL_GL,
 } from '../sizing';
 import type { Backend, Drawn, Levels, View } from '../types';
+import { GlAgentLight } from './agent-light';
 import {
   allOrNothing,
   clear,
@@ -36,7 +38,15 @@ import {
   type GL,
   type Target,
 } from './gl';
-import { compile, VIEW_BINDING, viewPrograms, whenBuilt, type Program, type Programs } from './programs';
+import {
+  compile,
+  VIEW_BINDING,
+  viewPrograms,
+  whenBuilt,
+  type LightPrograms,
+  type Program,
+  type Programs,
+} from './programs';
 import { GlSim } from './sim';
 
 const BLOOM_LEVELS = 5;
@@ -102,6 +112,12 @@ export class WebGl2Backend implements Backend<GlSim> {
   /** What it holds: it is filled again only when the trail changed, or the level (render.ts `trailHolds`). */
   private trailHolds: { sim: GlSim; trail: WebGLTexture; step: number; revision: number; level: number } | undefined;
   private frame = 0;
+  /** The light of the agents in the style Agents only with one agent per cell (exposure-trace.ts). */
+  private light: GlAgentLight | undefined;
+  /** There was no memory for that light: the style draws the tent of ADR 0114 until forget() or another look. */
+  private lightFull = false;
+  /** For tests: false draws that style as above TRACE.slots slots (render.frag agentsAt(), ADR 0114). */
+  traces = true;
   private gain = 0;
   private black = 0;
   /** The trail of a strand (Levels.strand). */
@@ -201,6 +217,39 @@ export class WebGl2Backend implements Backend<GlSim> {
     return fanned && sim.slimeFrontTexture ? 2 : filmy ? 1 : 0;
   }
 
+  private dropLight() {
+    this.light?.drop();
+    this.lightFull = false;
+  }
+
+  /**
+   * The light of the agents, or nothing when there is no memory for it. The error must not reach the engine: it would
+   * restart the scene on a smaller grid for a look.
+   */
+  private lightOf(programs: LightPrograms, sim: GlSim, s: Settings, view: View, canvas: [number, number]) {
+    if (this.lightFull) return undefined;
+    try {
+      return (this.light ??= new GlAgentLight(this.gl)).run(programs, sim.agentTrace(), {
+        canvas,
+        view,
+        grid: [sim.width, sim.height],
+        wrap: s.boundary === 'wrap',
+        strains: s.strains,
+      });
+    } catch (err) {
+      if (!(err instanceof OutOfMemoryError)) throw err;
+      sim.dropTrace();
+      this.light?.drop();
+      this.lightFull = true;
+      return undefined;
+    }
+  }
+
+  /** Whether a frame of `sim` with these settings draws the light of the traces. */
+  private traced(sim: GlSim, s: Settings): boolean {
+    return this.traces && traceOn(s, sim.agents);
+  }
+
   draw(sim: GlSim, settings: Settings, view: View, measure: boolean): Drawn {
     const gl = this.gl;
     // Balance strains needs the white level of each strain (ADR 0113).
@@ -242,6 +291,7 @@ export class WebGl2Backend implements Backend<GlSim> {
         (!settings.showScent || (this.prog.scent() && this.prog.viewed(this.below(sim, settings)))));
     const built = () => (trailLevel(asked.scale) === 0 || this.prog.trailDown()) && parts();
     while (!built() && !gl.isContextLost()) await new Promise((r) => setTimeout(r, 2));
+    if (this.traced(sim, settings)) await whenBuilt(gl, [this.prog.later.light], () => sim.destroyed);
     // A rebuild can destroy the simulation during that wait. Then nothing is left to draw, and the engine asks
     // again for the new one (Engine.ofRun()).
     if (sim.destroyed) return new ImageData(width, height);
@@ -285,6 +335,7 @@ export class WebGl2Backend implements Backend<GlSim> {
   }
 
   forget() {
+    this.dropLight();
     this.coarseHolds = undefined;
     this.trailHolds = undefined;
     [this.filmHolds, this.filmCoarseHolds] = [undefined, undefined];
@@ -301,6 +352,7 @@ export class WebGl2Backend implements Backend<GlSim> {
   }
 
   destroy() {
+    this.light?.destroy();
     for (const t of this.bloomChain) destroyTarget(this.gl, t);
     if (this.sampleTarget) destroyTarget(this.gl, this.sampleTarget);
     if (this.heights) destroyTarget(this.gl, this.heights);
@@ -462,10 +514,19 @@ export class WebGl2Backend implements Backend<GlSim> {
     const agents = s.style === 'agents';
     const fallback = 0.4 / equilibrium(s);
     const l = given ?? this.levels();
-    const exposure = (agents ? agentExposure(s) : l.gain || fallback) * 2 ** s.exposure;
+    // The style Agents only with one agent per cell: until the programs of the light are built, and without memory for
+    // it, the frame draws the style as above TRACE.slots slots. The light holds its own levels, so only the Exposure is
+    // left. The light takes the unit of the bloom, which this style does not use (render.frag agentsAt()).
+    const traced = this.traced(sim, s);
+    const lightSet = this.prog.later.light;
+    if (traced) lightSet.start();
+    else this.dropLight();
+    const built = traced && lightSet.done() && !gl.isContextLost();
+    const lit = built ? this.lightOf(lightSet(), sim, s, view, [width, height]) : undefined;
+    const exposure = (lit ? 1 : agents ? agentExposure(s) : l.gain || fallback) * 2 ** s.exposure;
     const black = agents ? 0 : l.black;
     const gains = balanced(s) ? strainGains(l.whites, s.balance) : undefined;
-    const bloom = this.runBloom(sim, s, exposure, black, trail, gains);
+    const bloom = lit ?? this.runBloom(sim, s, exposure, black, trail, gains);
     // Collision mode keeps the occupancy up to date; without float blending there is none (and no collisions).
     const occ = s.collisions ? sim.occupancyTexture : undefined;
     // The stream of the plasm, while the view draws the grains: with the picture of the tubes or without it (ADR 0095).
@@ -502,6 +563,7 @@ export class WebGl2Backend implements Backend<GlSim> {
       (wet ?? grown) ? sim.step : undefined,
       veins !== undefined,
       gains,
+      lit !== undefined,
     );
     gl.bindBufferBase(gl.UNIFORM_BUFFER, VIEW_BINDING, this.viewUbo);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, new Uint8Array(this.viewData));
@@ -654,7 +716,8 @@ export class WebGl2Backend implements Backend<GlSim> {
     const more = { ...(top ? { scent: viewScent, scentLevels } : {}), ...maps };
     textures(gl, p.program, { ...all, ...more });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const whole = !(s.showScent && !this.fixed && !top) && !(stamps && filmy && !wet) && !(fronts && !grown);
+    const whole =
+      !(s.showScent && !this.fixed && !top) && !(stamps && filmy && !wet) && !(fronts && !grown) && !(traced && !built);
     return whole ? 'whole' : 'part';
   }
 

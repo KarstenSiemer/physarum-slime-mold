@@ -33,12 +33,23 @@ export interface Run {
   destroy(): void;
 }
 
-/** The scene `id`, seed 1, in a square canvas of `side` pixels, at step 0. */
-export async function start(id: string, side: number, kind = 'webgpu', patch: Partial<Settings> = {}): Promise<Run> {
+/** The style Agents only with one agent per cell: draws the tent of ADR 0114 in place of the light of ADR 0117, or not. */
+export function tent(backend: Backend, on: boolean) {
+  const parts = backend as unknown as { renderer?: { traces: boolean }; traces: boolean };
+  (parts.renderer ?? parts).traces = !on;
+}
+
+/** The scene `id`, seed 1, in a square canvas of `side` pixels, or in one of `side[0]` × `side[1]`, at step 0. */
+export async function start(
+  id: string,
+  side: number | readonly [number, number],
+  kind = 'webgpu',
+  patch: Partial<Settings> = {},
+): Promise<Run> {
   const preset = presetById(id);
   if (!preset) throw new Error(`no scene ${id}`);
   const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [side, side];
+  [canvas.width, canvas.height] = typeof side === 'number' ? [side, side] : side;
   const backend: Backend = kind === 'webgpu' ? await WebGpuBackend.create(canvas) : WebGl2Backend.create(canvas);
   const settings: Settings = { ...preset.settings(), seed: 1, ...patch };
   const engine = await Engine.create(canvas, settings, undefined, backend);

@@ -559,10 +559,10 @@ Also open for the owner:
       show as lines and not as balls, and its tubes look round. Only Closed rim sets them.
 - [ ] The owner's word on the pictures of ADR 0116.
 - [ ] The owner's word on the looks of ADR 0113, also whether Siege opens in the gel now that all its strains show (its
-      fine lines flicker there at 960 steps per second), and on the style Agents with one agent per cell (ADR 0114).
-- [ ] The style Agents with one agent per cell reads 3 × 3 cells per pixel when zoomed in: in a window of 2,400 × 2,400
-      pixels it costs 2.5 ms more a frame on WebGPU and 6.5 ms more on WebGL2 (ADR 0114). A pass that filters the agents
-      once per cell would cost 8 B per cell more (owner decision).
+      fine lines flicker there at 960 steps per second).
+- [x] The style Agents only with one agent per cell looked coarse: each agent is now a fine line of its last places with a
+      dot, display only (ADR 0117, 2026-12-24).
+- [ ] The owner's word on the pictures of ADR 0117.
 - [ ] Cyclones: the thin gel at the edges of its yellow strands shows dark brown patches of the ground. Clear thin
       gel takes the pale fringe away but fades the thin links, so the scene keeps the defaults (ADR 0113). Look at it
       with the owner.

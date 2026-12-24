@@ -1,4 +1,6 @@
 import { BOUNDARIES, crowdOn, thickOn, type Boundary, type Settings } from '../../model/params';
+import { traceOn } from '../exposure-trace';
+import { GlTrace, type TraceScene } from './agent-light';
 import { at } from '../at';
 import { outlineRects, paintSegments, PendingOutlines, scissorRects, unionRects, type Rect } from '../brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from '../flow';
@@ -468,6 +470,8 @@ export class GlSim implements Sim {
    */
   private stream: Target | undefined;
   private streamStale = true;
+  /** The last places of the agents for the style Agents only, from the first frame that draws them (agentTrace()). */
+  private trace: GlTrace | undefined;
   /**
    * A wall was painted since the last clear: moves and sensors then check every cell they cross (agents.frag
    * clearPath, ADR 0020).
@@ -868,8 +872,30 @@ export class GlSim implements Sim {
     return this.settings.collisions ? undefined : this.counts.texture;
   }
 
+  /** The last places of every agent, for a frame that draws the traces (sim.ts agentTrace()). */
+  agentTrace(): GlTrace {
+    const { width, height } = this.agentsTex[0];
+    const trace = (this.trace ??= new GlTrace(this.gl, this.prog.later.light().remember, this.agents, width, height));
+    if (!trace.holds(this.step)) trace.record(this.agentsTex[this.a].texture, this.step, this.traceScene);
+    return trace;
+  }
+
+  private get traceScene(): TraceScene {
+    const { strains, boundary } = this.settings;
+    return { grid: [this.width, this.height], wrap: boundary === 'wrap', strains };
+  }
+
+  /** Frees the last places: the look is off, or there is no memory for it. */
+  dropTrace() {
+    this.trace?.destroy();
+    this.trace = undefined;
+  }
+
   update(settings: Settings) {
     const switchedOn = settings.collisions && !this.settings.collisions;
+    // As sim.ts update().
+    if (settings.boundary !== this.settings.boundary) this.trace?.forget();
+    if (!traceOn(settings, this.agents)) this.dropTrace();
     // Moving first new settings make a new view of the same state, and the scent view's coarse map counts it as a change
     // of the scent (ADR 0027); the step after them changes the step count anyway.
     if (settings.stepOrder === 'move-first' || this.settings.stepOrder === 'move-first') this.revision++;
@@ -1153,6 +1179,7 @@ export class GlSim implements Sim {
     // The scent targets are cleared below, and without a food or a light no step adds scent.
     this.scentless = !this.sources;
     this.step = 0;
+    this.trace?.forget();
     this.sortedFor = -1;
     this.a = 0;
     this.p = 0;
@@ -1235,6 +1262,9 @@ export class GlSim implements Sim {
       }
       this.encodeStep();
       this.step++;
+      // Only the places that the next frame shows.
+      if (this.trace && k >= steps - this.trace.places)
+        this.trace.record(this.agentsTex[this.a].texture, this.step, this.traceScene);
     }
   }
 
@@ -1643,6 +1673,7 @@ export class GlSim implements Sim {
     const y = Math.floor(index / this.agentWidth);
     // A test can put an agent anywhere, also on a wall.
     if (this.walls) this.wallOverAgents = true;
+    this.trace?.forget();
     writeTarget(this.gl, this.agentsTex[this.a], x, y, 1, 1, new Float32Array([a.x, a.y, a.heading, a.bits & 7]));
   }
 
@@ -1689,6 +1720,7 @@ export class GlSim implements Sim {
 
   destroy() {
     this.destroyed = true;
+    this.dropTrace();
     const gl = this.gl;
     const all = [...this.agentsTex, ...this.trail, ...this.scent, this.counts, this.env, this.shape, this.tally];
     all.push(this.noScent, ...this.order, ...this.orderLevels);

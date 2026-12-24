@@ -1,4 +1,6 @@
 import { BOUNDARIES, crowdOn, thickOn, type Boundary, type Settings } from '../model/params';
+import { AgentTrace, type TraceScene } from './agent-light';
+import { traceOn } from './exposure-trace';
 import { at } from './at';
 import { outlineBox, ownHeldEverywhere, paintBox, paintSegments, type Rect } from './brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from './flow';
@@ -229,6 +231,8 @@ export class Simulation implements Sim {
   /** The stream of the grains (streamTexture), and whether a change of the state since made it stale. */
   private stream?: StreamState | undefined;
   private streamStale = true;
+  /** The last places of the agents for the style Agents only, from the first frame that draws them (agentTrace()). */
+  private trace?: AgentTrace | undefined;
   readonly counts: GPUBuffer;
   readonly env: GPUBuffer;
   /** Outline distances, light and the walls' shadow, for the renderer only (paint.wgsl `outline`). */
@@ -800,12 +804,48 @@ export class Simulation implements Sim {
     this.device.queue.submit([enc.finish()]);
   }
 
+  /**
+   * The last places of every agent, for a frame that draws the traces (exposure-trace.ts traceOn()). Made at the first
+   * such frame: the agents then count as having rested. From then on every run() records its last steps, until
+   * update() gets settings without the look. Display only: no pass of the simulation reads it. Nothing while the GPU
+   * has not said whether it has the memory, and when it has none (traceFull).
+   */
+  agentTrace(enc: GPUCommandEncoder): AgentTrace | undefined {
+    const trace = (this.trace ??= new AgentTrace(this.device, this.agents));
+    if (!trace.fits) return undefined;
+    if (!trace.holds(this.step)) trace.record(enc, this.agentBuffer, this.step, this.groups, this.traceScene);
+    return trace;
+  }
+
+  /** Whether the GPU has no memory for the last places. */
+  get traceFull(): boolean {
+    return this.trace?.fits === false;
+  }
+
+  /** Makes the memory of agentTrace(), and resolves when the GPU has said whether it fits. */
+  prepareTrace(): Promise<void> {
+    return (this.trace ??= new AgentTrace(this.device, this.agents)).made;
+  }
+
+  private get traceScene(): TraceScene {
+    const { strains, boundary } = this.settings;
+    return { grid: [this.width, this.height], wrap: boundary === 'wrap', strains };
+  }
+
+  private dropTrace() {
+    this.trace?.destroy();
+    this.trace = undefined;
+  }
+
   /** Applies new parameters. Grid size and agent count need a new Simulation instead. */
   update(settings: Settings) {
     const switchedOn = settings.collisions && !this.settings.collisions;
     // Moving first new settings make a new view of the same state, and the scent view's coarse map counts it as a change
     // of the scent (ADR 0027); the step after them changes the step count anyway.
     if (settings.stepOrder === 'move-first' || this.settings.stepOrder === 'move-first') this.revision++;
+    // A trace across the edge of a periodic grid would cross the whole of a closed arena.
+    if (settings.boundary !== this.settings.boundary) this.trace?.forget();
+    if (!traceOn(settings, this.agents)) this.dropTrace();
     this.settings = settings;
     this.changed();
     if (switchedOn) this.rebuildOccupancy();
@@ -846,6 +886,7 @@ export class Simulation implements Sim {
     // The scent textures are cleared below, and without a food or a light no step adds scent.
     this.scentless = !this.sources;
     this.step = 0;
+    this.trace?.forget();
     this.sortedFor = -1;
     this.parity = 0;
     this.agentParity = 0;
@@ -1192,6 +1233,9 @@ export class Simulation implements Sim {
       this.writeParams(tool);
       const enc = this.device.createCommandEncoder();
       this.encodeStep(enc);
+      // Only the places that the next frame shows.
+      if (this.trace?.fits && k >= steps - this.trace.places)
+        this.trace.record(enc, this.agentBuffer, this.step + 1, this.groups, this.traceScene);
       this.device.queue.submit([enc.finish()]);
       this.step++;
     }
@@ -1582,6 +1626,7 @@ export class Simulation implements Sim {
     v.setUint32(12, ((a.bits & 7) | (index << 3)) >>> 0, true);
     // A test can put an agent anywhere, also on a wall.
     if (this.walls) this.wallOverAgents = true;
+    this.trace?.forget();
     this.device.queue.writeBuffer(this.replacement, 0, b);
     const k = this.kernels;
     const enc = this.device.createCommandEncoder();
@@ -1639,6 +1684,7 @@ export class Simulation implements Sim {
 
   destroy() {
     this.destroyed = true;
+    this.dropTrace();
     for (const t of [...this.trail, ...this.scent, this.noScent]) t.destroy();
     for (const b of [this.params, this.paintParams, this.brushes, ...this.agentBuffers, this.tiles, this.replacement])
       b.destroy();
