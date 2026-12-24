@@ -5,9 +5,8 @@
 <script lang="ts">
   import { rowsOf, type Circuit } from '../model/circuits';
   import { EVERY, STEADY } from '../model/wire';
-  import { PHASES } from './circuit-text';
-  import { flip, triedRow, wire } from './circuit.svelte';
-  import { app, switches } from './state.svelte';
+  import { flip, shown, spoiled, triedRow } from './circuit.svelte';
+  import { sceneChanged, switches } from './state.svelte';
 
   const { circuit }: { circuit: Circuit } = $props();
 
@@ -15,7 +14,8 @@
   const row = $derived(at?.row ?? '');
   const rows = $derived(rowsOf(circuit));
   const tried = $derived(rows.filter((r) => triedRow(r)).length);
-  const answer = $derived(wire.phase === 'right' || wire.phase === 'wrong' ? wire.lamps : undefined);
+  const now = $derived(shown());
+  const bad = $derived(spoiled());
   /** The adder of two numbers has 16 rows: they stand in a square, A down and B across. */
   const square = $derived(circuit.inputs.length === 4);
   const digits = [0, 1, 2, 3];
@@ -28,7 +28,7 @@
       healing: 'The wire is broken without a switch. The slime grows together again.',
       right: 'The lamps show what the table says.',
       wrong: 'The lamps do not show what the table says.',
-    }[wire.phase],
+    }[now.phase],
   );
 </script>
 
@@ -51,14 +51,19 @@
     {/each}
   </fieldset>
 
-  <p class="result" class:warm={wire.lamps.some(Boolean)}>{circuit.says(row, answer)}</p>
-  <p class="phase {wire.phase}">
-    <strong>{app.paused ? 'Paused' : PHASES[wire.phase]}</strong>
+  <p class="result" class:warm={now.lamps.some(Boolean)}>{circuit.says(row, now.answer)}</p>
+  <p class="phase {now.phase}">
+    <strong>{now.word}</strong>
     {explain}
   </p>
-  {#if wire.phase === 'wrong' && app.envChanged}
-    <p class="muted">You changed the ground or its light. Reload the scene to get it back.</p>
+  {#if bad.length > 0}
+    <p class="muted">
+      You changed the light of {bad.join(' and ')}. Flip {bad.length === 1 ? 'the switch' : 'these switches'} to set it anew.
+    </p>
+  {:else if now.phase === 'wrong' && sceneChanged()}
+    <p class="muted">You changed the ground or a setting. Reload the scene to get it back.</p>
   {/if}
+  <p class="muted">The walls and the light do the computing. The slime is the wire.</p>
 
   {#if square}
     <table>
@@ -118,9 +123,10 @@
     <summary>How it works, and its limits</summary>
     <p>
       A bar of light closes a channel, and its name says what it waits for: “needs A on”. A click or a tap on it flips
-      its switch. The app looks for an unbroken tube from the battery to each lamp every {EVERY} steps. After a switch a lamp
-      changes only when it was steady for {STEADY} steps. The bright tube comes from the same search, so it always agrees
-      with the lamps.
+      its switch. On a small picture it holds only the name of the switch. The app looks for an unbroken tube from the
+      battery to each lamp every {EVERY} steps. The bright tube shows this search at once. After a switch a lamp follows it
+      when it was steady for {STEADY} steps, about a second later: a pulse runs to a lamp that goes on, and a lamp that goes
+      off is dim first.
     </p>
     <p>
       The battery is the food where the slime starts. It gives no energy, and slime that is cut off lives on. The slime
@@ -128,13 +134,14 @@
     </p>
     <p>
       In the sources that we found, nobody has shown yet that light cuts a tube between two foods of a living slime
-      mold. Heat did: a tube at about 40 °C stops to conduct
+      mold. Heat did: at about 40 °C a tube almost stops conducting
       <a href="https://arxiv.org/abs/1512.02483" target="_blank" rel="noreferrer">
         (Walter and colleagues<span class="sr-only">, opens in a new tab</span>)
       </a>. A living tube has carried the current for six LEDs, and after a cut it healed in 6 to 9 hours
       <a href="https://arxiv.org/abs/1309.3583" target="_blank" rel="noreferrer">
         (Adamatzky 2013<span class="sr-only">, opens in a new tab</span>)
-      </a>.
+      </a>. One study speaks against light as a switch: a main tube stayed in strong light (Nakagaki and colleagues
+      2007).
     </p>
   </details>
 </div>
@@ -170,6 +177,12 @@
     min-height: 32px;
     font-weight: 600;
     cursor: pointer;
+  }
+  @media (max-width: 720px) {
+    /* Room for a finger. */
+    label {
+      min-height: 44px;
+    }
   }
   p {
     margin: 6px 0;

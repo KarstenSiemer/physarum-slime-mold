@@ -1,6 +1,7 @@
 // The slime circuits with light as the switch (ADR 0122), at the smallest one: the tube grows, the lamp goes on, a switch
 // turns it off while the run goes on, and a link keeps the switches. The test runs the steps itself and reads after
 // each group of them: so the picture is drawn only a few times, and a slow runner of CI needs no more steps.
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { smallScene, watchErrors } from './helpers';
 
@@ -34,7 +35,8 @@ test('the stair light: slime lights the lamp, a switch turns it off without a ne
   await page.goto(await smallScene({ resolution: 256 }));
   await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 5, undefined, { timeout: 150_000 });
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('stair-light');
-  await expect(result(page)).toHaveText('Light …');
+  await expect(result(page)).toHaveText('Lamp …');
+  await expect(page.locator('.circuit .hint')).toHaveText('The slime grows to the lamp');
   await expect(phase(page)).toHaveText('Growing');
   await page.waitForFunction(
     () => {
@@ -51,9 +53,36 @@ test('the stair light: slime lights the lamp, a switch turns it off without a ne
 
   // The lamp was on after 520 to 640 steps, on both backends (2026-12-24). The study had 560 at the longest.
   expect(await right(page, 1500)).toBe(true);
-  await expect(result(page)).toHaveText('Light on');
+  await expect(result(page)).toHaveText('Lamp on');
   await expect(page.locator('.circuit .lamp.on')).toHaveCount(1);
   await expect(card(page).getByText('1 of 4 rows tried.')).toBeVisible();
+
+  await expect(page.locator('.circuit .hint')).toHaveText('Flip a switch, or tap a bar of light');
+
+  // Save PNG holds the lamp that shines on the page: at its rim beside the drawn bulb the picture is nearly white.
+  const lamp = await page.locator('.circuit .lamp svg').boundingBox();
+  const wide = await page.evaluate(() => innerWidth);
+  if (!lamp) throw new Error('no lamp');
+  // The lamp fades in over 0.6 s.
+  await page.waitForTimeout(700);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save PNG' }).click(),
+  ]);
+  const bytes = (await readFile(await file.path())).toString('base64');
+  const pixel = await page.evaluate(
+    async ({ bytes, x, y, wide }) => {
+      const raw = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([raw], { type: 'image/png' }));
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      ctx?.drawImage(image, 0, 0);
+      const k = image.width / wide;
+      return Array.from(ctx?.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data ?? []);
+    },
+    { bytes, x: lamp.x + 0.2 * lamp.width, y: lamp.y + 0.5 * lamp.height, wide },
+  );
+  expect(pixel[0]).toBeGreaterThan(240);
+  expect(pixel[1]).toBeGreaterThan(220);
 
   const [restarts, step] = await page.evaluate(() => [
     globalThis.physarum?.restarts,
@@ -61,9 +90,10 @@ test('the stair light: slime lights the lamp, a switch turns it off without a ne
   ]);
   await toggle(page, 'B').check();
   await expect(phase(page)).toHaveText('Switching');
+  await expect(page.locator('.circuit .hint')).toBeEmpty();
   await expect(page.locator('.circuit').getByText('needs B off')).toHaveCount(1);
   expect(await right(page, 600)).toBe(true);
-  await expect(result(page)).toHaveText('Light off');
+  await expect(result(page)).toHaveText('Lamp off');
   await expect(page.locator('.circuit .lamp.on')).toHaveCount(0);
   await expect(card(page).getByText('2 of 4 rows tried.')).toBeVisible();
   // The run went on, and another position of a switch is no change of the scene.

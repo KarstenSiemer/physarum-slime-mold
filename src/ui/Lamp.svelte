@@ -1,13 +1,16 @@
 <!--
-  A lamp over the picture of a slime circuit (ADR 0121, ADR 0122): dull while it is off, warm with a halo while it is on.
-  A bulb, or the number that the lamp is worth. Its size is that of the box around it.
+  A lamp over the picture of a slime circuit (ADR 0121, ADR 0122): dull while it is off, warm with a halo while it is on,
+  and half as bright while it is on and its tube is cut (`dim`). A bulb, or the number that the lamp is worth. Its size is that of the box around it.
 -->
 <script lang="ts">
-  const { on, worth }: { on: boolean; worth?: number | undefined } = $props();
+  import { HALO } from './circuit-text';
+
+  const { on, dim = false, worth }: { on: boolean; dim?: boolean; worth?: number | undefined } = $props();
+  const halo = HALO.map(([share, color]) => `${color} ${share * 100}%`).join(', ');
 </script>
 
-<span class="lamp" class:on>
-  <span class="halo"></span>
+<span class="lamp" class:on class:dim>
+  <span class="halo" style:background="radial-gradient(closest-side, {halo})"></span>
   <svg viewBox="0 0 40 40">
     <circle class="glass" cx="20" cy="20" r="18" />
     {#if worth === undefined}
@@ -37,13 +40,6 @@
     position: absolute;
     inset: -220%;
     border-radius: 50%;
-    background: radial-gradient(
-      closest-side,
-      rgba(255, 224, 140, 0.95) 0%,
-      rgba(255, 206, 104, 0.72) 20%,
-      rgba(255, 178, 66, 0.3) 45%,
-      rgba(255, 160, 40, 0) 100%
-    );
     opacity: 0;
     transition: opacity 0.6s ease;
   }
@@ -81,5 +77,12 @@
   }
   .on text {
     fill: #5a3800;
+  }
+  .on.dim .halo {
+    opacity: 0.4;
+  }
+  .on.dim .glass {
+    fill: #c9b27a;
+    stroke: #b98f3c;
   }
 </style>

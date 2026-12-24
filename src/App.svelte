@@ -52,8 +52,11 @@
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
 
-  /** The room in CSS pixels above a circuit for its result, and below it for its switches and the toolbar. */
-  const CIRCUIT_ROOM = { top: 70, bottom: 130 };
+  /**
+   * The room in CSS pixels above a circuit for its result, and below it for its switches and the toolbar. At the sides,
+   * and below it while the UI is hidden, a small margin keeps the outer lamps off the edge.
+   */
+  const CIRCUIT_ROOM = { top: 90, bottom: 130, side: 24 };
 
   /**
    * The canvas pixels that the page covers in the slime gate and in a circuit: there the open panel hid the input y and
@@ -61,12 +64,15 @@
    * Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
    */
   function covered() {
-    const [none, scene] = [{ right: 0, top: 0, bottom: 0 }, presetById(app.scene)];
-    if (!(scene?.gate || scene?.circuit) || app.hideUi) return none;
-    const k = canvas.width / Math.max(1, canvas.clientWidth);
-    const beside = panelWrap && !matchMedia('(max-width: 720px)').matches ? panelWrap.offsetLeft : canvas.clientWidth;
-    const { top, bottom } = scene.circuit ? CIRCUIT_ROOM : none;
-    return { right: (canvas.clientWidth - beside) * k, top: top * k, bottom: bottom * k };
+    const [scene, wide] = [presetById(app.scene), canvas.clientWidth];
+    const k = canvas.width / Math.max(1, wide);
+    const open = (scene?.gate ?? scene?.circuit) && !app.hideUi && panelWrap;
+    const panel = open && !matchMedia('(max-width: 720px)').matches ? wide - open.offsetLeft : 0;
+    if (!scene?.circuit) return { left: 0, right: panel * k, top: 0, bottom: 0 };
+    // The result stays while the UI is hidden, the switches and the toolbar go.
+    const side = Math.min(CIRCUIT_ROOM.side, 0.03 * wide);
+    const bottom = app.hideUi ? CIRCUIT_ROOM.side : CIRCUIT_ROOM.bottom;
+    return { left: side * k, right: (panel + side) * k, top: CIRCUIT_ROOM.top * k, bottom: bottom * k };
   }
 
   /** The page address of the view Nebula, with or without a seed (ADR 0120). It is no link of a scene. */
@@ -327,8 +333,8 @@
   let pinch = 0;
   /** Where the press of the tool Pan began, while it can still be a tap on a patch of light of a circuit (ADR 0122). */
   let tap: [number, number] | undefined;
-  /** Canvas pixels that a tap may move. */
-  const TAP = 8;
+  /** CSS pixels that a tap may move: a finger is not still. */
+  const TAP = 10;
   /** The pointer is over a patch of light that a tap switches. */
   let overPatch = $state(false);
 
@@ -406,8 +412,9 @@
     if (pointers.size <= 1) hover = p;
     overPatch = e !== undefined && app.tool === 'pan' && patchUnder(e, p) !== undefined;
     if (!e || !prev) return;
-    // A hand is not still: a tap moves the picture only once it is a drag.
-    if (tap && Math.hypot(p[0] - tap[0], p[1] - tap[1]) <= TAP && patchUnder(e, tap) !== undefined) return;
+    // A tap moves the picture only once it is a drag.
+    const far = tap && (Math.hypot(p[0] - tap[0], p[1] - tap[1]) * canvas.clientWidth) / canvas.width;
+    if (tap && far !== undefined && far <= TAP && patchUnder(e, tap) !== undefined) return;
     tap = undefined;
     pointers.set(ev.pointerId, p);
     if (pointers.size === 2) {

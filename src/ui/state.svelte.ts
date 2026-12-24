@@ -6,7 +6,16 @@ import { strainAgents } from '../engine/pack';
 import { foodStrokes } from '../engine/sites';
 import { agentCount, gridOf } from '../engine/sizing';
 import { slimeSteps } from '../engine/slime';
-import { circuitOf, keptAtStart, keptFor, onlySwitches, rowOf, type Circuit, type Row } from '../model/circuits';
+import {
+  circuitOf,
+  keptAtStart,
+  keptFor,
+  onlySwitches,
+  rowOf,
+  strokesFor,
+  type Circuit,
+  type Row,
+} from '../model/circuits';
 import { onlyInputs, withInputs, type Bits } from '../model/gate';
 import { drawingOf, kindsOf, type Drawing } from '../model/link';
 import {
@@ -574,13 +583,17 @@ export function switches(): ReturnType<typeof rowOf> | undefined {
   return app.envVersion >= 0 && c ? rowOf(c, currentDrawing().shapes) : undefined;
 }
 
-/** Sets the switches of the circuit: their light goes on and off while the run goes on. The strokes stay. */
+/**
+ * Sets the switches of the circuit: their light goes on and off while the run goes on. The strokes stay, but for an erase
+ * or a light on a patch of a switch that turns (strokesFor()).
+ */
 export function setSwitches(row: Row) {
   const c = circuitNow();
   if (!c) return;
   engine?.finishSweep();
   const d = currentDrawing();
-  const next = { ...d, shapes: keptFor(c, d.shapes, row) };
+  const strokes = strokesFor(c, d.strokes, rowOf(c, d.shapes).row, row);
+  const next = { ...d, shapes: keptFor(c, d.shapes, row), strokes };
   if (engine) {
     const shapes = sceneShapes().filter((_, i) => next.shapes[i]);
     engine.swap(shapes, sceneArena(), next.strokes);

@@ -2,7 +2,8 @@
 // come from them, and the switches, whose state is the light on the ground. Pure data and functions. wire.ts reads the
 // lamps, ui/circuit.svelte.ts follows a run. research/light-circuits holds the study with the counts.
 import type { Disc } from '../engine/agents-on';
-import { fromFrame, toFrame } from '../engine/environment';
+import { segmentDistance } from '../engine/brush';
+import { fromFrame, strokeOn, toFrame, type EnvEdit } from '../engine/environment';
 import type { Boundary } from './params';
 import type { EnvShape } from './presets';
 
@@ -76,7 +77,7 @@ export const CIRCUITS = {
     battery: 'S',
     lamps: [{ node: 'T' }],
     table: (row) => [ones(row) === 1],
-    says: (_, lamps) => (lamps ? `Light ${lamps[0] ? 'on' : 'off'}` : 'Light …'),
+    says: (_, lamps) => (lamps ? `Lamp ${lamps[0] ? 'on' : 'off'}` : 'Lamp …'),
   },
   // A and (B or C), or B and C.
   'two-of-three': {
@@ -200,6 +201,9 @@ export const rowsOf = (c: Circuit): Row[] =>
  */
 export const SIZE = { width: 22, patch: 44, wall: 2.75, food: 5, light: 13.75, margin: 4 } as const;
 
+/** The share of its radius at which the byte of a stroke of light is 128: the lit ground ends there. */
+const LIT = 0.65;
+
 /** A patch of light: its middle and its stroke in cells, and the switch that it belongs to. */
 export interface Patch {
   input: number;
@@ -281,8 +285,8 @@ export function planOf(c: Circuit): Plan {
     const [ex, ey] = [(bx - ax) / long, (by - ay) / long];
     for (const [name, share] of Object.entries(lights)) {
       const [x, y] = [ax + (bx - ax) * share, ay + (by - ay) * share];
-      // The byte of the light is 128 at 0.65 of its radius: the lit ground ends there, at the end of the patch.
-      const reach = SIZE.patch / 2 - 0.65 * SIZE.light;
+      // The lit ground ends at the end of the patch.
+      const reach = SIZE.patch / 2 - LIT * SIZE.light;
       patches.push({
         input: c.inputs.findIndex((i) => i.id === name.replace('!', '')),
         opensAt: name.startsWith('!') ? '0' : '1',
@@ -378,6 +382,49 @@ export function rowOf(c: Circuit, kept: readonly boolean[]): { row: Row; whole: 
 /** Whether the list keeps every shape but the light of its switches: another row is no change of the scene. */
 export const onlySwitches = (c: Circuit, kept: readonly boolean[]): boolean =>
   rowOf(c, kept).whole && kept.slice(planOf(c).patches.length).every(Boolean);
+
+/**
+ * The strokes that stay when some switches turn: a switch sets its patches anew, so an erase or a light that the user
+ * drew over them goes. Without that the light of the switch would come under the old erase, and no turn would bring it
+ * back. Walls and food stay.
+ */
+export function strokesFor(c: Circuit, strokes: readonly EnvEdit[], from: Row, to: Row): EnvEdit[] {
+  const { patches, lattice } = planOf(c);
+  const turned = patches.filter((p) => from[p.input] !== to[p.input]);
+  return strokes.filter((e) => {
+    if (e.kind !== 'erase' && e.kind !== 'light') return true;
+    const s = strokeOn(e, ...lattice);
+    if (!s) return true;
+    return !turned.some(({ stroke: [ax, ay, bx, by] }) =>
+      Array.from({ length: 9 }, (_, k) => k / 8).some(
+        (t) => segmentDistance(ax + (bx - ax) * t, ay + (by - ay) * t, s.from, s.to) < s.radius + LIT * SIZE.light,
+      ),
+    );
+  });
+}
+
+/** Cells along and across the middle of a patch where litOn() looks: there its light is full. */
+const LOOK = { along: [-15, -10, -5, 0, 5, 10, 15], across: [-5, 0, 5] } as const;
+
+/** For each patch, the share of its middle that is lit, from the light of a grid (Ground). `arena`: the box of the scene. */
+export function litOn(
+  c: Circuit,
+  { width, height, light }: { width: number; height: number; light: Uint8Array },
+  arena: Boundary,
+): number[] {
+  const plan = planOf(c);
+  return plan.patches.map(({ at: [x, y], stroke }) => {
+    const level = stroke[1] === stroke[3];
+    const bytes = LOOK.along.flatMap((a) =>
+      LOOK.across.map((b) => {
+        const place = toShape(plan, level ? [x + a, y + b] : [x + b, y + a]);
+        const [u, v] = fromFrame(place, [width, height], arena).map(Math.floor) as [number, number];
+        return u < 0 || v < 0 || u >= width || v >= height ? 0 : (light[v * width + u] ?? 0);
+      }),
+    );
+    return bytes.filter((byte) => byte >= 128).length / bytes.length;
+  });
+}
 
 /** The row with one switch turned over. */
 export const flipped = (row: Row, input: number): Row =>

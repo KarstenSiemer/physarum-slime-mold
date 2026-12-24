@@ -1,7 +1,7 @@
 // The circuits with light as the switch (ADR 0122): their tables without slime, and the switches as light on the ground.
 // research/light-circuits/circuits.test.ts holds their plans against the layouts that the study counted.
 import { describe, expect, it } from 'vitest';
-import { fromShape, strokeOn } from '../engine/environment';
+import { fromShape, strokeOn, type EnvEdit } from '../engine/environment';
 import { paintReference } from '../engine/paint-reference';
 import {
   CIRCUITS,
@@ -12,6 +12,7 @@ import {
   isLit,
   keptAtStart,
   keptFor,
+  litOn,
   onlySwitches,
   patchAt,
   patchText,
@@ -20,6 +21,7 @@ import {
   rowsOf,
   SIZE,
   startShapes,
+  strokesFor,
   type CircuitId,
 } from './circuits';
 import { presetById } from './presets';
@@ -64,6 +66,13 @@ describe.each(IDS)('%s', (id) => {
     }
   });
 
+  it('finds the light of every patch on the ground', () => {
+    for (const row of rowsOf(c)) {
+      const wanted = planOf(c).patches.map((p) => Number(isLit(p, row)));
+      expect(litOn(c, ground(id, row), 'box'), row).toEqual(wanted);
+    }
+  });
+
   it('finds the switch of every patch, with room for a finger', () => {
     planOf(c).patches.forEach((p, i) => {
       expect(patchAt(c, p.at, 0)).toBe(i);
@@ -85,16 +94,36 @@ describe('the switches of a circuit', () => {
   it('take the side of most patches when the user erased one', () => {
     const adder = circuitOf('adds-0-to-3');
     const kept = keptAtStart(adder);
-    const lit = planOf(adder).patches.findIndex((p) => isLit(p, adder.start));
-    expect(rowOf(adder, kept.with(lit, false))).toEqual({ row: adder.start, whole: false });
+    for (const position of ['0', '1']) {
+      const lit = planOf(adder).patches.findIndex((p) => isLit(p, adder.start) && adder.start[p.input] === position);
+      expect(rowOf(adder, kept.with(lit, false)), position).toEqual({ row: adder.start, whole: false });
+    }
+  });
+  it('drop the erase and the light over their own patches, and nothing else', () => {
+    const [w, h] = planOf(c).lattice;
+    const at = (input: number) => planOf(c).patches.find((p) => p.input === input)?.at ?? [0, 0];
+    const stroke = (kind: EnvEdit['kind'], [x, y]: [number, number]): EnvEdit => ({
+      kind,
+      from: [2 * x - 4, 2 * y],
+      to: [2 * x + 4, 2 * y],
+      radius: 20,
+      grid: [2 * w, 2 * h],
+      boundary: 'box',
+    });
+    const [onA, onB, battery] = [at(0), at(1), planOf(c).battery];
+    const strokes = [stroke('erase', onA), stroke('light', onA), stroke('wall', onA), stroke('erase', onB)];
+    strokes.push(stroke('erase', battery));
+    expect(strokesFor(c, strokes, '10', '00')).toEqual(strokes.slice(2));
+    expect(strokesFor(c, strokes, '10', '11')).toEqual(strokes.toSpliced(3, 1));
+    expect(strokesFor(c, strokes, '10', '10')).toEqual(strokes);
   });
   it('turn over one at a time', () => {
     expect([flipped('0110', 0), flipped('0110', 3)]).toEqual(['1110', '0111']);
   });
   it('give the result in words', () => {
     const says = (id: CircuitId, row: string, lamps?: boolean[]) => circuitOf(id).says(row, lamps);
-    expect(says('stair-light', '10', [true])).toBe('Light on');
-    expect(says('stair-light', '11', [false])).toBe('Light off');
+    expect(says('stair-light', '10', [true])).toBe('Lamp on');
+    expect(says('stair-light', '11', [false])).toBe('Lamp off');
     expect(says('two-of-three', '101', [true])).toBe('2 of 3: go');
     expect(says('two-of-three', '100', [false])).toBe('1 of 3: stop');
     expect(says('one-plus-one', '11', [true, false])).toBe('1 + 1 = 2');

@@ -5,7 +5,7 @@ no living organism. The app has four of the six (ADR 0122).
 
 ## Result
 
-All five circuits of the plan pass their bars at the first try, and so does a sixth and larger one. **I did not find the point where it stops working.**
+All five circuits of the plan pass their bars, and so does a sixth and larger one. **I did not find the point where it stops working.**
 "Right" means that all lamps are right at the same time, 100 steps after the change.
 
 | Circuit                | Patches | Lattice   | Each row, 20 runs | Walk, 10 runs  | Scene, WebGPU | Scene, WebGL2 |

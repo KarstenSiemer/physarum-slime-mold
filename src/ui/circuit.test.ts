@@ -85,6 +85,47 @@ describe('the switches of a circuit', () => {
     o.setEngine(undefined);
   });
 
+  it('come back after the user erased or added light on their patches', async () => {
+    const o = await open('two-of-three');
+    const engine = await withEngine(o);
+    const { width, height } = engine.sim;
+    const c = circuitOf('two-of-three');
+    const [plan, start] = [planOf(c), sim(engine).env.slice()];
+    const patch = plan.patches.findIndex((p) => p.input === 1);
+    const [x, y] = plan.patches[patch]?.at ?? [0, 0];
+    const at = (dx: number): [number, number] => [((x + dx) / plan.lattice[0]) * width, (y / plan.lattice[1]) * height];
+    for (const kind of ['erase', 'light'] as const) {
+      o.setSwitches(kind === 'erase' ? '101' : '111');
+      engine.paint({ kind, from: at(-22), to: at(22), radius: 15 });
+      engine.frame(performance.now(), 0);
+      await look(o, engine);
+      expect(o.patchNow(patch), kind).toEqual({
+        ...(kind === 'erase' ? { lit: false, text: 'light erased' } : { lit: true, text: 'light added' }),
+        differs: true,
+      });
+      expect(o.spoiled(), kind).toEqual(['B']);
+      o.flip(1);
+      o.flip(1);
+      await look(o, engine);
+      expect([o.spoiled(), o.currentDrawing().strokes], kind).toEqual([[], []]);
+    }
+    o.setSwitches('101');
+    expect(Buffer.compare(sim(engine).env, start)).toBe(0);
+    o.setEngine(undefined);
+  });
+
+  it('put the light on the ground that a sweep of cleared edits has judged first', async () => {
+    const o = await open();
+    const engine = await withEngine(o);
+    const finish = vi.spyOn(engine, 'finishSweep');
+    const swap = vi.spyOn(engine, 'swap');
+    o.flip(0);
+    expect(finish).toHaveBeenCalledBefore(swap);
+    // The simulation holds the whole new list: a reading may start.
+    expect(engine.allPainted).toBe(true);
+    o.setEngine(undefined);
+  });
+
   it('are in a link before the engine exists, and in one whose drawing is too large', async () => {
     const o = await open('two-of-three');
     o.setSwitches('011');
@@ -123,9 +164,21 @@ describe('the switches of a circuit', () => {
     // The middle of the ring and the battery hold no patch.
     expect(o.patchUnder(engine, pixel([135, 50]))).toBeUndefined();
     expect(o.patchUnder(engine, pixel(plan.battery))).toBeUndefined();
+    // In a small picture a finger may land beside the channel: up to 22 CSS pixels from its middle, at a ratio of 2.
+    engine.zoomAt(800, 500, 0.25);
+    const [first] = plan.patches;
+    if (!first) throw new Error('no patch');
+    const [x0, y0] = engine.toCanvas(...fromFrame(toShape(plan, first.at), [270, 100], 'box'));
+    expect([36, 60].map((d) => o.patchUnder(engine, [x0, y0 - d]))).toEqual([first.input, undefined]);
     o.setEngine(undefined);
   });
 });
+
+/** Lets the app read the run once, without a step. */
+async function look(o: Open, engine: Engine) {
+  o.watchCircuit(engine);
+  await new Promise((done) => setTimeout(done));
+}
 
 describe('the reading of a circuit', () => {
   /** Lets the run go on by `steps`, with a reading as often as the app takes one. */
@@ -157,6 +210,126 @@ describe('the reading of a circuit', () => {
       expect([o.wire.phase, o.wire.lamps], row).toEqual(['right', [on]]);
       expect(o.triedRow(row)).toBe(true);
     }
+    o.setEngine(undefined);
+  });
+
+  it('says nothing about a new row or a new scene before it has read it', async () => {
+    const o = await open('one-plus-one');
+    o.forgetCircuit(true);
+    const engine = await withEngine(o);
+    const says = () => {
+      const now = o.shown();
+      return [o.circuitNow()?.says(o.switches()?.row ?? '', now.answer), now.word];
+    };
+    expect(says()).toEqual(['1 + 1 = ?', 'Growing']);
+    await go(o, engine, 160, filled(o));
+    expect(says()).toEqual(['1 + 1 = 2', '✓ Right']);
+    o.flip(0);
+    // The lamps are still those of the slime, but they are no answer to the new row.
+    expect([says(), o.shown().lamps, o.wire.touched]).toEqual([['0 + 1 = ?', 'Switching'], [true, false], true]);
+    o.app.paused = true;
+    expect(says()).toEqual(['0 + 1 = ?', 'Paused']);
+    o.app.paused = false;
+    // Back before a reading: the old answer holds.
+    o.flip(0);
+    expect(says()).toEqual(['1 + 1 = 2', '✓ Right']);
+    o.app.paused = true;
+    expect(says()).toEqual(['1 + 1 = 2', '✓ Right']);
+    o.app.paused = false;
+    o.loadPreset('stair-light');
+    expect([says(), o.shown().lamps]).toEqual([['Lamp …', 'Growing'], []]);
+    // The engine builds the new scene: the tube and the lamps of the old one are gone at the next frame.
+    o.watchCircuit({
+      restarts: engine.restarts,
+      sim: engine.sim,
+      settings: engine.settings,
+      busy: true,
+      allPainted: true,
+    });
+    expect([o.field.ground, o.wire.lamps, o.wire.touched]).toEqual([undefined, [], false]);
+    // A row of the same digits in another scene has no tick.
+    expect(o.triedRow('11')).toBe(false);
+    await vi.waitFor(() => {
+      expect(engine.busy).toBe(false);
+    });
+    o.setEngine(undefined);
+  });
+
+  it('counts a cell from a tenth of deposit / decay on', async () => {
+    const o = await open();
+    o.forgetCircuit(true);
+    const engine = await withEngine(o);
+    const strain = engine.settings.strains[0];
+    if (!strain) throw new Error('no strain');
+    const level = (0.1 * strain.deposit) / strain.decay;
+    expect(level).toBe(2);
+    await go(o, engine, 10, (cell) => (o.field.ground?.way[cell] ?? 1) * 0.99 * level);
+    expect(o.field.joined?.includes(1)).toBe(false);
+    await go(o, engine, 10, (cell) => (o.field.ground?.way[cell] ?? 1) * 1.01 * level);
+    expect(o.field.joined?.includes(1)).toBe(true);
+    o.setEngine(undefined);
+  });
+
+  it('dims a lamp while its tube is cut and the lamp still waits', async () => {
+    const o = await open();
+    o.forgetCircuit(true);
+    const engine = await withEngine(o);
+    await go(o, engine, 160, filled(o));
+    expect([o.shown().lamps, o.shown().dim]).toEqual([[true], [false]]);
+    o.setSwitches('11');
+    await look(o, engine);
+    await go(o, engine, 20, filled(o));
+    expect([o.shown().lamps, o.shown().dim]).toEqual([[true], [true]]);
+    await go(o, engine, 60, filled(o));
+    expect([o.shown().lamps, o.shown().dim]).toEqual([[false], [false]]);
+    o.setEngine(undefined);
+  });
+
+  it('is one at a time, and none before the ground holds every edit', async () => {
+    const o = await open();
+    const engine = await withEngine(o);
+    const trail = vi.spyOn(sim(engine), 'strainTrail');
+    const [busy, allPainted] = [false, false];
+    o.watchCircuit({ restarts: engine.restarts, sim: engine.sim, settings: engine.settings, busy, allPainted });
+    expect(trail).not.toHaveBeenCalled();
+    o.watchCircuit(engine);
+    sim(engine).run(10);
+    o.watchCircuit(engine);
+    expect(trail).toHaveBeenCalledTimes(1);
+    await new Promise((done) => setTimeout(done));
+    o.watchCircuit(engine);
+    expect(trail).toHaveBeenCalledTimes(2);
+    o.setEngine(undefined);
+  });
+
+  it('counts nothing when the run starts again meanwhile', async () => {
+    const o = await open();
+    o.forgetCircuit(true);
+    const engine = await withEngine(o);
+    await go(o, engine, 160, filled(o));
+    const count = o.field.count;
+    sim(engine).run(10);
+    o.watchCircuit(engine);
+    engine.restarts++;
+    await new Promise((done) => setTimeout(done));
+    expect(o.field.count).toBe(count);
+    engine.restarts--;
+    o.setEngine(undefined);
+  });
+
+  it('of a paused run moves no lamp', async () => {
+    const o = await open();
+    o.forgetCircuit(true);
+    const engine = await withEngine(o);
+    await go(o, engine, 160, filled(o));
+    // A cut by hand while the run is paused: a new ground, the same step.
+    sim(engine).trail = new Float32Array(engine.sim.width * engine.sim.height);
+    for (let i = 0; i < 4; i++) {
+      o.app.envVersion++;
+      await look(o, engine);
+    }
+    expect(o.field.joined?.includes(1)).toBe(false);
+    expect([o.shown().phase, o.shown().dim]).toEqual(['right', [false]]);
     o.setEngine(undefined);
   });
 

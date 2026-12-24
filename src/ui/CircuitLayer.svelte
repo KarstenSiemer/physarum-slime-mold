@@ -1,15 +1,16 @@
 <!--
   What a slime circuit shows over its picture (ADR 0122): the light of the joined tube, the battery, the lamps, the names
   of the patches of light, the result and, while the panel is closed, the switches. Everything follows the zoom and the
-  pan. The reading of the run (circuit.svelte.ts) gives the tube and the lamps, so they cannot disagree.
+  pan. One reading of the run (circuit.svelte.ts) gives the tube and the lamps. The tube shows it at once and a lamp once
+  it was steady: until then a pulse runs to a lamp that goes on, and a lamp that goes off shines at half strength.
 -->
 <script lang="ts">
   import type { Engine } from '../engine/engine';
-  import { circuitOf, isLit, patchText, planOf, SIZE, toShape, type Circuit } from '../model/circuits';
+  import { circuitOf, planOf, SIZE, toShape, type Circuit } from '../model/circuits';
   import { presetById } from '../model/presets';
-  import { field, flip, watchCircuit, wire } from './circuit.svelte';
-  import { PHASES } from './circuit-text';
+  import { field, flip, patchNow, shown, watchCircuit, wire } from './circuit.svelte';
   import Lamp from './Lamp.svelte';
+  import { layer as onPage } from './layer-png';
   import { frameToCanvas, railsKey } from './rails';
   import { app, getEngine, switches } from './state.svelte';
   import { TubeLight } from './tube-light';
@@ -18,19 +19,24 @@
   const circuit = $derived<Circuit | undefined>(id && circuitOf(id));
   const plan = $derived(circuit && planOf(circuit));
   const row = $derived(switches()?.row ?? '');
-  /** The answer counts once it is right or stays wrong. The bulb of a single lamp speaks for itself at once. */
-  const answer = $derived(wire.phase === 'right' || wire.phase === 'wrong' ? wire.lamps : undefined);
+  const now = $derived(shown());
+  /** What to do, until the user has turned a switch: the picture alone does not say it. */
+  const hint = $derived.by(() => {
+    if (wire.touched || app.hideUi) return '';
+    if (now.phase === 'growing') return `The slime grows to the lamp${circuit?.lamps.length === 1 ? '' : 's'}`;
+    return app.tool === 'pan' ? 'Flip a switch, or tap a bar of light' : 'Flip a switch';
+  });
 
   /** CSS pixels per cell of the plan: the names of the patches need room. */
   let zoom = $state(0);
   /** A name fits on its patch: whole, whole in small letters, as the name of its switch only, or not at all. */
   const names = $derived.by(() => {
     const wide = zoom * SIZE.patch;
-    return wide >= 84 ? 'whole' : wide >= 58 ? 'small' : wide >= 24 ? 'short' : 'none';
+    return wide >= 104 ? 'whole' : wide >= 88 ? 'small' : wide >= 24 ? 'short' : 'none';
   });
 
   /** Places the layer: the canvas over the grid, and every part with a place on its point. */
-  function place(layer: HTMLElement, engine: Engine, p: NonNullable<typeof plan>) {
+  function place(layer: HTMLElement, engine: Engine, p: NonNullable<typeof plan>, span: [number, number]) {
     const arena = app.sceneBase?.boundary ?? 'box';
     const toCanvas = frameToCanvas(engine, arena);
     const grid = engine.gridOnScreen;
@@ -44,8 +50,8 @@
     const canvas = layer.querySelector('canvas');
     if (canvas) {
       canvas.style.translate = `${x0 * k}px ${y0 * k}px`;
-      canvas.style.width = `${wide}px`;
-      canvas.style.height = `${(grid[1] / engine.view.scale) * k}px`;
+      canvas.style.width = `${wide * span[0]}px`;
+      canvas.style.height = `${(grid[1] / engine.view.scale) * k * span[1]}px`;
     }
     for (const part of layer.querySelectorAll<HTMLElement>('[data-at]')) {
       const [x = 0, y = 0] = (part.dataset.at ?? '').split(' ').map(Number);
@@ -59,6 +65,7 @@
     let [key, raf, last, count] = ['', 0, 0, -1];
     let light: TubeLight | undefined;
     let ground = field.ground;
+    onPage.now = layer;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       const engine = getEngine();
@@ -77,35 +84,40 @@
         if (!light) ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
       if (light) {
+        // A pulse runs to each lamp that is about to go on, and is there when the lamp has waited long enough.
+        for (const [i, { on, raw, since }] of field.lamps.entries())
+          light.pulse(i, raw && !on ? Math.min(1, (engine.sim.step - since) / field.wait) : undefined);
         if (canvas.width !== light.width || canvas.height !== light.height)
           [canvas.width, canvas.height] = [light.width, light.height];
         if (light.tick(Math.min(100, now - last))) ctx.putImageData(new ImageData(light.pixels, light.width), 0, 0);
       }
       last = now;
       // Parts that just came, such as the names of the patches or the switches, need their places too.
-      const parts = `${app.scene}|${app.panel}|${names}`;
+      const span = light?.span ?? [1, 1];
+      const parts = `${app.scene}|${app.panel}|${app.hideUi}|${hint}|${names}|${span.join(' ')}`;
       const next = `${railsKey(engine, app.sceneBase?.boundary ?? 'box')}|${parts}`;
       if (next === key) return;
       key = next;
-      place(layer, engine, plan);
+      place(layer, engine, plan, span);
     };
     // Not at once: the first turn would tie this attachment to the state that it reads and writes.
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
+      if (onPage.now === layer) onPage.now = undefined;
     };
   }
 </script>
 
 {#if circuit && plan}
   {#key id}
-    <div class="circuit ui" {@attach follow}>
+    <div class="circuit" {@attach follow}>
       <canvas aria-hidden="true"></canvas>
       <!-- The card says the same in words. -->
       <div class="parts" aria-hidden="true">
         {#each circuit.lamps as lamp, i (lamp.node)}
           <div class="spot lamp-spot" data-at={plan.lamps[i]?.join(' ')}>
-            <div class="round"><Lamp on={wire.lamps[i] ?? false} worth={lamp.worth} /></div>
+            <div class="round"><Lamp on={now.lamps[i] ?? false} dim={now.dim[i] ?? false} worth={lamp.worth} /></div>
           </div>
         {/each}
         <div class="spot" data-at={plan.battery.join(' ')}>
@@ -118,9 +130,10 @@
         </div>
         {#if names !== 'none'}
           {#each plan.patches as patch, i (i)}
+            {@const { lit, text, differs } = patchNow(i)}
             <div class="spot" data-at={patch.at.join(' ')}>
-              <span class="name" class:lit={isLit(patch, row)} class:small={names !== 'whole'}>
-                {names === 'short' ? circuit.inputs[patch.input]?.id : patchText(circuit, patch, row)}
+              <span class="name" class:lit class:differs class:small={names !== 'whole'}>
+                {names === 'short' ? circuit.inputs[patch.input]?.id : text}
               </span>
             </div>
           {/each}
@@ -128,11 +141,12 @@
       </div>
       <div class="spot" data-at="{plan.lattice[0] / 2} 0">
         <p class="result" role="status">
-          <strong class:warm={wire.lamps.some(Boolean)}>{circuit.says(row, answer)}</strong>
-          <span class="phase {wire.phase}">{PHASES[wire.phase]}</span>
+          <strong class:warm={now.lamps.some(Boolean)}>{circuit.says(row, now.answer)}</strong>
+          <span class="phase {now.phase}">{now.word}</span>
         </p>
+        <p class="hint">{hint}</p>
       </div>
-      {#if !app.panel}
+      {#if !app.panel && !app.hideUi}
         <div class="spot" data-at="{plan.lattice[0] / 2} {plan.lattice[1]}">
           <div class="switches" role="group" aria-label="Switches">
             {#each circuit.inputs as input, i (input.id)}
@@ -223,13 +237,17 @@
     color: #10243d;
   }
   .name.small {
-    padding: 0 4px;
-    font-size: 10px;
-    line-height: 14px;
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 15px;
+  }
+  /* The light of the patch is not that of its switch: the user changed it. */
+  .name.differs {
+    outline: 2px solid #ff9d8a;
   }
   .result {
     position: absolute;
-    bottom: 10px;
+    bottom: 30px;
     left: 0;
     display: flex;
     align-items: center;
@@ -267,6 +285,17 @@
   .phase.wrong {
     background: rgba(255, 120, 96, 0.16);
     color: #ff9d8a;
+  }
+  .hint {
+    position: absolute;
+    bottom: 9px;
+    left: 0;
+    margin: 0;
+    color: #b9b6ad;
+    font-size: 13px;
+    line-height: 18px;
+    translate: -50% 0;
+    white-space: nowrap;
   }
   .switches {
     position: absolute;

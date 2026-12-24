@@ -58,6 +58,38 @@ export function flood(w: number, h: number, good: Uint8Array, from: readonly num
   return seen;
 }
 
+/**
+ * How far each cell with `good` above 0 lies from the cells `from`, on ways over such cells; −1 where no way leads. Every
+ * other round also goes over the corners, so that a front runs straight along a channel and not aslant.
+ */
+export function distances(w: number, h: number, good: Uint8Array, from: readonly number[]): Int32Array {
+  const far = new Int32Array(w * h).fill(-1);
+  let front = from.filter((cell) => good[cell]);
+  for (const cell of front) far[cell] = 0;
+  for (let n = 1; front.length > 0; n++) {
+    const next: number[] = [];
+    for (const cell of front) {
+      const [x, y] = [cell % w, Math.floor(cell / w)];
+      const free = (dx: number, dy: number) =>
+        x + dx >= 0 && x + dx < w && y + dy >= 0 && y + dy < h && good[cell + dx + dy * w] === 1;
+      const visit = (dx: number, dy: number) => {
+        const to = cell + dx + dy * w;
+        if (!free(dx, dy) || far[to] !== -1) return;
+        far[to] = n;
+        next.push(to);
+      };
+      for (const d of [-1, 1]) {
+        visit(d, 0);
+        visit(0, d);
+        // Over a corner only beside a free cell: tubes that touch at a corner are cut.
+        if (n % 2 === 0) for (const e of [-1, 1]) if (free(d, 0) || free(0, e)) visit(d, e);
+      }
+    }
+    front = next;
+  }
+  return far;
+}
+
 /** The ground of a circuit on a grid, from the bytes of its environment (Sim.readEnv()). */
 export interface Ground {
   width: number;
@@ -111,10 +143,16 @@ export interface Reading {
   filled: number;
 }
 
-/** Reads a circuit from its trail, one value per cell. `level`: the least trail of a tube, LEVEL × deposit / decay. */
+/**
+ * Reads a circuit from its trail, one value per cell. `level`: the least trail of a tube, LEVEL × deposit / decay. A cell
+ * without a trail never joins: with a deposit of 0 the level is 0 too.
+ */
 export function read(g: Ground, trail: ArrayLike<number>, level: number): Reading {
   const good = new Uint8Array(g.width * g.height);
-  for (let i = 0; i < good.length; i++) good[i] = g.open[i] && (trail[i] ?? 0) >= level ? 1 : 0;
+  for (let i = 0; i < good.length; i++) {
+    const t = trail[i] ?? 0;
+    good[i] = g.open[i] && t > 0 && t >= level ? 1 : 0;
+  }
   const joined = flood(g.width, g.height, good, g.battery);
   let inside = 0;
   for (let i = 0; i < joined.length; i++) if (joined[i] && g.way[i]) inside++;
@@ -151,6 +189,8 @@ export interface Run {
   grew: number;
   /** The step of the last right answer; undefined before the first one. */
   last: number | undefined;
+  /** For how many steps a reading had to stay the same at the last one. */
+  wait: number;
 }
 export const freshRun = (lamps: number): Run => ({
   phase: 'growing',
@@ -159,6 +199,7 @@ export const freshRun = (lamps: number): Run => ({
   best: 0,
   grew: 0,
   last: undefined,
+  wait: STEADY,
 });
 
 /** The run after a switch at `step`: the way is another one. */
@@ -181,12 +222,12 @@ export function next(run: Run, { lamps: raw, filled }: Reading, wanted: readonly
   const agree = lamps.every((l, i) => l.on === wanted[i]);
   const calm = step - run.changed >= STEADY && lamps.every((l) => l.on === l.raw && step - l.since >= wait);
   if (agree && (run.phase === 'right' || (calm && filled >= FILLED)))
-    return { ...run, lamps, best: filled, grew: step, last: step, phase: 'right' };
-  if (run.phase === 'right') return { ...run, lamps, best: filled, grew: step, phase: 'healing' };
+    return { ...run, lamps, wait, best: filled, grew: step, last: step, phase: 'right' };
+  if (run.phase === 'right') return { ...run, lamps, wait, best: filled, grew: step, phase: 'healing' };
   // Growth of less than a hundredth of the way is the noise of the agents.
   const more = filled > run.best + 0.01;
   const grew = more ? step : run.grew;
   const patient = step - Math.max(run.changed, grew) < PATIENCE;
   const phase = !patient ? 'wrong' : run.phase === 'wrong' ? 'growing' : run.phase;
-  return { ...run, lamps, best: more ? filled : run.best, grew, phase };
+  return { ...run, lamps, wait, best: more ? filled : run.best, grew, phase };
 }

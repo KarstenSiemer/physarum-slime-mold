@@ -316,10 +316,9 @@ export class Engine {
   onEdits: (() => void) | undefined;
 
   /**
-   * The canvas pixels that the page covers at the right edge, such as with an open panel, and at the top and the bottom:
-   * fitView() fits the grid into the rest. Without it the grid takes the whole canvas.
+   * The canvas pixels that the page covers at each edge, such as with an open panel at the right: fitView() fits the grid into the rest. Without it the grid takes the whole canvas.
    */
-  covered: (() => { right: number; top: number; bottom: number }) | undefined;
+  covered: (() => { left: number; right: number; top: number; bottom: number }) | undefined;
 
   /** Ends the sweeps that wait for frames, so that the edit list holds no edit that a later one cleared. */
   finishSweep() {
@@ -695,10 +694,16 @@ export class Engine {
     // The sweeps that wait judge the grid on screen until now: they finish before it changes.
     if ((this.viewGrid?.[0] !== width || this.viewGrid[1] !== height) && this.sweepFor()) this.onEdits?.();
     this.viewGrid = [width, height];
-    const { right, top, bottom } = this.covered?.() ?? { right: 0, top: 0, bottom: 0 };
-    const free = [Math.max(1, this.canvas.width - right), Math.max(1, this.canvas.height - top - bottom)] as const;
+    const { left, right, top, bottom } = this.covered?.() ?? { left: 0, right: 0, top: 0, bottom: 0 };
+    const free = [
+      Math.max(1, this.canvas.width - left - right),
+      Math.max(1, this.canvas.height - top - bottom),
+    ] as const;
     const scale = Math.max(width / free[0], height / free[1]);
-    this.view = { center: [width / 2 + (right / 2) * scale, height / 2 + ((bottom - top) / 2) * scale], scale };
+    this.view = {
+      center: [width / 2 + ((right - left) / 2) * scale, height / 2 + ((bottom - top) / 2) * scale],
+      scale,
+    };
     this.fitted = { center: [...this.view.center], scale };
   }
 
