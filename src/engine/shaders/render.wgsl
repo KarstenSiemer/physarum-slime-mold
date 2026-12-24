@@ -25,7 +25,7 @@ struct View {
   // 1 while an electrode may be painted (ADR 0047).
   streamFx: vec4f,
   // gel style: the white in the colour of the thinnest gel, the ground that it hides; z: 1 while the picture draws
-  // the veins (ADR 0099), in every style that draws the trail; w unused
+  // the veins (ADR 0099), in every style that draws the trail; w: 1 while `bloom` holds the light of the agents (lightAt)
   gelFx: vec4f,
   scentFx: vec4f,     // scent view: map level (0 to 3), unused, unused, unused
   scentHalf: vec4f,   // scent view: half the spread of the sensors of up to 4 strains (0: none), cells
@@ -678,12 +678,35 @@ fn agentCell(c: vec2i) -> vec4f {
   return moved + strainMix(trailAt(c)) * stayed;
 }
 
+// The light of the traces of the agents, per strain, at the pixel of p: agent-light.wgsl draws it into the binding of the
+// bloom, one texel per pixel, while V.gelFx.w is 1 (exposure-trace.ts traceOn()). V.exposure holds only the Exposure.
+// It holds a periodic arena once, around the centre of the view, and some pixels beside the canvas (tracePad()): the
+// lines at an edge of that one copy reach over it, and their ends show at the other edge. A copy lies at whole pixels.
+fn lightAt(p: vec2f) -> vec4f {
+  let room = vec2i(textureDimensions(bloom));
+  let pixel = vec2i(floor((p - V.center) / V.scale + 0.5 * V.canvas));
+  let at = pixel + (room - vec2i(V.canvas)) / 2;
+  if (V.boundary != 0u) { return textureLoad(bloom, at, 0); }
+  let side = max(floor(vec2f(size()) / V.scale + 0.5), vec2f(1.0));
+  let d = vec2f(pixel) + 0.5 - 0.5 * V.canvas;
+  let turn = floor(d / side + 0.5);
+  let first = at - vec2i(turn * side);
+  let other = first - vec2i(select(-side, side, d >= turn * side));
+  var sum = vec4f(0.0);
+  for (var k = 0u; k < 4u; k++) {
+    let q = select(first, other, vec2u(k & 1u, k >> 1u) == vec2u(1u));
+    if (all(q >= vec2i(0)) && all(q < room)) { sum += textureLoad(bloom, q, 0); }
+  }
+  return sum;
+}
+
 // The agents style at p (ADR 0114). Without the rule, the agents of the cell under p. With one agent per cell a cell
 // holds 0 or 1 agent: one cell per pixel drew a field of equal dots, and square blocks zoomed in. There the picture
 // shows the share of the cells near p that hold an agent: a tent filter 1.5 cells wide on each side, as wide as a
 // pixel when that is wider, up to 4.5 cells. Zoomed out farther it reads part of the pixel. The exposure of the style
 // is AGENT_CELL (render.ts) per agent then.
 fn agentsAt(p: vec2f) -> vec4f {
+  if (V.gelFx.w != 0.0) { return lightAt(p); }
   if (V.frame.w == 0u) { return agentCell(vec2i(floor(p))); }
   let r = clamp(0.5 + V.scale, 1.5, 4.5);
   let lo = vec2i(floor(p - r));

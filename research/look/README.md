@@ -19,6 +19,7 @@ npx vitest run --config research/vitest.config.ts research/look/<script>.gpu.tes
 | `gaps`    | how full the colonies with one agent per cell are                                 | `gaps.jsonl`              |
 | `time`    | the time of a frame, before and now; `VITE_LOOK_CASE=agents` for the style Agents | `time-<case>.jsonl`       |
 
+- `agents/time` measures the light of the agents of ADR 0117 against the tent of ADR 0114, and prints one line per case.
 - "Before" is the picture of the settings of the looks at their defaults (`BEFORE` in `run.ts`), and for the style Agents
   the shader with one cell per pixel. `looks.gpu.test.ts` checks that the defaults change no pixel.
 - "Plain" is the scene without Fine traces and Light and shade (`PLAIN` in `run.ts`): the picture of ADR 0113.

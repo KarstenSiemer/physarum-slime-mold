@@ -364,9 +364,29 @@ vec4 agentCell(ivec2 c) {
   return moved + strainMix(trailAt(c)) * stayed;
 }
 
+// The light of the traces of the agents, per strain, at this pixel, from agent-light.frag (lightAt in render.wgsl).
+vec4 lightAt() {
+  ivec2 room = textureSize(bloom, 0);
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  ivec2 at = pixel + (room - ivec2(V.canvas)) / 2;
+  if (V.boundary != 0u) return texelFetch(bloom, at, 0);
+  vec2 side = max(floor(vec2(gridSize()) / V.scale + 0.5), vec2(1.0));
+  vec2 d = vec2(pixel) + 0.5 - 0.5 * V.canvas;
+  vec2 turn = floor(d / side + 0.5);
+  ivec2 first = at - ivec2(turn * side);
+  ivec2 other = first - ivec2(d.x >= turn.x * side.x ? side.x : -side.x, d.y >= turn.y * side.y ? side.y : -side.y);
+  vec4 sum = vec4(0.0);
+  for (int k = 0; k < 4; k++) {
+    ivec2 q = ivec2((k & 1) == 1 ? other.x : first.x, k > 1 ? other.y : first.y);
+    if (all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, room))) sum += texelFetch(bloom, q, 0);
+  }
+  return sum;
+}
+
 // The agents style at p (agentsAt in render.wgsl, ADR 0114): with one agent per cell the share of the cells near p
 // that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each side.
 vec4 agentsAt(vec2 p) {
+  if (V.gelFx.w != 0.0) return lightAt();
   if (V.frame.w == 0u) return agentCell(ivec2(floor(p)));
   float r = clamp(0.5 + V.scale, 1.5, 4.5);
   ivec2 lo = ivec2(floor(p - r));
