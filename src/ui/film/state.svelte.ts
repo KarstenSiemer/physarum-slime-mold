@@ -106,26 +106,31 @@ export function sharpness(): string {
   const soft = `${grid}: soft in ${short}.`;
   if (!e.untouched && Math.max(width, height) >= sharpSide()) return `${soft} The picture is zoomed in.`;
   if (sharpGrid()) return `${soft} A finer grid grows another network.`;
+  if (sharpGrid(true)) return `${soft} Full power, under Scene, holds a finer grid.`;
   if (anyShape()) return `${soft} This graphics card holds no finer grid.`;
   return `${soft} This scene has a fixed grid.${film.size === 'uhd' || film.size === 'square' ? ' Try Full HD.' : ''}`;
 }
 
 /**
  * A finer grid in the shape of the film: the smallest one that is sharp, or else the largest one that this graphics card
- * holds. Undefined where the grid is fine enough, where none is finer, and where the grid belongs to the scene.
+ * holds. With Full power (ADR 0124) it is the one with a cell for each pixel. Undefined where the grid is fine enough,
+ * where none is finer, and where the grid belongs to the scene.
  */
-export function sharpGrid(): { text: string; lattice: Lattice } | undefined {
+export function sharpGrid(fullPower = app.fullPower): { text: string; lattice: Lattice } | undefined {
   const e = getEngine();
   if (!e || e.busy || !anyShape()) return undefined;
   const { width, height, short } = SIZES[film.size];
   const [now, sharp] = [Math.max(e.sim.width, e.sim.height), sharpSide()];
-  if (now >= sharp) return undefined;
-  const enough = RESOLUTIONS.find((r) => r >= sharp) ?? sharp;
+  const goal = fullPower ? Math.max(width, height) : sharp;
+  if (now >= goal) return undefined;
+  const enough = RESOLUTIONS.find((r) => r >= goal) ?? goal;
+  const most = fullPower ? enough : Math.min(enough, app.maxResolution);
   for (const r of [...RESOLUTIONS].reverse()) {
-    if (r > enough || r > app.maxResolution || r <= now) continue;
+    if (r > most || r <= now) continue;
     const lattice: Lattice = gridSize(r, width / height);
-    if (!e.fit({ ...app.settings, lattice }).lattice) continue;
-    return { text: `New run, ${r >= sharp ? 'sharp' : 'sharper'} in ${short} (${cellsText(lattice)})`, lattice };
+    if (!e.fit({ ...app.settings, lattice }, fullPower).lattice) continue;
+    const word = fullPower && r >= goal ? 'sharpest' : r >= sharp && now < sharp ? 'sharp' : 'sharper';
+    return { text: `New run, ${word} in ${short} (${cellsText(lattice)})`, lattice };
   }
   return undefined;
 }

@@ -293,6 +293,10 @@ export interface AppState {
   maxResolution: number;
   /** The user picked a grid in the panel; the startup check never lowers it then. */
   gridPicked: boolean;
+  /** The app may use more memory and never lowers the grid for speed (ADR 0124): setFullPower(). In no link. */
+  fullPower: boolean;
+  /** The test of this computer runs (ui/bench): settings, keys and tools rest. */
+  testing: boolean;
   /** The startup check lowered the grid: from which one, to which, and the largest grid before (undoLowering()). */
   lowered: { from: number | Lattice; to: number; max: number } | undefined;
   /**
@@ -331,6 +335,27 @@ interface Wants extends Population {
   base: Population & { agents: number[] };
 }
 
+const POWER_KEY = 'physarum.full-power';
+
+/** Whether this browser keeps Full power on (ADR 0124). A browser can refuse the storage: then it lasts for the page. */
+function storedPower(): boolean {
+  try {
+    return localStorage.getItem(POWER_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+function storePower(on: boolean) {
+  app.fullPower = on;
+  try {
+    if (on) localStorage.setItem(POWER_KEY, 'on');
+    else localStorage.removeItem(POWER_KEY);
+  } catch {
+    // Without a storage the switch lasts for the page.
+  }
+}
+
 /** Reactive UI state shared by all components. The engine itself is not reactive. */
 export const app = $state<AppState>({
   settings: defaultSettings(),
@@ -365,6 +390,8 @@ export const app = $state<AppState>({
   notice: '',
   maxResolution: 4096,
   gridPicked: false,
+  fullPower: storedPower(),
+  testing: false,
   lowered: undefined,
   lostLattice: null,
   linkBase: undefined,
@@ -1204,20 +1231,86 @@ export function openLearn(tab: LearnTab) {
  * the device lowered: no change of the scene, and the panel offers no way back that would fail again.
  */
 export function deviceAdjusted(message: string, resolution: number, lattice?: Lattice) {
+  const { settings } = app;
+  const before = { lattice: settings.lattice, resolution: settings.resolution };
+  const bases: Refused['bases'] = refused?.left === shownGrid() ? refused.bases : [];
   if (lattice) {
     if (sameLattice(app.settings.lattice, lattice)) {
       app.settings.lattice = null;
       app.settings.resolution = resolution;
     }
     for (const base of [app.sceneBase, app.linkBase])
-      if (base && sameLattice(base.lattice, lattice)) Object.assign(base, { lattice: null, resolution });
+      if (base && sameLattice(base.lattice, lattice)) {
+        bases.push([base, { lattice: base.lattice, resolution: base.resolution }]);
+        Object.assign(base, { lattice: null, resolution });
+      }
     if (sameLattice(presetById(app.scene)?.settings().lattice ?? null, lattice)) app.lostLattice = [...lattice];
   } else {
     app.maxResolution = Math.min(app.maxResolution, resolution);
     // A scene chosen meanwhile may ask for less than the grid this message is about.
     app.settings.resolution = Math.min(app.settings.resolution, resolution);
   }
+  refused = { grid: refused?.bases === bases ? refused.grid : before, bases, left: shownGrid() };
+  adjusted = message;
   showNotice(message);
+}
+
+type Grid = Pick<Settings, 'lattice' | 'resolution'>;
+/** The grid that this device could not hold, and the settings of the scene and of the link that lost their lattice. */
+interface Refused {
+  grid: Grid;
+  bases: [Settings, Grid][];
+  /** The grid that runs in its place (shownGrid()): with another one the user chose something else since. */
+  left: string;
+}
+let refused: Refused | undefined;
+const shownGrid = () => {
+  const { lattice, resolution } = app.settings;
+  return `${app.scene}|${lattice ? latticeValue(lattice) : resolution}`;
+};
+
+/** The last notice of deviceAdjusted(). */
+let adjusted = '';
+
+/**
+ * The backend holds fewer agents than the settings ask for (Engine.onCut, ADR 0124). A grid lowered just before is part
+ * of the same message.
+ */
+export function agentsCut(message: string) {
+  showNotice(app.notice !== '' && app.notice === adjusted ? `${adjusted} ${message}` : message, 10_000);
+}
+
+/**
+ * The switch Full power (ADR 0124): the engine may use more memory, and the check at the start lowers nothing. Turned on,
+ * it brings back the grid that the check or the memory took. Turned off, the engine fits the grid again, with its notice.
+ */
+export function setFullPower(on: boolean) {
+  storePower(on);
+  if (engine) engine.fullPower = on;
+  if (on) {
+    if (app.lowered?.to === app.settings.resolution && !app.settings.lattice) undoLowering();
+    [app.lowered, app.maxResolution, app.lostLattice] = [undefined, 4096, null];
+    if (refused?.left === shownGrid()) {
+      for (const [base, grid] of refused.bases)
+        if (base === app.sceneBase || base === app.linkBase) Object.assign(base, grid);
+      Object.assign(app.settings, refused.grid);
+      if (adjusted !== '' && app.notice.startsWith(adjusted)) app.notice = ''; // no longer true
+    }
+    refused = undefined;
+  } else {
+    const e = engine;
+    e?.apply($state.snapshot(app.settings)).catch((err: unknown) => e.onError?.(err));
+  }
+}
+
+/**
+ * The graphics device is lost, or the simulation does not start: Full power goes off, or a reload would fail again and
+ * again. Gives the sentence for the message. The engine of this page stays as it is.
+ */
+export function powerFailed(): string {
+  if (!app.fullPower) return '';
+  storePower(false);
+  return ' Full power is off now.';
 }
 
 /**
@@ -1241,7 +1334,7 @@ export function autoTune(tuner: GridTuner, e: Engine, now: number, visible: bool
     idleFrames: e.budget.idleFrames,
     idleMs: e.budget.idleMs,
     resolution: lattice && !own ? latticeResolution(lattice, aspect) : app.settings.resolution,
-    picked: app.gridPicked,
+    picked: app.gridPicked || app.fullPower,
   });
   if (lower === undefined) return;
   const { settings, maxResolution } = app;
@@ -1263,6 +1356,9 @@ export function undoLowering() {
   if (!lowered) return;
   app.lowered = undefined;
   app.maxResolution = lowered.max;
+  // A scene loaded after the lowering has the lowered grid: its own counts again.
+  const own = presetById(app.scene)?.settings().resolution;
+  if (own !== undefined && app.sceneBase?.resolution === lowered.to) app.sceneBase.resolution = own;
   pickGrid(typeof lowered.from === 'number' ? String(lowered.from) : latticeValue(lowered.from));
 }
 
@@ -1287,7 +1383,7 @@ export function showNotice(text: string, ms = 7000) {
  */
 export function hideControls() {
   // The page of a film must not change its layout.
-  if (app.filming) return;
+  if (app.filming || app.testing) return;
   app.gridPicked = true;
   app.hideUi = true;
   runNotice();

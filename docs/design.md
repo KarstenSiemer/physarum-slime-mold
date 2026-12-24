@@ -95,6 +95,9 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
   beside it; around a periodic lattice its copies show dimmed. Below the grid choice, a scene on
   another grid says why its result differs from the paper and offers its lattice again. A lattice
   that the device cannot hold becomes a grid shaped like the screen, and a notice says so.
+- The memory for the grid is an eighth of the memory hint of the browser, at most 1 GiB. With the switch Full power it is
+  half of the hint, at most 4 GiB, and the startup check is off (ADR 0124; `memoryBudget()`, `app.fullPower`). When a
+  scene asks for more agents than the backend can hold, a notice says how many run (`Engine.onCut`).
 
 ## 3. Simulation on the GPU
 
@@ -304,6 +307,11 @@ canvas the size of the film, runs the same number of steps between all pictures,
 encoder of the browser; `src/ui/film/mp4.ts` writes the file while it runs. Every layer over the canvas registers itself
 in `src/ui/film/layers.ts`: Save PNG and a film draw them from there, and in a film they advance by its time, not by the
 clock. `?film=tiny` makes a film of 12 small pictures for the tests.
+
+**Test this computer** (ADR 0124), shown with Full power on. `runBench()` in `src/ui/bench/bench.ts` runs four fixed
+scenes in packages of at most about 100 ms and gives a text to copy. Meanwhile `app.testing` stops the frame loop and all
+input, as a film does, and `src/ui/bench/BenchRun.svelte` shows how far it is. Then the scene from before starts again.
+`?bench=tiny` makes a short test for the tests.
 
 A scene whose coast or lakes come from OpenStreetMap has `osmMap` in `src/model/presets.ts`. `creditOf()` in
 `src/ui/rails.ts` gives the credit for the picture and for the text for YouTube.

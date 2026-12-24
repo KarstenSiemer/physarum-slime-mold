@@ -87,8 +87,8 @@ it('starts with the speed of the scene, and keeps the steps that the user chose 
   expect(film.steps).toBe(2);
 });
 
-/** What the card asks of an engine. `most`: the most cells on the long side that this graphics card holds. */
-function anEngine(width: number, height: number, most = 4096) {
+/** What the card asks of an engine. `most`: the most cells on the long side that it holds; `full`: with Full power. */
+function anEngine(width: number, height: number, most = 4096, full = most) {
   const canvas = { width: 1920, height: 1080 };
   return {
     busy: false,
@@ -98,12 +98,14 @@ function anEngine(width: number, height: number, most = 4096) {
     untouched: true,
     stop: () => undefined,
     load: () => undefined,
-    fit: (s: Settings) => (s.lattice && Math.max(...s.lattice) <= most ? s : { ...s, lattice: null }),
+    apply: () => Promise.resolve(),
+    fit: (s: Settings, power = false) =>
+      s.lattice && Math.max(...s.lattice) <= (power ? full : most) ? s : { ...s, lattice: null },
   };
 }
 
 it('offers a run that is sharp in the film, as large as the graphics card holds, and says why there is none', async () => {
-  const { app, film, loadPreset, setEngine, shapeGrid, sharpGrid, sharpness } = await fresh();
+  const { app, film, loadPreset, setEngine, setFullPower, shapeGrid, sharpGrid, sharpness } = await fresh();
   const use = (e: ReturnType<typeof anEngine>) => {
     setEngine(e as unknown as Engine);
   };
@@ -122,6 +124,23 @@ it('offers a run that is sharp in the film, as large as the graphics card holds,
   use(anEngine(1536, 1536, 1536));
   expect(sharpGrid()).toBeUndefined();
   expect(sharpness()).toMatch(/holds no finer grid\.$/);
+
+  // ADR 0124: Full power has more memory, and one cell for each pixel.
+  use(anEngine(1536, 1536, 1536, 4096));
+  expect(sharpGrid()).toBeUndefined();
+  expect(sharpness()).toMatch(/Full power, under Scene, holds a finer grid\.$/);
+  setFullPower(true);
+  expect(sharpGrid()).toEqual({ text: 'New run, sharpest in 4K (3,840 × 2,160)', lattice: [3840, 2160] });
+  use(anEngine(3072, 1728, 1536, 4096));
+  expect([sharpness(), sharpGrid()?.text]).toEqual([
+    '3,072 × 1,728 cells: sharp in 4K',
+    'New run, sharpest in 4K (3,840 × 2,160)',
+  ]);
+  use(anEngine(1536, 864, 1536, 3072));
+  expect(sharpGrid()?.text).toBe('New run, sharp in 4K (3,072 × 1,728)');
+  use(anEngine(3840, 2160, 1536, 4096));
+  expect(sharpGrid()).toBeUndefined();
+  setFullPower(false);
 
   // Sharp enough, but the user looks at a part of it.
   const near = anEngine(3072, 1728);

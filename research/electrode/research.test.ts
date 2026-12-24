@@ -128,11 +128,12 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
   // 0110 it holds 45: Closed rim adds 108 cases, and no grid changes in them. Since ADR 0112 it holds 46: Siege adds
   // 108 cases, and two of its grids change, both on WebGL2 on the canvas of a phone. Since ADR 0121 it holds 47: the
   // Slime gate adds 108 cases, and no grid changes in them. Since ADR 0122 it holds 51: the four circuits with light
-  // add 432 cases, and no grid changes in them.
-  it('changes five grids of 5,616 cases with the 4 B per cell of the outlines of the poles', async () => {
+  // add 432 cases, and no grid changes in them. Since ADR 0124 it holds 52: Wide weave adds 108 cases, and no grid
+  // changes in them.
+  it('changes five grids of 5,724 cases with the 4 B per cell of the outlines of the poles', async () => {
     const lines = await fitReport();
     const text = [ADR, './README.md'].map((file) => readFileSync(here(file), 'utf8').replace(/\s+/g, ' '));
-    expect(lines[0]).toBe('5616 cases: 5 with another grid');
+    expect(lines[0]).toBe('5724 cases: 5 with another grid');
     // The five cases, as README.md names them; the ADR names two of them.
     expect(lines.slice(1)).toEqual([
       'siege on WebGL2, a memory hint of 0.5 GB, a canvas of 390 × 844: 1024 before, 768 now',
@@ -149,7 +150,7 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
     // README.md holds the count of now. The ADR keeps the count of its last sentence, of ADR 0066: a new scene goes into
     // its own ADR (ADR 0040): ADR 0087 holds the count with the Crown of veins, and ADR 0088 the count of now.
     expect(text[0]).toContain('3,348 cases');
-    expect(text[1]).toContain('5,616 cases');
+    expect(text[1]).toContain('5,724 cases');
     // README.md prints the lines of the command.
     for (const line of lines) expect(text[1]).toContain(line);
   }, 120_000);

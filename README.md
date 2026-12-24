@@ -74,6 +74,9 @@ the Gel style, Show slime, and the tubes drawn by their flow._
     4K take up to 900 MB.
   - **Record the screen**, for a film in which you play: press **H**. All controls go away. Then start the recorder of
     your computer. The keys 1 to 9 choose a tool. H brings the controls back.
+- Use a strong graphics card ([ADR 0124](docs/adr/0124-full-power-the-wide-weave-and-a-test-of-the-computer.md)): the
+  switch **Full power**, under Scene, lets the grid use up to 4 GB of memory in place of 1 GB. **Test this computer** then
+  measures how fast it is. The scene **Wide weave** has the shape of a film and 8 million agents.
 - Learn: the biology, the paper behind the model and its six steps, every control and every
   scene, with references.
 

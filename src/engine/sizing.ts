@@ -276,9 +276,15 @@ export const BYTES_PER_AGENT = 32;
  */
 export const BYTES_PER_AGENT_GL = BYTES_PER_AGENT + 22;
 
-/** Memory budget: an eighth of the device memory hint (Chrome only), at most 1 GiB; 512 MiB if unknown. */
-export function memoryBudget(deviceMemoryGb?: number): number {
-  return Math.min(2 ** 30, (deviceMemoryGb ?? 4) * 2 ** 27);
+/**
+ * Memory budget: an eighth of the device memory hint (Chrome only), at most 1 GiB; 512 MiB if unknown. No browser says how
+ * much memory the graphics card has. So Full power (ADR 0124), which a person turns on, takes half of the hint, at most
+ * 4 GiB, and 4 GiB if unknown.
+ */
+export function memoryBudget(deviceMemoryGb?: number, fullPower = false): number {
+  return fullPower
+    ? Math.min(2 ** 32, (deviceMemoryGb ?? 8) * 2 ** 29)
+    : Math.min(2 ** 30, (deviceMemoryGb ?? 4) * 2 ** 27);
 }
 
 export function estimateBytes(

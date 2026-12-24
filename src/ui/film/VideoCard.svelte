@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import { latticeText, presetById } from '../../model/presets';
+  import { copyText } from '../copy';
   import { app, hideControls, leaveFullScreen, toolsFor, undoLowering } from '../state.svelte';
   import { bytesText, FPS, SIZES, sizeText, timeText } from './film';
   import {
@@ -100,12 +101,7 @@
   }
 
   async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = 'Copied';
-    } catch {
-      copied = 'The browser did not allow it';
-    }
+    copied = await copyText(text);
   }
 
   const commit = (ev: Event & { currentTarget: HTMLInputElement }, { min, max }: { min: number; max: number }) => {

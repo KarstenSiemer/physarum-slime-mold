@@ -19,6 +19,7 @@ import { AgentToolKind, growthOn, stepChance, strainAgents, type AgentTool } fro
 import {
   agentCount,
   capacityCount,
+  estimateBytes,
   fitResolution,
   fits,
   gridOf,
@@ -35,6 +36,7 @@ import {
   tubesBytesPerCell,
   VIEW_BYTES_PER_CELL,
   viewTrailOn,
+  type Limits,
 } from './sizing';
 import { slimeModel } from './slime';
 import { compact, Placement, sweeping } from './sweep';
@@ -235,6 +237,8 @@ export class Engine {
     readonly canvas: HTMLCanvasElement,
     public settings: Settings,
     private readonly prepares: boolean,
+    /** The larger memory budget (memoryBudget(), ADR 0124). The next apply(), load() or fit() counts with it. */
+    public fullPower: boolean,
   ) {}
 
   /**
@@ -242,16 +246,21 @@ export class Engine {
    * automatic choice (tests: WebGL2 in the browser, a CPU backend in Node). `prepare`: the steps of a new simulation,
    * the colonies of the start layout Food among them, wait for the build of their passes, which runs beside the frames
    * (ADR 0105); the app sets it. Without it every pass is built at its first use, and a step runs at once.
+   * `onCut` hears when the backend runs fewer agents than the settings ask for.
    */
   static async create(
     canvas: HTMLCanvasElement,
     settings: Settings,
     onAdjust?: Adjust,
     backend?: Backend,
-    { prepare = false }: { prepare?: boolean } = {},
+    {
+      prepare = false,
+      fullPower = false,
+      onCut,
+    }: { prepare?: boolean; fullPower?: boolean; onCut?: (message: string) => void } = {},
   ): Promise<Engine> {
-    const engine = new Engine(backend ?? (await createBackend(canvas)), canvas, settings, prepare);
-    engine.onAdjust = onAdjust;
+    const engine = new Engine(backend ?? (await createBackend(canvas)), canvas, settings, prepare, fullPower);
+    [engine.onAdjust, engine.onCut] = [onAdjust, onCut];
     engine.backend.onOutOfMemory = (message) => {
       engine.outOfMemory(new OutOfMemoryError(message));
     };
@@ -309,10 +318,14 @@ export class Engine {
     // Also without an edit to paint: the simulation still has the sites of the scene before.
     this.syncSites();
     this.reset();
+    this.tellCut();
   }
 
   /** Called with the new grid when the engine had to lower it to fit the device. */
   onAdjust: Adjust | undefined;
+
+  /** Called after the engine built a simulation with fewer agents than the settings ask for (Backend.maxAgents). */
+  onCut: ((message: string) => void) | undefined;
 
   /** Called after every change of the edit list: a recorded stroke and the sweep after it, a Clear, a load. */
   onEdits: (() => void) | undefined;
@@ -378,10 +391,27 @@ export class Engine {
 
   /**
    * Settings this device can hold: collisions need a backend feature, memory caps the grid. A lattice keeps its cells
-   * (ADR 0026): it runs as it is, or the grid becomes one shaped like the screen that fits.
+   * (ADR 0026): it runs as it is, or the grid becomes one shaped like the screen that fits. `fullPower`: another memory
+   * budget than that of the engine.
    */
-  fit(s: Settings): Settings {
+  fit(s: Settings, fullPower = this.fullPower): Settings {
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+    // With the rule the capacity is at most one agent per cell (capacityOf()): count what this backend runs.
+    const run = { ...s, collisions: s.collisions && this.backend.supportsCollisions };
+    const limits = this.limits(s, fullPower);
+    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return constrain(run);
+    return constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
+  }
+
+  /** The bytes that the simulation of these settings takes on the graphics card, as fit() counts them. */
+  bytesOf(s: Settings): number {
+    const [w, h] = gridOf(s, this.canvas.width / Math.max(1, this.canvas.height));
+    const { maxAgents, bytesPerCell, bytesPerAgent } = this.limits(s);
+    return estimateBytes(w, h, Math.min(maxAgents, capacityCount(s, w, h)), bytesPerCell, bytesPerAgent);
+  }
+
+  /** What this device can hold, and the bytes per cell and per agent of these settings. */
+  private limits(s: Settings, fullPower = this.fullPower): Limits {
     const memory = (navigator as { deviceMemory?: number }).deviceMemory;
     const { maxAgents, maxBufferBytes, maxGridSide, coveredBytesPerCell, tubeMapBytesPerCell } = this.backend;
     const collisions = s.collisions && this.backend.supportsCollisions;
@@ -407,24 +437,23 @@ export class Engine {
     // The key of the births that the flux pays while the rules of stage 4 run (ADR 0071).
     const bytesPerAgent =
       this.backend.bytesPerAgent + (growth ? GROWTH_BYTES_PER_AGENT : 0) + paidBytesPerAgent({ ...s, collisions });
-    const budget = memoryBudget(memory);
-    const limits = { maxAgents, maxBufferBytes, maxGridSide, bytesPerCell, bytesPerAgent, budget };
-    // With the rule the capacity is at most one agent per cell (capacityOf()): count what this backend runs.
-    const run = { ...s, collisions };
-    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return constrain(run);
-    return constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
+    const budget = memoryBudget(memory, fullPower);
+    return { maxAgents, maxBufferBytes, maxGridSide, bytesPerCell, bytesPerAgent, budget };
   }
 
   private supported(s: Settings): Settings {
     const f = this.fit(s);
+    const holds = (g: Settings) => sameLattice(g.lattice, s.lattice) && g.resolution === s.resolution;
+    const more =
+      !holds(f) && !this.fullPower && holds(this.fit(s, true)) ? ' Full power, under Scene, may hold it.' : '';
     if (s.lattice && !f.lattice)
       this.onAdjust?.(
-        `This device cannot hold a lattice of ${latticeText(s.lattice)}. The scene runs on a grid of ${f.resolution} cells on the long side.`,
+        `This device cannot hold a lattice of ${latticeText(s.lattice)}. The scene runs on a grid of ${f.resolution} cells on the long side.${more}`,
         f.resolution,
         s.lattice,
       );
     else if (f.resolution !== s.resolution)
-      this.onAdjust?.(`Lowered the grid to ${f.resolution} cells to fit this device.`, f.resolution);
+      this.onAdjust?.(`Lowered the grid to ${f.resolution} cells to fit this device.${more}`, f.resolution);
     return f;
   }
 
@@ -504,8 +533,24 @@ export class Engine {
       this.startSteps();
       this.backend.forget();
       this.restarts++;
+      this.tellCut();
     })().finally(() => (this.rebuilding = undefined));
     return this.rebuilding;
+  }
+
+  /** Tells of agents that the backend cannot hold: it runs its largest number of them (ADR 0124). */
+  private tellCut() {
+    const { width, height } = this.sim;
+    const [wanted, most] = [capacityCount(this.settings, width, height), this.backend.maxAgents];
+    if (wanted <= most) return;
+    const million = (n: number) => `${(n / 1e6).toFixed(1)} million`;
+    // With growth the settings ask for the capacity, and the colony may never fill it.
+    const [room, has] = growthOn(this.settings) ? ['room for ', 'has room for'] : ['', 'runs'];
+    const app =
+      this.backend.kind === 'webgl2'
+        ? `Without WebGPU the app ${has} at most ${million(most)}.`
+        : `The app ${has} ${million(most)}, its largest number.`;
+    this.onCut?.(`This scene asks for ${room}${million(wanted)} agents. ${app}`);
   }
 
   /**

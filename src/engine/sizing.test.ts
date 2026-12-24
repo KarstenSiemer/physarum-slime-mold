@@ -85,7 +85,23 @@ describe('agentCount', () => {
   });
 });
 
+// ADR 0124: one cell for each pixel of a 4K picture.
+it('has a grid of 3840 × 2160 cells, the first one below 4096', () => {
+  expect(gridSize(3840, 16 / 9)).toEqual([3840, 2160]);
+  const s = { ...defaultSettings(), resolution: 4096, density: 1.2 };
+  const budget = estimateBytes(...gridSize(3840, 16 / 9), 1.2 * 3840 * 2160);
+  expect(fitResolution(s, 16 / 9, { ...roomy, budget })).toBe(3840);
+  expect(fitResolution(s, 16 / 9, { ...roomy, budget: budget - 1 })).toBe(3072);
+});
+
 describe('memory budget', () => {
+  // ADR 0124.
+  it('is half of device memory with Full power, at most 4 GiB, and never less than without', () => {
+    expect([2, 4, 8, 32].map((gb) => memoryBudget(gb, true) / 2 ** 30)).toEqual([1, 2, 4, 4]);
+    expect(memoryBudget(undefined, true)).toBe(2 ** 32);
+    for (const gb of [undefined, 0.25, 0.5, 1, 8, 32]) expect(memoryBudget(gb, true)).toBeGreaterThan(memoryBudget(gb));
+  });
+
   it('is an eighth of device memory, at most 1 GiB, 512 MiB when unknown', () => {
     expect(memoryBudget(2)).toBe(2 ** 28);
     expect(memoryBudget(16)).toBe(2 ** 30);

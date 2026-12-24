@@ -177,7 +177,8 @@ export const BOUNDARIES = ['wrap', 'box', 'dish'] as const;
 export const STYLES = ['glow', 'gel', 'paper', 'agents'] as const;
 /** How the gel style colours thin gel against thick gel (ADR 0009 of 2026-11-14, ADR 0107; GEL_FX in render.ts). */
 export const GEL_COLORS = ['mild', 'strong'] as const;
-export const RESOLUTIONS = [256, 512, 768, 1024, 1536, 2048, 3072, 4096] as const;
+/** Cells on the long side of a grid shaped like the screen. 3,840 is one cell for each pixel of a 4K picture (ADR 0124). */
+export const RESOLUTIONS = [256, 512, 768, 1024, 1536, 2048, 3072, 3840, 4096] as const;
 /**
  * A grid of fixed size, width × height cells, that does not follow the screen (ADR 0026). Its sides are those of the
  * grids that gridSize() gives (engine/sizing.ts): 16 to 4096.

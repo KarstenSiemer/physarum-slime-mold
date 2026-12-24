@@ -436,6 +436,8 @@ const L1536 = (): Lattice => [1536, 1536];
  * WebGL2 runs (4,194,304).
  */
 const L2048 = (): Lattice => [2048, 2048];
+/** The lattice of the scene Wide weave (ADR 0124): the shape of a film, and sharp in 4K. */
+const L3072 = (): Lattice => [3072, 1728];
 
 /**
  * `count` foods on a ring of radius `radius` around the middle. The first one lies on the right, or `turn` degrees
@@ -1492,6 +1494,39 @@ SCENES.push(
             rotationAngle: 40,
             sensorOffset: 18,
             stepSize: 1.4,
+            decay: 0.6,
+            attraction: repulsion(i, 0.7),
+          })),
+        ),
+      }),
+  },
+  {
+    id: 'wide-weave',
+    name: 'Wide weave',
+    group: 'shared',
+    source: 'Made for this app',
+    summary: 'The Three-strain weave for a film in 4K, 8 million agents. Heavy: for a fast computer.',
+    watch:
+      'By step 150 each strain has a net of its own in its slice of the disc. By step 1,000 the nets wind around each other in the middle, and thin loops reach the sides. After about step 3,000 the weave fills the picture. Then strands go on to close and to move slowly.',
+    about:
+      'The same three rivals as in the Three-strain weave, on a grid in the shape of a film: 3,072 × 1,728 cells. Each cell is as large as 1.25 pixels of a 4K picture, so the edges are sharp. With less memory the scene runs on a smaller grid, where its loops are larger. Firefox and Safari need the switch Full power for the whole grid.',
+    strainRoles: ['One of three equal rivals', 'The same settings as A', 'The same settings as A'],
+    why: 'Made from the Three-strain weave for a wide picture (ADR 0124). The grid has twice as many cells across, so Sensor distance 36 and Step size 2.8 are twice as long: with the old lengths the outer third stays empty for 1,500 steps. 1.5 agents per cell in place of 3 give an even weave and fit into 1 GB of memory. No slime: over a long run its film turns the holes grey.',
+    settings: () =>
+      settings({
+        lattice: L3072(),
+        // The most that a device without room for the lattice gets.
+        resolution: 2048,
+        density: 1.5,
+        diffusion: 2,
+        layout: 'sectors',
+        slimeLife: 0,
+        strains: strains(
+          [0, 1, 2].map((i) => ({
+            sensorAngle: 35,
+            rotationAngle: 40,
+            sensorOffset: 36,
+            stepSize: 2.8,
             decay: 0.6,
             attraction: repulsion(i, 0.7),
           })),

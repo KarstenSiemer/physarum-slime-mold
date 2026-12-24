@@ -8,6 +8,7 @@
   import { presetById, START } from './model/presets';
   import { letter } from './model/scene';
   import { decodeLink, encodeLink } from './model/url';
+  import BenchRun from './ui/bench/BenchRun.svelte';
   import CircuitLayer from './ui/CircuitLayer.svelte';
   import { flip, patchUnder } from './ui/circuit.svelte';
   import { fitBox, filmPage, FPS, SIZES } from './ui/film/film';
@@ -24,6 +25,7 @@
   import { constrain } from './model/params';
   import {
     adopt,
+    agentsCut,
     app,
     autoTune,
     currentDrawing,
@@ -33,6 +35,7 @@
     hideControls,
     keepTool,
     openLink,
+    powerFailed,
     ruleUnavailable,
     setEngine,
     setScene,
@@ -59,6 +62,8 @@
   let headHeight = $state(72);
   let [wide, high] = $state([innerWidth, innerHeight]);
 
+  /** A film or the test of this computer runs the engine: the frame loop, the size of the page and all input rest. */
+  const resting = $derived(app.filming || app.testing);
   /** The picture shows as in a film: a frame beside the card Video. With the controls hidden it takes the whole page. */
   const framed = $derived(app.video && (app.filming || !app.hideUi));
   /** The names over a circuit and over the slime gate go with the controls, unless the user keeps them (ADR 0123). */
@@ -121,7 +126,7 @@
   let NebulaView = $state.raw<Component<{ onclose: () => void }> | undefined>();
   /** The view shows: the slime mold rests, without steps and pictures. Until the code is there, it goes on. The view waits
    * for the end of a film. */
-  const nebulaShows = $derived(nebula && NebulaView !== undefined && !app.filming);
+  const nebulaShows = $derived(nebula && NebulaView !== undefined && !resting);
   let nebulaButton: HTMLButtonElement;
   /** The last address of a scene. */
   let sceneHash = '';
@@ -129,7 +134,7 @@
   const sceneBehind = () => (history.state as { behind?: string } | null)?.behind;
 
   function openNebula() {
-    if (nebula || app.filming) return; // a double click
+    if (nebula || resting) return; // a double click
     sceneHash = location.hash;
     history.pushState({ behind: sceneHash }, '', '#nebula');
     nebula = true;
@@ -154,11 +159,11 @@
     else history.replaceState(null, '', location.pathname + location.search);
   }
 
-  /** The address changed while a film was made. */
+  /** The address changed while a film was made or the test ran. */
   let addressWaits = false;
   /** Back and forward in the browser, or an address typed by hand, close and open the view. After a film, not during it. */
   function onpopstate() {
-    addressWaits = app.filming;
+    addressWaits = resting;
     if (addressWaits) return;
     const { hash } = location;
     const open = NEBULA.test(hash);
@@ -183,8 +188,8 @@
   // The frame loop of the slime mold runs only while the view is closed. After an error it stays stopped.
   $effect(() => {
     const engine = ready ? getEngine() : undefined;
-    // A film runs its steps itself (makeFilm()).
-    if (!engine || nebulaShows || app.filming || untrack(() => app.error)) return;
+    // A film and the test run their steps themselves (makeFilm(), runBench()).
+    if (!engine || nebulaShows || resting || untrack(() => app.error)) return;
     engine.invalidate();
     engine.start();
     return () => {
@@ -194,7 +199,7 @@
 
   /** The canvas gets the pixels of its place on the page. While a film is made, it has those of the film. */
   function resize() {
-    if (app.filming) return;
+    if (resting) return;
     const dpr = Math.min(devicePixelRatio, 2);
     const { width, height } = canvas;
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
@@ -205,7 +210,7 @@
   }
   // The window can have changed while a film was made.
   $effect(() => {
-    if (app.filming) return;
+    if (resting) return;
     untrack(() => {
       resize();
       if (addressWaits) onpopstate();
@@ -234,6 +239,8 @@
         // simulation wait for the build of their passes, while the frames draw the dish (ADR 0105).
         const engine = await Engine.create(canvas, $state.snapshot(app.settings), deviceAdjusted, undefined, {
           prepare: true,
+          fullPower: app.fullPower,
+          onCut: agentsCut,
         });
         if (life.signal.aborted) {
           engine.destroy();
@@ -242,6 +249,7 @@
         if (!engine.backend.supportsCollisions) ruleUnavailable();
         engine.onError = fail;
         engine.covered = covered;
+        engine.fullPower = app.fullPower; // the switch can have moved meanwhile
         setEngine(engine);
         Object.assign(globalThis, { physarum: engine });
         // The panel works before the engine exists, so a preset may have been chosen meanwhile, and the settings
@@ -251,11 +259,12 @@
         engine.paused = app.paused;
         ready = true; // starts the frame loop, below the view Nebula later
         void engine.backend.lost.then((message) => {
-          app.error = `The graphics device was lost (${message}).`;
+          app.error = `The graphics device was lost (${message}).${powerFailed()}`;
         });
       } catch (err) {
         unsupported = err instanceof GpuUnavailableError;
-        app.error = err instanceof Error ? err.message : String(err);
+        const message = err instanceof Error ? err.message : String(err);
+        app.error = unsupported ? message : message + powerFailed();
       }
     })();
 
@@ -340,7 +349,7 @@
   const tuner = new GridTuner();
 
   function fail(err: unknown) {
-    app.error = `The simulation stopped: ${err instanceof Error ? err.message : String(err)}.`;
+    app.error = `The simulation stopped: ${err instanceof Error ? err.message : String(err)}.${powerFailed()}`;
   }
 
   // A reload would replay a shared link that may be too heavy for this device.
@@ -356,7 +365,7 @@
     if (!e) return;
     // Also while rebuilding: that time must not count.
     if (tuner.running) autoTune(tuner, e, performance.now(), document.visibilityState === 'visible' && !nebulaShows);
-    if (nebulaShows || app.filming) {
+    if (nebulaShows || resting) {
       last = { t: performance.now(), frames: e.frames, step: e.sim.step };
       return;
     }
@@ -471,7 +480,7 @@
 
   function onpointerdown(ev: PointerEvent) {
     const e = getEngine();
-    if (!e || app.filming) return;
+    if (!e || resting) return;
     canvas.setPointerCapture(ev.pointerId);
     const p = pos(ev);
     pointers.set(ev.pointerId, p);
@@ -503,7 +512,7 @@
     const p = pos(ev);
     if (pointers.size <= 1) hover = p;
     overPatch = e !== undefined && tool === 'pan' && patchUnder(e, p) !== undefined;
-    if (!e || !prev || app.filming) return;
+    if (!e || !prev || resting) return;
     // A tap moves the picture only once it is a drag.
     const far = tap && (Math.hypot(p[0] - tap[0], p[1] - tap[1]) * canvas.clientWidth) / canvas.width;
     if (tap && far !== undefined && far <= TAP && patchUnder(e, tap) !== undefined) return;
@@ -527,7 +536,7 @@
   function onpointerup(ev: PointerEvent) {
     const e = getEngine();
     const input = e && tap && ev.type === 'pointerup' ? patchUnder(e, tap) : undefined;
-    if (input !== undefined && !app.filming) flip(input);
+    if (input !== undefined && !resting) flip(input);
     tap = undefined;
     pointers.delete(ev.pointerId);
     drag.end();
@@ -550,7 +559,7 @@
 
   function onwheel(ev: WheelEvent) {
     ev.preventDefault();
-    if (!app.filming) getEngine()?.zoomAt(...pos(ev), Math.exp(-ev.deltaY * 0.0015));
+    if (!resting) getEngine()?.zoomAt(...pos(ev), Math.exp(-ev.deltaY * 0.0015));
   }
 
   // While a tool is held, the engine applies it in every frame, by the time the frame stands for (Engine.frame). Only
@@ -605,14 +614,7 @@
   }
 
   function onkeydown(ev: KeyboardEvent) {
-    if (
-      nebulaShows ||
-      app.filming ||
-      ev.metaKey ||
-      ev.ctrlKey ||
-      ev.altKey ||
-      keyUsed(ev.target as HTMLElement, ev.key)
-    )
+    if (nebulaShows || resting || ev.metaKey || ev.ctrlKey || ev.altKey || keyUsed(ev.target as HTMLElement, ev.key))
       return;
     if (nebula && ev.key === 'Escape') {
       closeNebula(); // its code still loads
@@ -666,7 +668,7 @@
   class:hide={app.hideUi}
   class:no-names={noNames}
   class:film={app.video}
-  class:filming={app.filming}
+  class:filming={resting}
   class:with-panel={app.panel || app.video}
   style:--top-height="{topHeight}px"
   style:--toolbar-height="{toolbarHeight}px"
@@ -704,9 +706,12 @@
       style:height={framed ? `${page[1]}px` : null}
       style:scale={framed ? scale : null}
     >
-      <Rails />
-      <CircuitLayer />
-      <GateLabels />
+      {#if !app.testing}
+        <!-- The test shows other scenes. -->
+        <Rails />
+        <CircuitLayer />
+        <GateLabels />
+      {/if}
     </div>
 
     {#if preview}
@@ -775,6 +780,9 @@
     {/if}
   </div>
 
+  {#if app.testing}
+    <div class="panel-wrap card" style:--frame-end="0px"><BenchRun /></div>
+  {/if}
   {#if app.video}
     <div class="panel-wrap card" class:ui={!app.filming} id="video" style:--frame-end="{frame.top + frame.height}px">
       <VideoCard {nebula} onclose={leaveVideo} />

@@ -7,6 +7,8 @@
 - Extends [ADR 0110](0110-the-scene-closed-rim.md): a second scene with the rules of shared cells, made from Closed rim.
 - Extended by [ADR 0113](0113-looks-that-keep-the-detail-of-shared-cells.md): Balance strains 1 and Clear thin gel 1, for
   the gel and the glow.
+- Extended by [ADR 0124](0124-full-power-the-wide-weave-and-a-test-of-the-computer.md) (2026-12-24): a notice
+  when the app runs fewer agents than a scene asks for.
 - The logs are in the research archive, `logs/engine/siege-0112/` ([research/flow/README.md](../../research/flow/README.md),
   The logs).
 

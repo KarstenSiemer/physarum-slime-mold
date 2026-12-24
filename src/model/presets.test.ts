@@ -163,6 +163,7 @@ describe('presets', () => {
     ]);
     expect(ids('shared')).toEqual([
       'three-strains',
+      'wide-weave',
       'two-strains',
       'closed-rim',
       'siege',
@@ -458,7 +459,7 @@ describe('presets', () => {
       'electrotaxis',
       'voronoi',
     ]);
-    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(7).fill('shared'));
+    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(8).fill('shared'));
   });
 
   it('keep the parameters of Jones 2010 (Table 1 p. 134, Fig. 4 p. 135 to Fig. 22 p. 148)', () => {
@@ -647,6 +648,7 @@ describe('presets', () => {
       'country-germany': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'country-usa': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'closed-rim': [1536, 1536], // room for the rim until about step 2,000 on every screen (ADR 0111)
+      'wide-weave': [3072, 1728], // the shape of a film, sharp in 4K (ADR 0124)
       siege: [2048, 2048], // the grid of the owner's run, one agent per cell: the most that WebGL2 runs (ADR 0112)
       network: [200, 200], // Fig. 4, p. 135
       hexagons: [200, 200], // Fig. 5, p. 136
@@ -670,11 +672,12 @@ describe('presets', () => {
     // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). The
     // start scene gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
     // a grid shaped like the screen, and the largest that fits (ADR 0106). So do Closed rim, up to 1536 (ADR 0110), and
-    // Siege, up to 2048 (ADR 0112). The slime circuits have the 1536 of their studies; every device holds their small lattices.
+    // Siege and Wide weave, up to 2048 (ADR 0112, ADR 0124). The slime circuits have the 1536 of their studies; every device holds their small lattices.
     const larger: Record<string, number> = {
       'three-networks': 1024,
       'closed-rim': 1536,
       siege: 2048,
+      'wide-weave': 2048,
       'gate-or-and': 1536,
       'stair-light': 1536,
       'two-of-three': 1536,
@@ -948,7 +951,7 @@ describe('presets', () => {
       // What to watch: for the scenes that change over a run, which are all but the patterns, the weaves and the
       // scenes of Fogleman.
       expect(p.watch !== undefined, p.id).toBe(
-        ['closed-rim', 'siege'].includes(p.id) ||
+        ['closed-rim', 'siege', 'wide-weave'].includes(p.id) ||
           ['start', 'experiments', 'circuits', 'cities', 'countries', 'papers'].includes(p.group),
       );
       for (const t of [...texts(p), ruleOffNotice(p)]) expect(t, p.id).not.toMatch(/—/);
