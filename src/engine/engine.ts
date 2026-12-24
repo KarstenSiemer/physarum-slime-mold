@@ -763,6 +763,14 @@ export class Engine {
   }
 
   /**
+   * Whether the simulation holds every edit made so far. An edit waits for the next frame, and a turn of the loop runs
+   * no frame while the GPU is behind (tick()). A read of the environment is complete only after this is true.
+   */
+  get allPainted(): boolean {
+    return this.painted === this.edits.length;
+  }
+
+  /**
    * Paints the edits the current simulation does not hold yet, mapped to its grid, in one call. Each goes through the
    * canonical frame of the arena it was painted in (strokeOn()), whatever arena the simulation runs in. A start spot
    * paints nothing (ADR 0066): the simulation does not get it.

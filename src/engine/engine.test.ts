@@ -722,6 +722,20 @@ describe('frames in flight', () => {
     expect(engine.frames).toBe(frames + 1);
   });
 
+  it('says that a stroke is not painted yet while the loop holds the frames back', async () => {
+    const { engine, done } = await start();
+    engine.tick(0);
+    engine.tick(10);
+    expect(engine.allPainted).toBe(true);
+    engine.paint({ kind: 'food', from: [100, 100], to: [100, 100], radius: 5 });
+    engine.tick(20);
+    engine.tick(30);
+    expect(engine.allPainted, 'two in flight').toBe(false);
+    await done();
+    engine.tick(40);
+    expect(engine.allPainted).toBe(true);
+  });
+
   it('runs a frame asked for by hand also with two in flight', async () => {
     const { engine } = await start();
     engine.tick(0);
