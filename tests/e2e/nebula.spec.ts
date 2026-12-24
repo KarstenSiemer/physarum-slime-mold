@@ -145,12 +145,18 @@ test('Nebula says when its code does not load, and one Back closes it after a do
   await nebulaReaches(page, 0.05);
   // The ended try left an entry ahead, and the new one takes its place. A second new one would make the history longer.
   expect(await page.evaluate(() => history.length)).toBe(entries);
+  const old = await view.elementHandle();
   await page.goBack();
   await expect(view).toBeHidden();
 
-  // A link put into the address while the view is open opens its scene.
+  // Forward at once. The dialog that has just closed says so late, and must not close the new view.
   await page.goForward();
   await nebulaReaches(page, 0.05);
+  await old.evaluate((dialog) => dialog.dispatchEvent(new Event('close')));
+  await nebulaReaches(page, 0.1);
+  await expect(view).toBeVisible();
+
+  // A link put into the address while the view is open opens its scene.
   const other = (await smallScene({ showScent: true })).slice(1);
   await page.evaluate((hash) => (location.hash = hash), other);
   await page.waitForFunction(() => globalThis.physarum?.settings.showScent, undefined, LONG);

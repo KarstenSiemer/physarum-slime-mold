@@ -37,6 +37,8 @@
   let ready = $state(false);
 
   let dialog: HTMLDialogElement;
+  /** This view has left the page. */
+  let gone = false;
   let canvas: HTMLCanvasElement;
   let closeButton: HTMLButtonElement;
 
@@ -69,6 +71,7 @@
     return () => {
       observer.disconnect();
       end();
+      gone = true;
       dialog.close();
     };
   });
@@ -318,7 +321,10 @@
     ev.preventDefault();
     onclose();
   }}
-  {onclose}
+  onclose={() => {
+    // The browser closed the dialog. The close above also ends here, but late: Forward may have opened the next view.
+    if (!gone) onclose();
+  }}
 >
   <canvas
     bind:this={canvas}
