@@ -4,7 +4,7 @@ import type { EnvTool, Pole } from '../engine/types';
 import { strokeOn } from '../engine/environment';
 import { strainAgents } from '../engine/pack';
 import { foodStrokes } from '../engine/sites';
-import { agentCount, gridOf } from '../engine/sizing';
+import { agentCount, gridOf, gridSize } from '../engine/sizing';
 import { slimeSteps } from '../engine/slime';
 import {
   circuitOf,
@@ -40,6 +40,7 @@ import {
   type Strain,
 } from '../model/params';
 import {
+  latticeText,
   presetById,
   RULE_MISSING_NOTICE,
   ruleOffNotice,
@@ -1282,7 +1283,8 @@ export function agentsCut(message: string) {
 
 /**
  * The switch Full power (ADR 0124): the engine may use more memory, and the check at the start lowers nothing. Turned on,
- * it brings back the grid that the check or the memory took. Turned off, the engine fits the grid again, with its notice.
+ * it brings back the grid that the check or the memory took. Turned off, a grid that the user picked in a shape of its own,
+ * such as that of a film, becomes the next smaller one in this shape. The engine fits every other grid, with its notice.
  */
 export function setFullPower(on: boolean) {
   storePower(on);
@@ -1299,8 +1301,30 @@ export function setFullPower(on: boolean) {
     refused = undefined;
   } else {
     const e = engine;
+    if (e) keepShape(e);
     e?.apply($state.snapshot(app.settings)).catch((err: unknown) => e.onError?.(err));
   }
+}
+
+/** setFullPower(false): the largest grid in the same shape that the smaller memory holds, and a notice. */
+function keepShape(e: Engine) {
+  const { settings } = app;
+  const { lattice, resolution } = settings;
+  // The lattice of a scene keeps its cells or goes (ADR 0026).
+  if (!lattice || sameLattice(lattice, app.sceneBase?.lattice ?? null)) return;
+  const holds = (l: Lattice) => sameLattice(e.fit({ ...$state.snapshot(settings), lattice: l }, false).lattice, l);
+  if (holds(lattice)) return;
+  const [w, h] = lattice;
+  const smaller = [...RESOLUTIONS]
+    .reverse()
+    .filter((r) => r < Math.max(w, h))
+    .map((r) => gridSize(r, w / h))
+    .find(holds);
+  if (!smaller) return;
+  settings.lattice = smaller;
+  refused = { grid: { lattice, resolution }, bases: [], left: shownGrid() };
+  adjusted = `Without Full power the app cannot hold a lattice of ${latticeText(lattice)}. The scene runs on ${latticeText(smaller)}.`;
+  showNotice(adjusted);
 }
 
 /**

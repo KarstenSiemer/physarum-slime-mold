@@ -444,16 +444,19 @@ export class Engine {
   private supported(s: Settings): Settings {
     const f = this.fit(s);
     const holds = (g: Settings) => sameLattice(g.lattice, s.lattice) && g.resolution === s.resolution;
-    const more =
-      !holds(f) && !this.fullPower && holds(this.fit(s, true)) ? ' Full power, under Scene, may hold it.' : '';
-    if (s.lattice && !f.lattice)
+    // The smaller budget is the reason, and a person can change it (ADR 0124).
+    const power = !holds(f) && !this.fullPower && holds(this.fit(s, true));
+    if (s.lattice && !f.lattice) {
+      const [who, where] = power ? ['Without Full power the app', ' The switch is under Scene.'] : ['This device', ''];
       this.onAdjust?.(
-        `This device cannot hold a lattice of ${latticeText(s.lattice)}. The scene runs on a grid of ${f.resolution} cells on the long side.${more}`,
+        `${who} cannot hold a lattice of ${latticeText(s.lattice)}. The scene runs on a grid of ${f.resolution} cells on the long side.${where}`,
         f.resolution,
         s.lattice,
       );
-    else if (f.resolution !== s.resolution)
-      this.onAdjust?.(`Lowered the grid to ${f.resolution} cells to fit this device.${more}`, f.resolution);
+    } else if (f.resolution !== s.resolution) {
+      const why = power ? ': without Full power, under Scene, the app cannot hold more.' : ' to fit this device.';
+      this.onAdjust?.(`Lowered the grid to ${f.resolution} cells${why}`, f.resolution);
+    }
     return f;
   }
 

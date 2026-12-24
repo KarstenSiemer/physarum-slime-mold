@@ -309,8 +309,10 @@ in `src/ui/film/layers.ts`: Save PNG and a film draw them from there, and in a f
 clock. `?film=tiny` makes a film of 12 small pictures for the tests.
 
 **Test this computer** (ADR 0124), shown with Full power on. `runBench()` in `src/ui/bench/bench.ts` runs four fixed
-scenes in packages of at most about 100 ms and gives a text to copy. Meanwhile `app.testing` stops the frame loop and all
-input, as a film does, and `src/ui/bench/BenchRun.svelte` shows how far it is. Then the scene from before starts again.
+scenes and gives a text to copy. A package of steps takes at most about 100 ms. One step or one picture cannot be split:
+a scene ends when one takes over 200 ms, and no 4K picture starts that would take over 800 ms. Meanwhile `app.testing`
+stops the frame loop and all input, as a film does, and `src/ui/bench/BenchRun.svelte` shows how far it is. Then the
+scene from before starts again.
 `?bench=tiny` makes a short test for the tests.
 
 A scene whose coast or lakes come from OpenStreetMap has `osmMap` in `src/model/presets.ts`. `creditOf()` in

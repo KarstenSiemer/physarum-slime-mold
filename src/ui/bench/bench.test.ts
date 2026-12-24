@@ -74,8 +74,15 @@ it('has four scenes that Full power holds on a computer with 8 GB, the smallest 
   expect(Math.max(...work.slice(0, 2))).toBeLessThan(Math.min(...work.slice(2)));
 });
 
-/** An engine whose steps take `stepMs` each and whose pictures take `pictureMs`, on a clock of its own. */
-async function machine(stepMs: (cells: number) => number, pictureMs = 1) {
+/**
+ * An engine on a clock of its own. A job of the graphics card adds its time only when somebody waits for the card
+ * (Sim.finish()): `stepMs` for each step, by the cells and the number of the step, and `pictureMs` for a picture, by its
+ * pixels. A second picture of the same step is free, as a part of its work is on a real card.
+ */
+async function machine(
+  stepMs: (cells: number, step: number) => number,
+  pictureMs: (pixels: number) => number = () => 1,
+) {
   const backend = new CpuBackend();
   let lose: (message: string) => void = () => undefined;
   Object.assign(backend, { lost: new Promise<string>((done) => (lose = done)) });
@@ -87,25 +94,42 @@ async function machine(stepMs: (cells: number) => number, pictureMs = 1) {
     backend,
   );
   engine.paint({ kind: 'food', from: [40, 20], to: [40, 20], radius: 5 });
-  let clock = 0;
+  let [clock, due] = [0, 0];
   const packages: number[] = [];
+  /** The width of the canvas at each picture, without repeats in a row. */
+  const widths: number[] = [];
+  /** Steps that ran before the passes were built. */
+  let early = 0;
+  let [built, drawn] = [true, -1];
+  engine.prepared = async () => {
+    await new Promise((done) => setTimeout(done, 0));
+    built = true;
+  };
   const createSim = backend.createSim.bind(backend);
   backend.createSim = async (...args) => {
     const sim = await createSim(...args);
-    const run = sim.run.bind(sim);
+    [built, drawn] = [false, -1];
+    const [run, finish] = [sim.run.bind(sim), sim.finish.bind(sim)];
     sim.run = (steps, tool) => {
       packages.push(steps);
-      clock += steps * stepMs(sim.width * sim.height);
+      if (!built) early += steps;
+      for (let i = 0; i < steps; i++) due += stepMs(sim.width * sim.height, sim.step + i);
       run(steps, tool);
+    };
+    sim.finish = () => {
+      [clock, due] = [clock + due, 0];
+      return finish();
     };
     return sim;
   };
   const draw = backend.draw.bind(backend);
-  backend.draw = () => {
-    clock += pictureMs;
-    return draw();
+  backend.draw = (...args) => {
+    if (engine.sim.step !== drawn) due += pictureMs(canvas.width * canvas.height);
+    drawn = engine.sim.step;
+    if (widths.at(-1) !== canvas.width) widths.push(canvas.width);
+    return draw(...args);
   };
-  return { engine, backend, canvas, packages, lose, now: () => clock };
+  return { engine, backend, canvas, packages, widths, lose, now: () => clock, early: () => early };
 }
 
 const plan = tinyPlan();
@@ -113,7 +137,11 @@ const go = { stopped: () => false, plan };
 
 describe('the test', () => {
   it('measures every scene, and brings back the scene from before with its drawing', async () => {
-    const { engine, canvas, now } = await machine(() => 2, 5);
+    // The steps before the first measurement are slower, and a picture takes longer with more pixels.
+    const { engine, canvas, widths, now, early } = await machine(
+      (_, step) => (step < plan.warm ? 9 : 2),
+      (pixels) => pixels / 14_400,
+    );
     const [settings, edits, adjust] = [engine.settings, [...engine.envList()], vi.fn()];
     const onEdits = vi.fn();
     [engine.onAdjust, engine.onEdits] = [adjust, onEdits];
@@ -123,9 +151,11 @@ describe('the test', () => {
     expect(report.rows.map((r) => r.cells)).toEqual(plan.cases.map((c) => c.settings.lattice));
     for (const r of report.rows) {
       expect(r.step).toEqual({ least: 2, middle: 2, most: 2 });
-      expect([r.window?.middle, r.large?.middle, r.note]).toEqual([5, 5, undefined]);
+      expect([r.window?.middle, r.large?.middle, r.note]).toEqual([1, 4, undefined]);
     }
     expect([...new Set(seen)]).toEqual([0, 1, 2]);
+    expect(widths).toEqual([160, 320, 160, 320, 160, 320]);
+    expect(early()).toBe(0);
     expect(engine.settings).toEqual(settings);
     expect(engine.envList()).toEqual(edits);
     expect(edits).toHaveLength(1);
@@ -159,12 +189,75 @@ describe('the test', () => {
   });
 
   it('leaves out pictures that take too long, and goes on', async () => {
-    const { engine, canvas, now } = await machine(() => 1, 300);
+    const { engine, canvas, now } = await machine(
+      () => 1,
+      () => 300,
+    );
     const report = await runBench({ ...go, engine, now });
     expect(report.rows.map((r) => [r.step?.middle, r.window, r.note])).toEqual(
       plan.cases.map(() => [1, undefined, 'too slow for the rest']),
     );
     expect([report.end, canvas.width]).toEqual(['whole', 160]);
+  });
+
+  it('tries no picture in the large size that would take very long', async () => {
+    // The large size has 4 times the pixels of the window.
+    const run = async (ms: number, large = plan.large) => {
+      const { engine, canvas, widths, now } = await machine(
+        () => 1,
+        (pixels) => (ms * pixels) / 14_400,
+      );
+      const report = await runBench({ ...go, engine, now, plan: { ...plan, large, cases: plan.cases.slice(0, 1) } });
+      const [row] = report.rows;
+      return [row?.window?.middle, row?.large?.middle, row?.note, Math.max(...widths), canvas.width];
+    };
+    expect(await run(40)).toEqual([40, 160, undefined, 320, 160]);
+    // It tries one of 600 ms, which is too slow for the rest.
+    expect(await run(150)).toEqual([150, undefined, 'too slow for the rest', 320, 160]);
+    expect(await run(150, { width: 640, height: 360 })).toEqual([150, undefined, 'too slow for the rest', 160, 160]);
+  });
+
+  it('leaves out a scene without room in the memory, and goes on', async () => {
+    const { engine, backend, now } = await machine(() => 1);
+    Object.assign(backend, { maxGridSide: 100 });
+    const report = await runBench({ ...go, engine, now });
+    expect(report.rows.map((r) => [r.step?.middle, r.note])).toEqual([
+      [1, undefined],
+      [1, undefined],
+      [undefined, 'left out: no room in the memory'],
+    ]);
+    expect([report.end, backend.built.some((sim) => sim.width === 128)]).toEqual(['whole', false]);
+  });
+
+  it('ends at an error of the engine, also while it waits for the card, and tells the page', async () => {
+    const { engine, now } = await machine(() => 1);
+    const onError = vi.fn();
+    engine.onError = onError;
+    const err = new Error('a pass failed');
+    const report = await runBench({
+      ...go,
+      engine,
+      now,
+      onprogress: (at, share) => {
+        if (at !== 1 || share === 0) return;
+        engine.sim.finish = () => new Promise(() => undefined);
+        engine.onError?.(err);
+      },
+    });
+    expect([report.end, report.error, report.rows.length]).toEqual(['error', 'Error: a pass failed', 2]);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(err);
+    expect([engine.sim.width, engine.onError]).toEqual([80, onError]);
+  });
+
+  it('brings back only the drawing that an erase left, also while a long erase still sorts it out', async () => {
+    const { engine, now } = await machine(() => 1);
+    for (let i = 0; i < 600; i++)
+      engine.paint({ kind: 'food', from: [10 + (i % 60), 22], to: [10 + (i % 60), 22], radius: 3 });
+    engine.paint({ kind: 'erase', from: [0, 22], to: [80, 22], radius: 30 });
+    const waiting = engine.envList().length;
+    await runBench({ ...go, engine, now });
+    expect(waiting).toBeGreaterThan(500);
+    expect(engine.envList().length).toBeLessThan(5);
   });
 
   it('stops when the user wants it, and brings the scene back', async () => {

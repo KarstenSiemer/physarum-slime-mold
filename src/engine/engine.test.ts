@@ -914,7 +914,9 @@ describe('Full power and the largest number of agents', () => {
     const said: string[] = [];
     const engine = await Engine.create(canvas, rim, (m) => said.push(m), small(new CpuBackend()));
     expect(engine.settings.lattice).toBeNull();
-    expect(said).toEqual([expect.stringMatching(/cannot hold.* Full power, under Scene, may hold it\.$/)]);
+    expect(said).toEqual([
+      expect.stringMatching(/^Without Full power the app cannot hold.*The switch is under Scene\.$/),
+    ]);
     engine.fullPower = true;
     await engine.load(rim);
     expect([engine.sim.width, engine.sim.height, said.length]).toEqual([3840, 2160, 1]);
@@ -922,6 +924,10 @@ describe('Full power and the largest number of agents', () => {
     engine.fullPower = false;
     await engine.apply(rim);
     expect([engine.settings.lattice, said.length]).toEqual([null, 2]);
+    await engine.apply({ ...rim, lattice: null, resolution: 4096 });
+    expect(said[2]).toMatch(
+      /^Lowered the grid to \d+ cells: without Full power, under Scene, the app cannot hold more\.$/,
+    );
   });
 
   it('names no way out that Full power does not have', async () => {

@@ -1,4 +1,5 @@
 // The state of the test of this computer (ADR 0124).
+import { tick } from 'svelte';
 import { version } from '../../../package.json';
 import { app, getEngine, leaveFullScreen } from '../state.svelte';
 import { cellsText, fullPlan, reportText, runBench, tinyPlan, type Case, type Plan, type Report } from './bench';
@@ -65,4 +66,8 @@ export async function startBench() {
     bench.run = undefined;
     app.testing = false;
   }
+  if (bench.result.report.end === 'device') return;
+  // The settings were hidden until now, and the picture of a circuit leaves room for them (covered() in App.svelte).
+  await tick();
+  e.refit();
 }

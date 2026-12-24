@@ -713,7 +713,7 @@ describe('presets', () => {
     // No-break spaces keep "200 × 200" on one line.
     expect(latticeText([200, 200])).toBe(`${nb('200 × 200')} cells`);
     expect(latticeLostNotice([300, 300], { lattice: null, resolution: 256 })).toBe(
-      `This device cannot hold Jones’ grid of ${nb('300 × 300')} cells for this figure. The scene runs on a grid of 256 cells on the long side, so the result can be different from the paper.`,
+      `Jones’ grid of ${nb('300 × 300')} cells for this figure does not fit into the memory that the app may use. The scene runs on a grid of 256 cells on the long side, so the result can be different from the paper.`,
     );
     // ASD-STE100: at most 20 words in a sentence of a procedure, 25 in a description.
     for (const sentence of text.split(/(?<=\.)\s+/))
@@ -737,7 +737,7 @@ describe('presets', () => {
     expect(text).toContain('the pattern keeps its size in cells');
     const lost = latticeLostNotice([384, 384], { lattice: null, resolution: 256 }, false);
     expect(lost).toBe(
-      `This device cannot hold the scene’s grid of ${nb('384 × 384')} cells. The scene runs on a grid of 256 cells on the long side, so it can run differently.`,
+      `The scene’s grid of ${nb('384 × 384')} cells does not fit into the memory that the app may use. The scene runs on a grid of 256 cells on the long side, so it can run differently.`,
     );
     for (const t of [text, lost]) {
       expect(t).not.toMatch(/Jones|paper|figure|—/);

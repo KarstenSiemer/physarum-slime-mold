@@ -239,7 +239,7 @@ test('a device that cannot hold the scene’s own lattice runs a grid shaped lik
   // No change of the scene, and no way back that would fail the same way.
   await expect(card(page).getByText('changed', { exact: true })).toBeHidden();
   await expect(hint(page)).toContainText(
-    'This device cannot hold Jones’ grid of 300 × 300 cells for this figure. The scene runs on a grid of 256 cells on the long side',
+    'Jones’ grid of 300 × 300 cells for this figure does not fit into the memory that the app may use. The scene runs on a grid of 256 cells on the long side',
   );
   await expect(hint(page).getByRole('button')).toHaveCount(0);
   await expect(grid(page)).toHaveAttribute('aria-describedby', 'lattice-help');

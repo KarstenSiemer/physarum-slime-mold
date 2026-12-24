@@ -1,5 +1,5 @@
 // The state of the card Video and its export (ADR 0123).
-import { gridSize } from '../../engine/sizing';
+import { capacityCount, gridSize } from '../../engine/sizing';
 import { RESOLUTIONS, type Lattice } from '../../model/params';
 import { figureLattice, presetById } from '../../model/presets';
 import { app, getEngine, latticeValue, pickGrid, sceneChanged, sceneShapes, showControls } from '../state.svelte';
@@ -105,8 +105,16 @@ export function sharpness(): string {
   if ((e.view.scale * e.canvas.width) / wide >= SHARP) return `${grid}: sharp in ${short}`;
   const soft = `${grid}: soft in ${short}.`;
   if (!e.untouched && Math.max(width, height) >= sharpSide()) return `${soft} The picture is zoomed in.`;
-  if (sharpGrid()) return `${soft} A finer grid grows another network.`;
-  if (sharpGrid(true)) return `${soft} Full power, under Scene, holds a finer grid.`;
+  const [offer, best] = [sharpGrid(), app.fullPower ? undefined : sharpGrid(true)];
+  const cells = (g: typeof offer) => (g ? Math.max(...g.lattice) : 0);
+  // The button beside this text offers less than the switch would.
+  const power =
+    cells(offer) < sharpSide() && cells(best) > cells(offer)
+      ? ` Full power, under Scene, holds a ${cells(best) >= sharpSide() ? 'sharp' : 'finer'} grid.`
+      : '';
+  if (offer) return `${soft} A finer grid grows another network.${power}`;
+  if (power) return soft + power;
+  if (finerGrid(true, Infinity)) return `${soft} A finer grid asks for more agents than the app runs.`;
   if (anyShape()) return `${soft} This graphics card holds no finer grid.`;
   return `${soft} This scene has a fixed grid.${film.size === 'uhd' || film.size === 'square' ? ' Try Full HD.' : ''}`;
 }
@@ -114,9 +122,13 @@ export function sharpness(): string {
 /**
  * A finer grid in the shape of the film: the smallest one that is sharp, or else the largest one that this graphics card
  * holds. With Full power (ADR 0124) it is the one with a cell for each pixel. Undefined where the grid is fine enough,
- * where none is finer, and where the grid belongs to the scene.
+ * where none is finer, and where the grid belongs to the scene. A grid with more agents than the backend runs is no offer:
+ * with fewer of them for each cell the net comes out small, and wide areas stay empty.
  */
-export function sharpGrid(fullPower = app.fullPower): { text: string; lattice: Lattice } | undefined {
+export const sharpGrid = (fullPower = app.fullPower) => finerGrid(fullPower, getEngine()?.backend.maxAgents ?? 0);
+
+/** sharpGrid() with at most `agents` agents. */
+function finerGrid(fullPower: boolean, agents: number): { text: string; lattice: Lattice } | undefined {
   const e = getEngine();
   if (!e || e.busy || !anyShape()) return undefined;
   const { width, height, short } = SIZES[film.size];
@@ -128,7 +140,8 @@ export function sharpGrid(fullPower = app.fullPower): { text: string; lattice: L
   for (const r of [...RESOLUTIONS].reverse()) {
     if (r > most || r <= now) continue;
     const lattice: Lattice = gridSize(r, width / height);
-    if (!e.fit({ ...app.settings, lattice }, fullPower).lattice) continue;
+    const s = { ...app.settings, lattice };
+    if (capacityCount(s, ...lattice) > agents || !e.fit(s, fullPower).lattice) continue;
     const word = fullPower && r >= goal ? 'sharpest' : r >= sharp && now < sharp ? 'sharp' : 'sharper';
     return { text: `New run, ${word} in ${short} (${cellsText(lattice)})`, lattice };
   }

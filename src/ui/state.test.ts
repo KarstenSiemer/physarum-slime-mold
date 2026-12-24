@@ -1868,6 +1868,18 @@ describe('hidden controls', () => {
     expect(app.notice).toBe('');
   });
 
+  it('stay while a film is made or the test of this computer runs', async () => {
+    const { app, hideControls } = await fresh();
+    for (const busy of ['filming', 'testing'] as const) {
+      app[busy] = true;
+      hideControls();
+      expect(app.hideUi).toBe(false);
+      app[busy] = false;
+    }
+    hideControls();
+    expect(app.hideUi).toBe(true);
+  });
+
   it('go back to the grid from before the check, whose largest grid counts again', async () => {
     const { app, undoLowering } = await fresh();
     const before = [app.settings.resolution, app.maxResolution];
@@ -2000,13 +2012,49 @@ describe('Full power', () => {
   it('gives the engine its budget, and fits the grid again when it goes off', async () => {
     const { app, setEngine, setFullPower } = await fresh();
     const apply = vi.fn(() => Promise.resolve());
-    const engine = { apply, fullPower: false } as unknown as Engine;
+    const engine = { apply, fit: (s: Settings) => s, fullPower: false } as unknown as Engine;
     setEngine(engine);
     setFullPower(true);
     expect([engine.fullPower, apply.mock.calls.length]).toEqual([true, 0]);
     setFullPower(false);
     expect(engine.fullPower).toBe(false);
     expect(apply).toHaveBeenCalledWith(constrain(structuredClone({ ...app.settings })));
+  });
+
+  it('goes to the next smaller grid of the same shape when it goes off, and back', async () => {
+    const { app, loadPreset, pickGrid, setEngine, setFullPower } = await fresh();
+    let most = 3072;
+    const apply = vi.fn((_: Settings) => Promise.resolve());
+    const fit = (s: Settings, full: boolean) =>
+      s.lattice && Math.max(...s.lattice) <= (full ? 4096 : most) ? s : { ...s, lattice: null };
+    setEngine({ apply, fit, load: () => undefined, fullPower: false } as unknown as Engine);
+    loadPreset('closed-rim');
+    setFullPower(true);
+    pickGrid('3840x2160');
+    setFullPower(false);
+    expect(app.settings.lattice).toEqual([3072, 1728]);
+    expect(apply.mock.lastCall?.[0].lattice).toEqual([3072, 1728]);
+    expect(app.notice.replaceAll('\u00a0', ' ')).toBe(
+      'Without Full power the app cannot hold a lattice of 3840 × 2160 cells. The scene runs on 3072 × 1728 cells.',
+    );
+    setFullPower(true);
+    expect([app.settings.lattice, app.notice]).toEqual([[3840, 2160], '']);
+
+    // Upright, as a film for Shorts.
+    pickGrid('2160x3840');
+    setFullPower(false);
+    expect(app.settings.lattice).toEqual([1728, 3072]);
+    // This one fits, and the engine deals with the lattice of a scene.
+    app.notice = '';
+    setFullPower(true);
+    pickGrid('2048x1152');
+    setFullPower(false);
+    expect([app.settings.lattice, app.notice]).toEqual([[2048, 1152], '']);
+    loadPreset('closed-rim');
+    most = 1024;
+    setFullPower(true);
+    setFullPower(false);
+    expect([app.settings.lattice, app.notice]).toEqual([[1536, 1536], '']);
   });
 });
 

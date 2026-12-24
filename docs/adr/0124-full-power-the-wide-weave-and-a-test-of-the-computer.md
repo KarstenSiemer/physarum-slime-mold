@@ -32,24 +32,31 @@ Option 3.
 1. **The switch Full power**, under Grid, off at first. The budget is then half of the memory hint of the browser and at
    most 4 GiB, and 4 GiB without a hint. The check at the start is off. This browser keeps the switch in its storage. No
    link holds it.
-2. **It brings back what was lost.** Turned on, it returns the grid that the check or the memory took. Turned off, the
-   engine fits the grid again. When the memory does not suffice, the grid steps down with its notice, as before.
+2. **It brings back what was lost.** Turned on, it returns the grid that the check or the memory took. Turned off, a grid
+   that the user picked in a shape of its own becomes the next smaller one in this shape: 3,840 × 2,160 becomes
+   3,072 × 1,728. The engine fits every other grid. When the memory does not suffice, the grid steps down with its
+   notice, as before.
 3. **It goes off by itself** when the device is lost or the simulation stops. Else a reload would fail again and again.
-4. **A notice when agents are cut**, on both backends: how many the scene asks for and how many run. When a grid does not
-   fit and Full power may hold it, the notice about the grid says so too.
+4. **A notice when agents are cut**, on both backends: how many the scene asks for and how many run. When only the
+   smaller budget is in the way of a grid, the notice says "Without Full power the app cannot hold", not "This device".
 5. **3,840 cells in the list of grids**: one cell for each pixel of a 4K picture. Nothing above 4,096.
 6. **The button in the card Video** goes on to offer 3,072 × 1,728, the smallest grid that is sharp in 4K. With Full power
-   it offers 3,840 × 2,160, also in a run that is sharp already.
+   it offers 3,840 × 2,160, also in a run that is sharp already. It never offers a grid whose agents would be cut: with
+   Full power the Three-strain weave got 2 agents per cell there in place of 3, and its net was small, with large empty
+   areas. Where the switch would hold a sharp grid and the button cannot offer one, the card says so.
 7. **One wide scene, not two.** Closed rim on 3,072 × 1,728 cells differs in no value from what that button makes, so it
    would be a double. **Wide weave** adds something: the button keeps the lengths of the weave in cells, so the colony
    gets small and leaves the outer third empty for 1,500 steps. Wide weave has twice the lengths (Sensor distance 36,
    Step size 2.8), 1.5 agents per cell in place of 3, and no slime, whose film turns the holes grey after 3,000 steps.
    It fits into 1 GiB, so it needs no Full power.
 8. **Test this computer**, shown only with Full power. It runs four fixed scenes, from small to large, and gives a text
-   to copy. The app sends nothing. Work goes out in packages: the first has one step, and a package grows only while it
-   stays below 100 ms. A scene ends when one step takes over 200 ms, three times in a row. The test skips a scene that
-   would be too slow by the numbers of the scene before. It stops at the first error and does not try again. At the end
-   the scene from before starts again, with its drawing.
+   to copy. The app sends nothing. Steps go out in packages: the first has one step, and a package grows only while it
+   stays below 100 ms. One step and one picture cannot be split, so they can take longer. A scene ends when one step
+   takes over 200 ms, three times in a row, or one picture does. The test skips a scene that would be too slow by the
+   numbers of the scene before. It does not try a picture in 4K that would take over 800 ms by the time of those in the
+   window. Each picture comes after one step, as in a film: a second picture of the same step leaves out a part of the
+   work. It stops at the first error and does not try again. At the end the scene from before starts again, with its
+   drawing.
 
 ## What the pictures say
 
@@ -68,45 +75,45 @@ pixels. No number judged them.
 
 ## The numbers of the MacBook
 
-An M3 Pro on mains power ran the test on 2026-12-24 in Chromium without a window. Other programs used about a third of
-the graphics card at that time, and we could not close them. So the least time is the better measure here. A quiet run of
-ADR 0028 took 3.6 ms for a step of the first scene, and one of ADR 0110 took 2.71 ms for the second. This is the text to
-compare with that of the PC:
+An M3 Pro on mains power ran the test in the night to 2026-12-25 in Chromium without a window. Other programs ran too, and
+we could not close them. So the least time is the better measure here. A second run gave middle times within 0.4 ms, but
+for the pictures in the window: up to 0.9 ms. A quiet run of ADR 0028 took 3.6 ms for a step of the first scene, and one
+of ADR 0110 took 2.71 ms for the second. This is the text to compare with that of the PC:
 
 ```text
 Physarum, test of this computer
-App 0.1.0, index-CcEkxlDI.js, 2026-12-24
+App 0.1.0, index-DzIcaGxk.js, 2026-12-24
 Graphics: WebGPU · apple metal-3
 Browser: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36
 Limits: 16,777,216 agents, 8,190 cells on a side, 1,024 MiB in a buffer
 Memory of the computer: 32 GB or more
 Window: 1920 × 1080 pixels, pixel ratio 1
-Times: least / middle / largest. A step: 15 times 20 steps. A picture: 30 times.
+Times: least / middle / largest. A step: 15 times 20 steps. A picture: 30 times, each after one step.
 
 Three-strain weave, 1,536 × 960 cells, 4,423,680 agents, 300 MiB
-  step: 4.08 / 4.70 / 4.86 ms
-  picture in the window: 2.30 / 2.60 / 3.10 ms
-  picture with 3,840 × 2,160 pixels: 6.40 / 6.70 / 7.40 ms
+  step: 3.87 / 4.13 / 4.76 ms
+  picture in the window: 3.20 / 3.70 / 5.30 ms
+  picture with 3,840 × 2,160 pixels: 6.80 / 7.65 / 8.80 ms
 
 Closed rim, 1,536 × 1,536 cells, 2,831,155 agents, 350 MiB
-  step: 3.36 / 3.71 / 4.08 ms
-  picture in the window: 2.90 / 3.20 / 3.90 ms
-  picture with 3,840 × 2,160 pixels: 7.10 / 7.95 / 9.80 ms
+  step: 3.28 / 3.69 / 4.18 ms
+  picture in the window: 3.70 / 4.50 / 7.50 ms
+  picture with 3,840 × 2,160 pixels: 8.00 / 8.70 / 11.6 ms
 
 Closed rim, 3,840 × 2,160 cells, 9,953,280 agents, 1,229 MiB
-  step: 11.1 / 13.0 / 14.1 ms
-  picture in the window: 3.50 / 4.20 / 7.60 ms
-  picture with 3,840 × 2,160 pixels: 8.20 / 9.05 / 12.1 ms
+  step: 11.8 / 13.4 / 14.5 ms
+  picture in the window: 8.30 / 9.90 / 15.1 ms
+  picture with 3,840 × 2,160 pixels: 11.7 / 13.0 / 16.5 ms
 
 Three-strain weave, 3,072 × 1,728 cells, 15,925,248 agents, 1,078 MiB
-  step: 11.9 / 13.6 / 14.5 ms
-  picture in the window: 3.20 / 3.70 / 6.10 ms
-  picture with 3,840 × 2,160 pixels: 7.30 / 7.90 / 9.00 ms
+  step: 13.8 / 16.0 / 16.9 ms
+  picture in the window: 5.80 / 6.05 / 7.70 ms
+  picture with 3,840 × 2,160 pixels: 9.70 / 10.6 / 12.8 ms
 
 The test ran to its end.
 ```
 
-So one step and one 4K picture of each large scene take about 22 ms here: about 45 pictures per second with one step
+So one step and one 4K picture of each large scene take about 27 ms here: about 37 pictures per second with one step
 each. The export of a film does not need that speed, since it waits for each picture.
 
 ## Consequences
@@ -116,7 +123,13 @@ each. The export of a film does not need that speed, since it waits for each pic
 - With Full power on, a link of a stranger may use up to 4 GB on that computer too.
 - Memory that the browser refuses steps the grid down. Memory that is only slow does not: then the slime mold is slow,
   and the person picks a smaller grid.
-- Scenes with the flow cost much more for each cell. Full power allows them on a large grid, but they stay slow there.
+- **The switch can send long jobs. Only the test avoids them.** The engine cannot split a step. The start scene has the
+  flow: on 3,840 × 2,160 cells it took 3.5 GiB, about 0.2 s for a step and 0.3 to 0.8 s for the first one, on the M3 Pro.
+  On a card five times slower the first step would take up to 4 s, and Windows resets the driver after 2 s. Then the page
+  says that the graphics card stopped, and Full power goes off. The help of the switch says so, and names the scenes under
+  Agents share cells as the best ones for it. The test measures no scene with the flow.
+- A link of a run on 3,840 × 2,160 cells opens without Full power on a grid shaped like the screen, which can be much
+  smaller. The notice names the switch, and the switch brings the grid of the link.
 - Firefox and Safari give no memory hint. There the app has 512 MiB without Full power, and Wide weave runs on 2,048
   cells, where its loops are larger. With Full power it has its grid.
 - On WebGL2 Wide weave runs with 4.2 of its 8.0 million agents, and the notice says so. A step took

@@ -52,15 +52,16 @@ test('Full power holds a grid that the smaller memory did not, and gives it back
     Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 0.25 });
   });
   await page.goto(await smallScene({ lattice: [768, 512], speed: 30 }));
-  await expect(page.getByRole('status').first()).toContainText('Full power, under Scene, may hold it.', LONG);
+  await expect(page.getByRole('status').first()).toContainText('Without Full power the app cannot hold', LONG);
   await running(page);
   const grid = () => page.evaluate(() => [globalThis.physarum?.sim.width, globalThis.physarum?.sim.height]);
   expect(await grid()).not.toEqual([768, 512]);
   await power(page).check();
   await expect.poll(grid, LONG).toEqual([768, 512]);
   await power(page).uncheck();
-  await expect.poll(grid, LONG).not.toEqual([768, 512]);
-  await expect(page.getByRole('status').first()).toContainText('This device cannot hold');
+  // Not the shape of the screen, but the next smaller grid in its own shape.
+  await expect.poll(grid, LONG).toEqual([512, 341]);
+  await expect(page.getByRole('status').first()).toContainText('The scene runs on 512');
   expect(errors).toEqual([]);
 });
 
@@ -69,12 +70,18 @@ test('the test of this computer gives a text to copy and brings the scene back',
   const errors = watchErrors(page);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await open(page, '?bench=tiny');
+  // The picture of a circuit leaves room for the settings, and those are hidden during the test.
+  await page.getByLabel('Preset').first().selectOption('stair-light');
+  await page.waitForFunction(() => globalThis.physarum?.sim.width === 270 && globalThis.physarum.sim.step > 5);
   await page.evaluate(() => globalThis.physarum?.paint({ kind: 'food', from: [90, 60], to: [90, 60], radius: 6 }));
   await power(page).check();
-  const before = await page.evaluate(() => {
-    const e = globalThis.physarum;
-    return { width: e?.sim.width, edits: JSON.stringify(e?.envList()), settings: JSON.stringify(e?.settings) };
-  });
+  const state = () =>
+    page.evaluate(() => {
+      const e = globalThis.physarum;
+      const [edits, settings] = [JSON.stringify(e?.envList()), JSON.stringify(e?.settings)];
+      return { width: e?.sim.width, edits, settings, view: e?.view };
+    });
+  const before = await state();
   await testButton(page).click();
   await expect(page.getByRole('status').getByText('The test ran to its end.')).toBeVisible({ timeout: 240_000 });
   await expect(page.getByRole('table', { name: 'Times of this computer' }).getByRole('row')).toHaveCount(4);
@@ -86,11 +93,7 @@ test('the test of this computer gives a text to copy and brings the scene back',
   expect(text).toMatch(/^Physarum, test of this computer\nApp \d/);
   expect(text).toContain('Closed rim, 128 × 64 cells, 9,830 agents');
   expect(text.match(/step: [\d.]+ \/ [\d.]+ \/ [\d.]+ ms/g)).toHaveLength(3);
-  const after = await page.evaluate(() => {
-    const e = globalThis.physarum;
-    return { width: e?.sim.width, edits: JSON.stringify(e?.envList()), settings: JSON.stringify(e?.settings) };
-  });
-  expect(after).toEqual(before);
+  expect(await state()).toEqual(before);
   await running(page); // the loop goes on
   // A link without a scene has no scene card, whose heading comes before those of the strains.
   const axe = await new AxeBuilder({ page }).include('#settings').disableRules('heading-order').analyze();

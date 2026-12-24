@@ -12,7 +12,7 @@ import { presetById } from '../../model/presets';
 export const PACKAGE_MS = 100;
 /** A scene is left out when one step or one picture takes longer. */
 export const TOO_SLOW_MS = 200;
-/** The large pictures are left out when one would take longer, by the time of those in the window. */
+/** The large pictures are not tried when one would take longer, by the time of those in the window: a picture is one job. */
 const LARGE_PICTURE_MS = 800;
 /** Steps that count as one measurement, and so the most in a package. */
 export const SAMPLE = 20;
@@ -202,6 +202,15 @@ export async function runBench({ engine: e, plan, stopped, onprogress, now = () 
     e.invalidate();
     e.frame(now(), 0);
   };
+  /**
+   * The time of a picture after a step, as each one of a film: the first picture of a step also runs the passes that
+   * prepare the trail for the view. A second picture of the same step takes less.
+   */
+  const picture = async () => {
+    e.sim.run(1);
+    await wait(e.sim.finish());
+    return timed(draw);
+  };
   const resize = (to: { width: number; height: number }) => {
     const { width, height } = canvas;
     if (to.width === width && to.height === height) return;
@@ -215,12 +224,12 @@ export async function runBench({ engine: e, plan, stopped, onprogress, now = () 
     // The first pictures build what they still need and find their brightness.
     for (let warm = 0; warm < 3 || !e.whole; warm++) {
       if (now() > limit) throw new Stop('error', 'A part of the picture was not built in a minute.');
-      const ms = await timed(draw);
+      const ms = await picture();
       if (warm > 0 && e.whole && ms > TOO_SLOW_MS) throw new TooSlow();
     }
     const all: number[] = [];
     while (all.length < count) {
-      all.push(await timed(draw));
+      all.push(await picture());
       onpart();
     }
     return timesOf(all);
@@ -332,7 +341,7 @@ export function reportText(r: Report, plan: Plan, about: readonly string[]): str
   return [
     'Physarum, test of this computer',
     ...about,
-    `Times: least / middle / largest. A step: ${plan.samples} times ${SAMPLE} steps. A picture: ${plan.pictures} times.`,
+    `Times: least / middle / largest. A step: ${plan.samples} times ${SAMPLE} steps. A picture: ${plan.pictures} times, each after one step.`,
     ...r.rows.flatMap((row) => [
       '',
       `${row.name}, ${cellsText(row.cells)} cells, ${count(row.agents)} agents, ${count(Math.round(row.bytes / 2 ** 20))} MiB`,
