@@ -750,7 +750,7 @@ static int mapsOnly(void) {
   G = h[1];
   cells = (size_t)G * G;
   T = calloc(cells, 4), row = calloc(cells, 4);
-  uint16_t *line = malloc(h[5] * 2);
+  static uint16_t line[MAX_SIDE];
   fseek(f, 32 + (long)h[5] * h[6] * 2, SEEK_SET);
   for (int y = 0; y < h[6] && fread(line, 2, h[5], f) == (size_t)h[5]; y++)
     for (int x = 0; x < h[5]; x++) T[(size_t)(y + h[4]) * G + h[3] + x] = line[x] / 200.f;
