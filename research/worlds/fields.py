@@ -1,4 +1,4 @@
-"""Reads the dumps of room.c for the other scripts of this folder. Needs Python 3 and numpy."""
+"""Reads the dumps of room.c, and of joined/run.gpu.test.ts, for the other scripts of this folder. Needs Python 3 and numpy."""
 import json
 import os
 import subprocess
@@ -12,6 +12,11 @@ RUNS = os.environ.get('RUNS', os.path.join(OUT, 'runs'))
 def dump(run):
     """The path of a dump: "scene-s1-t01000", or a path."""
     return run if run.endswith('.bin') else os.path.join(RUNS, run + '.bin')
+
+
+def head(run):
+    """The cells on a side of the grid, and the step."""
+    return [int(v) for v in np.fromfile(dump(run), np.int32, 3)[1:]]
 
 
 def square(run, half):

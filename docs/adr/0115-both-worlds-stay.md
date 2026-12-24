@@ -7,6 +7,8 @@
 - Extends [ADR 0008](0008-collision-mode.md) (the rule One agent per cell is optional),
   [ADR 0025](0025-growth-and-shrinkage.md) (its decision 13: growth needs that rule) and
   [ADR 0109](0109-rules-of-agents-that-share-cells.md) (the rules of shared cells, and that they exclude it).
+- Extended by [ADR 0119](0119-the-worlds-can-be-joined-but-not-in-the-app-yet.md) (2026-12-24): the next experiment (Open,
+  1), and growth and mazes in shared cells.
 - The story, the commands and all tables: [research/worlds](../../research/worlds/README.md). The logs are in the
   research archive, `logs/engine/worlds-0115/`.
 
@@ -75,6 +77,8 @@ in shared cells came nearest: they kept the look. They have no supplied front ye
 - **"Growth needs one agent per cell" (ADR 0025) is an assumption that nobody tested**, not a law. Its limits are set
   for one agent per cell: at 1.2 agents per cell an even field has 30 agents in the 5 × 5 window, and growth removes an
   agent above 20. The app keeps the exclusion until a run says otherwise.
+  **2026-12-24:** runs say otherwise. With another birth rule a colony of shared cells grows and solves mazes (ADR 0119).
+  The app keeps the exclusion, because it has no such rule.
 
 [how-the-closed-rim-forms.md](../../research/front/how-the-closed-rim-forms.md) said the first two otherwise, without a
 run. It is corrected.
@@ -93,5 +97,10 @@ run. It is corrected.
    appears at the edge. The total stays constant. That brings the supply of the growth front into shared cells. Go on
    if, in all 3 seeds, the edge is fuller than today at a radius of 600 cells, the plasm is densest near the front, and
    the owner likes the pictures. Else stop, and both worlds stay.
+   **Answer of 2026-12-24 (ADR 0119):** the edge is fuller in all 3 seeds, and in 5 fresh ones. The plasm is densest 48
+   cells behind the edge in the 3 seeds, but this does not repeat: within 60 cells in only 6 of 16 runs, else up to 82.
+   The densest place is a closed ring tube, and the middle runs empty. The owner said that the edge looks better, but the
+   ring disturbs the likeness and the outline is angular. So the supply itself stops here. Rules that move plasm went on
+   from it.
 2. **The name of the setting**: a choice "What an agent stands for", a piece of area (one agent per cell) or an amount
    of plasm (agents share cells), in place of the switch One agent per cell. It would change texts and the panel only.
