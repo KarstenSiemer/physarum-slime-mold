@@ -7,6 +7,7 @@
 - Extends [ADR 0064](0064-the-scenes-run-the-rules-of-the-organism.md) (the groups of the scenes),
   [ADR 0021](0021-links-carry-food-light-and-walls.md) (what a link holds) and
   [ADR 0037](0037-links-to-the-figures-of-the-papers.md) (links to figures).
+- Extended by [ADR 0122](0122-slime-circuits-with-light-as-the-switch.md) (2026-12-24): circuits with light as the switch, lamps on the outputs.
 - The study, its counts and what failed: [research/circuits](../../research/circuits/README.md). The logs: the research
   archive, `logs/engine/gates-0121/`.
 

@@ -38,6 +38,9 @@ the Gel style, Show slime, and the tubes drawn by their flow._
 - Let two colonies **compute**: in the Slime gate they are the inputs x and y, and the foods that
   they cover are the outputs OR and AND. It computes with growth, and we tuned it by hand
   ([ADR 0121](docs/adr/0121-a-slime-gate-that-computes-by-growing.md)).
+- Switch a **lamp** with slime as the wire: a stair light, a vote of three, and two circuits that
+  add numbers. Light breaks the tube, and in the dark it heals. The walls and the light do the
+  computing ([ADR 0122](docs/adr/0122-slime-circuits-with-light-as-the-switch.md)).
 - Turn on **flow in the tubes**: tubes that carry flow between foods stay, the others starve.
   The Maze then keeps one tube along a short route. The picture draws every tube as wide as its
   flow memory says: a tube that keeps much flow stays thick, the others get thin and faint. Small

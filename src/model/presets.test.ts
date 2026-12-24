@@ -84,8 +84,9 @@ describe('presets', () => {
       // No scene of Jones 2010 paints a repellent: that paper has none. The Voronoi diagram paints the repellent
       // sources of Jones and Adamatzky 2015 (ADR 0044, ADR 0048).
       if (jones) expect(p.env?.some((e) => e.kind === 'light') ?? false, p.id).toBe(false);
+      // In the circuits light is the switch (ADR 0122).
       expect(p.env?.some((e) => e.kind === 'light') ?? false, p.id).toBe(
-        ['light', 'tokyo-light', 'voronoi'].includes(p.id),
+        ['light', 'tokyo-light', 'voronoi'].includes(p.id) || p.circuit !== undefined,
       );
       // Electrotaxis has the decay of its field, which the Jones model also gives the scent (ADR 0047).
       const decay = { electrotaxis: 0.01, 'gate-or-and': 0.001 }[p.id] ?? 0.1;
@@ -135,7 +136,8 @@ describe('presets', () => {
       'slime-everywhere',
       'crown',
     ]);
-    expect(ids('circuits')).toEqual(['gate-or-and']);
+    // ADR 0121 and ADR 0122: the gate of two colonies, then the circuits with light as the switch.
+    expect(ids('circuits')).toEqual(['gate-or-and', 'stair-light', 'two-of-three', 'one-plus-one', 'adds-0-to-3']);
     // ADR 0104: the maps of capitals and of countries, built as the scene Tokyo rail network, on its rules.
     expect(ids('cities')).toEqual([
       'city-london',
@@ -435,6 +437,10 @@ describe('presets', () => {
       'slime-everywhere',
       'crown',
       'gate-or-and',
+      'stair-light',
+      'two-of-three',
+      'one-plus-one',
+      'adds-0-to-3',
       'city-london',
       'city-paris',
       'city-berlin',
@@ -651,6 +657,11 @@ describe('presets', () => {
       shrinking: [300, 300], // Fig. 21, p. 147
       wound: [300, 300], // Fig. 22, p. 148
       'gate-or-and': [576, 224], // our own plan (ADR 0121)
+      // The circuits with light (ADR 0122): the size that their channels need.
+      'stair-light': [270, 100],
+      'two-of-three': [270, 140],
+      'one-plus-one': [270, 155],
+      'adds-0-to-3': [591, 230],
     };
     for (const p of PRESETS) expect(p.settings().lattice, p.id).toEqual(lattices[p.id] ?? null);
     expect(defaultSettings().lattice).toBeNull();
@@ -659,12 +670,16 @@ describe('presets', () => {
     // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). The
     // start scene gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
     // a grid shaped like the screen, and the largest that fits (ADR 0106). So do Closed rim, up to 1536 (ADR 0110), and
-    // Siege, up to 2048 (ADR 0112). The Slime gate has the 1536 of its study; every device holds its small lattice.
+    // Siege, up to 2048 (ADR 0112). The slime circuits have the 1536 of their studies; every device holds their small lattices.
     const larger: Record<string, number> = {
       'three-networks': 1024,
       'closed-rim': 1536,
       siege: 2048,
       'gate-or-and': 1536,
+      'stair-light': 1536,
+      'two-of-three': 1536,
+      'one-plus-one': 1536,
+      'adds-0-to-3': 1536,
     };
     for (const id of Object.keys(lattices)) expect(settingsOf(id).resolution, id).toBe(larger[id] ?? 512);
     // Without glow the holes of the networks stay dark (decided 2026-11-09).

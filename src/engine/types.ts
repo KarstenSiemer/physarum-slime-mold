@@ -153,6 +153,12 @@ export interface Sim {
    * nothing and does not make the main thread wait for the GPU.
    */
   agentsOn(discs: readonly Disc[]): Promise<number[]>;
+  /**
+   * The trail of one strain, one value per cell, rows from y = 0, after the steps that were submitted before the call.
+   * A reading for the lamps of a slime circuit (ADR 0122): it runs no pass, changes nothing and does not make the main
+   * thread wait for the GPU.
+   */
+  strainTrail(strain: number): Promise<Float32Array>;
   readAgents(): Promise<AgentState[]>;
   /** Trail, 4 lanes per cell, rows from y = 0. */
   readTrail(): Promise<Float32Array>;

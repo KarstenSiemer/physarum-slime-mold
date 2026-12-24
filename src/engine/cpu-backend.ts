@@ -183,6 +183,11 @@ export class CpuSim implements Sim {
   agentsOn(discs: readonly Disc[]) {
     return Promise.resolve(discs.map(() => 0));
   }
+  /** What strainTrail() gives: no step runs here, so a test sets the trail of a strain itself. */
+  trail: Float32Array | undefined;
+  strainTrail(_strain: number) {
+    return Promise.resolve(this.trail?.slice() ?? new Float32Array(this.width * this.height));
+  }
   readAgents() {
     return Promise.resolve([]);
   }

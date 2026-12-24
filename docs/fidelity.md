@@ -62,6 +62,7 @@ project read.
 | 23  | Avoidance of its own slime                       | Matches in the Y-maze and the dish      | the Y-maze scenes, Slime everywhere   |
 | 24  | Veins form a tree that follows Murray's law      | Not measured                            | Crown of veins                        |
 | 25  | Gates of channels and food: OR and AND           | Partly: the table only, tuned by hand   | Slime gate: OR and AND                |
+| 26  | A tube as a wire that breaks and heals           | Partly: light as the switch is not      | Stair light and three more circuits   |
 
 Behaviours of the model without a counterpart in the organism: Turing spots and stripes (chemorepulsion) match Jones'
 figures (ADR 0027, Measurements: stripes 15.7 cells against 16.2, 19.7 spots against 20). Several strains with a table
@@ -637,6 +638,19 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   WebGL2. This rate is no match with the organism: the app is right more often, because it was built to be. The time of the
   answer was not compared. With the plan of Jones and Adamatzky (2010), on the CPU, the row 11 was right in 65 % of 400
   runs with the rules of the app, and in 78 % with the rules of the paper ([research/circuits](../research/circuits/README.md)).
+
+### 26. A tube as a wire that breaks and heals
+
+- **Organism**: a tube carries a current: it fed an array of six LEDs. After a cut it healed in 6 to 9 hours in 12 experiments
+  (Adamatzky 2013, arXiv:1309.3583). Heat opens a tube like a relay contact: at about 40 °C its resistance rose from 3 MΩ to
+  about 10,000 MΩ (Walter and colleagues 2015, arXiv:1512.02483). For light we found no such experiment. Against it speaks
+  Nakagaki et al. (2007, PRL 99, 068104): a main tube between two foods stayed in light of up to 95,000 lux. The slime mold does
+  leave a lit part of its body when it has dark ground beside it (Chen and Alim 2023).
+- **Model**: Light stops growth (ADR 0050) and the light avoidance of the sensors break a tube together. Neither does it alone.
+  The channels fill with slime evenly, and a piece that is cut off lives on. A living slime mold thins out and pulls back.
+- **Measured**: a lit tube breaks after about 50 steps and heals after about 30. All lamps of the four scenes were right 100
+  steps after a change in 1,022 of 1,024 runs of two counts (ADR 0122). That is a rate of the app, not of the organism, and the
+  walls and the light do the computing. The times were not compared: these scenes have no time scale.
 
 ## What the model does not do
 

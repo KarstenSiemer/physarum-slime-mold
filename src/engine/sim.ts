@@ -1,6 +1,6 @@
 import { BOUNDARIES, crowdOn, thickOn, type Boundary, type Settings } from '../model/params';
 import { AgentTrace, type TraceScene } from './agent-light';
-import { countOn, type Disc } from './agents-on';
+import { countOn, laneOf, type Disc } from './agents-on';
 import { traceOn } from './exposure-trace';
 import { at } from './at';
 import { outlineBox, ownHeldEverywhere, paintBox, paintSegments, type Rect } from './brush';
@@ -1571,6 +1571,10 @@ export class Simulation implements Sim {
     const data = await readBuffer(this.device, this.agentBuffer);
     const bits = new Uint32Array(data);
     return countOn(new Float32Array(data), (i) => ((bits[i * 4 + 3] ?? 0) & 4) !== 0, discs);
+  }
+
+  async strainTrail(strain: number): Promise<Float32Array> {
+    return laneOf(await readTexture(this.device, this.current.trail, 4), strain);
   }
 
   /** Agents in id order, whatever order the sort left them in; `bits` without the id. */

@@ -256,6 +256,14 @@ outputs with a verdict from step 8,000 on, and a truth table with the runs of th
 values and the state of the run (`src/ui/GateLabels.svelte`), also while the panel is closed. In this scene the picture
 takes the part of the canvas that the open panel leaves free (`Engine.covered`). On a phone the panel covers it.
 
+The four circuits with light as the switch (ADR 0122) come as nodes and wires (`src/model/circuits.ts`), which give the
+shapes, the switches and the tables. `src/model/wire.ts` holds the flood fill, the steady rule and the phases, and
+`src/ui/circuit.svelte.ts` reads the run every 10 steps. The card (`src/ui/CircuitCard.svelte`) has the switches, the result and
+the table with ticks. The layer over the picture (`src/ui/CircuitLayer.svelte`, `src/ui/tube-light.ts`) draws the joined
+tube, the pulse to a lamp, the lamps, the battery, the names of the patches and, while the panel is closed, the switches.
+Its state counts only for the scene and the row that were read (`shown()`). Save PNG draws it over the picture
+(`src/ui/layer-png.ts`). With the tool Move, a tap on a patch turns its switch.
+
 While the pointer is held, inoculate and cut act on every step. Inoculate uses only dead agents. It
 places an amount per second of holding at any frame rate. With none left, a notice says so. A
 Capacity above Agents per cell keeps dead agents in a full scene, so the tool works there too, and

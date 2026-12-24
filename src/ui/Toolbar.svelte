@@ -1,6 +1,7 @@
 <script lang="ts">
   import { letter } from '../model/scene';
   import { POLES } from '../engine/types';
+  import { drawLayer, withLayer } from './layer-png';
   import { app, getEngine, lightName, showNotice, toolsFor } from './state.svelte';
 
   /** The poles of the Electrode tool as the toolbar shows them, in the colours of the picture (render.wgsl). */
@@ -16,8 +17,12 @@
 
   async function savePng() {
     try {
-      const blob = await getEngine()?.snapshot();
-      if (!blob) return;
+      const engine = getEngine();
+      if (!engine) return;
+      // The lamps of a circuit lie over the picture on the page: those of the click belong to it (ADR 0122).
+      const over = drawLayer(engine.canvas.width, engine.canvas.height);
+      const picture = await engine.snapshot();
+      const blob = over ? await withLayer(picture, over) : picture;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `physarum-${Date.now()}.png`;

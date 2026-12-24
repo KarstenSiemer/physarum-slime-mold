@@ -1,7 +1,7 @@
 import { BOUNDARIES, crowdOn, thickOn, type Boundary, type Settings } from '../../model/params';
 import { traceOn } from '../exposure-trace';
 import { GlTrace, type TraceScene } from './agent-light';
-import { countOn, type Disc } from '../agents-on';
+import { countOn, laneOf, type Disc } from '../agents-on';
 import { at } from '../at';
 import { outlineRects, paintSegments, PendingOutlines, scissorRects, unionRects, type Rect } from '../brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from '../flow';
@@ -1622,6 +1622,10 @@ export class GlSim implements Sim {
     const data = await readTargetAsync(this.gl, this.agentsTex[this.a]);
     // The target can hold more texels than agents.
     return countOn(data.subarray(0, agents * 4), (i) => (Math.round(data[i * 4 + 3] ?? 0) & 4) !== 0, discs);
+  }
+
+  async strainTrail(strain: number): Promise<Float32Array> {
+    return laneOf(await readTargetAsync(this.gl, this.currentTrail), strain);
   }
 
   readAgents(): Promise<AgentState[]> {

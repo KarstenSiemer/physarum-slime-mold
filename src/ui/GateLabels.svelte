@@ -1,11 +1,12 @@
 <!--
-  The names x, y, OR and AND with their values, and the state of the run, over the picture of the slime gate (ADR 0121).
-  They follow the zoom and the pan.
+  The names x, y, OR and AND with their values, the state of the run, and a lamp on each of the foods OR and AND, over the
+  picture of the slime gate (ADR 0121, ADR 0122). They follow the zoom and the pan.
 -->
 <script lang="ts">
-  import { inputsOf, LABELS, outputsOf, READY } from '../model/gate';
+  import { GATE, inputsOf, LABELS, LAMPS, outputsOf, READY } from '../model/gate';
   import { presetById } from '../model/presets';
   import { bothStrains, gate, turned, watchGate } from './gate.svelte';
+  import Lamp from './Lamp.svelte';
   import { frameToCanvas, railsKey } from './rails';
   import { app, gateDrawing, getEngine } from './state.svelte';
 
@@ -45,7 +46,9 @@
       const toCanvas = frameToCanvas(engine, arena);
       if (!toCanvas) return;
       const k = engine.canvas.clientWidth / Math.max(1, engine.canvas.width);
-      LABELS.forEach(({ at, shift }, i) => {
+      const wide = ((engine.gridOnScreen?.[0] ?? 0) / engine.view.scale) * k;
+      layer.style.setProperty('--round', `${Math.max(18, (wide / GATE.lattice[0]) * 14)}px`);
+      [...LABELS, ...LAMPS].forEach(({ at, shift }, i) => {
         const spot = toCanvas(at[0], at[1]);
         const label = layer.children[i];
         if (label instanceof HTMLElement)
@@ -64,7 +67,10 @@
   <!-- The card says the same in words, so a screen reader skips the picture's names while the panel is open. -->
   <div class="names ui" aria-hidden={app.panel} {@attach follow}>
     {#each LABELS as { name } (name)}
-      <span class={gate.verdict} class:state={name === 'state'}>{text(name)}</span>
+      <span class={['text', gate.verdict]} class:state={name === 'state'}>{text(name)}</span>
+    {/each}
+    {#each LAMPS as { name }, i (name)}
+      <span class="lamp"><Lamp on={bothStrains() && outputs?.[i] === '1'} /></span>
     {/each}
   </div>
 {/if}
@@ -76,13 +82,20 @@
     overflow: hidden;
     pointer-events: none;
   }
-  /* On glass like the stats: readable over bright trails and over the white paper style. */
-  span {
+  .text,
+  .lamp {
     position: absolute;
     top: 0;
     left: 0;
     /* Out of the picture until the first frame places it. */
-    translate: -200% 0;
+    translate: -200vw 0;
+  }
+  .lamp {
+    width: var(--round);
+    height: var(--round);
+  }
+  /* On glass like the stats: readable over bright trails and over the white paper style. */
+  .text {
     padding: 0 6px;
     border-radius: 6px;
     background: var(--glass);
@@ -93,7 +106,7 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  span:empty {
+  .text:empty {
     display: none;
   }
   .state.right {

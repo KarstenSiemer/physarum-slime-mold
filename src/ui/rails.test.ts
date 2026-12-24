@@ -40,7 +40,7 @@ describe('the mapping from the frame of a scene to the canvas', () => {
     ];
     near(ends().flat(), whole);
     let covered = 300;
-    e.covered = () => covered;
+    e.covered = () => ({ left: 0, right: covered, top: 0, bottom: 0 });
     e.refit();
     near(ends().flat(), free);
     near(e.toGrid(...e.toCanvas(17, 93)), [17, 93]);
@@ -59,6 +59,14 @@ describe('the mapping from the frame of a scene to the canvas', () => {
     near(ends().flat(), zoomed);
     e.fitView();
     near(ends().flat(), free);
+  });
+
+  it('leaves room at the top and the bottom for what the page draws there (ADR 0122)', async () => {
+    const e = await engineOn(800, 600, { lattice: [256, 256], boundary: 'box' });
+    e.covered = () => ({ left: 0, right: 100, top: 150, bottom: 50 });
+    e.refit();
+    // 400 of the 600 pixels are free, below 150: the grid fills them, in the middle of the 700 pixels beside the panel.
+    near([...e.toCanvas(0, 0), ...e.toCanvas(256, 256)], [150, 150, 550, 550]);
   });
 
   it('stays on the same cell of the grid when the view zooms and pans', async () => {
