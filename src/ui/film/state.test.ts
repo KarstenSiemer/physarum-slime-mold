@@ -34,7 +34,9 @@ it('names the file after the scene, the seed and the size, and says the length a
   film.size = 'square';
   expect(fileName()).toBe('physarum-closed-rim-seed12-square-2160x2160p60.mp4');
   film.size = 'uhd';
-  expect(planned()).toEqual({ film: '60 pictures per second, 3,598 steps', file: 'MP4, about 450 MB' });
+  expect(planned()).toEqual({ film: '60 pictures per second, 3,600 steps', file: 'MP4, about 450 MB' });
+  film.start = 'now';
+  expect(planned().film).toBe('60 pictures per second, 3,598 steps');
 });
 
 it('gives a text for YouTube, with the credit of the rails while they show', async () => {

@@ -636,6 +636,8 @@ Also open for the owner:
 - [ ] Switches that turn during an export: a list of steps at which a switch turns. Until then flip first and choose From now.
 - [ ] A log of the strokes of the user, so that an export can paint them again at the same steps.
 - [ ] A camera that moves from one view to another in a film.
+- [ ] A smoother automatic exposure. It moves in small steps every six pictures, on the page and in a film. In one film of
+      Closed rim the largest step was 1.5 % of the light.
 - [ ] Firefox and Safari: write to the private files of the page, then offer a download. It needs twice the room on the disk.
 - [ ] A full disk loses the film, since the browser drops the file. The same way over private files could keep it.
 

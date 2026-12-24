@@ -42,7 +42,8 @@ Options 1 and 3.
 6. **Four sizes**, all with 60 pictures per second: 3840 × 2160 with 120 Mb/s, 1920 × 1080 and 1080 × 1920 with 40, and
    2160 × 2160 with 70. YouTube asks for less, but it encodes every film again, and fine threads need the rate.
 7. **The export** draws a picture, reads the layers, encodes, and goes on. It writes to the disk while it runs, so the memory does
-   not grow with the film. The index has its place at the start of the file.
+   not grow with the film. The index has its place at the start of the file. A film from the beginning starts after its first steps:
+   at step 0 no trail lies yet, and the film would open with an empty picture.
 8. **Circuits and the gate can be exported.** Their layers advance by the steps of the run and the time of the film, not by the
    clock. The drawing is the one of Save PNG. Switches rest during an export: flip first, then choose From now.
 9. **The file says BT.709**, as YouTube asks. Chromium writes the curve of sRGB into the stream; the writer changes this one number, not

@@ -2,9 +2,10 @@
 import { expect, it } from 'vitest';
 import { bytesOf, bytesText, encoderConfig, fitBox, sizeText, SIZES, stepsOf, timeText } from './film';
 
-it('counts the steps: the first picture shows the start', () => {
-  expect(stepsOf(1800, 2)).toBe(3598);
-  expect(stepsOf(1, 8)).toBe(0);
+it('counts the steps: a new run has its first steps before the first picture', () => {
+  expect(stepsOf(1800, 2, true)).toBe(3600);
+  expect(stepsOf(1800, 2, false)).toBe(3598);
+  expect(stepsOf(1, 8, false)).toBe(0);
 });
 
 it('guesses the size of the file from the rate', () => {

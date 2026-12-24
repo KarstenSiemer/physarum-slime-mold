@@ -80,8 +80,12 @@ export async function canEncode(size: Size): Promise<boolean> {
   );
 }
 
-/** The steps of a film: the first picture shows the start, without a step. */
-export const stepsOf = (pictures: number, steps: number) => Math.max(0, pictures - 1) * steps;
+/**
+ * The steps of a film. From now, the first picture shows the run as it is. From the beginning, it comes after its first
+ * steps: at step 0 no trail lies yet, and the film would open with an empty picture.
+ */
+export const stepsOf = (pictures: number, steps: number, fresh: boolean) =>
+  Math.max(0, fresh ? pictures : pictures - 1) * steps;
 export const bytesOf = (pictures: number, { rate }: Size) => (pictures / FPS) * (rate / 8);
 
 export function bytesText(bytes: number): string {
@@ -198,6 +202,8 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
       encoder.configure(encoderConfig(size));
       if (j.fresh) e.reset();
       await Promise.race([e.prepared(), broken]);
+      // The first picture of a new run shows its first trail (stepsOf()), and the levels are measured on that.
+      if (j.fresh) e.frame(performance.now(), steps);
       // Else the first pictures are empty, and too dark or too bright.
       await Promise.race([whole(), broken]);
       await Promise.race([e.settle(), broken]);

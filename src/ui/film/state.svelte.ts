@@ -246,6 +246,6 @@ const stayAwake = () =>
 
 /** What the card says about the film before it is made. */
 export const planned = () => ({
-  film: `${FPS} pictures per second, ${count(stepsOf(pictures(), film.steps))} steps`,
+  film: `${FPS} pictures per second, ${count(stepsOf(pictures(), film.steps, film.start === 'beginning'))} steps`,
   file: `MP4, about ${bytesText(bytesOf(pictures(), SIZES[film.size]))}`,
 });

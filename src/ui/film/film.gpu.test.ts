@@ -116,7 +116,7 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
     const { all, seen, steps, sink } = job();
     const film = await makeFilm(all);
     expect(film).toMatchObject({ end: 'whole', error: undefined, pictures: 12 });
-    expect(steps).toEqual(Array.from({ length: 12 }, (_, i) => 2 * i));
+    expect(steps).toEqual(Array.from({ length: 12 }, (_, i) => 2 * (i + 1)));
     expect(seen.map((p) => p.time)).toEqual(Array.from({ length: 12 }, (_, i) => Math.round((i * 1e6) / 60)));
     expect(new Set(seen.map((p) => `${p.width}x${p.height}`))).toEqual(new Set(['320x180']));
     expect(seen.map((p) => p.key).lastIndexOf(true)).toBe(0);
@@ -126,8 +126,8 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
 
     engine.reset();
     await engine.prepared();
-    for (let i = 0; i < 11; i++) engine.frame(i * 16, 2);
-    expect(engine.sim.step).toBe(22);
+    for (let i = 0; i < 12; i++) engine.frame(i * 16, 2);
+    expect(engine.sim.step).toBe(24);
     const alone = await engine.sim.readTrail();
     expect(filmed.some((v) => v > 0)).toBe(true);
     expect(filmed).toEqual(alone);
@@ -191,8 +191,8 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
     });
     expect([video.videoWidth, video.videoHeight]).toEqual([320, 180]);
     expect(video.duration).toBeCloseTo(12 / 60, 3);
-    // The last picture shows the slime. The first one shows the start, when no trail lies yet.
-    video.currentTime = 11.5 / 60;
+    // The first picture shows the slime already, not the empty ground of step 0. The seek waits until it is there.
+    video.currentTime = 0.5 / 60;
     await new Promise((done) => {
       video.onseeked = done;
     });
