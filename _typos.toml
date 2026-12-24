@@ -3,6 +3,8 @@
 Comput = "Comput"
 # GLSL ES 3.0 texture lookup with an explicit level of detail.
 Lod = "Lod"
+# The box of a track in an MP4 file (src/ui/film/mp4.ts).
+trak = "trak"
 
 [default]
 # The owner's decision on the scent view, quoted in German in ADR 0009 (revision of 2026-11-11).
