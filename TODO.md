@@ -596,6 +596,17 @@ Also open for the owner:
 - [ ] More than four strains: four are enough for now (the owner, 2026-12-23). The plan lies in
       `research/strains/MORE-STRAINS.md`.
 
+## Slime circuits (ADR 0121)
+
+- [x] The scene Slime gate: OR and AND, with switches, outputs and a truth table (2026-12-24).
+- [ ] A half adder. The one try with a third colony was right in 0 of 12 runs of row 01: the colony goes on to the last food
+      ([NOTES.md](research/circuits/app/NOTES.md)). Next: keep that food out of the lane of y.
+- [ ] A faster answer with both inputs on. x needs 3,000 to 8,000 steps to spread and find AND.
+- [ ] An AND that needs both signals. Now AND means that OR is taken already.
+- [ ] A gate that feeds the next one. An output is now a covered food, not a signal that a next gate can use.
+- [ ] The plan of the paper with one strain. With both inputs on it is right in 65 % with the rules of the app and in 78 %
+      with those of the paper, on the CPU ([RESULT.md](research/circuits/RESULT.md)).
+
 ## The view Nebula (ADR 0120)
 
 - [x] The nebula in the app, with its explanation and with clouds (the owner asked for it, 2026-12-24).

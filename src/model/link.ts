@@ -2,6 +2,7 @@
 // (docs/adr/0021).
 import { fromShape, MIN_RADIUS, sameEdit, STEP, type EnvEdit } from '../engine/environment';
 import { EnvKind, paints, type EnvTool } from '../engine/types';
+import { inputsOf, withInputs } from './gate';
 import { BOUNDARIES, MAX_STRAINS, type Boundary } from './params';
 import { presetById, shapesAt, type EnvShape } from './presets';
 
@@ -137,11 +138,15 @@ export function kindsOf(d: Drawing): Set<EnvTool> {
   return new Set([...env.filter((_, i) => d.shapes[i]).map((e) => e.kind), ...d.strokes.map((e) => e.kind)]);
 }
 
-/** The drawing of the scene as it loads: every shape, no stroke. Undefined without a scene. */
+/**
+ * The drawing of the scene as it loads: every shape, no stroke. The slime gate keeps its inputs, which are no part of
+ * the drawing for its user (ADR 0121). Undefined without a scene.
+ */
 export function sceneOnly(d: Drawing): Drawing | undefined {
-  return d.scene
-    ? { scene: d.scene, revision: d.revision, origins: [...d.origins], shapes: d.shapes.map(() => true), strokes: [] }
-    : undefined;
+  if (!d.scene) return undefined;
+  const all = d.shapes.map(() => true);
+  const shapes = presetById(d.scene)?.gate ? withInputs(all, inputsOf(d.shapes)) : all;
+  return { scene: d.scene, revision: d.revision, origins: [...d.origins], shapes, strokes: [] };
 }
 
 class Writer {

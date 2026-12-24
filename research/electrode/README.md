@@ -240,12 +240,12 @@ node --import ./research/flow/register.mjs research/electrode/outline.ts
 node --import ./research/flow/register.mjs research/electrode/fit.ts
 ```
 
-The second command fits the default settings and the 46 scenes with the 4 B and without them, on three backends, six
-hints of the memory of the device and six canvases: 5,076 cases. It runs the fit of the engine itself on the CPU backend
+The second command fits the default settings and the 47 scenes with the 4 B and without them, on three backends, six
+hints of the memory of the device and six canvases: 5,184 cases. It runs the fit of the engine itself on the CPU backend
 of the engine tests. Five grids change, and the command must print:
 
 ```text
-5076 cases: 5 with another grid
+5184 cases: 5 with another grid
 siege on WebGL2, a memory hint of 0.5 GB, a canvas of 390 × 844: 1024 before, 768 now
 three-strains on WebGL2, a memory hint of 1 GB, a canvas of 390 × 844: 1024 before, 768 now
 siege on WebGL2, a memory hint of 2 GB, a canvas of 390 × 844: 2048 before, 1536 now
@@ -269,7 +269,8 @@ a grid shaped like the screen of up to 1024 cells on the long side, and on WebGL
 the 4 B lower that grid from 768 to 512 cells. Since ADR 0104 the list holds the eight cities and three countries on
 1,024 × 1,024 cells too: they add 1,188 cases, and their grids stay. Since ADR 0110 it holds Closed rim on 1,536 × 1,536
 cells: 108 cases, and its grids stay. Since ADR 0112 it holds Siege on 2,048 × 2,048 cells: 108 cases. Two of its grids
-change, both on WebGL2 on the canvas of a phone, where Siege already runs on a grid shaped like the screen.
+change, both on WebGL2 on the canvas of a phone, where Siege already runs on a grid shaped like the screen. Since ADR
+0121 it holds the Slime gate on 576 × 224 cells: 108 cases, and its grids stay.
 
 **The tests.** The CPU copies in Node, then both backends against them in a headless browser:
 

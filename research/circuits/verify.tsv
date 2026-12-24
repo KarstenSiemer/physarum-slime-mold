@@ -1,0 +1,46 @@
+name	gate	step	runs per row	right per row	outputs 00/01/10/11 per row
+P first program	G1	step 5000	of 50	49 / 50 / 36	0/49/0/1  0/50/0/0  0/14/0/36
+P first program	G1	step 5000	of 200	197 / 199 / 151	0/197/0/3  0/199/0/1  0/49/0/151
+A first program	G1	step 5000	of 50	50 / 50 / 39	0/50/0/0  0/50/0/0  0/11/0/39
+A first program	G1	step 5000	of 200	199 / 199 / 135	0/199/0/1  0/199/1/0  0/65/0/135
+P second program	G1	step 4000	of 50	49 / 50 / 38	0/49/0/1  0/50/0/0  0/12/0/38
+P second program	G1	step 4000	of 200	197 / 199 / 149	0/197/0/3  0/199/0/1  0/51/0/149
+P second program	G1	step 5000	of 50	49 / 50 / 40	0/49/0/1  0/50/0/0  0/10/0/40
+P second program	G1	step 5000	of 200	197 / 199 / 160	0/197/0/3  0/199/0/1  0/40/0/160
+A second program	G1	step 4000	of 50	49 / 49 / 35	0/49/0/1  0/49/1/0  0/15/0/35
+A second program	G1	step 4000	of 200	198 / 195 / 116	0/198/0/2  0/195/1/4  0/84/0/116
+A second program	G1	step 5000	of 50	49 / 49 / 37	0/49/0/1  0/49/1/0  0/13/0/37
+A second program	G1	step 5000	of 200	198 / 195 / 124	0/198/0/2  0/195/1/4  0/76/0/124
+P G2 first program	G2	step 6000	of 50	46 / 49 / 50 / 39	0/46/0/4  0/1/0/49  0/0/0/50  0/39/0/11
+P G2 first program	G2	step 6000	of 200	190 / 191 / 195 / 151	0/190/0/10  0/9/0/191  0/5/0/195  0/151/0/49
+P G2 second program	G2	step 6000	of 50	45 / 50 / 49 / 42	0/45/0/5  0/0/0/50  0/1/0/49  0/42/0/8
+P G2 second program	G2	step 6000	of 200	186 / 199 / 196 / 165	0/186/0/14  0/1/0/199  0/4/0/196  0/165/0/35
+P late	G1	step 5000	of 50	49 / 50 / 40	0/49/0/1  0/50/0/0  0/10/0/40
+P late	G1	step 10000	of 50	49 / 50 / 45	0/49/0/1  0/50/0/0  0/5/0/45
+A late	G1	step 5000	of 50	49 / 49 / 37	0/49/0/1  0/49/1/0  0/13/0/37
+A late	G1	step 10000	of 50	48 / 49 / 38	0/48/0/2  0/49/1/0  0/12/0/38
+P cover does nothing	G1	step 4000	of 50	45 / 50 / 1	0/45/0/5  0/50/0/0  0/49/0/1
+P cover does nothing	G1	step 5000	of 50	43 / 50 / 1	0/43/0/7  0/50/0/0  0/49/0/1
+P no trail	G1	step 4000	of 50	19 / 0 / 50	0/19/0/31  0/0/0/50  0/0/0/50
+P no trail	G1	step 5000	of 50	15 / 0 / 50	0/15/0/35  0/0/0/50  0/0/0/50
+P no scent	G1	step 4000	of 50	0 / 0 / 0	50/0/0/0  50/0/0/0  50/0/0/0
+P no scent	G1	step 5000	of 50	0 / 0 / 0	50/0/0/0  50/0/0/0  50/0/0/0
+P weak food at start, 1 % of a food cell	G1	step 4000	of 50	50 / 4 / 5	0/50/0/0  46/4/0/0  0/45/0/5
+P weak food at start, 1 % of a food cell	G1	step 5000	of 50	50 / 6 / 5	0/50/0/0  44/6/0/0  0/45/0/5
+P weak food at start, 0.1 %	G1	step 4000	of 50	49 / 39 / 22	0/49/0/1  11/39/0/0  0/28/0/22
+P weak food at start, 0.1 %	G1	step 5000	of 50	49 / 43 / 29	0/49/0/1  7/43/0/0  0/21/0/29
+P all move at once	G1	step 4000	of 50	48 / 50 / 41	0/48/0/2  0/50/0/0  0/9/0/41
+P all move at once	G1	step 5000	of 50	48 / 50 / 43	0/48/0/2  0/50/0/0  0/7/0/43
+A all move at once	G1	step 4000	of 50	49 / 50 / 30	0/49/0/1  0/50/0/0  0/20/0/30
+A all move at once	G1	step 5000	of 50	49 / 50 / 31	0/49/0/1  0/50/0/0  0/19/0/31
+setting P, mean of A, cover of P	G1	step 4000	of 50	49 / 49 / 29	0/49/0/1  0/49/1/0  0/21/0/29
+setting P, mean of A, cover of P	G1	step 5000	of 50	49 / 49 / 31	0/49/0/1  0/49/1/0  0/19/0/31
+setting P, mean of P, cover of A	G1	step 4000	of 50	50 / 50 / 25	0/50/0/0  0/50/0/0  0/25/0/25
+setting P, mean of P, cover of A	G1	step 5000	of 50	50 / 50 / 29	0/50/0/0  0/50/0/0  0/21/0/29
+setting P, rules of A	G1	step 4000	of 50	50 / 49 / 32	0/50/0/0  0/49/1/0  0/18/0/32
+setting P, rules of A	G1	step 5000	of 50	50 / 49 / 33	0/50/0/0  0/49/1/0  0/17/0/33
+A no trail	G1	step 4000	of 50	44 / 0 / 50	0/44/0/6  0/0/0/50  0/0/0/50
+A no trail	G1	step 5000	of 50	43 / 0 / 50	0/43/0/7  0/0/0/50  0/0/0/50
+setting P, mean of A, cover of P, row 11 only	G1	step 5000	of 200	128
+setting P, mean of P, cover of A, row 11 only	G1	step 5000	of 200	140
+setting P, rules of A, row 11 only	G1	step 5000	of 200	132

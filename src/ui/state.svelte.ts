@@ -1,10 +1,12 @@
 import { tick } from 'svelte';
 import type { Engine } from '../engine/engine';
 import type { EnvTool, Pole } from '../engine/types';
+import { strokeOn } from '../engine/environment';
 import { strainAgents } from '../engine/pack';
 import { foodStrokes } from '../engine/sites';
 import { agentCount, gridOf } from '../engine/sizing';
 import { slimeSteps } from '../engine/slime';
+import { onlyInputs, withInputs, type Bits } from '../model/gate';
 import { drawingOf, kindsOf, type Drawing } from '../model/link';
 import {
   crownLevers,
@@ -451,8 +453,7 @@ export function openLink({ settings, drawing, drawingLost }: Link) {
     app.strainOrigin = [...drawing.origins];
     guessPresets(settings, app.sceneBase);
     // A link made with an earlier revision of the scene's shapes changes the scene too (ADR 0027).
-    app.envChanged =
-      drawing.revision !== shapeRevision(p) || drawing.strokes.length > 0 || drawing.shapes.some((kept) => !kept);
+    app.envChanged = drawing.revision !== shapeRevision(p) || !unchanged(p, drawing);
   }
   linkEnv = JSON.stringify(currentDrawing());
 }
@@ -547,6 +548,38 @@ export function currentDrawing(): Drawing {
  */
 export function drawn(kind: EnvTool): boolean {
   return app.envVersion >= 0 && kindsOf(currentDrawing()).has(kind);
+}
+
+/**
+ * Whether a drawing holds the shapes of its scene and no stroke. The inputs of the slime gate are start spots, which the
+ * switches of its card set (ADR 0121): another input is no change of that scene.
+ */
+const unchanged = (p: Preset, d: Drawing) =>
+  d.strokes.length === 0 && (p.gate ? onlyInputs(d.shapes) : d.shapes.every(Boolean));
+
+/** The drawing of the slime gate as it is now, or undefined in another scene. A derived value follows its changes. */
+export function gateDrawing(): Drawing | undefined {
+  return app.envVersion >= 0 && presetById(app.scene)?.gate ? currentDrawing() : undefined;
+}
+
+/** Sets the inputs of the slime gate and starts it again with them. The settings, the walls and the strokes stay. */
+export function setInputs(inputs: Bits) {
+  const d = gateDrawing();
+  if (!d) return;
+  const next = { ...d, shapes: withInputs(d.shapes, inputs) };
+  if (engine) {
+    const shapes = sceneShapes().filter((_, i) => next.shapes[i]);
+    void engine.load($state.snapshot(app.settings), shapes, sceneArena(), next.strokes);
+    return;
+  }
+  // Before the engine exists, startScene() loads what a link would.
+  [linkDrawing, clearedBeforeStart] = [next, false];
+  app.envVersion++;
+}
+
+/** Starts the scene again with another seed: a run of its own under the same settings (App.svelte's settings effect). */
+export function runAgain() {
+  app.settings.seed = (Math.random() * 2 ** 32) >>> 0;
 }
 
 /** The arena of the scene's shapes in the engine's list: the scene's own (startScene(), loadPreset()). */
@@ -852,7 +885,11 @@ const startAgain = () => void tick().then(() => engine?.reset());
 function noFoodNotice(i: number): string {
   if (!engine || app.settings.layout !== 'food') return '';
   const edits = engine.envList();
-  const place = edits.filter((e) => e.kind === 'start')[i] ?? foodStrokes(edits)[i];
+  const spot = edits.filter((e) => e.kind === 'start')[i];
+  // The slime gate has spots outside the grid (ADR 0121): a strain with such a spot takes no food either.
+  if (spot && !strokeOn(spot, engine.sim.width, engine.sim.height))
+    return ' This scene has no place for it to start: place its agents with the tool Inoculate.';
+  const place = spot ?? foodStrokes(edits)[i];
   return place ? '' : ' It has no food of its own to start on: paint one and press Reset.';
 }
 
@@ -1182,7 +1219,7 @@ export const setEngine = (e: Engine | undefined) => {
     // The list holds the shapes of the loaded revision; an earlier revision than the scene's newest is a change.
     const p = presetById(app.scene);
     const old = !!p && app.sceneRevision !== shapeRevision(p);
-    app.envChanged = old || !e.matches(sceneShapes(), sceneArena());
+    app.envChanged = old || (p?.gate ? !unchanged(p, currentDrawing()) : !e.matches(sceneShapes(), sceneArena()));
     app.envVersion++;
   };
 };

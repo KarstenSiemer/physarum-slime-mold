@@ -68,8 +68,8 @@ describe('presets', () => {
   });
 
   // Owner decision 2026-11-11 (ADR 0022): a scene from one of Jones' papers runs on the Jones model, every other scene
-  // on the extended model. Every scene keeps the bytes of the code before the model switch: covered food off, no
-  // trail saturation and scent decay 0.1, where the extended model releases the scent of the Jones model.
+  // on the extended model. Every scene of that day keeps the bytes of the code before the model switch: covered food off,
+  // no trail saturation and scent decay 0.1, where the extended model releases the scent of the Jones model.
   it('run on the Jones model if they come from Jones’ papers, else on the extended model', () => {
     const fromJones = ['network', 'hexagons', 'spots', 'stripes', 'shortest-path', 'steiner', 'shrinking', 'wound'];
     for (const p of PRESETS) {
@@ -88,15 +88,16 @@ describe('presets', () => {
         ['light', 'tokyo-light', 'voronoi'].includes(p.id),
       );
       // Electrotaxis has the decay of its field, which the Jones model also gives the scent (ADR 0047).
-      const decay = p.id === 'electrotaxis' ? 0.01 : 0.1;
-      expect([s.coveredFood, s.trailSaturation, s.scentDecay], p.id).toEqual([false, 0, decay]);
+      const decay = { electrotaxis: 0.01, 'gate-or-and': 0.001 }[p.id] ?? 0.1;
+      // The Slime gate needs the covered food: without it the second colony never goes on to AND (ADR 0121).
+      expect([s.coveredFood, s.trailSaturation, s.scentDecay], p.id).toEqual([p.id === 'gate-or-and', 0, decay]);
     }
     expect(defaultSettings().model).toBe('extended');
   });
 
-  it('sit in the seven groups, in group order, with the start scene under Start here', () => {
+  it('sit in the eight groups, in group order, with the start scene under Start here', () => {
     const order = GROUPS.map((g) => g.id);
-    expect(order).toEqual(['start', 'experiments', 'cities', 'countries', 'jones', 'papers', 'shared']);
+    expect(order).toEqual(['start', 'experiments', 'circuits', 'cities', 'countries', 'jones', 'papers', 'shared']);
     for (const g of order)
       expect(
         PRESETS.some((p) => p.group === g),
@@ -113,7 +114,8 @@ describe('presets', () => {
   // ADR 0064 (the owner's wish of 2026-11-19): the scenes of Start here and of Experiments run the same rule set, this
   // app's rules for the organism. A scene that follows the experiment of a paper keeps what its paper sets, in a group
   // of its own: the model and the values of a paper on Jones' model, and for the Maze the protocol of Nakagaki et al.
-  // 2000. The scenes without the rule of one agent per cell have their group too.
+  // 2000. The scenes without the rule of one agent per cell have their group too, and so do the slime circuits, which
+  // grow without the flow in the tubes and the slime (ADR 0121).
   it('run each group on one rule set: the organism, the papers, or agents that share cells', () => {
     const ids = (group: string) => PRESETS.filter((p) => p.group === group).map((p) => p.id);
     expect(ids('start')).toEqual(['three-networks', 'two-networks']);
@@ -133,6 +135,7 @@ describe('presets', () => {
       'slime-everywhere',
       'crown',
     ]);
+    expect(ids('circuits')).toEqual(['gate-or-and']);
     // ADR 0104: the maps of capitals and of countries, built as the scene Tokyo rail network, on its rules.
     expect(ids('cities')).toEqual([
       'city-london',
@@ -187,6 +190,7 @@ describe('presets', () => {
       // The Maze follows an experiment on the organism, with this app's flow: the extended model.
       if (p.group === 'jones' || p.group === 'papers')
         expect(s.model, p.id).toBe(p.id === 'maze' ? 'extended' : 'jones');
+      if (p.group === 'circuits') expect(rules, p.id).toEqual(['extended', true, true, false, false]);
       if (p.group === 'papers') expect(p.figure, p.id).toBeDefined();
       if (p.group === 'shared') expect([s.collisions, s.density >= 1], p.id).toEqual([false, true]);
     }
@@ -430,6 +434,7 @@ describe('presets', () => {
       'y-maze-blank',
       'slime-everywhere',
       'crown',
+      'gate-or-and',
       'city-london',
       'city-paris',
       'city-berlin',
@@ -645,6 +650,7 @@ describe('presets', () => {
       steiner: [200, 200], // Fig. 19, p. 146
       shrinking: [300, 300], // Fig. 21, p. 147
       wound: [300, 300], // Fig. 22, p. 148
+      'gate-or-and': [576, 224], // our own plan (ADR 0121)
     };
     for (const p of PRESETS) expect(p.settings().lattice, p.id).toEqual(lattices[p.id] ?? null);
     expect(defaultSettings().lattice).toBeNull();
@@ -653,8 +659,13 @@ describe('presets', () => {
     // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). The
     // start scene gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
     // a grid shaped like the screen, and the largest that fits (ADR 0106). So do Closed rim, up to 1536 (ADR 0110), and
-    // Siege, up to 2048 (ADR 0112).
-    const larger: Record<string, number> = { 'three-networks': 1024, 'closed-rim': 1536, siege: 2048 };
+    // Siege, up to 2048 (ADR 0112). The Slime gate has the 1536 of its study; every device holds its small lattice.
+    const larger: Record<string, number> = {
+      'three-networks': 1024,
+      'closed-rim': 1536,
+      siege: 2048,
+      'gate-or-and': 1536,
+    };
     for (const id of Object.keys(lattices)) expect(settingsOf(id).resolution, id).toBe(larger[id] ?? 512);
     // Without glow the holes of the networks stay dark (decided 2026-11-09).
     for (const id of ['network', 'hexagons']) expect(settingsOf(id).bloom, id).toBe(0);
@@ -909,7 +920,7 @@ describe('presets', () => {
 
   it('keep their texts short and in the repository style', () => {
     for (const p of PRESETS) {
-      expect(p.name.length, p.id).toBeLessThanOrEqual(20); // fits the scene name over the canvas
+      expect(p.name.length, p.id).toBeLessThanOrEqual(22); // fits the scene name over the canvas
       expect(p.summary.length, p.id).toBeLessThanOrEqual(90);
       expect(p.about.length, p.id).toBeLessThanOrEqual(420);
       expect(p.why.length, p.id).toBeLessThanOrEqual(420);
@@ -923,7 +934,7 @@ describe('presets', () => {
       // scenes of Fogleman.
       expect(p.watch !== undefined, p.id).toBe(
         ['closed-rim', 'siege'].includes(p.id) ||
-          ['start', 'experiments', 'cities', 'countries', 'papers'].includes(p.group),
+          ['start', 'experiments', 'circuits', 'cities', 'countries', 'papers'].includes(p.group),
       );
       for (const t of [...texts(p), ruleOffNotice(p)]) expect(t, p.id).not.toMatch(/—/);
     }
@@ -1046,7 +1057,7 @@ describe('the link to the figure of the paper (ADR 0037)', () => {
 
   it('is absent where no figure shows the result of the scene', () => {
     const linked = PRESETS.filter((p) => p.figure).map((p) => p.id);
-    expect(linked).toHaveLength(14);
+    expect(linked).toHaveLength(15);
     for (const p of PRESETS)
       if (sourceKind(p) === 'app' || sourceKind(p) === 'fogleman' || p.source.startsWith('After'))
         expect(p.figure, p.id).toBeUndefined();

@@ -8,6 +8,8 @@
   import { presetById, START } from './model/presets';
   import { letter } from './model/scene';
   import { decodeLink, encodeLink } from './model/url';
+  import GateLabels from './ui/GateLabels.svelte';
+  import { disturbed } from './ui/gate.svelte';
   import Learn from './ui/Learn.svelte';
   import Panel from './ui/Panel.svelte';
   import Rails from './ui/Rails.svelte';
@@ -37,6 +39,7 @@
   import { GridTuner } from './ui/tune';
 
   let canvas: HTMLCanvasElement;
+  let panelWrap = $state<HTMLElement>();
   let unsupported = $state(false);
   let ready = $state(false);
   /** Height of the header, scene name and notice; the phone panel starts below them. */
@@ -46,6 +49,16 @@
   let statsHeight = $state(20);
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
+
+  /**
+   * The canvas pixels that the open panel covers in the slime gate: there the panel hid the input y and the names of the
+   * outputs (ADR 0121). Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
+   */
+  function covered(): number {
+    if (!presetById(app.scene)?.gate || !panelWrap || app.hideUi) return 0;
+    if (matchMedia('(max-width: 720px)').matches) return 0;
+    return ((canvas.clientWidth - panelWrap.offsetLeft) * canvas.width) / Math.max(1, canvas.clientWidth);
+  }
 
   /** The page address of the view Nebula, with or without a seed (ADR 0120). It is no link of a scene. */
   const NEBULA = /^#nebula(=\d+)?$/;
@@ -155,11 +168,13 @@
         }
         if (!engine.backend.supportsCollisions) ruleUnavailable();
         engine.onError = fail;
+        engine.covered = covered;
         setEngine(engine);
         Object.assign(globalThis, { physarum: engine });
         // The panel works before the engine exists, so a preset may have been chosen meanwhile, and the settings
         // effect below does not run again for the new engine: load what the state holds now, with its environment.
         await startScene(engine);
+        engine.refit(); // the engine fitted its first grid before it knew the panel
         engine.paused = app.paused;
         ready = true; // starts the frame loop, below the view Nebula later
         void engine.backend.lost.then((message) => {
@@ -204,6 +219,12 @@
     const paused = app.paused;
     const engine = ready ? getEngine() : undefined;
     if (engine) engine.paused = paused;
+  });
+
+  // The panel opens or closes, or another scene loads on the same grid: the picture moves to the free part.
+  $effect(() => {
+    const _free = [app.panel, app.hideUi, app.scene];
+    untrack(() => getEngine()?.refit());
   });
 
   // Settings, scene and food, light and walls → URL hash, debounced, so the address is always a shareable link. The
@@ -419,6 +440,7 @@
       if (e && held && (app.tool === 'cut' || app.tool === 'inoculate')) {
         const [x, y] = e.toGrid(...held);
         const radius = brushCells(e);
+        disturbed();
         if (app.tool === 'cut') e.agentTool({ kind: AgentToolKind.cut, x, y, radius, strain: 0, rate: 0 });
         else {
           const rate = inoculateRate(radius, app.settings, e.sim.agents, app.strain);
@@ -515,6 +537,8 @@
   <!-- The real rail network over the simulation: part of the picture, so it stays when the UI is hidden. -->
   <Rails />
 
+  <GateLabels />
+
   {#if preview}
     <!-- A dark rim around a light band: it shows over the dark styles and over the white paper style. -->
     <svg class="line-preview" aria-hidden="true">
@@ -556,7 +580,7 @@
   </div>
 
   {#if app.panel}
-    <div class="panel-wrap ui" id="settings"><Panel /></div>
+    <div class="panel-wrap ui" id="settings" bind:this={panelWrap}><Panel /></div>
   {/if}
 
   <div class="toolbar-wrap ui" bind:clientHeight={toolbarHeight}><Toolbar /></div>

@@ -31,6 +31,36 @@ describe('the mapping from the frame of a scene to the canvas', () => {
     near(map?.(0, -r) ?? [], [400, 300 - r * 600]);
   });
 
+  it('takes the part of the canvas that the page leaves free, until the user moves the view (ADR 0121)', async () => {
+    const e = await engineOn(800, 600, { lattice: [256, 128], boundary: 'box' });
+    const ends = () => [e.toCanvas(0, 64), e.toCanvas(256, 64)];
+    const [whole, free] = [
+      [0, 300, 800, 300],
+      [0, 300, 500, 300],
+    ];
+    near(ends().flat(), whole);
+    let covered = 300;
+    e.covered = () => covered;
+    e.refit();
+    near(ends().flat(), free);
+    near(e.toGrid(...e.toCanvas(17, 93)), [17, 93]);
+    covered = 0;
+    e.refit();
+    near(ends().flat(), whole);
+    // A view that the user moved stays, until Fit.
+    e.panBy(10, 0);
+    covered = 300;
+    e.refit();
+    near(ends().flat(), [10, 300, 810, 300]);
+    e.fitView();
+    e.zoomAt(100, 100, 2);
+    const zoomed = ends().flat();
+    e.refit();
+    near(ends().flat(), zoomed);
+    e.fitView();
+    near(ends().flat(), free);
+  });
+
   it('stays on the same cell of the grid when the view zooms and pans', async () => {
     const e = await engineOn(800, 600, { lattice: [256, 256], boundary: 'dish' });
     e.zoomAt(123, 456, 3.7);

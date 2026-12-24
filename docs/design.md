@@ -251,6 +251,11 @@ Scenes (each sets a preset, an environment, a text that says what to watch and, 
 result, a link to that figure, ADR 0037): the list is `PRESETS` in
 `src/model/presets.ts`, and the summary of [fidelity.md](fidelity.md) says how close each one comes to its source.
 
+The scene Slime gate has more on its card (`src/ui/GateCard.svelte`, ADR 0121): two switches for its inputs, its two
+outputs with a verdict from step 8,000 on, and a truth table with the runs of this visit. The picture shows the same
+values and the state of the run (`src/ui/GateLabels.svelte`), also while the panel is closed. In this scene the picture
+takes the part of the canvas that the open panel leaves free (`Engine.covered`). On a phone the panel covers it.
+
 While the pointer is held, inoculate and cut act on every step. Inoculate uses only dead agents. It
 places an amount per second of holding at any frame rate. With none left, a notice says so. A
 Capacity above Agents per cell keeps dead agents in a full scene, so the tool works there too, and

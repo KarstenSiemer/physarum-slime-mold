@@ -1,0 +1,105 @@
+<!--
+  The names x, y, OR and AND with their values, and the state of the run, over the picture of the slime gate (ADR 0121).
+  They follow the zoom and the pan.
+-->
+<script lang="ts">
+  import { inputsOf, LABELS, outputsOf, READY } from '../model/gate';
+  import { presetById } from '../model/presets';
+  import { bothStrains, gate, turned, watchGate } from './gate.svelte';
+  import { frameToCanvas, railsKey } from './rails';
+  import { app, gateDrawing, getEngine } from './state.svelte';
+
+  const shown = $derived(presetById(app.scene)?.gate === true);
+  const inputs = $derived(inputsOf(gateDrawing()?.shapes ?? []));
+  const outputs = $derived(gate.onFood && outputsOf(gate.onFood));
+  const steps = (n: number) => n.toLocaleString('en-US');
+  /** The text of a label. A value that nobody knows is left out: before the first reading, without a food or a strain. */
+  const text = (name: (typeof LABELS)[number]['name']): string => {
+    const known = bothStrains();
+    if (name === 'state') {
+      if (!known || !gate.onFood) return '';
+      if (!gate.verdict) return `step ${steps(gate.step)} of ${steps(READY)}`;
+      const verdict = `${gate.verdict === 'right' ? 'Right' : 'Wrong'} at step ${steps(gate.judgedAt)}`;
+      return turned(inputs) ? `${verdict}, changed since then` : verdict;
+    }
+    const value = known ? { x: inputs[0], y: inputs[1], OR: outputs?.[0], AND: outputs?.[1] }[name] : undefined;
+    return value === undefined ? name : `${name} = ${value}`;
+  };
+
+  /**
+   * Once per animation frame, while the scene is the gate: reads the outputs when a reading is due, and moves the
+   * names when the view, the canvas or the grid changed. The engine is not reactive, so it is read in the frame.
+   */
+  function follow(layer: HTMLElement) {
+    let key = '';
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const engine = getEngine();
+      if (!engine) return;
+      watchGate(engine);
+      const arena = app.sceneBase?.boundary ?? 'box';
+      const next = railsKey(engine, arena);
+      if (next === key) return;
+      key = next;
+      const toCanvas = frameToCanvas(engine, arena);
+      if (!toCanvas) return;
+      const k = engine.canvas.clientWidth / Math.max(1, engine.canvas.width);
+      LABELS.forEach(({ at, shift }, i) => {
+        const spot = toCanvas(at[0], at[1]);
+        const label = layer.children[i];
+        if (label instanceof HTMLElement)
+          label.style.translate = spot.map((v, j) => `calc(${v * k}px + ${(shift[j] ?? 0) * 100}%)`).join(' ');
+      });
+    };
+    // Not at once: the first turn would tie this attachment to the state that it reads and writes.
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+    };
+  }
+</script>
+
+{#if shown}
+  <!-- The card says the same in words, so a screen reader skips the picture's names while the panel is open. -->
+  <div class="names ui" aria-hidden={app.panel} {@attach follow}>
+    {#each LABELS as { name } (name)}
+      <span class={gate.verdict} class:state={name === 'state'}>{text(name)}</span>
+    {/each}
+  </div>
+{/if}
+
+<style>
+  .names {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  /* On glass like the stats: readable over bright trails and over the white paper style. */
+  span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    /* Out of the picture until the first frame places it. */
+    translate: -200% 0;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--glass);
+    color: var(--fg);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  span:empty {
+    display: none;
+  }
+  .state.right {
+    color: #8fd694;
+  }
+  .state.wrong {
+    color: #ff9d8a;
+  }
+</style>

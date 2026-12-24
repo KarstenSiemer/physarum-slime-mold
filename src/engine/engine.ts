@@ -191,6 +191,8 @@ export class Engine {
   /** The sweep that runs on `placement`, over several frames when it is long, and the clearing strokes after it. */
   private running: Generator<number, Set<number>, void> | undefined;
   private queue: EnvEdit[] = [];
+  /** The view as fitView() last set it: refit() moves only a view that is still this one. */
+  private fitted: View | undefined;
   /** The grid the view shows (fitView()): strokes from the canvas are in its cells, also during a rebuild. */
   private viewGrid: [number, number] | undefined;
   /** False from freeing a simulation until the next one exists. */
@@ -312,6 +314,12 @@ export class Engine {
 
   /** Called after every change of the edit list: a recorded stroke and the sweep after it, a Clear, a load. */
   onEdits: (() => void) | undefined;
+
+  /**
+   * The canvas pixels at the right edge that the page covers, such as with an open panel: fitView() fits the grid into
+   * the rest. Without it the grid takes the whole canvas.
+   */
+  covered: (() => number) | undefined;
 
   /** The edit list as it is now, for a shared link (model/link.ts). The engine changes it; read it at once. */
   envList(): readonly EnvEdit[] {
@@ -652,10 +660,18 @@ export class Engine {
     // The sweeps that wait judge the grid on screen until now: they finish before it changes.
     if ((this.viewGrid?.[0] !== width || this.viewGrid[1] !== height) && this.sweepFor()) this.onEdits?.();
     this.viewGrid = [width, height];
-    this.view = {
-      center: [width / 2, height / 2],
-      scale: Math.max(width / this.canvas.width, height / this.canvas.height),
-    };
+    const covered = Math.min(this.covered?.() ?? 0, this.canvas.width - 1);
+    const scale = Math.max(width / (this.canvas.width - covered), height / this.canvas.height);
+    this.view = { center: [width / 2 + (covered / 2) * scale, height / 2], scale };
+    this.fitted = { center: [...this.view.center], scale };
+  }
+
+  /** Fits the view again after `covered` changed, unless the user moved it. A rebuild fits it by itself. */
+  refit() {
+    const { center, scale } = this.view;
+    const { fitted } = this;
+    if (this.rebuilding || scale !== fitted?.scale) return;
+    if (center[0] === fitted.center[0] && center[1] === fitted.center[1]) this.fitView();
   }
 
   /** Grid position (cells) under a canvas pixel. */

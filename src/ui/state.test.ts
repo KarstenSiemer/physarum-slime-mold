@@ -1810,8 +1810,8 @@ describe('the tools of the model', () => {
 describe('a link and the model', () => {
   it('of every scene, from before the model switch, opens with the scene unchanged', async () => {
     // The Voronoi diagram came after the switch (ADR 0048), with a repellent and a mean window that a link of before
-    // cannot hold: no link to it is older.
-    for (const p of PRESETS.filter((x) => x.id !== 'voronoi')) {
+    // cannot hold: no link to it is older. The Slime gate came later too (ADR 0121), with covered food.
+    for (const p of PRESETS.filter((x) => x.id !== 'voronoi' && !x.gate)) {
       const { app, openLink, sceneChanged } = await fresh();
       const { model: _, coveredFood: __, coveredFoodFactor: ___, trailSaturation: ____, ...now } = p.settings();
       // Before the switch the scenes of Jones weighed food with +1, also the repelling ones (jones() in presets.ts).
