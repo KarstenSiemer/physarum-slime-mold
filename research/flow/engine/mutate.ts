@@ -10,7 +10,7 @@
 // of the crown: the flow over 8 neighbours, the base conductance and the flux to the front (ADR 0086), and of the
 // avoidance of slime as settings: the weight on slime and the reach to fresh ground (ADR 0088), and of the rules of
 // agents that share cells: thick trail, uneven steps and the limit of a crowd, and of the light of the agents in the
-// style Agents only (ADR 0117). The script
+// style Agents only (ADR 0117), and of the slime circuits with light as the switch (ADR 0122). The script
 // puts one wrong rule at a time into a source file of the app,
 // runs the GPU tests of the flow, of the picture or of the agents on the backend of that file, and puts the file back.
 // A wrong rule of the food sites on the CPU (decision 17, sites.ts) runs the unit tests of its file, and so does one of
@@ -98,6 +98,14 @@ const [LIGHT_GPU_TS, LIGHT_GL_TS] = ['src/engine/agent-light.ts', 'src/engine/gl
 const LIGHT_SPEC = 'src/engine/agent-light.gpu.test.ts';
 const LIGHT_UNIT = 'src/engine/exposure-trace.test.ts';
 const [LIGHT_GPU, LIGHT_GL] = ['agents on webgpu', 'agents on webgl2'];
+
+/** The slime circuits with light as the switch (ADR 0122): the reading, the plans, and their tests. */
+const WIRE_TS = 'src/model/wire.ts';
+const WIRE_SPEC = 'src/model/wire.test.ts';
+const CIRCUITS_TS = 'src/model/circuits.ts';
+const CIRCUITS_SPEC = 'src/model/circuits.test.ts';
+const CIRCUIT_SPEC = 'src/ui/circuit.test.ts';
+const CIRCUIT_GPU_SPEC = 'src/engine/circuit.gpu.test.ts';
 
 /** The slime field (ADR 0055): the pass of the stamps on each backend, and the tests of it on each and on both. */
 const SLIME_WGSL = 'src/engine/shaders/slime.wgsl';
@@ -5533,7 +5541,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'DR5 ts: a switch back leaves the density that the switch to the rule set',
     STATE_TS,
-    '  if (app.densityBeforeRule !== undefined && s.density === JONES_DENSITY) s.density = app.densityBeforeRule;',
+    '  if (app.densityBeforeRule !== undefined && (s.density === JONES_DENSITY || wantsHold(before)))\n    s.density = app.densityBeforeRule;',
     '',
     'the switch of the rule',
     STATE_SPEC,
@@ -5541,8 +5549,8 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'DR6 ts: a switch back replaces a density that the user set',
     STATE_TS,
-    '  if (app.densityBeforeRule !== undefined && s.density === JONES_DENSITY) s.density = app.densityBeforeRule;',
-    '  if (app.densityBeforeRule !== undefined) s.density = app.densityBeforeRule;',
+    '  if (app.densityBeforeRule !== undefined && (s.density === JONES_DENSITY || wantsHold(before)))\n    s.density = app.densityBeforeRule;',
+    '  if (app.densityBeforeRule !== undefined)\n    s.density = app.densityBeforeRule;',
     'the switch of the rule',
     STATE_SPEC,
   ],
@@ -5573,16 +5581,16 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'DR10 ts: the switch of the rule does not keep the density of before',
     STATE_TS,
-    '      app.densityBeforeRule = s.density;\n      showNotice(',
-    '      showNotice(',
+    '      app.densityBeforeRule = s.density;\n      const why',
+    '      const why',
     'the switch of the rule',
     STATE_SPEC,
   ],
   [
     'DR11 ts: the switch of the rule changes the density without a notice',
     STATE_TS,
-    '        12_000,\n      );\n      s.density = density;',
-    "        12_000,\n      );\n      app.notice = '';\n      s.density = density;",
+    '      );\n      s.density = density;',
+    '      );\n      told.length = 0;\n      s.density = density;',
     'the switch of the rule',
     STATE_SPEC,
   ],
@@ -9461,6 +9469,119 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '',
     '',
     ENGINE_SPEC,
+  ],
+  // A slime circuit with light as the switch (ADR 0122): the reading of the lamps, the switches and the light over it.
+  [
+    'LC1 wire.ts: a tube that touches at a corner joins',
+    WIRE_TS,
+    'if (cell >= w) visit(cell - w);',
+    'if (cell >= w) [visit(cell - w), visit(cell - w - 1)];',
+    '',
+    WIRE_SPEC,
+  ],
+  [
+    'LC2 wire.ts: a trail on a wall joins',
+    WIRE_TS,
+    'good[i] = g.open[i] && (trail[i] ?? 0) >= level ? 1 : 0;',
+    'good[i] = (trail[i] ?? 0) >= level ? 1 : 0;',
+    '',
+    WIRE_SPEC,
+  ],
+  [
+    'LC3 wire.ts: a lamp follows every reading at once',
+    WIRE_TS,
+    'on: step - since >= wait ? raw : lamp.on',
+    'on: raw',
+    '',
+    WIRE_SPEC,
+  ],
+  [
+    'LC4 wire.ts: a lamp does not wait during a change',
+    WIRE_TS,
+    ' && step - run.changed >= SETTLED;',
+    ';',
+    '',
+    WIRE_SPEC,
+  ],
+  [
+    'LC5 wire.ts: a dark lamp is right before the slime has come',
+    WIRE_TS,
+    '(calm && filled >= FILLED)',
+    'calm',
+    '',
+    WIRE_SPEC,
+  ],
+  [
+    'LC6 circuits.ts: a patch is lit while its way should be open',
+    CIRCUITS_TS,
+    'row[p.input] !== p.opensAt',
+    'row[p.input] === p.opensAt',
+    '',
+    CIRCUITS_SPEC,
+  ],
+  [
+    'LC7 circuits.ts: a patch of light is longer than the counted one',
+    CIRCUITS_TS,
+    'SIZE.patch / 2 - 0.65 * SIZE.light',
+    'SIZE.patch / 2',
+    '',
+    'research/light-circuits/circuits.test.ts',
+  ],
+  [
+    'LC8 engine.ts: a switch erases its light and leaves the walls broken',
+    ENGINE_TS,
+    'this.edits.filter((e) => paintsEnv(e.kind))',
+    'this.edits.filter((e) => paintsEnv(e.kind) && !old.some((was) => sameEdit(was, e)))',
+    '',
+    CIRCUIT_SPEC,
+  ],
+  [
+    'LC9 engine.ts: a switch leaves its old light on the ground',
+    ENGINE_TS,
+    "        ...gone.map((e): EnvEdit => ({ ...e, kind: 'erase' })),\n",
+    '',
+    'webgpu .*fresh load',
+    CIRCUIT_GPU_SPEC,
+  ],
+  [
+    'LC10 sim.ts: the lamps read the first strain only',
+    GPU_SIM,
+    'laneOf(await readTexture(this.device, this.current.trail, 4), strain)',
+    'laneOf(await readTexture(this.device, this.current.trail, 4), 0)',
+    'webgpu .*trail of one strain',
+    CIRCUIT_GPU_SPEC,
+  ],
+  [
+    'LC11 gl/sim.ts: the lamps read the first strain only',
+    GL_SIM,
+    'laneOf(await readTargetAsync(this.gl, this.currentTrail), strain)',
+    'laneOf(await readTargetAsync(this.gl, this.currentTrail), 0)',
+    'webgl2 .*trail of one strain',
+    CIRCUIT_GPU_SPEC,
+  ],
+  [
+    'LC12 circuit.svelte.ts: a row gets its tick without a right answer',
+    'src/ui/circuit.svelte.ts',
+    "if (run.phase === 'right' && !seen[id]?.[at])",
+    'if (!seen[id]?.[at])',
+    '',
+    CIRCUIT_SPEC,
+  ],
+  [
+    'LC13 link.ts: a link of the scene alone forgets the switches',
+    LINK_TS,
+    'keptFor(c, all, rowOf(c, d.shapes).row)',
+    'all',
+    '',
+    CIRCUIT_SPEC,
+  ],
+  [
+    'LC14 tube-light.ts: the dark lies on the joined tube too',
+    'src/ui/tube-light.ts',
+    'const cut = inside * (1 - on);',
+    'const cut = inside;',
+    '',
+    'src/ui/tube-light.test.ts',
   ],
 ];
 
