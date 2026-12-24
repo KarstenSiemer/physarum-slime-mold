@@ -1,7 +1,8 @@
 # Two worlds: one agent per cell, and agents that share cells
 
 This folder belongs to [ADR 0115](../../docs/adr/0115-both-worlds-stay.md). The first part tells in plain words what the
-study of 2026-12-22 found. Then come the commands, then the tables.
+study of 2026-12-22 found. Then come the commands, then the tables. The study after it tried to join both worlds:
+[JOINING.md](JOINING.md) (2026-12-24, ADR 0119).
 
 ## The story in one page
 
@@ -42,12 +43,13 @@ small pile lies about 25 cells behind the edge, but the agents run there at full
 the rim is not shown. At step 2,500, with the same number of agents in both colonies, a cell with agents holds about the
 same number at the rim (2.77 with births, 2.68 without). Per cell of ground there are 23 % more with births. That is one
 seed, and that colony is a little smaller. That growth needs one agent per cell is an assumption that nobody tested. Its
-limits are numbers set for one agent per cell. It is not a law.
+limits are numbers set for one agent per cell. It is not a law. **2026-12-24:** now it is tested. Another birth rule
+works in shared cells ([JOINING.md](JOINING.md)).
 
 **What we decided.** Both worlds stay, and the app gets no room. **What comes next:** one more experiment on the CPU. The
 owner said yes to it on 2026-12-22. In Closed rim, for each agent that disappears far behind the edge, one appears at the edge. The total stays the
-same. That brings the supply of the growth front into shared cells ([TODO.md](../../TODO.md) has the rule for go or
-stop).
+same. That brings the supply of the growth front into shared cells. **2026-12-24:** it ran. The edge is full, but a ring
+tube and corners appear, and the middle runs empty ([JOINING.md](JOINING.md)).
 
 **How sure is this?** The room and the births ran in a copy of the scene on the CPU, not in the app. "Crown", "blob" and
 "keeps the look" are judged by eye. Nothing here was measured on the organism.
@@ -64,7 +66,10 @@ It needs a C compiler, Python 3 and numpy, and no GPU. Run all commands from the
 | `tables.py`   | the numbers of the tables 2 to 5, and the check against the logs                                |
 | `profiles.py` | the profiles behind the rim, table 1                                                            |
 | `sheet.py`    | pictures of runs side by side, as an HTML page                                                  |
-| `fields.py`   | reads the dumps for the three scripts                                                           |
+| `fields.py`   | reads the dumps for the scripts                                                                 |
+| `look.c`      | measures a dump: ring, corners, edge, middle, net (ADR 0119)                                    |
+| `look.py`     | builds `look.c` and prints a line per dump                                                      |
+| `joined/`     | the runs in the real engine (ADR 0119)                                                          |
 
 ```bash
 bash research/worlds/run.sh check      # 4 minutes on a quiet machine: five cases must give the logged numbers again

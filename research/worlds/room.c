@@ -1,4 +1,5 @@
-// A copy of the scene Closed rim on the CPU, with a room: the most agents that a cell may hold (ADR 0115).
+// A copy of the scene Closed rim on the CPU, with a room: the most agents that a cell may hold (ADR 0115), and with the
+// supply of the edge and the rim rules (ADR 0119).
 //
 //   clang -O2 -o research/worlds/out/room research/worlds/room.c -lm      (run.sh builds and runs it)
 //   research/worlds/out/room name=a room=8 agents=603186 r0=200 seed=1 steps=1000 snap=500,1000
@@ -21,14 +22,42 @@
 //   births   0: none. n: every 3 steps an agent has a child in a cell beside it if at most n agents are in the 9 x 9
 //            cells around it, until there are `cap` agents. Only without a room.
 //
+// Keys of the study on the rim. They need a map of the edge, renewed every 10 steps: ground counts as reached for good
+// once a trail above 0.5 came within 15 cells. D is the distance to ground never reached, less 15 cells. Only without a
+// room, all off by default.
+//   supply   the chance per step that an agent disappears: 0 up to 30 cells behind the edge, in full from 90 cells on.
+//            For each one a copy of an agent appears at most 30 cells behind the edge, in the same step.
+//   leave    deep: as above. everywhere: each agent has the same chance.
+//   arrive   edge: as above. anywhere: the copy may be of any agent.
+//   share    at most this share of all agents disappears per step, 0 for no limit.
+//   tr       rule 1, turn round: an agent on a trail above `tm` that heads inward turns round with the chance tr, from
+//            `td` cells behind the edge on, in full after `tw` more. The way outward is the slope of D after three box
+//            means of half width `us`.
+//   da       rule 2, starve: an agent that runs along the edge (|cos| to the way outward below `ca`) lays up to the
+//            share da less, on a trail above `dt`, in full from 1.5 times that on.
+//   ts       rule 3, tension: the step near the edge, up to `tb2` cells behind it, is longer in bays and shorter at tips
+//            by ts times what the share of the colony around the cell (half width `ch`) differs from a straight edge.
+//   kk       rule 4: the weight of a corner in the 3 x 3 mean of the trail, with the variance `kv` per axis. 0: 1/9 each.
+//   na       uneven ground: the way outward is turned by na radians (one spread) of a fixed field, half width `nl`.
+//   maps     a dump: writes the maps of its trail to <out>/<name>.maps and ends (joined/maps-check.ts reads them).
+//
 // At the steps of `snap`, and when the radius first reaches a value of `size`, it prints one line and writes
 // <out>/<name>-t<step>.bin or -r<radius>.bin: 8 int32 (magic, grid, step, x0, y0, width, height, 0), then for the box
 // around the colony the agents per cell and the trail times 200, both uint16.
+#include <fcntl.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define MAX_SIDE 8192 // the largest side of a grid that a dump may have
+
+/** Opens a file to write. Only its owner may change it. */
+static FILE *create(const char *file) {
+  int f = open(file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  return f < 0 ? 0 : fdopen(f, "wb");
+}
 
 #define TAU 6.28318530717959f
 #define PI_F 3.14159265358979f
@@ -37,6 +66,8 @@
 typedef uint32_t u32;
 enum { ORDER, EXACT, ONE };
 enum { TURN, NEAR };
+enum { DEEP, EVERYWHERE };
+enum { EDGE, ANYWHERE };
 
 static struct {
   int grid;
@@ -48,11 +79,16 @@ static struct {
   float reach;
   int own, lays, disc, births;
   double cap;
-} P = {1536, 0, 0, 1, 1500, 37, 35, .06f, 1, 30, .3f, 4.7f, 30, 5, .7f, 64, .3f, 5, 0, ORDER, TURN, 3, 1, 0, 0, 0, 0};
+  float supply;
+  int leave, arrive;
+  float share, tr, tm, td, tw, da, ca, dt, ts, tb2, kk, kv, na;
+  int us, ch, nl;
+} P = {1536, 0, 0, 1, 1500, 37, 35, .06f, 1, 30, .3f, 4.7f, 30, 5, .7f, 64, .3f, 5, 0, ORDER, TURN, 3, 1, 0, 0, 0, 0,
+       0, DEEP, EDGE, 0, 0, 10, 20, 40, 0, .7f, 20, 0, 50, 0, .6666667f, 0, 20, 40, 30};
 #define MAX_STEP 8
 #define MAX_SENSOR 64
 
-static char name[256] = "run", out[512] = "research/worlds/out/runs";
+static char name[256] = "run", out[512] = "research/worlds/out/runs", mapsOf[512];
 static double snaps[64], sizes[64];
 static int nsnap, nsize;
 
@@ -67,6 +103,8 @@ static long A;
 static float *T, *next, *row, *K; // the trail, two buffers of the diffusion, the trail of the disc
 static uint16_t *occ, *moved, *came; // agents per cell, those that moved into it, those that came from another cell
 static double blockedMoves, moves; // since the last snapshot
+static float *D, *Ux, *Uy, *pace, *lost; // the maps of the rim rules, and the starved share of what a cell gets
+static uint8_t *reached;
 
 // ---- The random numbers and the arithmetic of the app
 
@@ -133,8 +171,8 @@ static void discMean(int r) {
   }
 }
 
-/** The mean over 3 x 3 cells, the decay, then the deposit of the agents that moved: the root of their number. */
-static void diffuse(void) {
+/** The mean over 3 x 3 cells of the app, with the decay. */
+static void mean(void) {
   float f = (1 - P.decay) / (3 * 3);
   for (int y = 0; y < G; y++) {
     float *t = T + (size_t)y * G, *o = row + (size_t)y * G;
@@ -147,9 +185,34 @@ static void diffuse(void) {
     float *o = next + (size_t)y * G;
     for (int x = 0; x < G; x++) o[x] = (a[x] + b[x] + c[x]) * f;
   }
+}
+/** Rule 4: the same with other weights of a corner, a side and the middle. */
+static void roundMean(void) {
+  float keep = 1 - P.decay, corner = P.kk, side = (P.kv - 4 * corner) / 2, middle = 1 - 4 * (corner + side);
+  corner *= keep;
+  side *= keep;
+  middle *= keep;
+  for (int y = 0; y < G; y++) {
+    const float *a = T + (size_t)wrap(y - 1) * G, *b = T + (size_t)y * G, *c = T + (size_t)wrap(y + 1) * G;
+    float *o = next + (size_t)y * G;
+    for (int x = 0; x < G; x++) {
+      int l = wrap(x - 1), r = wrap(x + 1);
+      o[x] = middle * b[x] + side * (b[l] + b[r] + a[x] + c[x]) + corner * (a[l] + a[r] + c[l] + c[r]);
+    }
+  }
+}
+
+/** The mean, the decay, then the deposit of the agents that moved: the root of their number. */
+static void diffuse(void) {
+  if (P.kk) roundMean();
+  else mean();
   for (size_t c = 0; c < cells; c++) {
-    float n = moved[c], q = n <= 1 || P.crowd <= 0 ? n : sqrtf(fminf(n, P.crowd));
-    next[c] += q * P.deposit;
+    float n = moved[c], q = n <= 1 || P.crowd <= 0 ? n : sqrtf(fminf(n, P.crowd)), fed = 1;
+    if (P.da && n > 0) { // rule 2
+      float z = (T[c] - P.dt) / (.5f * P.dt);
+      fed = 1 - P.da * (lost[c] / n * (z < 0 ? 0 : z > 1 ? 1 : z));
+    }
+    next[c] += q * P.deposit * fed;
   }
   float *t = T;
   T = next;
@@ -161,6 +224,166 @@ static inline float thickness(float x, float y, float c, float s) {
   const float *f = P.disc ? K : T;
   float k = f[cell(x + P.look * c, y + P.look * s)] * (1.0f / P.thick);
   return k < 0 ? 0 : k > 1 ? 1 : k;
+}
+
+// ---- The maps of the rim rules
+
+/** The square of the distance to the nearest cell where m is 0 (Felzenszwalb and Huttenlocher), without the wrap. */
+static void distance(const uint8_t *m, float *d) {
+  float *f = malloc(G * 4), *z = malloc((G + 1) * 4);
+  int *v = malloc(G * 4);
+  for (size_t c = 0; c < cells; c++) d[c] = m[c] ? 1e12f : 0;
+  for (int pass = 0; pass < 2; pass++)
+    for (int line = 0; line < G; line++) {
+      float *p = pass ? d + (size_t)line * G : d + line;
+      size_t by = pass ? 1 : G;
+      int k = 0;
+      for (int i = 0; i < G; i++) f[i] = p[i * by];
+      v[0] = 0;
+      z[0] = -1e30f;
+      z[1] = 1e30f;
+      for (int i = 1; i < G; i++) {
+        float s;
+        for (;; k--) {
+          s = (float)(((double)f[i] + (double)i * i - (double)f[v[k]] - (double)v[k] * v[k]) / (2.0 * i - 2.0 * v[k]));
+          if (s > z[k] || k == 0) break;
+        }
+        if (s > z[k]) z[++k] = s;
+        v[k] = i;
+        z[k + 1] = 1e30f;
+      }
+      k = 0;
+      for (int i = 0; i < G; i++) {
+        while (z[k + 1] < i) k++;
+        p[i * by] = f[v[k]] + (float)(i - v[k]) * (i - v[k]);
+      }
+    }
+  free(f);
+  free(z);
+  free(v);
+}
+
+/** Three box means of half width r, around the wrap. */
+static void blur(float *a, int r) {
+  float *z = malloc(G * 4);
+  for (int k = 0; k < 3; k++) {
+    for (int y = 0; y < G; y++) {
+      float *t = a + (size_t)y * G, *o = row + (size_t)y * G;
+      double s = 0;
+      for (int d = -r; d <= r; d++) s += t[wrap(d)];
+      for (int x = 0; x < G; x++) {
+        o[x] = s / (2 * r + 1);
+        s += t[wrap(x + r + 1)] - t[wrap(x - r)];
+      }
+    }
+    memset(z, 0, G * 4);
+    for (int d = -r; d <= r; d++)
+      for (int x = 0; x < G; x++) z[x] += row[(size_t)wrap(d) * G + x];
+    for (int y = 0; y < G; y++) {
+      float *o = a + (size_t)y * G, *p = row + (size_t)wrap(y + r + 1) * G, *m = row + (size_t)wrap(y - r) * G;
+      for (int x = 0; x < G; x++) {
+        o[x] = z[x] / (2 * r + 1);
+        z[x] += p[x] - m[x];
+      }
+    }
+  }
+  free(z);
+}
+
+/** The angle by which the uneven ground turns the way outward, one field for a run. */
+static float *ground(void) {
+  float *g = malloc(cells * 4);
+  u32 s = pcg((u32)P.seed ^ 0x3c6ef372u);
+  for (size_t c = 0; c < cells; c++) g[c] = rnd(&s) - .5f;
+  blur(g, P.nl);
+  double m = 0, v = 0;
+  for (size_t c = 0; c < cells; c++) m += g[c];
+  m /= cells;
+  for (size_t c = 0; c < cells; c++) v += (g[c] - m) * (g[c] - m);
+  v = P.na / sqrt(v / cells);
+  for (size_t c = 0; c < cells; c++) g[c] = (g[c] - m) * v;
+  return g;
+}
+
+/** D, the way outward (Ux, Uy) and the factor of the step (rule 3), from the trail. */
+static void maps(void) {
+  static float *d, *angle;
+  static uint8_t *m;
+  if (!d) {
+    d = malloc(cells * 4), m = malloc(cells), reached = calloc(cells, 1);
+    D = calloc(cells, 4), Ux = calloc(cells, 4), Uy = calloc(cells, 4), pace = calloc(cells, 4);
+  }
+  for (size_t c = 0; c < cells; c++) m[c] = !(T[c] > .5f);
+  distance(m, d);
+  for (size_t c = 0; c < cells; c++) reached[c] |= d[c] <= 15 * 15;
+  distance(reached, d);
+  for (size_t c = 0; c < cells; c++) D[c] = sqrtf(d[c]) - 15;
+  if (P.tr || P.da) {
+    if (P.na && !angle) angle = ground();
+    memcpy(d, D, cells * 4);
+    if (P.us) blur(d, P.us);
+    for (int y = 0; y < G; y++)
+      for (int x = 0; x < G; x++) {
+        size_t c = (size_t)y * G + x;
+        float gx = d[(size_t)y * G + wrap(x - 4)] - d[(size_t)y * G + wrap(x + 4)];
+        float gy = d[(size_t)wrap(y - 4) * G + x] - d[(size_t)wrap(y + 4) * G + x], g = sqrtf(gx * gx + gy * gy);
+        Ux[c] = g < 1 ? 0 : gx / g;
+        Uy[c] = g < 1 ? 0 : gy / g;
+        if (g >= 1 && P.na) {
+          float s, k, u = Ux[c];
+          sincos1(angle[c], &s, &k);
+          Ux[c] = u * k - Uy[c] * s;
+          Uy[c] = u * s + Uy[c] * k;
+        }
+      }
+  }
+  if (P.ts) {
+    float across = 1 / sqrtf(2 * 3 * ((2 * P.ch + 1) * (2 * P.ch + 1) - 1) / 12.f);
+    for (size_t c = 0; c < cells; c++) pace[c] = D[c] > 0;
+    blur(pace, P.ch);
+    for (size_t c = 0; c < cells; c++) {
+      float straight = .5f + .5f * erff(D[c] * across), z = 1 + P.ts * (pace[c] - straight);
+      pace[c] = D[c] > P.tb2 || D[c] < -14 ? 1 : z < .3f ? .3f : z;
+    }
+  }
+}
+
+/** The supply: agents disappear behind the edge, and as many copies of agents at the edge appear in the same step. */
+static void exchange(Agent *g) {
+  static long *gone, *parents;
+  static u32 s;
+  if (!gone) {
+    gone = malloc(A * sizeof(long)), parents = malloc(A * sizeof(long));
+    s = pcg((u32)P.seed ^ 0x5bd1e995u);
+  }
+  long n = 0, m = 0;
+  for (long i = 0; i < A; i++) {
+    float d = D[cell(g[i].x, g[i].y)];
+    if (P.leave == EVERYWHERE ? rnd(&s) < P.supply : d > 30 && rnd(&s) < P.supply * fminf(1, (d - 30) / 60)) gone[n++] = i;
+    else if (d > -14 && (P.arrive == ANYWHERE || d <= 30)) parents[m++] = i;
+  }
+  if (P.share > 0 && n > P.share * A) { // at most this many, drawn at random
+    long most = P.share * A;
+    for (long q = 0; q < most; q++) {
+      s = pcg(s);
+      long j = q + ((uint64_t)s * (n - q) >> 32), t = gone[q];
+      gone[q] = gone[j];
+      gone[j] = t;
+    }
+    n = most;
+  }
+  for (long q = 0; m && q < n; q++) {
+    Agent *a = g + gone[q], *b;
+    do { // evenly per cell that holds agents
+      s = pcg(s);
+      b = g + parents[(uint64_t)s * m >> 32];
+    } while (rnd(&s) * occ[cell(b->x, b->y)] >= 1);
+    occ[cell(a->x, a->y)]--;
+    a->x = b->x;
+    a->y = b->y;
+    a->h = b->h;
+    occ[cell(a->x, a->y)]++;
+  }
 }
 
 // ---- The agents
@@ -191,6 +414,12 @@ static void aim(Agent *g, float *nx, float *ny, float *nh, int step) {
         h -= RA;
       }
       if (rnd(&s) < P.randomTurn) h = rnd(&s) * TAU;
+      int c = cell(a->x, a->y);
+      if (P.tr && T[c] > P.tm && D[c] > P.td) { // rule 1
+        float s1, c1;
+        sincos1(h - TAU * floorf(h / TAU), &s1, &c1);
+        if (c1 * Ux[c] + s1 * Uy[c] < 0 && rnd(&s) < P.tr * fminf(1, (D[c] - P.td) / P.tw)) h += PI_F;
+      }
       if (h != h0) {
         h -= TAU * floorf(h / TAU);
         sincos1(h, &S, &Q);
@@ -199,6 +428,7 @@ static void aim(Agent *g, float *nx, float *ny, float *nh, int step) {
     float k = thickness(a->x, a->y, Q, S);
     float st = (P.step + P.stepAdd * k) * (1 + P.uneven * (2 * rnd(&s) - 1));
     if (st > MAX_STEP) st = MAX_STEP;
+    if (P.ts) st *= pace[cell(a->x, a->y)]; // rule 3
     nx[i] = a->x + st * Q;
     ny[i] = a->y + st * S;
     nh[i] = h;
@@ -208,6 +438,7 @@ static void aim(Agent *g, float *nx, float *ny, float *nh, int step) {
 /** Moves without a room: every agent goes where it wants. */
 static void moveFree(Agent *g, const float *nx, const float *ny, const float *nh) {
   memset(occ, 0, cells * sizeof *occ);
+  if (P.da) memset(lost, 0, cells * 4);
   for (long i = 0; i < A; i++) {
     Agent *a = g + i;
     a->x = wrapf(nx[i]);
@@ -216,6 +447,11 @@ static void moveFree(Agent *g, const float *nx, const float *ny, const float *nh
     int c = cell(a->x, a->y);
     moved[c]++;
     occ[c]++;
+    if (P.da && (Ux[c] || Uy[c])) {
+      float s, k;
+      sincos1(a->h, &s, &k);
+      lost[c] += fmaxf(0, (P.ca - fabsf(k * Ux[c] + s * Uy[c])) / P.ca);
+    }
   }
 }
 
@@ -397,7 +633,7 @@ static void snapshot(int step, const char *tag) {
   y1 = y1 < G - 5 ? y1 + 4 : G - 1;
   char file[900];
   snprintf(file, 900, "%s/%s-%s.bin", out, name, tag);
-  FILE *f = fopen(file, "wb");
+  FILE *f = create(file);
   if (!f) {
     fprintf(stderr, "cannot write %s\n", file);
     exit(1);
@@ -444,9 +680,14 @@ static void arguments(int count, char **args) {
     else if (!strcmp(a, "size")) nsize = list(v, sizes);
     else if (!strcmp(a, "moves")) P.moves = choice(v, "order", "exact", "one");
     else if (!strcmp(a, "blocked")) P.blocked = choice(v, "turn", "near", 0);
+    else if (!strcmp(a, "leave")) P.leave = choice(v, "deep", "everywhere", 0);
+    else if (!strcmp(a, "arrive")) P.arrive = choice(v, "edge", "anywhere", 0);
+    else if (!strcmp(a, "maps")) snprintf(mapsOf, sizeof mapsOf, "%s", v);
     KEY(grid) KEY(agents) KEY(r0) KEY(seed) KEY(steps) KEY(sensorAngle) KEY(rotationAngle) KEY(randomTurn) KEY(sensor)
     KEY(sensorAdd) KEY(step) KEY(stepAdd) KEY(thick) KEY(look) KEY(uneven) KEY(crowd) KEY(decay) KEY(deposit) KEY(room)
     KEY(reach) KEY(own) KEY(lays) KEY(disc) KEY(births) KEY(cap)
+    KEY(supply) KEY(share) KEY(tr) KEY(tm) KEY(td) KEY(tw) KEY(us) KEY(da) KEY(ca) KEY(dt) KEY(ts) KEY(ch) KEY(tb2)
+    KEY(kk) KEY(kv) KEY(na) KEY(nl)
     else {
       fprintf(stderr, "unknown key %s\n", a);
       exit(1);
@@ -454,6 +695,10 @@ static void arguments(int count, char **args) {
   }
   if (P.births && P.room) {
     fprintf(stderr, "births run only without a room\n");
+    exit(1);
+  }
+  if ((P.supply || P.tr || P.da || P.ts) && (P.room || P.births)) {
+    fprintf(stderr, "the supply and the rim rules run only without a room and without births\n");
     exit(1);
   }
 }
@@ -494,8 +739,33 @@ static void sortTiles(Agent **g, Agent **g2) {
   free(at);
 }
 
+/** The maps of one dump: Ux, Uy, D and the factor of the step of each cell, as floats. */
+static int mapsOnly(void) {
+  int h[8];
+  FILE *f = fopen(mapsOf, "rb");
+  if (!f || fread(h, 4, 8, f) != 8 || h[0] != MAGIC) return fprintf(stderr, "no dump %s\n", mapsOf), 1;
+  // The part of the grid that the dump holds must lie in the grid.
+  if (h[1] < 1 || h[1] > MAX_SIDE || h[3] < 0 || h[4] < 0 || h[5] < 1 || h[6] < 1 || h[5] > h[1] - h[3] || h[6] > h[1] - h[4])
+    return fprintf(stderr, "bad sizes in %s\n", mapsOf), 1;
+  G = h[1];
+  cells = (size_t)G * G;
+  T = calloc(cells, 4), row = calloc(cells, 4);
+  static uint16_t line[MAX_SIDE];
+  fseek(f, 32 + (long)h[5] * h[6] * 2, SEEK_SET);
+  for (int y = 0; y < h[6] && fread(line, 2, h[5], f) == (size_t)h[5]; y++)
+    for (int x = 0; x < h[5]; x++) T[(size_t)(y + h[4]) * G + h[3] + x] = line[x] / 200.f;
+  maps();
+  char file[900];
+  snprintf(file, 900, "%s/%s.maps", out, name);
+  f = create(file);
+  if (!f) return fprintf(stderr, "cannot write %s\n", file), 1;
+  for (size_t c = 0; c < cells; c++) fwrite((float[4]){Ux[c], Uy[c], D[c], pace[c]}, 4, 4, f);
+  return fclose(f);
+}
+
 int main(int count, char **args) {
   arguments(count, args);
+  if (mapsOf[0]) return mapsOnly();
   G = P.grid;
   cells = (size_t)G * G;
   A = P.agents > 0 ? (long)P.agents : lround(1.2 * (double)cells);
@@ -503,16 +773,19 @@ int main(int count, char **args) {
   long most = P.births && P.cap > A ? (long)P.cap : A;
   T = calloc(cells, 4), next = calloc(cells, 4), row = calloc(cells, 4), K = calloc(cells, 4);
   occ = calloc(cells, 2), moved = calloc(cells, 2), came = calloc(cells, 2);
+  if (P.da) lost = calloc(cells, 4);
   Agent *g = malloc(most * sizeof(Agent)), *g2 = malloc(most * sizeof(Agent));
   float *nx = malloc(most * 4), *ny = malloc(most * 4), *nh = malloc(most * 4);
   start(g);
   int si = 0, zi = 0;
   for (int step = 0; step < P.steps; step++) {
     if (step % 20 == 0) sortTiles(&g, &g2);
+    if ((P.supply || P.tr || P.da || P.ts) && step % 10 == 0) maps();
     aim(g, nx, ny, nh, step);
     memset(moved, 0, cells * sizeof *moved);
     if (P.room) moveRoom(g, nx, ny, nh, step);
     else moveFree(g, nx, ny, nh);
+    if (P.supply) exchange(g);
     diffuse();
     if (P.births && step % 3 == 0) breed(g, step);
     int s = step + 1;
@@ -529,6 +802,7 @@ int main(int count, char **args) {
         snprintf(tag, 32, "r%04d", (int)sizes[zi]);
         snapshot(s, tag);
       }
+      if (zi == nsize && si == nsnap) break; // all is written
     }
   }
   return 0;

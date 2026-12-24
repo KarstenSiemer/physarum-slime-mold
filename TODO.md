@@ -529,14 +529,27 @@ Also open for the owner:
       in place of 1,500, mostly because the colony grows more slowly. The young rim is less smooth (0.52 against 0.60 of
       the rays closed at step 700).
 - [ ] A rim that stays. From about step 2,000 on it opens, and from step 8,000 on an even net fills the grid. More
-      agents add little. Births at the rim need growth, which the rules of shared cells exclude (ADR 0111). That
-      exclusion is an untested assumption (ADR 0115).
+      agents add little. Research code has two ways to a full edge: rules that move plasm, and births at the front in
+      shared cells (ADR 0119). Neither is in the app: the outline keeps a trace of the grid, and in Closed rim the first
+      way makes the middle thin (1.5 agents per cell at a radius of 600, 5.3 to 5.5 today, seeds 7 to 9).
 - [x] Which of the two worlds is closer to the organism, and can they be joined? Neither is closer as a whole; both
       stay, and the app gets no limit per cell (ADR 0115, 2026-12-22, `research/worlds/`).
-- [ ] The next experiment on the two worlds (the owner said yes on 2026-12-22; CPU only, 3 seeds): in Closed rim, for each agent that
-      disappears far behind the edge, one appears at the edge, and the total stays constant. Go on if, in all 3 seeds,
-      the edge is fuller than today at a radius of 600 cells, the plasm is densest near the front, and the owner likes
-      the pictures. Else stop (ADR 0115).
+- [x] The next experiment on the two worlds (ADR 0119, 2026-12-24): in Closed rim, for each agent that disappears far
+      behind the edge, one appears at the edge. The edge is fuller in all 8 seeds, but a closed ring tube forms. The
+      owner: the edge looks a little better, but the ring disturbs the likeness, and the look is more angular, and so
+      unnatural.
+- [x] Can both worlds be joined, so that all experiments are solved with the look of Closed rim (the owner's question of
+      2026-12-23; ADR 0119, `research/worlds/JOINING.md`)? Not yet. Three mazes and growth work in shared cells, by the
+      flow and a new birth rule. The look holds only in part. The rim rules do not go into the app now, and both worlds
+      stay.
+- [ ] The research goes on, in this order (ADR 0119). First the Flow strength. We set 24 in the mazes and 90 in a dish of
+      1,536 cells, where 24 is too weak. The mazes also hold at 48 (one seed each). Try one value from 48 to 90 in all
+      scenes; if none holds, find a rule that follows the open ground. Second the trace of the grid in the outline: flat
+      sides, and tubes that lie parallel on them. Third the middle of the dish, which empties at about step 3,500, with
+      growth alone too. Then Tokyo and the Y-maze.
+- [ ] Growth and flow in shared cells as a stage of their own in the app: the best candidate of ADR 0119, not decided.
+      Before it: 10 seeds, the digests of the old scenes, the diamond of a colony in the open, its middle that empties,
+      and the Flow strength.
 - [ ] Name the setting by what an agent stands for (owner decision): a choice "What an agent stands for", a piece of
       area or an amount of plasm, in place of the switch One agent per cell. Texts and panel only; no stored value and
       no link changes (ADR 0115).
@@ -562,8 +575,8 @@ Also open for the owner:
       fine lines flicker there at 960 steps per second).
 - [x] The style Agents only with one agent per cell looked coarse: each agent is now a fine line of its last places with a
       dot, display only (ADR 0117, 2026-12-24).
-- [ ] The owner's word on the pictures of ADR 0117, also on their light: Wound and Stripes have about 0.4 of the mean
-      light of before.
+- [x] The owner's word on the pictures of ADR 0117: "Sieht gut aus" ("looks good"), 2026-12-24, to the merged picture. The
+      owner said nothing on the light apart: Wound and Stripes have about 0.4 of the mean light of before.
 - [ ] Cyclones: the thin gel at the edges of its yellow strands shows dark brown patches of the ground. Clear thin
       gel takes the pale fringe away but fades the thin links, so the scene keeps the defaults (ADR 0113). Look at it
       with the owner.
