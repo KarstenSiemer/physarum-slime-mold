@@ -1,0 +1,2942 @@
+[
+  {
+    "name": "rim-s02-rivals",
+    "mode": "shared",
+    "density": 1.67,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 20,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.9195402298850576
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s02-lace, rivals, colonies, trail of B times 0.99",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s02-neighbours",
+    "mode": "shared",
+    "density": 1.67,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 20,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.9195402298850576
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s02-lace, neighbours, center, trail of B times 0.99",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s02-hunted",
+    "mode": "shared",
+    "density": 1.67,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 20,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.9195402298850576
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s02-lace, hunted, colonies, trail of B times 0.99",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s02-host",
+    "mode": "shared",
+    "density": 1.67,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 20,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.9195402298850576
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s02-lace, host, center, trail of B times 0.99",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s03-rivals",
+    "mode": "shared",
+    "density": 1.74,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 16,
+        "randomTurn": 0.06,
+        "sensorAdd": 40,
+        "stepAdd": 4.7,
+        "thickTrail": 96,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s03-large-holes, rivals, colonies, trail of B times 1.08",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s03-neighbours",
+    "mode": "shared",
+    "density": 1.74,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 16,
+        "randomTurn": 0.06,
+        "sensorAdd": 40,
+        "stepAdd": 4.7,
+        "thickTrail": 96,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s03-large-holes, neighbours, center, trail of B times 1.08",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s03-hunted",
+    "mode": "shared",
+    "density": 1.74,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 16,
+        "randomTurn": 0.06,
+        "sensorAdd": 40,
+        "stepAdd": 4.7,
+        "thickTrail": 96,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s03-large-holes, hunted, colonies, trail of B times 1.08",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s03-host",
+    "mode": "shared",
+    "density": 1.74,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 16,
+        "randomTurn": 0.06,
+        "sensorAdd": 40,
+        "stepAdd": 4.7,
+        "thickTrail": 96,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s03-large-holes, host, center, trail of B times 1.08",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s04-rivals",
+    "mode": "shared",
+    "density": 1.47,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 1.5,
+        "stepSize": 0.45,
+        "decay": 0.4,
+        "deposit": 22.5,
+        "randomTurn": 0.05,
+        "sensorAdd": 30,
+        "stepAdd": 4.55,
+        "thickTrail": 180,
+        "lookAhead": 4,
+        "stepNoise": 0.5,
+        "crowdLimit": 16,
+        "share": 0.689655172413793
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s04-coral, rivals, colonies, trail of B times 1.14",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s04-neighbours",
+    "mode": "shared",
+    "density": 1.47,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 1.5,
+        "stepSize": 0.45,
+        "decay": 0.4,
+        "deposit": 22.5,
+        "randomTurn": 0.05,
+        "sensorAdd": 30,
+        "stepAdd": 4.55,
+        "thickTrail": 180,
+        "lookAhead": 4,
+        "stepNoise": 0.5,
+        "crowdLimit": 16,
+        "share": 0.689655172413793
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s04-coral, neighbours, center, trail of B times 1.14",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s04-hunted",
+    "mode": "shared",
+    "density": 1.47,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 1.5,
+        "stepSize": 0.45,
+        "decay": 0.4,
+        "deposit": 22.5,
+        "randomTurn": 0.05,
+        "sensorAdd": 30,
+        "stepAdd": 4.55,
+        "thickTrail": 180,
+        "lookAhead": 4,
+        "stepNoise": 0.5,
+        "crowdLimit": 16,
+        "share": 0.689655172413793
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s04-coral, hunted, colonies, trail of B times 1.14",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s04-host",
+    "mode": "shared",
+    "density": 1.47,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 1.5,
+        "stepSize": 0.45,
+        "decay": 0.4,
+        "deposit": 22.5,
+        "randomTurn": 0.05,
+        "sensorAdd": 30,
+        "stepAdd": 4.55,
+        "thickTrail": 180,
+        "lookAhead": 4,
+        "stepNoise": 0.5,
+        "crowdLimit": 16,
+        "share": 0.689655172413793
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s04-coral, host, center, trail of B times 1.14",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s05-rivals",
+    "mode": "shared",
+    "density": 1.67,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 60,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 13,
+        "randomTurn": 0.02,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 78,
+        "lookAhead": 4,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.9195402298850576
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s05-bare-branches, rivals, colonies, trail of B times 0.87",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s05-neighbours",
+    "mode": "shared",
+    "density": 1.67,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 60,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 13,
+        "randomTurn": 0.02,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 78,
+        "lookAhead": 4,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.9195402298850576
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s05-bare-branches, neighbours, center, trail of B times 0.87",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s05-hunted",
+    "mode": "shared",
+    "density": 1.67,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 60,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 13,
+        "randomTurn": 0.02,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 78,
+        "lookAhead": 4,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.9195402298850576
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s05-bare-branches, hunted, colonies, trail of B times 0.87",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s05-host",
+    "mode": "shared",
+    "density": 1.67,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 60,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 13,
+        "randomTurn": 0.02,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 78,
+        "lookAhead": 4,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.9195402298850576
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s05-bare-branches, host, center, trail of B times 0.87",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s06-rivals",
+    "mode": "shared",
+    "density": 1.47,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 10,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 60,
+        "lookAhead": 8,
+        "stepNoise": 1,
+        "crowdLimit": 32,
+        "share": 0.689655172413793
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s06-slow-pudding, rivals, colonies, trail of B times 0.66",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s06-neighbours",
+    "mode": "shared",
+    "density": 1.47,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 10,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 60,
+        "lookAhead": 8,
+        "stepNoise": 1,
+        "crowdLimit": 32,
+        "share": 0.689655172413793
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s06-slow-pudding, neighbours, center, trail of B times 0.66",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s06-hunted",
+    "mode": "shared",
+    "density": 1.47,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 10,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 60,
+        "lookAhead": 8,
+        "stepNoise": 1,
+        "crowdLimit": 32,
+        "share": 0.689655172413793
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s06-slow-pudding, hunted, colonies, trail of B times 0.66",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s06-host",
+    "mode": "shared",
+    "density": 1.47,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 10,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 60,
+        "lookAhead": 8,
+        "stepNoise": 1,
+        "crowdLimit": 32,
+        "share": 0.689655172413793
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s06-slow-pudding, host, center, trail of B times 0.66",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s07-rivals",
+    "mode": "shared",
+    "density": 1.17,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 35.5,
+        "rotationAngle": 62,
+        "sensorOffset": 53.5,
+        "stepSize": 0.45,
+        "decay": 0.09,
+        "deposit": 3,
+        "randomTurn": 0.06,
+        "sensorAdd": 10.5,
+        "stepAdd": 4.7,
+        "thickTrail": 9,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.3448275862068965
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s07-red-tubes, rivals, colonies, trail of B times 0.62",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s07-neighbours",
+    "mode": "shared",
+    "density": 1.17,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 35.5,
+        "rotationAngle": 62,
+        "sensorOffset": 53.5,
+        "stepSize": 0.45,
+        "decay": 0.09,
+        "deposit": 3,
+        "randomTurn": 0.06,
+        "sensorAdd": 10.5,
+        "stepAdd": 4.7,
+        "thickTrail": 9,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.3448275862068965
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s07-red-tubes, neighbours, center, trail of B times 0.62",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s07-hunted",
+    "mode": "shared",
+    "density": 1.17,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 35.5,
+        "rotationAngle": 62,
+        "sensorOffset": 53.5,
+        "stepSize": 0.45,
+        "decay": 0.09,
+        "deposit": 3,
+        "randomTurn": 0.06,
+        "sensorAdd": 10.5,
+        "stepAdd": 4.7,
+        "thickTrail": 9,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.3448275862068965
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s07-red-tubes, hunted, colonies, trail of B times 0.62",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s07-host",
+    "mode": "shared",
+    "density": 1.17,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 35.5,
+        "rotationAngle": 62,
+        "sensorOffset": 53.5,
+        "stepSize": 0.45,
+        "decay": 0.09,
+        "deposit": 3,
+        "randomTurn": 0.06,
+        "sensorAdd": 10.5,
+        "stepAdd": 4.7,
+        "thickTrail": 9,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.3448275862068965
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s07-red-tubes, host, center, trail of B times 0.62",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s08-rivals",
+    "mode": "shared",
+    "density": 1.27,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 72.5,
+        "rotationAngle": 62,
+        "sensorOffset": 5.5,
+        "stepSize": 0.45,
+        "decay": 0.9,
+        "deposit": 29,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 87,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.4597701149425288
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s08-threads, rivals, colonies, trail of B times 0.65",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s08-neighbours",
+    "mode": "shared",
+    "density": 1.27,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 72.5,
+        "rotationAngle": 62,
+        "sensorOffset": 5.5,
+        "stepSize": 0.45,
+        "decay": 0.9,
+        "deposit": 29,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 87,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.4597701149425288
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s08-threads, neighbours, center, trail of B times 0.65",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s08-hunted",
+    "mode": "shared",
+    "density": 1.27,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 72.5,
+        "rotationAngle": 62,
+        "sensorOffset": 5.5,
+        "stepSize": 0.45,
+        "decay": 0.9,
+        "deposit": 29,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 87,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.4597701149425288
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s08-threads, hunted, colonies, trail of B times 0.65",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s08-host",
+    "mode": "shared",
+    "density": 1.27,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 72.5,
+        "rotationAngle": 62,
+        "sensorOffset": 5.5,
+        "stepSize": 0.45,
+        "decay": 0.9,
+        "deposit": 29,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 87,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.4597701149425288
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s08-threads, host, center, trail of B times 0.65",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s09-rivals",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 35,
+        "rotationAngle": 40,
+        "sensorOffset": 18,
+        "stepSize": 1.4,
+        "decay": 0.6,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s09-silk, rivals, mixed, trail of B times 0.01",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s09-neighbours",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 35,
+        "rotationAngle": 40,
+        "sensorOffset": 18,
+        "stepSize": 1.4,
+        "decay": 0.6,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s09-silk, neighbours, mixed, trail of B times 0.01",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s09-hunted",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 35,
+        "rotationAngle": 40,
+        "sensorOffset": 18,
+        "stepSize": 1.4,
+        "decay": 0.6,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s09-silk, hunted, mixed, trail of B times 0.01",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s09-host",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 35,
+        "rotationAngle": 40,
+        "sensorOffset": 18,
+        "stepSize": 1.4,
+        "decay": 0.6,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s09-silk, host, mixed, trail of B times 0.01",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s10-rivals",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 14,
+        "stepSize": 1,
+        "decay": 0.3,
+        "deposit": 9,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 24,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 16,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s10-soft-net, rivals, mixed, trail of B times 0.59",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s10-neighbours",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 14,
+        "stepSize": 1,
+        "decay": 0.3,
+        "deposit": 9,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 24,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 16,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s10-soft-net, neighbours, mixed, trail of B times 0.59",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s10-hunted",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 14,
+        "stepSize": 1,
+        "decay": 0.3,
+        "deposit": 9,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 24,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 16,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s10-soft-net, hunted, mixed, trail of B times 0.59",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s10-host",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 14,
+        "stepSize": 1,
+        "decay": 0.3,
+        "deposit": 9,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 24,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 16,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s10-soft-net, host, mixed, trail of B times 0.59",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s11-rivals",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.435
+      },
+      {
+        "sensorAngle": 50.4,
+        "rotationAngle": 55.6,
+        "sensorOffset": 43,
+        "stepSize": 2.85,
+        "decay": 0.7,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s11-honeycomb, rivals, mixed, trail of B times 0.01",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s11-neighbours",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.435
+      },
+      {
+        "sensorAngle": 50.4,
+        "rotationAngle": 55.6,
+        "sensorOffset": 43,
+        "stepSize": 2.85,
+        "decay": 0.7,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s11-honeycomb, neighbours, mixed, trail of B times 0.01",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s11-hunted",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.435
+      },
+      {
+        "sensorAngle": 50.4,
+        "rotationAngle": 55.6,
+        "sensorOffset": 43,
+        "stepSize": 2.85,
+        "decay": 0.7,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s11-honeycomb, hunted, mixed, trail of B times 0.01",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s11-host",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.435
+      },
+      {
+        "sensorAngle": 50.4,
+        "rotationAngle": 55.6,
+        "sensorOffset": 43,
+        "stepSize": 2.85,
+        "decay": 0.7,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s11-honeycomb, host, mixed, trail of B times 0.01",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s12-rivals",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.435
+      },
+      {
+        "sensorAngle": 99.4,
+        "rotationAngle": 17.5,
+        "sensorOffset": 17.4,
+        "stepSize": 2.15,
+        "decay": 0.72,
+        "deposit": 1,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s12-cyclones, rivals, mixed, trail of B times 0.03",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s12-neighbours",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.435
+      },
+      {
+        "sensorAngle": 99.4,
+        "rotationAngle": 17.5,
+        "sensorOffset": 17.4,
+        "stepSize": 2.15,
+        "decay": 0.72,
+        "deposit": 1,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s12-cyclones, neighbours, mixed, trail of B times 0.03",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s12-hunted",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.435
+      },
+      {
+        "sensorAngle": 99.4,
+        "rotationAngle": 17.5,
+        "sensorOffset": 17.4,
+        "stepSize": 2.15,
+        "decay": 0.72,
+        "deposit": 1,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s12-cyclones, hunted, mixed, trail of B times 0.03",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s12-host",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.435
+      },
+      {
+        "sensorAngle": 99.4,
+        "rotationAngle": 17.5,
+        "sensorOffset": 17.4,
+        "stepSize": 2.15,
+        "decay": 0.72,
+        "deposit": 1,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s12-cyclones, host, mixed, trail of B times 0.03",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s13-rivals",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.58
+      },
+      {
+        "sensorAngle": 57.3,
+        "rotationAngle": 112.9,
+        "sensorOffset": 44.2,
+        "stepSize": 1.4,
+        "decay": 0.84,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s13-dunes, rivals, mixed, trail of B times 0.00",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s13-neighbours",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.58
+      },
+      {
+        "sensorAngle": 57.3,
+        "rotationAngle": 112.9,
+        "sensorOffset": 44.2,
+        "stepSize": 1.4,
+        "decay": 0.84,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s13-dunes, neighbours, mixed, trail of B times 0.00",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s13-hunted",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.58
+      },
+      {
+        "sensorAngle": 57.3,
+        "rotationAngle": 112.9,
+        "sensorOffset": 44.2,
+        "stepSize": 1.4,
+        "decay": 0.84,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s13-dunes, hunted, mixed, trail of B times 0.00",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s13-host",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.58
+      },
+      {
+        "sensorAngle": 57.3,
+        "rotationAngle": 112.9,
+        "sensorOffset": 44.2,
+        "stepSize": 1.4,
+        "decay": 0.84,
+        "deposit": 0.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 1,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s13-dunes, host, mixed, trail of B times 0.00",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s14-rivals",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 4.9,
+        "rotationAngle": 107.9,
+        "sensorOffset": 1.7,
+        "stepSize": 2.3,
+        "decay": 0.86,
+        "deposit": 20.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 19,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s14-dot-lattice, rivals, mixed, trail of B times 0.47",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s14-neighbours",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 4.9,
+        "rotationAngle": 107.9,
+        "sensorOffset": 1.7,
+        "stepSize": 2.3,
+        "decay": 0.86,
+        "deposit": 20.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 19,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s14-dot-lattice, neighbours, mixed, trail of B times 0.47",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s14-hunted",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 4.9,
+        "rotationAngle": 107.9,
+        "sensorOffset": 1.7,
+        "stepSize": 2.3,
+        "decay": 0.86,
+        "deposit": 20.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 19,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s14-dot-lattice, hunted, mixed, trail of B times 0.47",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s14-host",
+    "mode": "shared",
+    "density": 1.77,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 0.87
+      },
+      {
+        "sensorAngle": 4.9,
+        "rotationAngle": 107.9,
+        "sensorOffset": 1.7,
+        "stepSize": 2.3,
+        "decay": 0.86,
+        "deposit": 20.5,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 19,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 0,
+        "share": 1
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s14-dot-lattice, host, mixed, trail of B times 0.47",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s15-rivals",
+    "mode": "shared",
+    "density": 1.37,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 30,
+        "stepSize": 1,
+        "decay": 0.2,
+        "deposit": 24,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 96,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 16,
+        "share": 0.5747126436781609
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, -1]
+    ],
+    "note": "s01-closed-rim + s15-leopard, rivals, mixed, trail of B times 2.41",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s15-neighbours",
+    "mode": "shared",
+    "density": 1.37,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 30,
+        "stepSize": 1,
+        "decay": 0.2,
+        "deposit": 24,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 96,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 16,
+        "share": 0.5747126436781609
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, -1]
+    ],
+    "note": "s01-closed-rim + s15-leopard, neighbours, mixed, trail of B times 2.41",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s15-hunted",
+    "mode": "shared",
+    "density": 1.37,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 30,
+        "stepSize": 1,
+        "decay": 0.2,
+        "deposit": 24,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 96,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 16,
+        "share": 0.5747126436781609
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, -1]
+    ],
+    "note": "s01-closed-rim + s15-leopard, hunted, mixed, trail of B times 2.41",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s15-host",
+    "mode": "shared",
+    "density": 1.37,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 30,
+        "stepSize": 1,
+        "decay": 0.2,
+        "deposit": 24,
+        "randomTurn": 0,
+        "sensorAdd": 0,
+        "stepAdd": 0,
+        "thickTrail": 96,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "crowdLimit": 16,
+        "share": 0.5747126436781609
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, -1]
+    ],
+    "note": "s01-closed-rim + s15-leopard, host, mixed, trail of B times 2.41",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s16-rivals",
+    "mode": "shared",
+    "density": 1.17,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 25,
+        "rotationAngle": 25,
+        "sensorOffset": 8,
+        "stepSize": 0.8,
+        "decay": 0.5,
+        "deposit": 37,
+        "randomTurn": 0.02,
+        "sensorAdd": 10,
+        "stepAdd": 4,
+        "thickTrail": 133,
+        "lookAhead": 3,
+        "stepNoise": 0.5,
+        "crowdLimit": 8,
+        "share": 0.3448275862068965
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "note": "s01-closed-rim + s16-wild-scouts, rivals, colonies, trail of B times 1.48",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s16-neighbours",
+    "mode": "shared",
+    "density": 1.17,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 25,
+        "rotationAngle": 25,
+        "sensorOffset": 8,
+        "stepSize": 0.8,
+        "decay": 0.5,
+        "deposit": 37,
+        "randomTurn": 0.02,
+        "sensorAdd": 10,
+        "stepAdd": 4,
+        "thickTrail": 133,
+        "lookAhead": 3,
+        "stepNoise": 0.5,
+        "crowdLimit": 8,
+        "share": 0.3448275862068965
+      }
+    ],
+    "weights": [
+      [1, -0.3],
+      [-0.3, 1]
+    ],
+    "note": "s01-closed-rim + s16-wild-scouts, neighbours, center, trail of B times 1.48",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s16-hunted",
+    "mode": "shared",
+    "density": 1.17,
+    "global": {
+      "layout": "colonies"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 25,
+        "rotationAngle": 25,
+        "sensorOffset": 8,
+        "stepSize": 0.8,
+        "decay": 0.5,
+        "deposit": 37,
+        "randomTurn": 0.02,
+        "sensorAdd": 10,
+        "stepAdd": 4,
+        "thickTrail": 133,
+        "lookAhead": 3,
+        "stepNoise": 0.5,
+        "crowdLimit": 8,
+        "share": 0.3448275862068965
+      }
+    ],
+    "weights": [
+      [1, -1.5],
+      [1.2, 1]
+    ],
+    "note": "s01-closed-rim + s16-wild-scouts, hunted, colonies, trail of B times 1.48",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  },
+  {
+    "name": "rim-s16-host",
+    "mode": "shared",
+    "density": 1.17,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "sensorOffset": 1,
+        "stepSize": 0.3,
+        "decay": 0.3,
+        "deposit": 15,
+        "randomTurn": 0.06,
+        "sensorAdd": 30,
+        "stepAdd": 4.7,
+        "thickTrail": 90,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "share": 1
+      },
+      {
+        "sensorAngle": 25,
+        "rotationAngle": 25,
+        "sensorOffset": 8,
+        "stepSize": 0.8,
+        "decay": 0.5,
+        "deposit": 37,
+        "randomTurn": 0.02,
+        "sensorAdd": 10,
+        "stepAdd": 4,
+        "thickTrail": 133,
+        "lookAhead": 3,
+        "stepNoise": 0.5,
+        "crowdLimit": 8,
+        "share": 0.3448275862068965
+      }
+    ],
+    "weights": [
+      [1, 0],
+      [-1.5, 1]
+    ],
+    "note": "s01-closed-rim + s16-wild-scouts, host, center, trail of B times 1.48",
+    "lattice": [1024, 1024],
+    "steps": [500, 1500, 4000]
+  }
+]

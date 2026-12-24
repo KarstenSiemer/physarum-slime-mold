@@ -7,6 +7,7 @@
 - Extends [ADR 0008](0008-collision-mode.md) (the rule One agent per cell is optional),
   [ADR 0025](0025-growth-and-shrinkage.md) (its decision 13: growth needs that rule) and
   [ADR 0109](0109-rules-of-agents-that-share-cells.md) (the rules of shared cells, and that they exclude it).
+- Extended by [ADR 0118](0118-presets-of-single-strains.md) (2026-12-24): each world has presets of strains.
 - The story, the commands and all tables: [research/worlds](../../research/worlds/README.md). The logs are in the
   research archive, `logs/engine/worlds-0115/`.
 

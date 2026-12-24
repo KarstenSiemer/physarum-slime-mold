@@ -1,0 +1,798 @@
+[
+  {
+    "name": "d7-alone.1",
+    "mode": "one",
+    "scene": "network",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "strains": [{}],
+    "seed": 1
+  },
+  {
+    "name": "d7-today.1",
+    "mode": "one",
+    "scene": "network",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "strains": [{}, {}],
+    "seed": 1
+  },
+  {
+    "name": "d7-own-agents.1",
+    "mode": "one",
+    "scene": "network",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.3,
+    "strains": [{}, {}],
+    "seed": 1
+  },
+  {
+    "name": "d7-alone.2",
+    "mode": "one",
+    "scene": "network",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "strains": [{}],
+    "seed": 2
+  },
+  {
+    "name": "d7-today.2",
+    "mode": "one",
+    "scene": "network",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "strains": [{}, {}],
+    "seed": 2
+  },
+  {
+    "name": "d7-own-agents.2",
+    "mode": "one",
+    "scene": "network",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.3,
+    "strains": [{}, {}],
+    "seed": 2
+  },
+  {
+    "name": "j01-living-net.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 9,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j02-soap-film.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 9,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j03-fine-net.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 5,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j04-wide-net.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 20,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j05-thick-veins.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.25,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 13,
+        "stepSize": 1,
+        "decay": 0.05,
+        "deposit": 2.5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j06-film-with-holes.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.3,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 15,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j07-fast-scouts.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.06,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 15,
+        "rotationAngle": 22.5,
+        "sensorOffset": 12,
+        "stepSize": 2,
+        "decay": 0.2,
+        "deposit": 11.5,
+        "randomTurn": 0.01
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j08-labyrinth.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.2,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 90,
+        "rotationAngle": 45,
+        "sensorOffset": 9,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j09-islands.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 135,
+        "rotationAngle": 67.5,
+        "sensorOffset": 9,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j10-spots.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.2,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 40,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[-1]],
+    "seed": 1
+  },
+  {
+    "name": "j11-pearls.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 16,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[-1]],
+    "seed": 1
+  },
+  {
+    "name": "j12-stripes.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.2,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 112.5,
+        "rotationAngle": 67.5,
+        "sensorOffset": 13,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[-1]],
+    "seed": 1
+  },
+  {
+    "name": "j13-streams.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.12,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 20,
+        "sensorOffset": 12,
+        "stepSize": 1.4,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0.01
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j14-whirls.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.12,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 100,
+        "rotationAngle": 17.5,
+        "sensorOffset": 17,
+        "stepSize": 1.4,
+        "decay": 0.15,
+        "deposit": 8,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j15-comet-heads.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.05,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 22.5,
+        "sensorOffset": 20,
+        "stepSize": 2,
+        "decay": 0.3,
+        "deposit": 19.5,
+        "randomTurn": 0.02
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j16-moss.1",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.2,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 30,
+        "rotationAngle": 60,
+        "sensorOffset": 6,
+        "stepSize": 1,
+        "decay": 0.3,
+        "deposit": 19.5,
+        "randomTurn": 0.05
+      }
+    ],
+    "weights": [[1]],
+    "seed": 1
+  },
+  {
+    "name": "j01-living-net.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 9,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j02-soap-film.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 9,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j03-fine-net.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 5,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j04-wide-net.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 20,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j05-thick-veins.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.25,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 13,
+        "stepSize": 1,
+        "decay": 0.05,
+        "deposit": 2.5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j06-film-with-holes.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.3,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 15,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j07-fast-scouts.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.06,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 15,
+        "rotationAngle": 22.5,
+        "sensorOffset": 12,
+        "stepSize": 2,
+        "decay": 0.2,
+        "deposit": 11.5,
+        "randomTurn": 0.01
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j08-labyrinth.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.2,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 90,
+        "rotationAngle": 45,
+        "sensorOffset": 9,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j09-islands.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 135,
+        "rotationAngle": 67.5,
+        "sensorOffset": 9,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j10-spots.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.2,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 40,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[-1]],
+    "seed": 2
+  },
+  {
+    "name": "j11-pearls.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.15,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 45,
+        "sensorOffset": 16,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[-1]],
+    "seed": 2
+  },
+  {
+    "name": "j12-stripes.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.2,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 112.5,
+        "rotationAngle": 67.5,
+        "sensorOffset": 13,
+        "stepSize": 1,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[-1]],
+    "seed": 2
+  },
+  {
+    "name": "j13-streams.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.12,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 45,
+        "rotationAngle": 20,
+        "sensorOffset": 12,
+        "stepSize": 1.4,
+        "decay": 0.1,
+        "deposit": 5,
+        "randomTurn": 0.01
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j14-whirls.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.12,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 100,
+        "rotationAngle": 17.5,
+        "sensorOffset": 17,
+        "stepSize": 1.4,
+        "decay": 0.15,
+        "deposit": 8,
+        "randomTurn": 0
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j15-comet-heads.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.05,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 22.5,
+        "sensorOffset": 20,
+        "stepSize": 2,
+        "decay": 0.3,
+        "deposit": 19.5,
+        "randomTurn": 0.02
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  },
+  {
+    "name": "j16-moss.2",
+    "mode": "one",
+    "lattice": [512, 512],
+    "steps": [500, 2000, 6000],
+    "density": 0.2,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 30,
+        "rotationAngle": 60,
+        "sensorOffset": 6,
+        "stepSize": 1,
+        "decay": 0.3,
+        "deposit": 19.5,
+        "randomTurn": 0.05
+      }
+    ],
+    "weights": [[1]],
+    "seed": 2
+  }
+]

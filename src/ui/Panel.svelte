@@ -44,7 +44,9 @@
     PRESETS,
     presetById,
   } from '../model/presets';
+  import { grows, needsMixed, presetOf, presetsFor } from '../model/strain-presets';
   import Matrix from './Matrix.svelte';
+  import PresetList from './PresetList.svelte';
   import { RAILS_ATTRIBUTION } from './rails';
   import SceneCard from './SceneCard.svelte';
   import Section from './Section.svelte';
@@ -59,6 +61,7 @@
     latticeValue,
     loadPreset,
     pickGrid,
+    pickPreset,
     removeStrain,
     setModel,
     setRule,
@@ -134,6 +137,23 @@
     paper: 'Paper (like the article)',
     agents: 'Agents only',
   };
+
+  /** The presets that a strain card offers (ADR 0118), and apart from them those that change the start layout. */
+  const alone = $derived(s.strains.length < 2);
+  const cardPresets = $derived(presetsFor(s, alone));
+  const plainPresets = $derived(cardPresets.filter((p) => !needsMixed(p, s, alone)));
+  const mixedPresets = $derived(cardPresets.filter((p) => needsMixed(p, s, alone)));
+
+  let adding = $state(false);
+  let addButton = $state<HTMLButtonElement>();
+  /** The new strain gets the focus: with the fourth strain the button and its list go. */
+  async function add(id?: string) {
+    const n = s.strains.length;
+    addStrain(id);
+    adding = false;
+    await tick();
+    document.getElementById(`s${String(n)}-preset`)?.focus();
+  }
 
   let ruleHelp = $state(false);
   let modelHelpOpen = $state(false);
@@ -366,13 +386,46 @@
         removable={s.strains.length > 1}
         jones={!extended}
         shares={sharesCells(s)}
+        presets={plainPresets}
+        mixed={mixedPresets}
+        preset={presetOf(s, i)}
+        onpreset={(id: string) => {
+          pickPreset(i, id);
+        }}
         onremove={() => {
           removeStrain(i);
         }}
       />
     {/each}
     {#if extended && s.strains.length < MAX_STRAINS}
-      <button type="button" onclick={addStrain}>Add strain</button>
+      <button
+        bind:this={addButton}
+        type="button"
+        aria-expanded={adding}
+        aria-controls="add-presets"
+        onclick={() => (adding = !adding)}
+      >
+        Add strain
+      </button>
+      {#if adding}
+        <p class="helptext adding">
+          {grows(s)
+            ? 'Only the presets that grow well in a scene with growth.'
+            : 'A preset brings its own agents, so a step takes longer.'}
+          The run starts again.
+        </p>
+        <PresetList
+          id="add-presets"
+          label="Presets for the new strain"
+          presets={presetsFor(s, false)}
+          copy={{ name: 'Copy of strain A', see: 'The same numbers in another color. All strains share the agents.' }}
+          onpick={add}
+          onclose={() => {
+            adding = false;
+            addButton?.focus();
+          }}
+        />
+      {/if}
     {/if}
   </Section>
 
@@ -770,6 +823,9 @@
     margin: -2px 0 8px;
     color: var(--muted);
     font-size: 12px;
+  }
+  .adding {
+    margin: 6px 0 4px;
   }
   .hint {
     margin: 4px 0 8px;

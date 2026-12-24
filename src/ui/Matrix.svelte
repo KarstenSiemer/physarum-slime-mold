@@ -1,6 +1,7 @@
 <script lang="ts">
   import { attractionSpec, type Strain } from '../model/params';
   import { letter } from '../model/scene';
+  import { MATRIX_RELATIONS, relate } from '../model/strain-presets';
 
   let { strains = $bindable() }: { strains: Strain[] } = $props();
 
@@ -8,10 +9,12 @@
   const tint = (v: number) =>
     v >= 0 ? `rgba(242, 160, 70, ${Math.min(1, v / 2) * 0.55})` : `rgba(80, 150, 255, ${Math.min(1, -v / 2) * 0.55})`;
 
-  function setAll(fn: (row: number, col: number) => number) {
-    strains.forEach((s, r) => {
-      s.attraction = s.attraction.map((v, c) => (c < strains.length ? fn(r, c) : v));
-    });
+  function setAll(weight: (row: number, col: number, n: number) => number) {
+    const rows = relate(
+      strains.map((s) => s.attraction),
+      weight,
+    );
+    strains.forEach((s, r) => (s.attraction = rows[r] ?? s.attraction));
   }
 </script>
 
@@ -54,43 +57,19 @@
     {/each}
   </tbody>
 </table>
-<div class="quick">
-  <button
-    type="button"
-    class="ghost"
-    onclick={() => {
-      setAll((r, c) => (r === c ? 1 : -1));
-    }}
-  >
-    Rivals
-  </button>
-  <button
-    type="button"
-    class="ghost"
-    onclick={() => {
-      setAll((r, c) => (r === c ? 1 : 0));
-    }}
-  >
-    Ignore
-  </button>
-  <button
-    type="button"
-    class="ghost"
-    onclick={() => {
-      setAll(() => 1);
-    }}
-  >
-    Merge
-  </button>
-  <button
-    type="button"
-    class="ghost"
-    onclick={() => {
-      setAll((r, c) => (r === c ? 1 : c === (r + 1) % strains.length ? 1 : -1));
-    }}
-  >
-    Chase
-  </button>
+<div class="quick" role="group" aria-label="Set all weights between strains">
+  {#each MATRIX_RELATIONS as r (r.name)}
+    <button
+      type="button"
+      class="ghost"
+      title={r.see}
+      onclick={() => {
+        setAll(r.weight);
+      }}
+    >
+      {r.name}
+    </button>
+  {/each}
 </div>
 
 <style>
