@@ -10,8 +10,8 @@
   import { decodeLink, encodeLink } from './model/url';
   import CircuitLayer from './ui/CircuitLayer.svelte';
   import { flip, patchUnder } from './ui/circuit.svelte';
-  import { fitBox, SIZES } from './ui/film/film';
-  import { closeVideo, film, openVideo } from './ui/film/state.svelte';
+  import { fitBox, filmPage, FPS, SIZES } from './ui/film/film';
+  import { cannotExport, closeVideo, film, openVideo } from './ui/film/state.svelte';
   import VideoCard from './ui/film/VideoCard.svelte';
   import GateLabels from './ui/GateLabels.svelte';
   import HiddenControls from './ui/HiddenControls.svelte';
@@ -60,7 +60,7 @@
   let [wide, high] = $state([innerWidth, innerHeight]);
 
   /** The picture shows as in a film: a frame beside the card Video. With the controls hidden it takes the whole page. */
-  const framed = $derived(app.video && !app.hideUi);
+  const framed = $derived(app.video && (app.filming || !app.hideUi));
   /** The names over a circuit and over the slime gate go with the controls, unless the user keeps them (ADR 0123). */
   const noNames = $derived((app.hideUi || app.video) && !app.names);
   /** While the card Video is open, a drag moves the picture in its frame, and the tools rest. */
@@ -84,6 +84,9 @@
     kept = { left, top: phone ? top : top + Math.round((room[1] - height) / 2), width, height };
     return kept;
   });
+  /** The page that the layers over the picture are laid out on, in the shape of the frame, and its scale (filmPage()). */
+  const page = $derived(filmPage(frame));
+  const scale = $derived(frame.width / page[0]);
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
 
@@ -99,7 +102,7 @@
    * Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
    */
   function covered() {
-    const [scene, across] = [presetById(app.scene), canvas.clientWidth];
+    const [scene, across] = [presetById(app.scene), framed ? page[0] : canvas.clientWidth];
     const k = canvas.width / Math.max(1, across);
     const open = (scene?.gate ?? scene?.circuit) && !app.hideUi && !app.video && panelWrap;
     const panel = open && !matchMedia('(max-width: 720px)').matches ? across - open.offsetLeft : 0;
@@ -116,8 +119,9 @@
   let nebula = $state(false);
   /** The view, once its code is loaded. The start of the app does not load it. */
   let NebulaView = $state.raw<Component<{ onclose: () => void }> | undefined>();
-  /** The view shows: the slime mold rests, without steps and pictures. Until the code is there, it goes on. */
-  const nebulaShows = $derived(nebula && NebulaView !== undefined);
+  /** The view shows: the slime mold rests, without steps and pictures. Until the code is there, it goes on. The view waits
+   * for the end of a film. */
+  const nebulaShows = $derived(nebula && NebulaView !== undefined && !app.filming);
   let nebulaButton: HTMLButtonElement;
   /** The last address of a scene. */
   let sceneHash = '';
@@ -150,9 +154,12 @@
     else history.replaceState(null, '', location.pathname + location.search);
   }
 
-  /** Back and forward in the browser, or an address typed by hand, close and open the view. */
+  /** The address changed while a film was made. */
+  let addressWaits = false;
+  /** Back and forward in the browser, or an address typed by hand, close and open the view. After a film, not during it. */
   function onpopstate() {
-    if (app.filming) return;
+    addressWaits = app.filming;
+    if (addressWaits) return;
     const { hash } = location;
     const open = NEBULA.test(hash);
     // The entry may hold an old scene behind the view: a reload must bring back the last one.
@@ -198,7 +205,11 @@
   }
   // The window can have changed while a film was made.
   $effect(() => {
-    if (!app.filming) untrack(resize);
+    if (app.filming) return;
+    untrack(() => {
+      resize();
+      if (addressWaits) onpopstate();
+    });
   });
 
   onMount(() => {
@@ -281,6 +292,13 @@
     const paused = app.paused;
     const engine = ready ? getEngine() : undefined;
     if (engine) engine.paused = paused;
+  });
+
+  // The frame of a film runs as fast as the film will.
+  $effect(() => {
+    const pace = framed && !cannotExport() ? film.steps * FPS : undefined;
+    const engine = ready ? getEngine() : undefined;
+    if (engine) engine.pace = pace;
   });
 
   // The panel opens or closes, or another scene loads on the same grid: the picture moves to the free part. It keeps its
@@ -397,17 +415,30 @@
     return [(e.clientX - r.left) * k, (e.clientY - r.top) * k];
   }
 
-  /** The controls come back, and the page leaves the full screen that it went to for them. */
-  function showAgain() {
-    showControls();
-    if (!app.fullScreen) return;
-    app.fullScreen = false;
-    if (document.fullscreenElement) void document.exitFullscreen();
-  }
-
   /** Escape leaves the full screen without a key event: the controls come back then too. */
   function onfullscreenchange() {
-    if (!document.fullscreenElement && app.fullScreen) showAgain();
+    if (!document.fullscreenElement && app.fullScreen) showControls();
+  }
+
+  // The focus goes back to where it was when the controls hid: a hidden control cannot keep it.
+  let focused: Element | null = null;
+  $effect.pre(() => {
+    if (app.hideUi) focused = document.activeElement;
+  });
+  $effect(() => {
+    if (app.hideUi) return;
+    const back = focused;
+    focused = null;
+    if (back instanceof HTMLElement && back !== document.body) back.focus({ preventScroll: true });
+  });
+
+  let videoButton: HTMLButtonElement;
+  /** Closes the card Video. The focus goes to its button if it was in the card. */
+  async function leaveVideo() {
+    const inside = document.getElementById('video')?.contains(document.activeElement);
+    closeVideo();
+    await rendered();
+    if (inside && !app.video) videoButton.focus();
   }
 
   const brushCells = (e: Engine) => app.brush * (canvas.width / canvas.clientWidth) * e.view.scale;
@@ -587,7 +618,8 @@
       closeNebula(); // its code still loads
       return;
     }
-    const picked = framed ? undefined : toolsFor(app.settings).find((x) => x.key === ev.key);
+    // Also while the card Video is open: the tool is then the one for the time without controls.
+    const picked = toolsFor(app.settings).find((x) => x.key === ev.key);
     if (picked) app.tool = picked.id;
     else if (ev.key === 'Escape' && line.waiting) endLine();
     else if (ev.key === ' ') app.paused = !app.paused;
@@ -596,9 +628,10 @@
       getEngine()?.frame(performance.now(), 1);
     } else if (ev.key === 'r') getEngine()?.reset();
     else if (ev.key === 'f') getEngine()?.fitView();
-    else if (ev.key === 'h') (app.hideUi ? showAgain : hideControls)();
-    else if (ev.key === 'Escape' && app.hideUi) showAgain();
-    else if (ev.key === 'v' && !app.hideUi) (app.video ? closeVideo : openVideo)();
+    else if (ev.key === 'h') (app.hideUi ? showControls : hideControls)();
+    else if (ev.key === 'Escape' && app.hideUi) showControls();
+    else if (ev.key === 'Escape' && app.video) void leaveVideo();
+    else if (ev.key === 'v' && !app.hideUi) (app.video ? () => void leaveVideo() : openVideo)();
     else if (ev.key === 's') app.settings.showScent = !app.settings.showScent;
     else if (ev.key === 'l') app.learn = true;
     else if (ev.key === '[') app.brush = Math.max(4, app.brush - 4);
@@ -661,11 +694,20 @@
       {onwheel}
     ></canvas>
 
-    <!-- The real rail network over the simulation: part of the picture, so it stays when the UI is hidden. -->
-    <Rails />
-
-    <CircuitLayer />
-    <GateLabels />
+    <!--
+      What belongs to the picture, so it stays when the UI is hidden. In the frame of a film it is laid out on a page of a
+      fixed size and scaled: a line or a text then has the same share of the film in every window.
+    -->
+    <div
+      class="over"
+      style:width={framed ? `${page[0]}px` : null}
+      style:height={framed ? `${page[1]}px` : null}
+      style:scale={framed ? scale : null}
+    >
+      <Rails />
+      <CircuitLayer />
+      <GateLabels />
+    </div>
 
     {#if preview}
       <!-- A dark rim around a light band: it shows over the dark styles and over the white paper style. -->
@@ -689,7 +731,7 @@
       </svg>
     {/if}
   </div>
-  {#if framed}
+  {#if framed && !cannotExport()}
     <p class="caption ui" style:left="{frame.left}px" style:top="{frame.top + frame.height + 6}px">
       This frame is the film. Drag and wheel move the picture in it.
     </p>
@@ -706,6 +748,7 @@
         </button>
         <button
           type="button"
+          bind:this={videoButton}
           aria-expanded={app.video}
           aria-controls="video"
           onclick={app.video ? closeVideo : openVideo}
@@ -734,7 +777,7 @@
 
   {#if app.video}
     <div class="panel-wrap card" class:ui={!app.filming} id="video" style:--frame-end="{frame.top + frame.height}px">
-      <VideoCard />
+      <VideoCard {nebula} onclose={leaveVideo} />
     </div>
   {:else if app.panel}
     <div class="panel-wrap ui" id="settings" bind:this={panelWrap}><Panel /></div>
@@ -770,7 +813,7 @@
 
   <Learn />
 
-  {#if app.hideUi && !nebulaShows}<HiddenControls onshow={showAgain} />{/if}
+  {#if app.hideUi && !nebulaShows}<HiddenControls onshow={showControls} />{/if}
   {#if nebulaShows && NebulaView}<NebulaView onclose={closeNebula} />{/if}
 </main>
 
@@ -786,6 +829,15 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
+  }
+  .over {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform-origin: 0 0;
+    pointer-events: none;
   }
   .stage.framed {
     inset: auto;

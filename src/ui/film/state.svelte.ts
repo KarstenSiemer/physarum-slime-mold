@@ -1,8 +1,10 @@
 // The state of the card Video and its export (ADR 0123).
 import { gridSize } from '../../engine/sizing';
+import { RESOLUTIONS, type Lattice } from '../../model/params';
 import { figureLattice, presetById } from '../../model/presets';
-import { app, getEngine, latticeValue, pickGrid, sceneShapes } from '../state.svelte';
-import { RAILS_ATTRIBUTION } from '../rails';
+import { app, getEngine, latticeValue, pickGrid, sceneChanged, sceneShapes, showControls } from '../state.svelte';
+import { creditOf } from '../rails';
+import type { Engine } from '../../engine/engine';
 import { bytesOf, bytesText, canEncode, FPS, makeFilm, SHARP, SIZES, stepsOf, type End, type SizeId } from './film';
 import { drawLayers, FilmClock, layers } from './layers';
 
@@ -22,8 +24,8 @@ interface Film {
   start: 'beginning' | 'now';
   /** The film that is being made. `left`: seconds that it still takes, once some pictures are done. */
   run: { pictures: number; of: number; bytes: number; left: number | undefined; stopping: boolean } | undefined;
-  /** What the last export says: it saved a film, or why not. */
-  said: { text: string; saved: boolean } | undefined;
+  /** What the last export says: it saved a film, with its text for YouTube, or why not. */
+  said: { text: string; youTube?: string } | undefined;
   /** The sizes that this browser can encode; undefined until it has answered. */
   can: Partial<Record<SizeId, boolean>> | undefined;
 }
@@ -49,11 +51,18 @@ const picker = () => (globalThis as { showSaveFilePicker?: Picker }).showSaveFil
 
 export const pictures = () => (film.size === 'tiny' ? TINY_PICTURES : film.seconds * FPS);
 
-/** Opens the card. The grid stays from then on, as while the controls are hidden (hideControls()). */
+/** The scene and the speed that the steps per picture were last taken from. */
+let paced = '';
+
+/** Opens the card. The film starts with the speed of the scene. The grid stays from then on, as while the controls are hidden (hideControls()). */
 export function openVideo() {
   app.gridPicked = true;
   app.video = true;
   film.said = undefined;
+  const { speed } = app.settings;
+  const pace = `${app.scene}|${speed}`;
+  if (pace !== paced) film.steps = Math.min(STEPS.max, Math.max(STEPS.min, Math.round(speed / FPS)));
+  paced = pace;
   if (!film.can) void askEncoder();
 }
 
@@ -67,11 +76,13 @@ async function askEncoder() {
   if (film.size === 'uhd' && !film.can.uhd && film.can.hd) film.size = 'hd';
 }
 
+/** This browser has no dialog for a place on the disk, or no encoder for any size. */
+export const cannotExport = () => !picker() || (film.can !== undefined && !Object.values(film.can).some(Boolean));
+
 /** Why there is no export, or undefined. */
 export function noExport(): string | undefined {
   const { can } = film;
-  if (!picker() || (can && !Object.values(can).some(Boolean)))
-    return 'This browser cannot export. Use Chrome or Edge on a computer, or Record the screen.';
+  if (cannotExport()) return 'This browser cannot export. Use Chrome or Edge on a computer, or Record the screen.';
   if (can && !can[film.size])
     return `This computer cannot encode this size.${film.size !== 'hd' && can.hd ? ' Try Full HD.' : ''}`;
   return undefined;
@@ -79,17 +90,44 @@ export function noExport(): string | undefined {
 
 const count = (n: number) => n.toLocaleString('en-US');
 
+const cellsText = ([w, h]: readonly [number, number]) => `${count(w)} × ${count(h)}`;
+
+/** The cells on the long side of the film from which on it is sharp. */
+const sharpSide = () => SHARP * Math.max(SIZES[film.size].width, SIZES[film.size].height);
+
 /** How sharp the film will be, from the cells of the grid that lie on a pixel of the film. */
 export function sharpness(): string {
   const e = getEngine();
   if (!e || e.busy) return '';
   const { width, height } = e.sim;
   const { short, width: wide } = SIZES[film.size];
-  const cells = (e.view.scale * e.canvas.width) / wide;
-  const grid = `${count(width)} × ${count(height)} cells`;
-  if (cells >= SHARP) return `${grid}: sharp in ${short}`;
-  const finer = anyShape() ? ' A finer grid grows another network, so choose it before you start.' : '';
-  return `${grid}: soft in ${short}.${finer}`;
+  const grid = `${cellsText([width, height])} cells`;
+  if ((e.view.scale * e.canvas.width) / wide >= SHARP) return `${grid}: sharp in ${short}`;
+  const soft = `${grid}: soft in ${short}.`;
+  if (!e.untouched && Math.max(width, height) >= sharpSide()) return `${soft} The picture is zoomed in.`;
+  if (sharpGrid()) return `${soft} A finer grid grows another network.`;
+  if (anyShape()) return `${soft} This graphics card holds no finer grid.`;
+  return `${soft} This scene has a fixed grid.${film.size === 'uhd' || film.size === 'square' ? ' Try Full HD.' : ''}`;
+}
+
+/**
+ * A finer grid in the shape of the film: the smallest one that is sharp, or else the largest one that this graphics card
+ * holds. Undefined where the grid is fine enough, where none is finer, and where the grid belongs to the scene.
+ */
+export function sharpGrid(): { text: string; lattice: Lattice } | undefined {
+  const e = getEngine();
+  if (!e || e.busy || !anyShape()) return undefined;
+  const { width, height, short } = SIZES[film.size];
+  const [now, sharp] = [Math.max(e.sim.width, e.sim.height), sharpSide()];
+  if (now >= sharp) return undefined;
+  const enough = RESOLUTIONS.find((r) => r >= sharp) ?? sharp;
+  for (const r of [...RESOLUTIONS].reverse()) {
+    if (r > enough || r > app.maxResolution || r <= now) continue;
+    const lattice: Lattice = gridSize(r, width / height);
+    if (!e.fit({ ...app.settings, lattice }).lattice) continue;
+    return { text: `New run, ${r >= sharp ? 'sharp' : 'sharper'} in ${short} (${cellsText(lattice)})`, lattice };
+  }
+  return undefined;
 }
 
 /**
@@ -120,39 +158,46 @@ export function otherShape(): { text: string; button: string | undefined } | und
   if (Math.abs(share - 1) < 0.01) return undefined;
   const [shape, rest] = share > 1 ? ['wider', 'at its sides'] : ['narrower', 'above and below'];
   const more = app.settings.boundary === 'wrap' ? `darker copies of the run show ${rest}` : `it stays empty ${rest}`;
-  const text = `The grid is ${count(width)} × ${count(height)}. The film is ${shape}: ${more}.`;
+  const text = `The grid is ${cellsText([width, height])}. The film is ${shape}: ${more}.`;
   return { text, button: anyShape() ? `New run in ${size.shape}` : undefined };
 }
 
-/** A grid in the shape of the film, with as many cells on the long side. That starts the run again. */
-export function shapeGrid() {
+/** A grid in the shape of the film, with as many cells on the long side or a `finer` one. That starts the run again. */
+export function shapeGrid(finer?: Lattice) {
   const e = getEngine();
   if (!e) return;
   const { width, height } = SIZES[film.size];
-  const [w, h] = gridSize(Math.max(e.sim.width, e.sim.height), width / height);
-  pickGrid(latticeValue([w, h]));
+  pickGrid(latticeValue(finer ?? gridSize(Math.max(e.sim.width, e.sim.height), width / height)));
 }
-
-const sceneName = () => presetById(app.scene)?.name ?? 'Custom settings';
 
 export const fileName = () => `physarum-${app.scene || 'custom'}-seed${app.settings.seed}-${SIZES[film.size].file}.mp4`;
 
-/** For the description of the film on YouTube. The credit belongs to the rails (ADR 0104). */
+/**
+ * For the description of the film on YouTube, with the credit of the map and the rails (ADR 0104). Where agents share
+ * cells, a scene is a look and no claim about the slime mold.
+ */
 export function youTubeText(): string {
-  const { rails } = app;
+  const scene = presetById(app.scene);
+  const kind = app.settings.collisions ? 'a simulation of' : 'made with a simulation inspired by';
+  const source = scene?.source.replace(/^Made/, 'made');
+  const credit = creditOf(scene, app.rails);
   return [
-    `${sceneName()}, a simulation of the slime mold Physarum polycephalum`,
+    `${scene?.name ?? 'Custom settings'}, ${kind} the slime mold Physarum polycephalum`,
+    ...(source ? [`Source of the scene: ${source}${sceneChanged() ? ', with changes' : ''}`] : []),
     `Seed ${app.settings.seed}, ${film.steps} step${film.steps === 1 ? '' : 's'} per picture, ${FPS} pictures per second`,
     location.href,
-    ...(rails && presetById(app.scene)?.rails ? [RAILS_ATTRIBUTION] : []),
+    ...(credit ? [credit] : []),
   ].join('\n');
 }
 
 const SAID: Record<Exclude<End, 'whole' | 'stopped' | 'disk'>, string> = {
   device: 'The graphics card stopped.',
   memory: 'The memory of the graphics card is too small. Try Full HD or a smaller grid.',
+  picture: 'The graphics card did not finish the picture in a minute. Load the page again and try once more.',
   encoder: 'The encoder stopped. Try Full HD.',
 };
+const DIALOG = 'The browser did not open the dialog for the file. Try again.';
+const NO_FILE = 'The browser cannot write to this file. Choose another place or another name.';
 /** A browser drops a file that it could not write to its end. */
 const DISK = 'The disk is full or cannot be written, and the film is lost. Make room, or make a shorter film.';
 
@@ -168,31 +213,48 @@ export function stopFilm() {
 }
 
 /**
- * Asks for a place on the disk and makes the film. The frame loop rests meanwhile: the page starts it again when
- * `app.filming` is false (App.svelte).
+ * Asks for a place on the disk and makes the film. The run rests from the click on, so that From now begins with the
+ * picture of the click. The page starts the frame loop again when `app.filming` is false (App.svelte).
  */
 export async function exportFilm() {
   const [e, pick] = [getEngine(), picker()];
   if (!e || !pick || app.filming || noExport() !== undefined) return;
   film.said = undefined;
-  // First, while the click still counts: the browser opens the dialog only for a click.
-  let handle: FileSystemFileHandle;
-  try {
-    const types = [{ description: 'MP4 film', accept: { 'video/mp4': ['.mp4'] } }];
-    handle = await pick({ suggestedName: fileName(), types });
-  } catch (err) {
-    // Closing the dialog changes nothing.
-    if (!(err instanceof DOMException && err.name === 'AbortError')) film.said = { text: DISK, saved: false };
-    return;
-  }
-  const of = pictures();
-  film.run = { pictures: 0, of, bytes: 0, left: undefined, stopping: false };
+  showControls();
   app.filming = true;
   e.stop();
-  const awake = await stayAwake();
+  try {
+    // First, while the click still counts: the browser opens the dialog only for a click.
+    const handle = await pick({
+      suggestedName: fileName(),
+      types: [{ description: 'MP4 film', accept: { 'video/mp4': ['.mp4'] } }],
+    }).catch((err: unknown) => {
+      // Closing the dialog changes nothing.
+      if (err instanceof DOMException && err.name === 'AbortError') return undefined;
+      console.warn('No dialog for the film:', err);
+      film.said = { text: DIALOG };
+      return undefined;
+    });
+    if (handle) film.said = await filmInto(handle, e);
+  } finally {
+    film.run = undefined;
+    app.filming = false;
+  }
+}
+
+/** Makes the film and says how it ended. */
+async function filmInto(handle: FileSystemFileHandle, e: Engine): Promise<NonNullable<Film['said']>> {
+  const of = pictures();
+  film.run = { pictures: 0, of, bytes: 0, left: undefined, stopping: false };
+  const youTube = youTubeText();
+  const sink = await handle.createWritable().catch((err: unknown) => {
+    console.warn('No file for the film:', err);
+    return undefined;
+  });
+  if (!sink) return { text: NO_FILE };
+  const sleep = stayAwake();
   const clock = new FilmClock();
   try {
-    const sink = await handle.createWritable();
     let first = 0;
     const made = await makeFilm({
       engine: e,
@@ -215,23 +277,19 @@ export async function exportFilm() {
       },
     });
     if (made.error) console.warn('The film ended early:', made.error);
-    const length = made.pictures / FPS;
-    const saved = `${Number(length.toFixed(1))} s, ${bytesText(made.bytes)}`;
     const why = made.end === 'whole' || made.end === 'stopped' ? '' : made.end === 'disk' ? DISK : SAID[made.end];
-    if (made.pictures > 0)
-      film.said = { text: why ? `${why} The film so far is saved: ${saved}` : `Saved: ${saved}`, saved: true };
-    else {
-      film.said = { text: why || 'Stopped before the first picture. There is no film.', saved: false };
-      await (handle as { remove?: () => Promise<void> }).remove?.().catch(() => undefined);
+    if (made.pictures > 0) {
+      const saved = `${Number((made.pictures / FPS).toFixed(1))} s, ${bytesText(made.bytes)}`;
+      return { text: why ? `${why} The film so far is saved: ${saved}` : `Saved: ${saved}`, youTube };
     }
+    await (handle as { remove?: () => Promise<void> }).remove?.().catch(() => undefined);
+    return { text: why || 'Stopped before the first picture. There is no film.' };
   } catch (err) {
     console.warn('The film failed:', err);
-    film.said = { text: DISK, saved: false };
+    return { text: DISK };
   } finally {
     clock.end();
-    await awake?.release().catch(() => undefined);
-    film.run = undefined;
-    app.filming = false;
+    sleep();
   }
 
   async function draw(ctx: OffscreenCanvasRenderingContext2D, ms: number) {
@@ -240,12 +298,31 @@ export async function exportFilm() {
     drawLayers(ctx);
   }
 }
-/** The computer must not go to sleep while a film is made. Not every browser grants it. */
-const stayAwake = () =>
-  (navigator as Partial<Navigator>).wakeLock?.request('screen').catch(() => undefined) ?? Promise.resolve(undefined);
+
+/**
+ * The computer must not go to sleep while a film is made. Not every browser grants it. A browser takes it back when the tab
+ * hides, so the page asks again when the tab shows. Gives a function that lets the computer sleep again.
+ */
+function stayAwake(): () => void {
+  const { wakeLock } = navigator as Partial<Navigator>;
+  const over = new AbortController();
+  let lock: WakeLockSentinel | undefined;
+  const ask = async () => {
+    if (document.hidden || !wakeLock) return;
+    const got = await wakeLock.request('screen').catch(() => undefined);
+    if (over.signal.aborted) void got?.release();
+    else lock = got;
+  };
+  void ask();
+  document.addEventListener('visibilitychange', () => void ask(), { signal: over.signal });
+  return () => {
+    over.abort();
+    void lock?.release().catch(() => undefined);
+  };
+}
 
 /** What the card says about the film before it is made. */
 export const planned = () => ({
   film: `${FPS} pictures per second, ${count(stepsOf(pictures(), film.steps, film.start === 'beginning'))} steps`,
-  file: `MP4, about ${bytesText(bytesOf(pictures(), SIZES[film.size]))}`,
+  file: `MP4, at most about ${bytesText(bytesOf(pictures(), SIZES[film.size]))}`,
 });

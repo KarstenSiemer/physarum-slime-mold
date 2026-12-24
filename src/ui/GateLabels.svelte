@@ -40,12 +40,12 @@
     let raf = 0;
     const move = (engine: Engine) => {
       const arena = app.sceneBase?.boundary ?? 'box';
-      const next = railsKey(engine, arena);
+      const next = `${railsKey(engine, arena)}|${layer.clientWidth}`;
       if (next === key) return;
       key = next;
       const toCanvas = frameToCanvas(engine, arena);
       if (!toCanvas) return;
-      const k = engine.canvas.clientWidth / Math.max(1, engine.canvas.width);
+      const k = layer.clientWidth / Math.max(1, engine.canvas.width);
       const wide = ((engine.gridOnScreen?.[0] ?? 0) / engine.view.scale) * k;
       layer.style.setProperty('--round', `${Math.max(18, (wide / GATE.lattice[0]) * 14)}px`);
       [...LABELS, ...LAMPS].forEach(({ at, shift }, i) => {

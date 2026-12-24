@@ -150,6 +150,8 @@ export class Engine {
   sim!: Sim;
   view: View = { center: [0, 0], scale: 1 };
   paused = false;
+  /** Steps per second in place of the setting Speed: the frame of a film runs as fast as the film will (ADR 0123). */
+  pace: number | undefined;
   /**
    * Frames since start whose picture was current: drawn, or with nothing new to show (frame()). The UI derives frames
    * per second from it, and the startup check reads it (ui/tune.ts). A frame that the loop did not start because the
@@ -978,7 +980,10 @@ export class Engine {
       if (this.sweepFor(Infinity, performance.now() + FRAME_MS)) this.onEdits?.();
       this.flushEnv();
     }
-    const planned = this.budget.next(now, this.paused || forceSteps !== undefined || waits ? 0 : this.settings.speed);
+    const planned = this.budget.next(
+      now,
+      this.paused || forceSteps !== undefined || waits ? 0 : (this.pace ?? this.settings.speed),
+    );
     const pausedHold = this.paused && forceSteps === undefined;
     const held = this.pendingTool && !(pausedHold && this.pendingTool.idle) ? this.pendingTool : undefined;
     this.pendingTool = undefined;

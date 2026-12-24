@@ -275,7 +275,7 @@ export interface AppState {
   names: boolean;
   /** The card Video is open, in place of the settings (ADR 0123). */
   video: boolean;
-  /** A film is being made: settings, keys and tools rest. */
+  /** A film is being made, from the click on: settings, keys and tools rest, also while the dialog for its file is open. */
   filming: boolean;
   /** The page went to full screen for a film, not by the browser's own key: it leaves it with the controls. */
   fullScreen: boolean;
@@ -1286,14 +1286,25 @@ export function showNotice(text: string, ms = 7000) {
  * start would lower it and start the run again in the middle of the film.
  */
 export function hideControls() {
+  // The page of a film must not change its layout.
+  if (app.filming) return;
   app.gridPicked = true;
   app.hideUi = true;
   runNotice();
 }
 
+/** The controls come back, and the page leaves the full screen that it went to for them. */
 export function showControls() {
   app.hideUi = false;
+  leaveFullScreen();
   runNotice();
+}
+
+/** Leaves the full screen of a film of the screen; one of the browser's own key stays. */
+export function leaveFullScreen() {
+  if (!app.fullScreen) return;
+  app.fullScreen = false;
+  if (document.fullscreenElement) void document.exitFullscreen();
 }
 
 /**

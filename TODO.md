@@ -635,6 +635,7 @@ Also open for the owner:
 - [ ] An export of the Nebula. It needs a camera path of its own and a longer time to settle for each picture.
 - [ ] Switches that turn during an export: a list of steps at which a switch turns. Until then flip first and choose From now.
 - [ ] A log of the strokes of the user, so that an export can paint them again at the same steps.
+- [ ] A real phone: does its recorder give a clean picture once the button Show controls went away?
 - [ ] A camera that moves from one view to another in a film.
 - [ ] A smoother automatic exposure. It moves in small steps every six pictures, on the page and in a film. In one film of
       Closed rim the largest step was 1.5 % of the light.

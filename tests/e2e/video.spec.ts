@@ -137,17 +137,130 @@ test('the card Video frames the film and exports it with the same steps between 
   const step = await page.evaluate(() => globalThis.physarum?.sim.step ?? NaN);
   await card(page).getByRole('button', { name: 'Export video' }).click();
   await expect(card(page).getByText(/^Saved: 0\.2 s, /)).toBeVisible(LONG);
-  // 12 pictures with 2 steps between them.
-  expect(await page.evaluate(() => globalThis.physarum?.sim.step)).toBe(step + 22);
+  // 12 pictures with 4 steps between them, the 240 steps per second of the scene.
+  expect(await page.evaluate(() => globalThis.physarum?.sim.step)).toBe(step + 44);
   expect(await view(page)).toEqual(before);
   const file = await saved(page);
   expect(file.name).toMatch(/^physarum-.*seed\d+-tiny\.mp4$/);
   expect(file.head).toBe('ftyp');
 
-  await page.keyboard.press('v');
+  // The button went while the film was made: the focus lies on what comes next. Escape closes the card.
+  await expect(card(page).getByRole('button', { name: 'Copy text for YouTube' })).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(card(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Video', exact: true })).toBeFocused();
   await expect(page.locator('.stage.framed')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('an export ends the count to the hidden controls, and the page stays as it is until the end', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  await standIns(page, true);
+  // The dialog stays open until the test answers it, longer than the count takes.
+  await page.addInitScript(() => {
+    const g = globalThis as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+    const pick = g.showSaveFilePicker;
+    g.showSaveFilePicker = async (options) => {
+      await new Promise((done) => {
+        document.addEventListener('answer', done, { once: true });
+      });
+      return pick?.(options);
+    };
+  });
+  await open(page, '?film=tiny');
+  await page.keyboard.press('v');
+  const hide = card(page).getByRole('button', { name: /^Hide/ });
+  const full = () => page.evaluate(() => document.fullscreenElement !== null);
+
+  // A second press ends the count, and the page leaves the full screen again.
+  await hide.click();
+  await expect.poll(full).toBe(true);
+  await hide.click();
+  await expect(hide).toHaveText('Hide all controls');
+  await expect.poll(full).toBe(false);
+
+  await hide.click();
+  await expect.poll(full).toBe(true);
+  await card(page).getByRole('button', { name: 'Export video' }).click();
+  await expect(card(page).getByText('Choose a place for the file.')).toBeVisible();
+  await expect.poll(full).toBe(false);
+  const step = await page.evaluate(() => globalThis.physarum?.sim.step);
+  const frame = await page.locator('.stage').boundingBox();
+  // Longer than the count: nothing hides, and the run rests.
+  await page.waitForTimeout(3500);
+  await page.keyboard.press('h');
+  expect(await page.locator('.stage').boundingBox()).toEqual(frame);
+  expect(await page.evaluate(() => globalThis.physarum?.sim.step)).toBe(step);
+
+  // The address changes meanwhile: the view that it asks for opens after the film.
+  await page.evaluate(() => {
+    history.pushState(null, '', '#nebula');
+    dispatchEvent(new PopStateEvent('popstate'));
+    document.dispatchEvent(new Event('answer'));
+  });
+  await expect(page.getByRole('dialog')).toBeVisible(LONG);
+  await expect(card(page).getByText(/^Saved: 0\.2 s, /)).toBeAttached();
+  expect(errors).toEqual([]);
+});
+
+test('the lines and the texts have the same share of the film in every window', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('tokyo');
+  // The coast comes from OpenStreetMap, so its credit shows also without the rails.
+  await expect(page.locator('.credit')).toHaveText('Map: © OpenStreetMap contributors (ODbL 1.0)');
+  await page.keyboard.press('v');
+  await card(page).getByLabel('Size').selectOption('shorts');
+  const share = async () => {
+    const [credit, stage] = [await page.locator('.credit').boundingBox(), await page.locator('.stage').boundingBox()];
+    return credit && stage ? credit.width / stage.width : NaN;
+  };
+  const at = [];
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 1920, height: 1200 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => page.locator('.stage').evaluate((s) => s.clientHeight)).toBeLessThan(size.height - 100);
+    await expect.poll(async () => (await view(page)).height).toBeGreaterThan(size.height / 2);
+    at.push(await share());
+  }
+  expect(at[0]).toBeGreaterThan(0.3);
+  expect(at[0]).toBeLessThan(0.6);
+  expect(at[1]).toBeCloseTo(at[0] ?? NaN, 2);
+
+  // The keys choose the tool for the time without controls. The frame still moves the picture.
+  await page.keyboard.press('3');
+  await expect(card(page).getByLabel('Tool in your hand')).toHaveValue('food');
+  await expect(page.locator('canvas.tool-pan')).toBeVisible();
+  await page.keyboard.press('h');
+  await expect(page.locator('canvas.tool-food')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test.describe('a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('says first that it cannot export, and a tap brings the controls back', async ({ page }) => {
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(globalThis, 'showSaveFilePicker');
+    });
+    await open(page);
+    await page.getByRole('button', { name: 'Video', exact: true }).tap();
+    await expect(card(page).getByText('This browser cannot export.')).toBeInViewport();
+    await expect(card(page).getByRole('button', { name: 'Export video' })).toHaveCount(0);
+    await card(page).getByRole('button', { name: 'Hide all controls' }).tap();
+    await expect(controls(page)).toHaveCount(0, { timeout: 10_000 });
+    // The button goes by itself, so that a recording is clean.
+    const show = page.getByRole('button', { name: 'Show controls' });
+    await expect(show).toHaveCSS('opacity', '1');
+    await expect(show).toHaveCSS('opacity', '0', { timeout: 10_000 });
+    await page.touchscreen.tap(200, 300);
+    await expect(show).toHaveCSS('opacity', '1');
+    await show.tap();
+    expect(await controls(page).count()).toBeGreaterThan(0);
+  });
 });
 
 test('a circuit is filmed with its lamps, and with its names only when the user asks', async ({ page }) => {

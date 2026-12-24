@@ -1,5 +1,7 @@
 // What the card Video says and does without an engine (ADR 0123).
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Engine } from '../../engine/engine';
+import type { Settings } from '../../model/params';
 
 async function fresh() {
   vi.resetModules();
@@ -34,27 +36,184 @@ it('names the file after the scene, the seed and the size, and says the length a
   film.size = 'square';
   expect(fileName()).toBe('physarum-closed-rim-seed12-square-2160x2160p60.mp4');
   film.size = 'uhd';
-  expect(planned()).toEqual({ film: '60 pictures per second, 3,600 steps', file: 'MP4, about 450 MB' });
+  expect(planned()).toEqual({ film: '60 pictures per second, 3,600 steps', file: 'MP4, at most about 450 MB' });
   film.start = 'now';
   expect(planned().film).toBe('60 pictures per second, 3,598 steps');
 });
 
-it('gives a text for YouTube, with the credit of the rails while they show', async () => {
+it('gives a text for YouTube, with the credit of the map, and of the rails while they show', async () => {
   const { app, loadPreset, youTubeText } = await fresh();
   loadPreset('city-paris');
-  expect(youTubeText()).toContain('https://example.org/#s=1');
-  expect(youTubeText()).not.toContain('OpenStreetMap');
+  app.settings.seed = 7;
+  expect(youTubeText().split('\n')).toEqual([
+    'Paris, a simulation of the slime mold Physarum polycephalum',
+    'Source of the scene: After Tero et al. 2010',
+    'Seed 7, 2 steps per picture, 60 pictures per second',
+    'https://example.org/#s=1',
+    'Map: © OpenStreetMap contributors (ODbL 1.0)',
+  ]);
   app.rails = true;
-  expect(youTubeText()).toContain('OpenStreetMap');
+  expect(youTubeText()).toContain('Map and rails: © OpenStreetMap contributors (ODbL 1.0)');
+  // The walls of this one are no coast: only its rails come from OpenStreetMap.
+  loadPreset('country-germany');
+  expect(youTubeText()).toContain('\nRails: © OpenStreetMap contributors (ODbL 1.0)');
+  app.rails = false;
+  expect(youTubeText()).not.toContain('OpenStreetMap');
+});
+
+it('claims no slime mold for a look, and names its source', async () => {
+  const { app, loadPreset, youTubeText } = await fresh();
+  loadPreset('closed-rim');
+  expect(youTubeText()).toMatch(/^Closed rim, made with a simulation inspired by the slime mold/);
+  expect(youTubeText()).toContain('Source of the scene: made for this app\n');
+  loadPreset('dunes');
+  expect(youTubeText()).toContain('Source of the scene: Fogleman 2020\n');
+  app.settings.density /= 2;
+  expect(youTubeText()).toContain('Source of the scene: Fogleman 2020, with changes\n');
+});
+
+it('starts with the speed of the scene, and keeps the steps that the user chose for it', async () => {
+  const { closeVideo, film, loadPreset, openVideo } = await fresh();
+  loadPreset('closed-rim'); // 60 steps per second
+  openVideo();
+  expect(film.steps).toBe(1);
+  film.steps = 3;
+  closeVideo();
+  openVideo();
+  expect(film.steps).toBe(3);
+  closeVideo();
+  loadPreset('tokyo'); // 120
+  openVideo();
+  expect(film.steps).toBe(2);
+});
+
+/** What the card asks of an engine. `most`: the most cells on the long side that this graphics card holds. */
+function anEngine(width: number, height: number, most = 4096) {
+  const canvas = { width: 1920, height: 1080 };
+  return {
+    busy: false,
+    sim: { width, height },
+    canvas,
+    view: { center: [0, 0], scale: Math.max(width / canvas.width, height / canvas.height) },
+    untouched: true,
+    stop: () => undefined,
+    load: () => undefined,
+    fit: (s: Settings) => (s.lattice && Math.max(...s.lattice) <= most ? s : { ...s, lattice: null }),
+  };
+}
+
+it('offers a run that is sharp in the film, as large as the graphics card holds, and says why there is none', async () => {
+  const { app, film, loadPreset, setEngine, shapeGrid, sharpGrid, sharpness } = await fresh();
+  const use = (e: ReturnType<typeof anEngine>) => {
+    setEngine(e as unknown as Engine);
+  };
+  loadPreset('closed-rim');
+  use(anEngine(1536, 1536));
+  expect(sharpness()).toBe('1,536 × 1,536 cells: soft in 4K. A finer grid grows another network.');
+  expect(sharpGrid()).toEqual({ text: 'New run, sharp in 4K (3,072 × 1,728)', lattice: [3072, 1728] });
+  shapeGrid(sharpGrid()?.lattice);
+  expect([app.settings.lattice, app.gridPicked]).toEqual([[3072, 1728], true]);
+  film.size = 'shorts';
+  expect(sharpGrid()).toBeUndefined();
+
+  film.size = 'uhd';
+  use(anEngine(1536, 1536, 2048));
+  expect(sharpGrid()?.text).toBe('New run, sharper in 4K (2,048 × 1,152)');
+  use(anEngine(1536, 1536, 1536));
+  expect(sharpGrid()).toBeUndefined();
+  expect(sharpness()).toMatch(/holds no finer grid\.$/);
+
+  // Sharp enough, but the user looks at a part of it.
+  const near = anEngine(3072, 1728);
+  use(near);
+  expect(sharpness()).toBe('3,072 × 1,728 cells: sharp in 4K');
+  near.view.scale /= 4;
+  near.untouched = false;
+  expect(sharpness()).toMatch(/The picture is zoomed in\.$/);
+
+  loadPreset('tokyo');
+  use(anEngine(512, 512));
+  expect(sharpGrid()).toBeUndefined();
+  expect(sharpness()).toBe('512 × 512 cells: soft in 4K. This scene has a fixed grid. Try Full HD.');
+});
+
+it('opens one dialog for two clicks, and says in its own words why there is no file', async () => {
+  const { app, exportFilm, film, setEngine } = await fresh();
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  setEngine(anEngine(256, 144) as unknown as Engine);
+  film.can = { uhd: true };
+  let answer: (err: Error) => void = () => undefined;
+  const pick = vi.fn(() => new Promise((_, no) => (answer = no)));
+  vi.stubGlobal('showSaveFilePicker', pick);
+  app.hideUi = true;
+  const first = exportFilm();
+  expect([app.filming, app.hideUi]).toEqual([true, false]);
+  await exportFilm();
+  expect(pick).toHaveBeenCalledTimes(1);
+  answer(new DOMException('closed', 'AbortError'));
+  await first;
+  expect([app.filming, film.said]).toEqual([false, undefined]);
+
+  const second = exportFilm();
+  answer(new DOMException('no', 'NotAllowedError'));
+  await second;
+  expect(film.said?.text).toMatch(/^The browser did not open the dialog/);
+
+  const file = { createWritable: () => Promise.reject(new DOMException('no', 'NotAllowedError')) };
+  vi.stubGlobal('showSaveFilePicker', () => Promise.resolve(file));
+  await exportFilm();
+  expect(film.said).toEqual({ text: expect.stringMatching(/^The browser cannot write to this file/) as string });
+  expect(app.filming).toBe(false);
+  vi.restoreAllMocks();
+});
+
+it('keeps the computer awake, and asks again after the tab was hidden', async () => {
+  const { film, setEngine } = await fresh();
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('document', page);
+  const release = vi.fn(() => Promise.resolve());
+  const request = vi.fn(() => Promise.resolve({ release }));
+  vi.stubGlobal('navigator', { wakeLock: { request } });
+  const sink = { write: () => Promise.resolve(), close: () => Promise.resolve() };
+  vi.stubGlobal('showSaveFilePicker', () =>
+    Promise.resolve({ createWritable: () => Promise.resolve(sink), remove: () => Promise.resolve() }),
+  );
+  film.can = { uhd: true };
+  // The film waits for this engine until the test lets it go, and fails then.
+  let go: () => void = () => undefined;
+  const prepared = () => new Promise<void>((done) => (go = done));
+  const engine = { ...anEngine(256, 144), prepared, backend: { lost: new Promise(() => undefined) } };
+  setEngine(engine as unknown as Engine);
+  const { exportFilm } = await import('./state.svelte');
+  const made = exportFilm();
+  await vi.waitFor(() => {
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  page.hidden = true;
+  page.dispatchEvent(new Event('visibilitychange'));
+  expect(request).toHaveBeenCalledTimes(1);
+  page.hidden = false;
+  page.dispatchEvent(new Event('visibilitychange'));
+  await vi.waitFor(() => {
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+  go();
+  await made;
+  expect(release).toHaveBeenCalledTimes(1);
+  page.dispatchEvent(new Event('visibilitychange'));
+  expect(request).toHaveBeenCalledTimes(2);
+  vi.restoreAllMocks();
 });
 
 it('keeps the grid once the card is open, and stays open while a film is made', async () => {
-  const { app, closeVideo, openVideo } = await fresh();
+  const { app, closeVideo, hideControls, openVideo } = await fresh();
   openVideo();
   expect([app.video, app.gridPicked]).toEqual([true, true]);
   app.filming = true;
   closeVideo();
-  expect(app.video).toBe(true);
+  hideControls();
+  expect([app.video, app.hideUi]).toEqual([true, false]);
   app.filming = false;
   closeVideo();
   expect(app.video).toBe(false);

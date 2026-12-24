@@ -20,16 +20,22 @@ type Ctx = OffscreenCanvasRenderingContext2D;
 /** Distance of the credit of the rails from the corner of a picture, in CSS pixels. */
 const CORNER = 10;
 
-/** The text of an element in the middle of its box, on the box with its background. */
-function drawText(ctx: Ctx, el: Element, box: DOMRect) {
+/** The text of an element in the middle of its box, on the box with its background. `k`: the scale of its layer. */
+function drawText(ctx: Ctx, el: Element, box: DOMRect, k: number) {
   const style = getComputedStyle(el);
   ctx.fillStyle = style.backgroundColor;
   ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.width, box.height, Math.min(box.height / 2, parseFloat(style.borderRadius) || 0));
+  const round = k * (parseFloat(style.borderRadius) || 0);
+  ctx.roundRect(box.x, box.y, box.width, box.height, Math.min(box.height / 2, round));
   ctx.fill();
   ctx.fillStyle = style.color;
+  // The size of the page, and then the scale: the font of a system spaces small letters wider.
   ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  ctx.fillText(el.textContent.trim(), box.x + box.width / 2, box.y + box.height / 2);
+  ctx.save();
+  ctx.translate(box.x + box.width / 2, box.y + box.height / 2);
+  ctx.scale(k, k);
+  ctx.fillText(el.textContent.trim(), 0, 0);
+  ctx.restore();
 }
 
 /** A drawing of circles, paths and texts with the colors of the page. */
@@ -70,6 +76,9 @@ export function drawLayers(ctx: Ctx) {
 
 function drawRoot(ctx: Ctx, root: HTMLElement) {
   const page = root.getBoundingClientRect();
+  // In the frame of a film the layers are scaled (filmPage()): a box has its scale, a size in CSS has not.
+  const k = page.width / Math.max(1, root.offsetWidth);
+  const corner = CORNER * k;
   ctx.scale(ctx.canvas.width / page.width, ctx.canvas.height / page.height);
   ctx.translate(-page.x, -page.y);
   [ctx.textAlign, ctx.textBaseline] = ['center', 'middle'];
@@ -85,7 +94,8 @@ function drawRoot(ctx: Ctx, root: HTMLElement) {
       drawText(
         ctx,
         el,
-        new DOMRect(page.right - CORNER - box.width, page.bottom - CORNER - box.height, box.width, box.height),
+        new DOMRect(page.right - corner - box.width, page.bottom - corner - box.height, box.width, box.height),
+        k,
       );
     else if (el instanceof SVGSVGElement) drawSvg(ctx, el);
     else if (el.classList.contains('halo')) {
@@ -96,7 +106,7 @@ function drawRoot(ctx: Ctx, root: HTMLElement) {
       ctx.fillStyle = halo;
       ctx.fillRect(box.x, box.y, box.width, box.height);
       ctx.globalAlpha = 1;
-    } else drawText(ctx, el, box);
+    } else drawText(ctx, el, box, k);
   }
 }
 

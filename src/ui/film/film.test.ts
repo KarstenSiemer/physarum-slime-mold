@@ -1,6 +1,6 @@
 // The sums of the card Video (ADR 0123).
 import { expect, it } from 'vitest';
-import { bytesOf, bytesText, encoderConfig, fitBox, sizeText, SIZES, stepsOf, timeText } from './film';
+import { bytesOf, bytesText, encoderConfig, filmPage, fitBox, sizeText, SIZES, stepsOf, timeText } from './film';
 
 it('counts the steps: a new run has its first steps before the first picture', () => {
   expect(stepsOf(1800, 2, true)).toBe(3600);
@@ -31,6 +31,12 @@ it('fits the frame of a film into its room', () => {
   expect(fitBox(1600, 800, SIZES.shorts)).toEqual([450, 800]);
   expect(fitBox(1600, 800, SIZES.square)).toEqual([800, 800]);
   expect(fitBox(0, 0, SIZES.hd)).toEqual([1, 1]);
+});
+
+it('lays the layers out on a page of one size, so that they have the same share of the film in every window', () => {
+  expect(filmPage(SIZES.uhd)).toEqual([1280, 720]);
+  expect(filmPage(SIZES.shorts)).toEqual([720, 1280]);
+  expect(filmPage({ width: 320, height: 180 })).toEqual([1280, 720]);
 });
 
 it('offers sizes that H.264 can hold: even sides, and no more than level 5.2 allows', () => {

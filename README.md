@@ -68,11 +68,12 @@ the Gel style, Show slime, and the tubes drawn by their flow._
 - Switch looks (glow, gel relief, paper, agents), pan and zoom, save a PNG, share the settings,
   the scene and its food, light and walls as a link.
 - Make a film ([ADR 0123](docs/adr/0123-films-of-the-simulation.md)):
-  - **Export a file** (Chrome or Edge on a computer): press **Video**, choose the size and the length, move the picture in the
-    frame, and press **Export video**. The film is an MP4 with 60 pictures per second, up to 4K. For a sharp 4K film choose
-    Grid 3,072 before. Keep the tab in front, and leave room on the disk: 60 s in 4K take about 900 MB.
-  - **Record the screen**, for a film in which you play: press **H**. All controls go away. Then start the recorder of your
-    computer. H brings the controls back.
+  - **Export a file** (Chrome or Edge on a computer): press **Video**, choose the size and the length, move the picture
+    in the frame, and press **Export video**. The film is an MP4 with 60 pictures per second, up to 4K. Where the card
+    says “soft in 4K”, press **New run, sharp in 4K** before. Keep the tab in front, and leave room on the disk: 60 s in
+    4K take up to 900 MB.
+  - **Record the screen**, for a film in which you play: press **H**. All controls go away. Then start the recorder of
+    your computer. The keys 1 to 9 choose a tool. H brings the controls back.
 - Learn: the biology, the paper behind the model and its six steps, every control and every
   scene, with references.
 

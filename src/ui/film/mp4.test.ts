@@ -105,6 +105,27 @@ describe('the MP4 writer', () => {
     expect([b, c, last]).toEqual([a + 10, a + 21, 0]);
   });
 
+  it('finds its pictures and closes its box also above 4 GB', async () => {
+    const FAR = 5 * 2 ** 32 + 7;
+    const parts: { position: number; data: Uint8Array }[] = [];
+    const sink: Sink = { write: (p) => Promise.resolve(void parts.push(p)), close: () => Promise.resolve() };
+    const writer = new Mp4Writer(sink, { width: 320, height: 180, fps: 60, pictures: 2 });
+    await writer.add(chunk(0, 10, 'key'), meta);
+    // As if the pictures so far had 20 GB.
+    (writer as unknown as { at: number }).at = FAR;
+    await writer.add(chunk(1, 11));
+    expect(await writer.finish()).toBe(FAR + 11);
+    const [first, far, index] = parts;
+    if (!first || !far || !index) throw new Error('no parts');
+    expect(far.position).toBe(FAR);
+    // The box of the pictures starts in the last 16 bytes before the first picture.
+    const start = first.position - 16;
+    const offsets = at(boxes(index.data.subarray(0, start)), `${STBL}co64`).body;
+    expect([offsets.getBigUint64(8), offsets.getBigUint64(16)]).toEqual([BigInt(first.position), BigInt(FAR)]);
+    const end = new DataView(index.data.buffer, index.data.byteOffset + start);
+    expect([end.getUint32(0), end.getBigUint64(8)]).toEqual([1, BigInt(FAR + 11 - start)]);
+  });
+
   it('makes a whole file of a film that ended early', async () => {
     const { all, sink } = await film([0, 1, 2], 10_800);
     expect(numbers(at(all, `${STBL}stsz`).body, 12)).toEqual([10, 11, 12]);

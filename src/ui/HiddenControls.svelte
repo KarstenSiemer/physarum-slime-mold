@@ -1,6 +1,7 @@
 <!--
   What is left of the page while all controls are hidden (ADR 0123), in the app and in the view Nebula: a way back, and a
-  pointer that hides when it rests. The button shows while the pointer is near the lower edge, and always on a touch screen.
+  pointer that hides when it rests. The button shows while the pointer is near the lower edge. On a touch screen it shows for
+  a while at first and after a tap: a finger that paints does not bring it into the film.
 -->
 <script module lang="ts">
   /** The text about the key H came in this session. */
@@ -18,7 +19,9 @@
   /** The button shows while the pointer is this close to the lower edge, in CSS pixels. */
   const NEAR = 90;
 
-  /** On a touch screen the button is always there, and there is no key H to tell about. */
+  /** A touch that moves less, in CSS pixels, and ends sooner, in ms, is a tap. */
+  const TAP = { px: 10, ms: 300 } as const;
+  /** A touch screen has no key H to tell about: the button shows in place of the text. */
   const touch = matchMedia('(pointer: coarse)').matches;
   let near = $state(false);
   let hint = $state(false);
@@ -30,28 +33,52 @@
     near = false;
   }
   function moved(ev?: PointerEvent) {
+    // A finger is no pointer that comes near.
+    if (ev?.pointerType === 'touch') return;
     classList.remove('pointer-rests');
-    near = ev !== undefined && ev.pointerType !== 'touch' && innerHeight - ev.clientY <= NEAR;
+    near = ev !== undefined && innerHeight - ev.clientY <= NEAR;
     clearTimeout(timer);
     timer = setTimeout(rest, REST_MS);
+  }
+
+  /** The button shows after a tap, or at first, until the next stroke or for HINT_MS. */
+  let tapped = $state(false);
+  let shows: ReturnType<typeof setTimeout> | undefined;
+  let press: { x: number; y: number; at: number } | undefined;
+  function show(on: boolean) {
+    tapped = on;
+    clearTimeout(shows);
+    if (on) shows = setTimeout(() => (tapped = false), HINT_MS);
+  }
+  function pressed(ev: PointerEvent) {
+    moved(ev);
+    if (ev.pointerType === 'touch') press = { x: ev.clientX, y: ev.clientY, at: ev.timeStamp };
+  }
+  function released(ev: PointerEvent) {
+    if (ev.pointerType !== 'touch' || !press) return;
+    const { x, y, at } = press;
+    press = undefined;
+    show(Math.hypot(ev.clientX - x, ev.clientY - y) <= TAP.px && ev.timeStamp - at <= TAP.ms);
   }
 
   onMount(() => {
     moved();
     hint = !told && !touch;
+    if (touch) show(true);
     told = true;
     const over = setTimeout(() => (hint = false), HINT_MS);
     return () => {
       clearTimeout(over);
       clearTimeout(timer);
+      clearTimeout(shows);
       classList.remove('pointer-rests');
     };
   });
 </script>
 
-<svelte:window onpointermove={moved} onpointerdown={moved} />
+<svelte:window onpointermove={moved} onpointerdown={pressed} onpointerup={released} />
 
-<button type="button" class="show" class:near class:touch onclick={onshow} title="H">Show controls</button>
+<button type="button" class="show" class:near class:tapped class:touch onclick={onshow} title="H">Show controls</button>
 {#if hint}<p class="hint" role="status">H brings the controls back</p>{/if}
 
 <style>
@@ -77,6 +104,7 @@
   }
   /* The keyboard reaches the button too. */
   .show.near,
+  .show.tapped,
   .show:focus-visible {
     opacity: 1;
     pointer-events: auto;
@@ -87,8 +115,6 @@
     min-height: 38px;
     padding: 4px 10px;
     font-size: 12px;
-    opacity: 1;
-    pointer-events: auto;
   }
   .hint {
     left: 50%;

@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { presetById } from '../model/presets';
   import { layers, type Layer } from './film/layers';
-  import { drawRails, frameToCanvas, loadRails, RAILS_ATTRIBUTION, railsKey, type Rails } from './rails';
+  import { creditOf, drawRails, frameToCanvas, loadRails, railsKey, type Rails } from './rails';
   import { app, getEngine } from './state.svelte';
 
   /**
@@ -14,6 +14,8 @@
   /** The scene's shapes are painted in the preset's own arena (Engine.load()): the rails follow them there. */
   const arena = $derived(preset?.settings().boundary ?? 'dish');
   const rails = $derived(id === undefined ? undefined : loadRails(id));
+  /** The coast of most maps comes from OpenStreetMap, as all rails do: its licence asks for the credit with the picture. */
+  const credit = $derived(creditOf(preset, app.rails));
 
   /**
    * Keeps the overlay over the simulation: once per animation frame it compares what the picture depends on (the
@@ -28,13 +30,13 @@
       const draw = () => {
         const engine = getEngine();
         if (!ctx || !engine) return;
-        const next = railsKey(engine, arena);
+        const next = `${railsKey(engine, arena)}|${overlay.clientWidth}`;
         if (next === key) return;
         key = next;
-        const { width, height, clientWidth } = engine.canvas;
+        const { width, height } = engine.canvas;
         if (overlay.width !== width || overlay.height !== height) [overlay.width, overlay.height] = [width, height];
         const toCanvas = frameToCanvas(engine, arena);
-        if (toCanvas) drawRails(ctx, data, toCanvas, width / Math.max(1, clientWidth));
+        if (toCanvas) drawRails(ctx, data, toCanvas, width / Math.max(1, overlay.clientWidth));
         else ctx.clearRect(0, 0, width, height);
       };
       const loop = () => {
@@ -70,16 +72,16 @@
   }
 </script>
 
-{#if rails}
+{#if credit}
   <div class="real" {@attach joined}>
-    {#await rails}
-      <p class="credit">{RAILS_ATTRIBUTION}</p>
-    {:then data}
-      <canvas class="rails" aria-hidden="true" style:opacity={app.railsOpacity} {@attach follow(data)}></canvas>
-      <p class="credit">{data.attribution}</p>
-    {:catch}
-      <p class="credit">The rail network did not load.</p>
-    {/await}
+    {#if rails}
+      {#await rails then data}
+        <canvas class="rails" aria-hidden="true" style:opacity={app.railsOpacity} {@attach follow(data)}></canvas>
+      {:catch}
+        <p class="failed ui">The rail network did not load.</p>
+      {/await}
+    {/if}
+    <p class="credit">{credit}</p>
   </div>
 {/if}
 
@@ -93,7 +95,8 @@
     pointer-events: none;
   }
   /* On glass like the stats: readable over bright trails and over the white paper style. Above the toolbar, right. */
-  .credit {
+  .credit,
+  .failed {
     position: absolute;
     right: 10px;
     bottom: calc(4px + var(--toolbar-height));
@@ -106,16 +109,23 @@
     line-height: 1.4;
     pointer-events: none;
   }
+  .failed {
+    translate: 0 calc(-100% - 6px);
+  }
   /* Beside the open panel on a wide screen: the panel reaches down to 68 px above the bottom. */
   @media (min-width: 721px) {
-    :global(.with-panel) .credit {
+    :global(.with-panel) :is(.credit, .failed) {
       right: 364px;
     }
   }
   /* With the controls hidden the toolbar is gone, and in the frame of a film there is none: the corner. */
   :global(.hide) .credit,
-  :global(.film) .credit {
+  :global(.film) :is(.credit, .failed) {
     bottom: 10px;
     right: 10px;
+  }
+  /* 1.1 % of the long side of the film (filmPage()), or 21 pixels in Full HD: people also watch it on a phone. */
+  :global(.framed) .credit {
+    font-size: 14px;
   }
 </style>

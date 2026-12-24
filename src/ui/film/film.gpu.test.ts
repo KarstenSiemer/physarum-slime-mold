@@ -77,6 +77,31 @@ function madeUp(failAt = Infinity) {
 
 const settings = () => ({ ...defaultSettings(), seed: 7, resolution: 128, density: 0.2, layout: 'center' as const });
 
+/** An encoder that takes 3 ms for each picture. It counts the pictures that wait at most. */
+function slow() {
+  const most = { encoding: 0 };
+  const { seen, Encoder: Quick } = madeUp();
+  class Encoder extends (Quick as unknown as new (init: VideoEncoderInit) => EventTarget & VideoEncoder) {
+    override encodeQueueSize = 0;
+    private last = Promise.resolve();
+    override encode(picture: VideoFrame, options?: VideoEncoderEncodeOptions) {
+      most.encoding = Math.max(most.encoding, ++this.encodeQueueSize);
+      const copy = picture.clone();
+      this.last = this.last.then(async () => {
+        await new Promise((done) => setTimeout(done, 3));
+        super.encode(copy, options);
+        copy.close();
+        this.encodeQueueSize--;
+        this.dispatchEvent(new Event('dequeue'));
+      });
+    }
+    override flush() {
+      return this.last;
+    }
+  }
+  return { most, seen, Encoder: Encoder as unknown as typeof VideoEncoder };
+}
+
 describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s', (kind) => {
   let backend: Backend;
   let engine: Engine;
@@ -155,6 +180,147 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
     await makeFilm(job({ over, pictures: 3 }).all);
     expect(times).toEqual([0, 1000 / 60, 1000 / 60]);
   });
+
+  it('has a key picture every half second, and waits for a slow encoder', async () => {
+    const { most, seen, Encoder } = slow();
+    const { all } = job({ pictures: 65, steps: 1, Encoder });
+    expect(await makeFilm(all)).toMatchObject({ end: 'whole', pictures: 65 });
+    expect(seen.flatMap((p, i) => (p.key ? [i] : []))).toEqual([0, 30, 60]);
+    // Four may wait, and one more comes before the loop looks.
+    expect(most.encoding).toBeLessThanOrEqual(5);
+  });
+
+  it('waits for a slow disk', async () => {
+    let [written, most] = [0, 0];
+    const { seen, Encoder } = madeUp();
+    class Disk extends Memory {
+      override async write(part: Parameters<Memory['write']>[0]) {
+        await new Promise((done) => setTimeout(done, 20));
+        await super.write(part);
+        written++;
+      }
+    }
+    const onpicture = () => {
+      most = Math.max(most, seen.length - written);
+    };
+    const { all } = job({ pictures: 24, steps: 1, Encoder, sink: new Disk(), onpicture });
+    expect(await makeFilm(all)).toMatchObject({ end: 'whole', pictures: 24 });
+    expect(most).toBeLessThanOrEqual(4);
+  });
+
+  it('puts no picture into the film before all of its parts are built', async () => {
+    const draw = backend.draw.bind(backend);
+    const since = performance.now();
+    let missed = 0;
+    // A driver that builds a program for 600 ms.
+    backend.draw = (...args) => (performance.now() - since < 600 ? (missed++, 'none') : draw(...args));
+    const whole: boolean[] = [];
+    const over = () => {
+      whole.push(engine.whole);
+      return Promise.resolve();
+    };
+    try {
+      expect(await makeFilm(job({ over, pictures: 3 }).all)).toMatchObject({ end: 'whole', pictures: 3 });
+      expect(missed).toBeGreaterThan(1);
+      expect(whole).toEqual([true, true, true]);
+
+      backend.draw = () => 'none';
+      const never = job({ patience: 50 });
+      expect(await makeFilm(never.all)).toMatchObject({ end: 'picture', pictures: 0 });
+      expect(never.sink.state).toBe('dropped');
+    } finally {
+      backend.draw = draw;
+    }
+  });
+
+  it('waits while the tab is hidden, and goes on without a lost picture', async () => {
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    try {
+      const { all, steps } = job({ pictures: 4 });
+      const film = makeFilm({
+        ...all,
+        onpicture: (n, bytes) => {
+          all.onpicture?.(n, bytes);
+          if (n === 2) hidden = true;
+        },
+      });
+      await expect.poll(() => steps.length).toBe(2);
+      await new Promise((done) => setTimeout(done, 100));
+      expect(steps).toEqual([2, 4]);
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(await film).toMatchObject({ end: 'whole', pictures: 4 });
+      expect(steps).toEqual([2, 4, 6, 8]);
+    } finally {
+      Reflect.deleteProperty(document, 'hidden');
+    }
+  });
+
+  it('keeps the film so far when the graphics device is lost', async () => {
+    let lose: (message: string) => void = () => undefined;
+    const { lost } = backend;
+    Object.defineProperty(backend, 'lost', {
+      configurable: true,
+      value: new Promise<string>((done) => (lose = done)),
+    });
+    try {
+      const { all, sink } = job({
+        onpicture: (n) => {
+          if (n === 5) lose('made up');
+        },
+      });
+      const film = await makeFilm(all);
+      expect(film.end).toBe('device');
+      expect(film.pictures).toBeGreaterThanOrEqual(5);
+      expect(film.pictures).toBeLessThan(12);
+      expect(sink.state).toBe('closed');
+    } finally {
+      Object.defineProperty(backend, 'lost', { configurable: true, value: lost });
+    }
+  });
+
+  it.each(['from the beginning', 'from now'])(
+    'ends when the memory runs out before the first picture, %s',
+    async (start) => {
+      const small = document.createElement('canvas');
+      [small.width, small.height] = [400, 250];
+      const own = await BACKENDS[kind](small);
+      const e = await Engine.create(small, { ...settings(), resolution: 256 }, undefined, own);
+      try {
+        e.frame(0, 9);
+        const settle = e.settle.bind(e);
+        const fails = () => {
+          own.onOutOfMemory?.('made up');
+          return settle();
+        };
+        e.settle = fails;
+        const { all, seen, sink } = job({ engine: e, fresh: start === 'from the beginning' });
+        // The engine goes on with a smaller grid: that is another run, and it is in no film.
+        expect(await makeFilm(all)).toMatchObject({ end: 'memory', pictures: 0 });
+        await e.prepared();
+        expect([seen.length, sink.state]).toEqual([0, 'dropped']);
+        // 256 × 160 before: the next smaller grid in the shape of the film.
+        expect([e.sim.width, e.sim.height]).toEqual([256, 144]);
+
+        // Without a smaller grid the engine starts no new run, and tells its caller.
+        const told: unknown[] = [];
+        const onError = (err: unknown) => {
+          told.push(err);
+        };
+        e.onError = onError;
+        expect(await makeFilm(job({ engine: e, fresh: start === 'from the beginning' }).all)).toMatchObject({
+          end: 'memory',
+          pictures: 0,
+        });
+        expect(told).toHaveLength(1);
+        expect(e.onError).toBe(onError);
+      } finally {
+        e.destroy();
+      }
+    },
+    120_000,
+  );
 
   it('keeps the film so far after a stop and after an error of the encoder, and drops it after one of the disk', async () => {
     let n = 0;

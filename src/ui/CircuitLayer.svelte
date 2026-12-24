@@ -28,7 +28,7 @@
     return app.tool === 'pan' ? 'Flip a switch, or tap a bar of light' : 'Flip a switch';
   });
 
-  /** CSS pixels per cell of the plan: the names of the patches need room. */
+  /** CSS pixels of the layer per cell of the plan: the names of the patches need room. */
   let zoom = $state(0);
   /** A name fits on its patch: whole, whole in small letters, as the name of its switch only, or not at all. */
   const names = $derived.by(() => {
@@ -42,7 +42,7 @@
     const toCanvas = frameToCanvas(engine, arena);
     const grid = engine.gridOnScreen;
     if (!toCanvas || !grid) return;
-    const k = engine.canvas.clientWidth / Math.max(1, engine.canvas.width);
+    const k = layer.clientWidth / Math.max(1, engine.canvas.width);
     const [x0, y0] = engine.toCanvas(0, 0);
     const wide = (grid[0] / engine.view.scale) * k;
     zoom = wide / p.lattice[0];
@@ -96,7 +96,7 @@
       // Parts that just came, such as the names of the patches or the switches, need their places too.
       const span = light?.span ?? [1, 1];
       const parts = `${app.scene}|${app.panel}|${app.hideUi}|${app.video}|${app.names}|${hint}|${names}|${span.join(' ')}`;
-      const next = `${railsKey(engine, app.sceneBase?.boundary ?? 'box')}|${parts}`;
+      const next = `${railsKey(engine, app.sceneBase?.boundary ?? 'box')}|${layer.clientWidth}|${parts}`;
       if (next === key) return;
       key = next;
       place(layer, engine, plan, span);
