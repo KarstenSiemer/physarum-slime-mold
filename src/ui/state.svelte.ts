@@ -1,6 +1,7 @@
 import { tick } from 'svelte';
 import type { Engine } from '../engine/engine';
 import type { EnvTool, Pole } from '../engine/types';
+import { strokeOn } from '../engine/environment';
 import { strainAgents } from '../engine/pack';
 import { foodStrokes } from '../engine/sites';
 import { agentCount, gridOf } from '../engine/sizing';
@@ -884,7 +885,11 @@ const startAgain = () => void tick().then(() => engine?.reset());
 function noFoodNotice(i: number): string {
   if (!engine || app.settings.layout !== 'food') return '';
   const edits = engine.envList();
-  const place = edits.filter((e) => e.kind === 'start')[i] ?? foodStrokes(edits)[i];
+  const spot = edits.filter((e) => e.kind === 'start')[i];
+  // The slime gate has spots outside the grid (ADR 0121): a strain with such a spot takes no food either.
+  if (spot && !strokeOn(spot, engine.sim.width, engine.sim.height))
+    return ' This scene has no place for it to start: place its agents with the tool Inoculate.';
+  const place = spot ?? foodStrokes(edits)[i];
   return place ? '' : ' It has no food of its own to start on: paint one and press Reset.';
 }
 

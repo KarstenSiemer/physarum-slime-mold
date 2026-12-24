@@ -1317,9 +1317,9 @@ SCENES.push({
   source: 'Idea: Jones and Adamatzky 2010',
   summary: 'Two colonies are the inputs x and y, and the foods they cover are the outputs.',
   watch:
-    'With both inputs, y reaches OR first. x flees the trail of y, spreads, takes over most of its ground and OR, and then finds AND. So look at which foods are covered, not at the colors. This row is slow: before step 8,000 it often shows OR alone, which is wrong.',
+    'With both inputs, y reaches OR first. x flees the trail of y, spreads, takes over most of its ground and OR, and then finds AND. So look at which foods are covered, not at the colors. This row is slow: up to about step 5,000 it often shows OR alone, which is wrong. So wait for step 8,000.',
   about:
-    'Switch x and y on or off, and the scene starts again. An output is on when plasm covers its food, so this gate computes with growth, not with electricity. In our study, each row with an input was right at step 8,000 in 160 of 160 runs on WebGPU and in 35 of 35 on WebGL2. That takes about 67 seconds at Speed 120.',
+    'Switch x and y on or off, and the scene starts again. An output is on when plasm covers its food, so the colonies of this simulation compute by growing. In our study, each row with an input was right at step 8,000 in 160 of 160 runs on WebGPU and in 35 of 35 on WebGL2. That takes about 67 seconds at Speed 120.',
   strainRoles: ['The input x: flees the trail of y', 'The input y: does not notice x'],
   why: 'The layout and the weights are our own, tuned by hand until the gate was right. x has 350 cells to the crossing and y 170; from there OR is 60 cells away and AND 108. Two rules are needed when both inputs are on: without Covered food releases less, 0 of 15 runs were right, and with an x that ignores y 1 of 15. The flow in the tubes and the slime are off.',
   figure: { href: GATES_PDF, label: 'Fig. 7', note: 'a gate with another plan, in the free PDF' },

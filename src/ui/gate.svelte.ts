@@ -14,12 +14,20 @@ interface GateRun {
   step: number;
   /** The living agents on OR and on AND at that step; undefined before the first reading and without both foods. */
   onFood: readonly number[] | undefined;
-  /** What the first reading from step READY on said. The run keeps it. */
+  /** What the first reading from step READY on said, and its step. The run keeps both. */
   verdict: 'right' | 'wrong' | undefined;
+  judgedAt: number;
   /** The run is no longer one of the measured scene: the walls, the food, the rules, the grid or the agents changed. */
   changed: boolean;
 }
-const fresh = (run: number): GateRun => ({ run, step: 0, onFood: undefined, verdict: undefined, changed: false });
+const fresh = (run: number): GateRun => ({
+  run,
+  step: 0,
+  onFood: undefined,
+  verdict: undefined,
+  judgedAt: 0,
+  changed: false,
+});
 
 export const gate = $state<GateRun>(fresh(-1));
 
@@ -42,6 +50,13 @@ export function forgetRuns() {
 /** Whether the scene on this device is the one that the study measured. The inputs, the seed and the look are free. */
 const asMeasured = () => app.canCollide && app.lostLattice === null && !sceneChanged();
 
+/** Whether both inputs have a strain: with strain A or B removed, only one colony starts, and at the spot of x. */
+export const bothStrains = () => app.settings.strains.length > 1;
+
+/** Whether the outputs are no longer those of the verdict: a run can turn wrong after it. */
+export const turned = (inputs: Bits) =>
+  !!gate.onFood && !!gate.verdict && verdictOf(inputs, gate.step, gate.onFood) !== gate.verdict;
+
 /** The user placed or removed agents: the run is no longer one of the measured scene. */
 export function disturbed() {
   gate.changed = true;
@@ -49,7 +64,10 @@ export function disturbed() {
 
 let reading = false;
 
-/** Reads the outputs every EVERY steps, and once at step READY. The simulation does not wait for a reading. */
+/**
+ * Reads the outputs every EVERY steps, at once from step READY on, and at each step of a paused run. The simulation does
+ * not wait for a reading, so on a fast run the first one from step READY on is some steps later.
+ */
 export function watchGate(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'settings'>) {
   const kept = gateDrawing()?.shapes;
   if (!kept || e.busy) return;
@@ -62,7 +80,8 @@ export function watchGate(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'setting
   }
   const { sim } = e;
   const step = sim.step;
-  const due = !gate.onFood || step - gate.step >= EVERY || (step >= READY && !gate.verdict);
+  const due =
+    !gate.onFood || step - gate.step >= EVERY || (step >= READY && !gate.verdict) || (app.paused && step !== gate.step);
   if (reading || !due) return;
   reading = true;
   const [inputs, seed] = [inputsOf(kept), e.settings.seed];
@@ -70,11 +89,11 @@ export function watchGate(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'setting
     .agentsOn(foodDiscs([sim.width, sim.height], app.sceneBase?.boundary ?? 'box'))
     .then((onFood) => {
       // A restart or a change of the inputs during the reading makes it one of an older run.
-      if (gate.run !== run || e.restarts !== run) return;
+      if (e.restarts !== run) return;
       Object.assign(gate, { step, onFood });
       const verdict = verdictOf(inputs, step, onFood);
       if (verdict === 'growing' || gate.verdict) return;
-      gate.verdict = verdict;
+      Object.assign(gate, { verdict, judgedAt: step });
       if (!gate.changed) judged[inputs][seed] = verdict === 'right';
     })
     // The simulation of the reading is gone, or the device was lost, which the app reports.

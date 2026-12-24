@@ -39,6 +39,7 @@
   import { GridTuner } from './ui/tune';
 
   let canvas: HTMLCanvasElement;
+  let panelWrap = $state<HTMLElement>();
   let unsupported = $state(false);
   let ready = $state(false);
   /** Height of the header, scene name and notice; the phone panel starts below them. */
@@ -48,6 +49,16 @@
   let statsHeight = $state(20);
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
+
+  /**
+   * The canvas pixels that the open panel covers in the slime gate: there the panel hid the input y and the names of the
+   * outputs (ADR 0121). Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
+   */
+  function covered(): number {
+    if (!presetById(app.scene)?.gate || !panelWrap || app.hideUi) return 0;
+    if (matchMedia('(max-width: 720px)').matches) return 0;
+    return ((canvas.clientWidth - panelWrap.offsetLeft) * canvas.width) / Math.max(1, canvas.clientWidth);
+  }
 
   onMount(() => {
     const life = new AbortController();
@@ -82,11 +93,13 @@
         }
         if (!engine.backend.supportsCollisions) ruleUnavailable();
         engine.onError = fail;
+        engine.covered = covered;
         setEngine(engine);
         Object.assign(globalThis, { physarum: engine });
         // The panel works before the engine exists, so a preset may have been chosen meanwhile, and the settings
         // effect below does not run again for the new engine: load what the state holds now, with its environment.
         await startScene(engine);
+        engine.refit(); // the engine fitted its first grid before it knew the panel
         engine.paused = app.paused;
         engine.start();
         ready = true;
@@ -131,6 +144,12 @@
     const paused = app.paused;
     const engine = ready ? getEngine() : undefined;
     if (engine) engine.paused = paused;
+  });
+
+  // The panel opens or closes, or another scene loads on the same grid: the picture moves to the free part.
+  $effect(() => {
+    const _free = [app.panel, app.hideUi, app.scene];
+    untrack(() => getEngine()?.refit());
   });
 
   // Settings, scene and food, light and walls → URL hash, debounced, so the address is always a shareable link. The
@@ -474,7 +493,7 @@
   </div>
 
   {#if app.panel}
-    <div class="panel-wrap ui" id="settings"><Panel /></div>
+    <div class="panel-wrap ui" id="settings" bind:this={panelWrap}><Panel /></div>
   {/if}
 
   <div class="toolbar-wrap ui" bind:clientHeight={toolbarHeight}><Toolbar /></div>

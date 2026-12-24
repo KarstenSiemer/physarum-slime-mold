@@ -4,7 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { smallScene, watchErrors } from './helpers';
 
 const card = (page: Page) => page.getByRole('region', { name: 'Scene', exact: true });
-const input = (page: Page, name: 'x' | 'y') => card(page).getByRole('switch', { name: new RegExp(`^${name}\\b`) });
+const input = (page: Page, name: 'x' | 'y') =>
+  card(page).getByRole('switch', { name: new RegExp(`^Input ${name}\\b`) });
 
 /** The strains that have living agents, once the gate runs for more than 5 steps. */
 const strains = (page: Page) =>
@@ -32,6 +33,12 @@ test('the slime gate: a switch starts it with one colony, the table marks the ro
   await expect(input(page, 'x')).toBeChecked();
   await expect(input(page, 'y')).toBeChecked();
   await expect(row(page)).toHaveText(['1', '1', '1', '1', '0', '0']);
+  // The open panel covers no name of the picture: the gate takes the free part of the canvas.
+  const panel = await page.locator('#settings').boundingBox();
+  for (const name of ['x = 1', 'y = 1', /^OR = [01]$/, /^AND = [01]$/, /^step [\d,]+ of 8,000$/]) {
+    const box = await page.locator('.names').getByText(name).boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width, String(name)).toBeLessThan(panel?.x ?? 0);
+  }
 
   const restarts = await page.evaluate(() => globalThis.physarum?.restarts ?? 0);
   await input(page, 'y').uncheck();
@@ -42,6 +49,15 @@ test('the slime gate: a switch starts it with one colony, the table marks the ro
   // Another input is no change of the scene, and the names over the picture show it.
   await expect(card(page).getByText('changed', { exact: true })).toBeHidden();
   await expect(page.getByText('y = 0', { exact: true })).toBeVisible();
+
+  // The Cut tool takes agents away: the run is no longer the measured one.
+  const changed = card(page).getByText('This run is not the measured scene');
+  await expect(changed).toBeHidden();
+  await page.getByRole('radio', { name: 'Cut', exact: true }).click();
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await expect(changed).toBeVisible();
+  await page.mouse.up();
 
   const kept = () => page.evaluate(() => location.hash);
   // The address follows a change a moment later.

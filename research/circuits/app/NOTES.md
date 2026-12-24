@@ -41,7 +41,8 @@ OR lies 60 cells below the crossing, AND 108 cells above it. Channels 40 cells w
   the agents of each strain on each food and showed the opposite.
 
 **The logic is built in by hand**: distances, weights and growth values were searched until the gate was right. It is no property that the
-model shows by itself. "The nearest food goes to the first, the next food to the second" describes it.
+model shows by itself. "The nearest food goes to the first, the next food to the second" gives the same table, but it is not what
+happens here: x also takes over OR.
 
 Controls, set-up of the end, 30 new seeds (7001 to 7030), step 8,000:
 

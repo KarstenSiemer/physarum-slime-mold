@@ -19,17 +19,19 @@ of the paper. We searched distances and weights by hand until the gate was right
 that share no code. With 160 of 160 the true error can still be up to about 2 %.
 
 **How it works.** One colony alone goes to the nearer food, OR, and stops there. With both, y reaches OR first, and a covered food
-gives almost no scent. x flees the trail of y, spreads and takes over most of the ground of y, OR too. Then it finds AND. So the gate
-counts: one colony covers one food, two cover two. AND means "OR is taken already".
+gives almost no scent. x flees the trail of y, spreads and takes over most of the ground of y, OR too. Then it finds AND. The
+number of covered foods equals the number of colonies, although x covers most of both. AND means "OR is taken already".
 
 **The limits.**
 
-- The logic is ours, not a gift of the slime. "The nearest pair of start and food joins first, then the next" gives the same table.
+- We built the logic in. The slime does not show it by itself. "The nearest pair of start and food joins first, then the next" gives the
+  same table, but x does not follow this rule: it takes over OR too.
 - Row 11 needs time. At step 2,000 no run is right, at step 4,000 46 of 60. Until then the outputs show a clean wrong answer.
 - Long after step 8,000 a single colony sometimes goes on to AND: 1 of 100 and 1 of 20 runs at step 16,000.
 - It is a poor base for a computer. The output is a covered food, not a signal that a next gate can use. A half adder does not work
   yet: its row 01 is right in 0 of 12 runs.
-- With the living organism such gates are right less often: [SOURCES.md](SOURCES.md), 1.1 and 1.2.
+- Living gates have another plan and another mechanism. The nearest one had 32 of 42 trials right (our sum): [SOURCES.md](SOURCES.md),
+  1.1 and 1.2.
 
 ## Files
 

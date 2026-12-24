@@ -43,16 +43,23 @@ export const GATE = {
 /** What the outputs OR and AND should be for each row of the inputs. */
 export const WANTED: Readonly<Record<Bits, Bits>> = { '00': '00', '01': '10', '10': '10', '11': '11' };
 
-/** The step at which a run is judged. Before it, row 11 often shows OR alone, which is wrong. */
+/** From this step on a run is judged. Up to about step 5,000 row 11 often shows OR alone, which is wrong. */
 export const READY = 8000;
 /** An output is on with at least so many living agents, of both strains together, on its food. */
 export const ON_FOOD = 10;
 
 /**
  * The counts of the study at step READY (research/circuits/README.md): runs that were right, of the runs with each of
- * the rows 01, 10 and 11. `slow`: how many of 60 runs of row 11 were right at an earlier step.
+ * the rows 01, 10 and 11. `slow`: how many of 60 runs of row 11 were right at an earlier step. `late`: how many of the
+ * runs with one input were wrong at step 16,000.
  */
-export const MEASURED = { webgpu: 160, webgl2: 35, slow: { 2000: 0, 4000: 46, 6000: 58, 8000: 60 }, of: 60 } as const;
+export const MEASURED = {
+  webgpu: 160,
+  webgl2: 35,
+  slow: { 2000: 0, 4000: 46, 6000: 58, 8000: 60 },
+  of: 60,
+  late: { webgpu: { wrong: 1, of: 200 }, webgl2: { wrong: 1, of: 40 } },
+} as const;
 
 /** A length in the frame of a box (EnvShape), with the 6 decimals of the study. */
 const round = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
@@ -68,24 +75,25 @@ const OFF: Point = [9, 9];
 const start = (spot: Point): EnvShape => ({ kind: 'start', at: [spot[0], spot[1]], r: 0 });
 
 /**
- * The start spots of the scene. Strain A (x) starts at the first spot of the edit list and strain B (y) at the second
- * (Engine.seedAtFood()); the engine does not read the others. So the spots that the list keeps say which inputs are on,
- * and a link holds one bit for each shape of its scene: the inputs need no format of their own. The list of the scene
- * as it loads keeps every spot: x on, y on.
+ * The start spots of the scene. Strain A (x) starts at the first spot of the edit list, strain B (y) at the second, and a
+ * strain C or D that the user adds at the third or fourth (Engine.seedAtFood()). So the spots that the list keeps say
+ * which inputs are on, and a link holds one bit for each shape of its scene: the inputs need no format of their own. The
+ * list of the scene as it loads keeps every spot: x on, y on. The order gives no added strain the spot of x or y in any
+ * row.
  */
 const SPOTS: readonly EnvShape[] = [
   start(at(GATE.starts.x)),
   start(at(GATE.starts.y)),
   start(OFF),
-  start(at(GATE.starts.y)),
   start(OFF),
+  start(at(GATE.starts.y)),
 ];
 /** The spots that the list keeps for each row: the first two of them are the spots of x and y. */
 const KEPT: Readonly<Record<Bits, readonly boolean[]>> = {
   '11': [true, true, true, true, true],
-  '10': [true, false, true, true, true],
-  '01': [false, false, true, true, true],
-  '00': [false, false, true, false, true],
+  '10': [true, false, true, true, false],
+  '01': [false, false, true, false, true],
+  '00': [false, false, true, true, false],
 };
 
 /** The shapes of the scene: the start spots, the foods OR and AND, and the walls. */
@@ -141,10 +149,15 @@ export function verdictOf(inputs: Bits, step: number, onFood: readonly number[])
   return outputsOf(onFood) === WANTED[inputs] ? 'right' : 'wrong';
 }
 
-/** The names in the picture, each on closed ground beside its place, in the frame of the box. */
-export const LABELS: readonly { name: 'x' | 'y' | 'OR' | 'AND'; at: Point }[] = [
-  { name: 'x', at: at([28, 98]) },
-  { name: 'y', at: at([548, 98]) },
-  { name: 'OR', at: at([426, 196]) },
-  { name: 'AND', at: at([426, 28]) },
+/**
+ * The texts in the picture, each on closed ground close to the wall beside its place: the names with their values, and
+ * the state of the run below the lane of x. `at`: in the frame of the box. `shift`: the part of its own width and height
+ * by which a text moves from there, so that it grows away from the wall at every zoom.
+ */
+export const LABELS: readonly { name: 'x' | 'y' | 'OR' | 'AND' | 'state'; at: Point; shift: Point }[] = [
+  { name: 'x', at: at([6, 110]), shift: [0, -1] },
+  { name: 'y', at: at([570, 110]), shift: [-1, -1] },
+  { name: 'OR', at: at([404, 196]), shift: [0, -0.5] },
+  { name: 'AND', at: at([404, 28]), shift: [0, -0.5] },
+  { name: 'state', at: at([6, 162]), shift: [0, 0] },
 ];
