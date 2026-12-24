@@ -226,7 +226,7 @@ periodic grid over all its cells.
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Playback            | play/pause, single step, reset (toolbar)                                                                                                     |
 | Scene               | presets, scene card, agent count, grid, layout, boundary, the rule, model, step order; extended: scent decay and its reach in cells, K       |
-| Strains (1–4 cards) | color, SA, SO, RA, SS, deposit, decay, random turn, sensor diagram; extended: share, weights, shared cells (below)                           |
+| Strains (1–4 cards) | color, SA, SO, RA, SS, deposit, decay, random turn, sensor diagram; extended: presets (ADR 0118), share, weights, shared cells (below)       |
 | Interactions        | strain × strain attraction matrix (−2 … +2) with quick presets (extended model, several strains)                                             |
 | Environment         | food strength, light strength (Jones: repellent strength), covered food, random shrinkage; extended: diffusion passes                        |
 | Growth              | growth and shrinkage (Jones 2011) with Gf, Gw, Gmin, Gmax, Sf, Sw, Smin, Smax; capacity                                                      |
