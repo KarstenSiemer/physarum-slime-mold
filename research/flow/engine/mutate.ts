@@ -9,7 +9,8 @@
 // the growth front in the prototype on the CPU (ADR 0067), of the territory of each strain (ADR 0068), of the levers
 // of the crown: the flow over 8 neighbours, the base conductance and the flux to the front (ADR 0086), and of the
 // avoidance of slime as settings: the weight on slime and the reach to fresh ground (ADR 0088), and of the rules of
-// agents that share cells: thick trail, uneven steps and the limit of a crowd. The script
+// agents that share cells: thick trail, uneven steps and the limit of a crowd, and of the light of the agents in the
+// style Agents only (ADR 0117). The script
 // puts one wrong rule at a time into a source file of the app,
 // runs the GPU tests of the flow, of the picture or of the agents on the backend of that file, and puts the file back.
 // A wrong rule of the food sites on the CPU (decision 17, sites.ts) runs the unit tests of its file, and so does one of
@@ -87,6 +88,16 @@ const [MARK_GPU, MARK_GL] = [`webgpu .*${MARK}`, `webgl2 .*${MARK}`];
 /** No child is born onto starved ground (ADR 0053): the tests of the rule on each backend, in the tests of the flow. */
 const STARVED = 'no child be born onto starved ground';
 const [STARVED_GPU, STARVED_GL] = [`webgpu .*${STARVED}`, `webgl2 .*${STARVED}`];
+
+/** The light of the agents in the style Agents only (ADR 0117): its passes, its rule, and the tests on each backend. */
+const LIGHT_WGSL = 'src/engine/shaders/agent-light.wgsl';
+const LIGHT_VERT = 'src/engine/gl/glsl/agent-light.vert';
+const LIGHT_FRAG = 'src/engine/gl/glsl/agent-light.frag';
+const LIGHT_TS = 'src/engine/exposure-trace.ts';
+const [LIGHT_GPU_TS, LIGHT_GL_TS] = ['src/engine/agent-light.ts', 'src/engine/gl/agent-light.ts'];
+const LIGHT_SPEC = 'src/engine/agent-light.gpu.test.ts';
+const LIGHT_UNIT = 'src/engine/exposure-trace.test.ts';
+const [LIGHT_GPU, LIGHT_GL] = ['agents on webgpu', 'agents on webgl2'];
 
 /** The slime field (ADR 0055): the pass of the stamps on each backend, and the tests of it on each and on both. */
 const SLIME_WGSL = 'src/engine/shaders/slime.wgsl';
@@ -9255,6 +9266,201 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '',
     '',
     PARAMS_SPEC,
+  ],
+  // The light of the agents in the style Agents only with one agent per cell (ADR 0117).
+  [
+    'AL1 wgsl: a trace belongs to the slot of an agent and not to its id',
+    LIGHT_WGSL,
+    'let id = agentId(a); // the sort',
+    'let id = i; // the sort',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL2 wgsl: an agent born elsewhere draws a line from the place where it died',
+    LIGHT_WGSL,
+    'if (held > 0u && length(way) < M.reach) {',
+    'if (held > 0u) {',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL3 frag: an agent born elsewhere draws a line from the place where it died',
+    LIGHT_FRAG,
+    'if (held > 0u && length(way) < reach)',
+    'if (held > 0u)',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL4 wgsl: a new agent has a full trace',
+    LIGHT_WGSL,
+    '    count = 1u;\n',
+    '    count = M.places;\n',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL5 frag: a new agent has a full trace',
+    LIGHT_FRAG,
+    '      count = 1u;\n',
+    '      count = uint(places);\n',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL6 wgsl: a line over the edge of a periodic arena goes the long way',
+    LIGHT_WGSL,
+    'return d - grid * round(d / grid);',
+    'return d;',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL7 vert: a line over the edge of a periodic arena goes the long way',
+    LIGHT_VERT,
+    'return d - L.grid * floor(d / L.grid + 0.5);',
+    'return d;',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL8 wgsl: the dot is as bright as the whole trace',
+    LIGHT_WGSL,
+    'L.gain.x * (1.0 - 0.5 * d)',
+    'L.gain.x * (2.0 - 0.5 * d)',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  ['AL9 frag: a line ends with a hard edge', LIGHT_FRAG, 'max(along - edge, 0.0)', 'along', LIGHT_GL, LIGHT_SPEC],
+  ['AL10 wgsl: a line ends with a hard edge', LIGHT_WGSL, 'max(along - p.edge, 0.0)', 'along', LIGHT_GPU, LIGHT_SPEC],
+  [
+    'AL11 render.wgsl: a periodic arena shows once',
+    RENDER_WGSL,
+    '  let turn = floor(d / side + 0.5);\n  let first',
+    '  let turn = vec2f(0.0);\n  let first',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL12 render.frag: the light beyond the edge of a periodic arena is lost',
+    RENDER_FRAG,
+    'for (int k = 0; k < 4; k++) {\n    ivec2 q = ivec2((k & 1) == 1 ? other.x',
+    'for (int k = 0; k < 1; k++) {\n    ivec2 q = ivec2((k & 1) == 1 ? other.x',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL13 exposure-trace.ts: the look has no limit of slots',
+    LIGHT_TS,
+    's.collisions && slots <= TRACE.slots',
+    's.collisions && slots > 0',
+    '',
+    LIGHT_UNIT,
+  ],
+  [
+    'AL14 wgsl: steps that share a part of a line have the light of one',
+    LIGHT_WGSL,
+    'peak += weightOf(a); }',
+    'peak = weightOf(a); }',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL15 exposure-trace.ts: the look has no limit of cells',
+    LIGHT_TS,
+    ' && cells <= TRACE.cells',
+    ' && cells > 0',
+    '',
+    LIGHT_UNIT,
+  ],
+  [
+    'AL16 render.ts: the light keeps its textures when the look goes',
+    RENDER_TS,
+    'if (!traced) this.light?.drop();',
+    'void 0;',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL17 gl/backend.ts: the light keeps its textures when the look goes',
+    GL_BACKEND,
+    '    else this.dropLight();\n',
+    '',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL18 wgsl: a group of places has the weight of one',
+    LIGHT_WGSL,
+    'let end = min(age + L.group, count);',
+    'let end = age + 1u;',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL19 vert: a group of places has the weight of one',
+    LIGHT_VERT,
+    'uint end = min(age + L.group, count);',
+    'uint end = age + 1u;',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL20 wgsl: the layers are as many as the places',
+    LIGHT_WGSL,
+    '((L.head + L.layers - age) % L.layers)',
+    '((L.head + L.places - age) % L.places)',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL21 vert: the layers are as many as the places',
+    LIGHT_VERT,
+    '((L.head + L.layers - age) % L.layers)',
+    '((L.head + L.places - age) % L.places)',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL22 agent-light.ts: an agent at the start of a run counts as rested',
+    LIGHT_GPU_TS,
+    'anew ? restedPlaces(this.places, step) : this.places',
+    'this.places',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL23 gl/agent-light.ts: an agent at the start of a run counts as rested',
+    LIGHT_GL_TS,
+    'anew ? restedPlaces(this.places, step) : this.places',
+    'this.places',
+    LIGHT_GL,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL24 render.ts: the old picture flashes while the memory is made',
+    RENDER_TS,
+    "if (f.sim.traceFits === undefined) return 'none';",
+    '',
+    LIGHT_GPU,
+    LIGHT_SPEC,
+  ],
+  [
+    'AL25 engine.ts: the grid shrinks for a look',
+    ENGINE_TS,
+    '!this.backend.freeLook?.(true) && !this.lowerGrid(',
+    '!this.lowerGrid(',
+    '',
+    ENGINE_SPEC,
+  ],
+  [
+    'AL26 engine.ts: a new simulation is made beside the light of the old one',
+    ENGINE_TS,
+    '        this.backend.freeLook?.();\n',
+    '',
+    '',
+    ENGINE_SPEC,
   ],
 ];
 

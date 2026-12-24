@@ -474,6 +474,13 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
 
   it('draws the agents with one agent per cell as the tent filter of the CPU reference', async (ctx) => {
     if (!backend.supportsCollisions) ctx.skip('WebGL2 without float blending has no collision mode');
+    // The tent stands in for the light of the agents (agent-light.gpu.test.ts), as above its slots.
+    const parts = backend as unknown as { renderer: { traces: boolean }; traces: boolean };
+    const drawer = backend instanceof WebGpuBackend ? parts.renderer : parts;
+    drawer.traces = false;
+    onTestFinished(() => {
+      drawer.traces = true;
+    });
     // Agents in a pattern of rows and gaps, of strain 0, at about a third of the cells, and a full block.
     const cells = new Float32Array(CELLS * 4);
     const placed: [number, number][] = [];

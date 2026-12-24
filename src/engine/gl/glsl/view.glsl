@@ -20,7 +20,7 @@ layout(std140) uniform View {
   // 1 while an electrode may be painted (ADR 0047).
   vec4 streamFx;
   // gel style: the white in the colour of the thinnest gel, the ground that it hides; z: 1 while the picture draws
-  // the veins (ADR 0099), in every style that draws the trail; w unused
+  // the veins (ADR 0099), in every style that draws the trail; w: 1 while `bloom` holds the light of the agents
   vec4 gelFx;
   vec4 scentFx; // scent view: map level (0 to 3), unused, unused, unused
   vec4 scentHalf;  // scent view: half the spread of the sensors of up to 4 strains (0: none), cells

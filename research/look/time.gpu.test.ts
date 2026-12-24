@@ -11,7 +11,7 @@ import renderWgsl from '../../src/engine/shaders/render.wgsl?raw';
 import { WebGl2Backend } from '../../src/engine/gl/backend';
 import { WebGpuBackend } from '../../src/engine/webgpu';
 import type { Settings } from '../../src/model/params';
-import { BEFORE, BLOOM_BEFORE, levelsOf, list, option, PLAIN, round, type Run, saveRows, start } from './run';
+import { BEFORE, BLOOM_BEFORE, levelsOf, list, option, PLAIN, round, type Run, saveRows, start, tent } from './run';
 
 const CASE = option('CASE', 'looks');
 const KINDS = list('KINDS', 'webgpu,webgl2');
@@ -105,6 +105,7 @@ it('measures the time of a frame', async () => {
 
 /** Draws with the shader of before ADR 0114, or with the shipped one. */
 function use({ backend }: Run, before: boolean) {
+  tent(backend, true); // the case `agents` compares the pictures of ADR 0114
   if (backend instanceof WebGpuBackend) backend.renderFrom(before ? ONE_CELL.webgpu : undefined);
   else if (backend instanceof WebGl2Backend) backend.renderFrom(before ? ONE_CELL.webgl2 : undefined);
 }

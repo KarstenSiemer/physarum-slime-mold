@@ -1,3 +1,5 @@
+import agentLightFrag from './glsl/agent-light.frag?raw';
+import agentLightVert from './glsl/agent-light.vert?raw';
 import agentsFrag from './glsl/agents.frag?raw';
 import bloomFrag from './glsl/bloom.frag?raw';
 import brushGlsl from './glsl/brush.glsl?raw';
@@ -44,6 +46,8 @@ export const PARAMS_BINDING = 0;
 export const VIEW_BINDING = 1;
 /** The uniform block of the flow in the tubes (flow.frag, tools.glsl; flow.ts packFlow()). */
 export const FLOW_BINDING = 2;
+/** The uniform block of the light of the agents (agent-light.vert; exposure-trace.ts packLight()). */
+export const LIGHT_BINDING = 3;
 /**
  * Side in cells of the tiles that order the point passes (order.frag, ADR 0028): 64 measured best among 8 to 128 in the
  * start scene.
@@ -88,6 +92,20 @@ export interface Saturated {
   agents: Program;
   /** With the wall check of the sensors (SENSE_WALLS). */
   walled: Program;
+}
+
+/** The passes of the style Agents only with one agent per cell (agent-light.vert and .frag, exposure-trace.ts). */
+export interface LightPrograms {
+  /** PASS 0: the places of the agents after a step. */
+  remember: Program;
+  /** PASS 1: the points of the crowd. */
+  crowd: Program;
+  /** PASS 3: one axis of a blur of the crowd. */
+  blur: Program;
+  /** PASS 4: the light of the crowd. */
+  ground: Program;
+  /** PASS 2: the lines and the dots. */
+  pieces: Program;
 }
 
 /** The passes of the sort that orders the point passes (order.frag, ADR 0028). */
@@ -333,6 +351,7 @@ function wrap(gl: GL, p: WebGLProgram): Program {
   bindBlock(gl, p, 'Params', PARAMS_BINDING);
   bindBlock(gl, p, 'View', VIEW_BINDING);
   bindBlock(gl, p, 'Flow', FLOW_BINDING);
+  bindBlock(gl, p, 'Light', LIGHT_BINDING);
   const cache = new Map<string, WebGLUniformLocation | null>();
   return {
     program: p,
@@ -569,6 +588,8 @@ export interface Later {
   view: Lazy<Program>;
   box: (covered: boolean, view: boolean) => Lazy<Program>;
   poleShape: Lazy<Program>;
+  /** Not of a step: started by the first frame of the style (gl/backend.ts), as the film of the slime. */
+  light: Lazy<LightPrograms>;
 }
 
 /**
@@ -695,6 +716,12 @@ export function compile(gl: GL): Programs {
       lazyOne(gl, () => diffuseSource(diffuseFrag, withCovered, forView, true)),
     ),
     poleShape: lazyOne(gl, () => sim('#define POLES 1\n' + brushGlsl + shapeFrag)),
+    light: lazy<LightPrograms>(gl, () => {
+      const pass = (k: number) => `#define PASS ${String(k)}\n`;
+      const screen = (k: number) => plainSource(pass(k) + agentLightFrag);
+      const drawn = (k: number): Source => [V + pass(k) + agentLightVert, V + pass(k) + agentLightFrag];
+      return { remember: screen(0), crowd: drawn(1), blur: screen(3), ground: screen(4), pieces: drawn(2) };
+    }),
   };
   // Every program of the start at once, then the checks.
   now.start();

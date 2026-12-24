@@ -7,6 +7,8 @@
   `logs/engine/looks-0113/` ([research/flow/README.md](../../research/flow/README.md), The logs).
 - Extends [ADR 0009](0009-rendering-pipeline.md), amendment of 2026-11-10, item 7 (the agents style in collision mode):
   with one agent per cell the style no longer draws the agents of the cell under a pixel alone.
+- Extended by [ADR 0117](0117-the-agents-style-as-a-long-exposure.md) (2026-12-24): each agent is a fine line of its last
+  places with a dot. The picture of this record stays for very many agents and without memory.
 
 ## Context
 

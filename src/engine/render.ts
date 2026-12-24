@@ -1,5 +1,7 @@
 import { hexToLinear } from '../model/color';
 import { BOUNDARIES, MAX_STRAINS, STYLES, type GelColor, type Settings } from '../model/params';
+import { AgentLight } from './agent-light';
+import { traceOn } from './exposure-trace';
 import { readPixels } from './readback';
 import { levelSize, scentLevel, scentLevelSize, scentSensors } from './scent';
 import renderWgsl from './shaders/render.wgsl?raw';
@@ -115,6 +117,7 @@ export function trailLevel(scale: number): number {
  * step of the state, while the view draws the stream of the plasm (tubes.ts, point 6). `electrodes`: an electrode may
  * be painted (Sim.hasElectrodes). `slime`: the steps that ran so far (Sim.step), while the frame draws the film of
  * the slime (ADR 0055, decision 8). `veins`: the frame draws the picture of the tubes, and with it the veins (ADR 0099).
+ * `traced`: the frame draws the agents as the light of their traces (exposure-trace.ts).
  */
 export function packView(
   data: ArrayBuffer,
@@ -133,6 +136,7 @@ export function packView(
   slime?: number,
   veins = false,
   gains?: readonly number[],
+  traced = false,
 ) {
   const fl = new Float32Array(data);
   const u = new Uint32Array(data);
@@ -154,7 +158,7 @@ export function packView(
   // scenes do not read their outline distances.
   fl.set(stream === undefined ? [0, 0, 0, 0] : [1, ...phases(stream), 0], 36);
   fl[39] = electrodes ? 1 : 0;
-  fl.set([...GEL_FX[settings.gelColor], veins ? 1 : 0, 0], 40);
+  fl.set([...GEL_FX[settings.gelColor], veins ? 1 : 0, traced ? 1 : 0], 40);
   // The scent view: the map it reads (scentLevel()), and the sensors of its line, their half spread and the hold of a
   // strand (scentSensors()). It draws the repellent in both models: both read it (ADR 0044).
   const level = settings.showScent ? scentLevel(view.scale) : 0;
@@ -428,6 +432,12 @@ export class Renderer {
   private heights: { texture: GPUTexture; view: GPUTextureView } | undefined;
   private frame = 0;
   overlays = true;
+  /** The light of the agents in the style Agents only with one agent per cell (exposure-trace.ts). */
+  private light: AgentLight | undefined;
+  /** The engine took the memory of that light back (freeLook()): the style draws the tent of ADR 0114. */
+  private lightRefused = false;
+  /** For tests: false draws that style as above the limits of TRACE (render.wgsl agentsAt(), ADR 0114). */
+  traces = true;
 
   constructor(
     private readonly device: GPUDevice,
@@ -543,7 +553,7 @@ export class Renderer {
 
   /**
    * Draws one frame to the canvas, and says what it drew: nothing while the base of the picture is still being built,
-   * a part of it while the scent view, the film or the skirt is.
+   * a part of it while the scent view, the film, the skirt or the light of the agents is.
    */
   draw(f: Frame): Drawn {
     // The canvas keeps what it shows until the render pass is built. The frame starts the build of the other
@@ -552,8 +562,16 @@ export class Renderer {
       void this.ready(f.sim, f.settings, f.view, false).catch(() => undefined);
       return 'none';
     }
+    // For the moment that the GPU needs to say whether it has the memory of the places, the canvas keeps what it shows:
+    // the tent would flash between two scenes. A frame without a picture also holds back the first step of a scene.
+    if (this.traced(f.sim, f.settings) && this.lightPasses.ready() && !this.lightPasses.full) {
+      void f.sim.prepareTrace().catch(() => undefined);
+      if (f.sim.traceFits === undefined) return 'none';
+    }
     const { width, height } = this.context.canvas;
-    return this.encode(this.context.getCurrentTexture(), width, height, f);
+    const drawn = this.encode(this.context.getCurrentTexture(), width, height, f);
+    // Without memory for the light of the agents this frame is blank: the engine draws it again.
+    return drawn === 'whole' && this.light?.answered === false ? 'part' : drawn;
   }
 
   /**
@@ -584,6 +602,7 @@ export class Renderer {
    */
   async ready(sim: Simulation, settings: Settings, view: View, whole = true): Promise<void> {
     const parts = whole && this.fixed === undefined;
+    if (this.traced(sim, settings)) await Promise.all([this.lightPasses.wait(), sim.prepareTrace()]);
     const drawn = () => {
       const variant: 0 | 1 = sim.hasEnvironment ? 1 : 0;
       const down = trailLevel(view.scale) > 0;
@@ -602,6 +621,23 @@ export class Renderer {
       const same = now.variant === variant && now.down === down && now.filmy === filmy && now.fanned === fanned;
       if (sim.destroyed || same) return;
     }
+  }
+
+  /** Whether a frame of `sim` with these settings draws the light of the traces. */
+  private traced(sim: Simulation, settings: Settings): boolean {
+    return this.traces && !this.lightRefused && traceOn(settings, sim.agents, sim.width * sim.height);
+  }
+
+  /** Backend.freeLook(). */
+  freeLook(refuse: boolean): boolean {
+    const held = this.light?.holds === true;
+    this.light?.drop();
+    if (refuse && held) this.lightRefused = true;
+    return held;
+  }
+
+  private get lightPasses(): AgentLight {
+    return (this.light ??= new AgentLight(this.device));
   }
 
   /**
@@ -629,7 +665,12 @@ export class Renderer {
       format: this.format,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
-    if (this.encode(texture, width, height, f) !== 'whole') {
+    let drawn = this.encode(texture, width, height, f);
+    if (this.light && !this.light.answered) {
+      await this.light.settled();
+      if (this.light.full && !f.sim.destroyed) drawn = this.encode(texture, width, height, f);
+    }
+    if (drawn !== 'whole') {
       texture.destroy();
       throw new Error('A pipeline of the captured frame is not built yet (Renderer.ready()).');
     }
@@ -654,7 +695,17 @@ export class Renderer {
     sim.syncShape();
     // Collision mode keeps the occupancy up to date (WebGPU allocates it with every simulation).
     const occupancy = f.settings.collisions;
-    const { exposure, black, strand } = f;
+    const { black, strand } = f;
+    const enc = this.device.createCommandEncoder();
+    // The style Agents only with one agent per cell: until the light can be drawn, and without memory for it, the frame
+    // draws the style as above the limits of TRACE. The light holds its own levels, so only the Exposure is left.
+    const traced = this.traced(sim, f.settings);
+    if (!traced) this.light?.drop();
+    if (!traceOn(f.settings, sim.agents, sim.width * sim.height)) this.lightRefused = false;
+    const light = traced && this.lightPasses.ready() && !this.lightPasses.full ? this.lightPasses : undefined;
+    const trace = light && sim.agentTrace(enc);
+    const waits = traced && !trace && !this.lightPasses.full && sim.traceFits !== false;
+    const exposure = trace ? 2 ** f.settings.exposure : f.exposure;
     // The stream of the plasm, while the view draws the grains: with the picture of the tubes or without it (ADR 0095).
     const stream = sim.streamTexture;
     // The film of the slime and the skirt of the growth front, while the settings show them and the simulation holds
@@ -687,8 +738,21 @@ export class Renderer {
       (wet ?? grown) ? sim.step : undefined,
       veins !== undefined,
       f.gains,
+      trace !== undefined,
     );
     this.device.queue.writeBuffer(this.uniform, 0, this.data);
+
+    // The light takes the binding of the bloom, which this style does not use (render.wgsl lightAt()).
+    const bloom = trace
+      ? light.run(enc, trace, {
+          canvas: [width, height],
+          view: f.view,
+          grid: [sim.width, sim.height],
+          wrap: f.settings.boundary === 'wrap',
+          slots: sim.agents,
+          strains: f.settings.strains,
+        })
+      : f.bloom;
 
     // The map after the step's diffusion in either order of a step, trail and scent alike (ADR 0027). The trail is the
     // picture of the tubes while the settings show it (ADR 0034): every map below is made from the trail that is drawn.
@@ -724,7 +788,7 @@ export class Renderer {
     // binding then: those of walls and food stand in.
     const poles = sim.poleField ?? sim.shape;
     if (
-      cached?.bloom !== f.bloom ||
+      cached?.bloom !== bloom ||
       cached.sampler !== f.sampler ||
       cached.poles !== poles ||
       cached.stream !== stream ||
@@ -739,7 +803,7 @@ export class Renderer {
           { binding: 1, resource: trailView },
           { binding: 2, resource: { buffer: sim.shape } },
           { binding: 3, resource: { buffer: sim.counts } },
-          { binding: 4, resource: f.bloom },
+          { binding: 4, resource: bloom },
           { binding: 5, resource: f.sampler },
           { binding: 6, resource: heights },
           { binding: 7, resource: this.heightSampler },
@@ -779,7 +843,7 @@ export class Renderer {
           { binding: 9, resource: scentView },
         ],
       });
-      cached = { group, heights: heightGroup, down, bloom: f.bloom, sampler: f.sampler, poles, stream, veins };
+      cached = { group, heights: heightGroup, down, bloom, sampler: f.sampler, poles, stream, veins };
       byOcc.set(occ, cached);
     }
     if (wet && stamps && amounts && cached.film?.stamps !== stamps) {
@@ -807,7 +871,6 @@ export class Renderer {
       });
       cached.front = { group, stamps };
     }
-    const enc = this.device.createCommandEncoder();
     // The gel reads its height field 9 times per pixel, and 37 times with Light and shade; the glow reads the factor of
     // Fine traces from it. So the pass runs once per frame at grid resolution, in place of that many trail filters.
     if (gel) {
@@ -928,7 +991,8 @@ export class Renderer {
     pass.draw(3);
     pass.end();
     this.device.queue.submit([enc.finish()]);
-    return !(scented && !top) && !(filmy && !wet) && !(fanned && !grown) ? 'whole' : 'part';
+    const whole = !(scented && !top) && !(filmy && !wet) && !(fanned && !grown) && !waits;
+    return whole ? 'whole' : 'part';
   }
 
   /**
@@ -1152,6 +1216,7 @@ export class Renderer {
 
   /** Bind groups hold textures of one Simulation; drop them when it is replaced. */
   forget() {
+    this.light?.drop();
     this.groups = new WeakMap();
     this.coarseHolds = undefined;
     this.trailHolds = undefined;
@@ -1160,6 +1225,7 @@ export class Renderer {
   }
 
   destroy() {
+    this.light?.destroy();
     this.uniform.destroy();
     this.heights?.texture.destroy();
     this.coarse?.texture.destroy();

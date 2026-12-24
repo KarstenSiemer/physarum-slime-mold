@@ -430,6 +430,8 @@ export class Engine {
         const start = Math.min(agents, agentCount(this.settings, w, h));
         const capacity = capacityOf(this.settings);
         this.live = false;
+        // The light of a look stands beside the simulation: the new one must not fail for want of its memory.
+        this.backend.freeLook?.();
         old?.destroy();
         old = undefined;
         // Nothing is built until the new one exists.
@@ -492,12 +494,13 @@ export class Engine {
    * or texture at its first use (the flow, growth, the picture of the tubes, the view of a step that moves first, the
    * maps of the view), outside the scope of createSim(). The WebGPU backend hears of it from the device
    * (Backend.onOutOfMemory), the WebGL2 backend throws it from the step or the draw (frame()). The engine steps the
-   * grid down and builds a new simulation, as for a failed createSim() (ADR 0028, amendment of 2026-11-14). While a
-   * new simulation is built, nothing is done: it allocates afresh.
+   * grid down and builds a new simulation, as for a failed createSim() (ADR 0028, amendment of 2026-11-14). A look
+   * that is display only gives its memory back first, and then the grid stays (ADR 0117). While a new simulation is
+   * built, nothing is done: it allocates afresh.
    */
   private outOfMemory(err: OutOfMemoryError) {
     if (this.rebuilding) return;
-    if (!this.lowerGrid(this.sim.width, this.sim.height)) {
+    if (!this.backend.freeLook?.(true) && !this.lowerGrid(this.sim.width, this.sim.height)) {
       this.stop(); // the smallest grid does not fit either: nothing is left to draw
       this.onError?.(err);
       return;

@@ -164,6 +164,10 @@ export class WebGpuBackend implements Backend<Simulation> {
     this.renderer = new Renderer(this.gpu.device, this.context, this.format, code);
   }
 
+  freeLook(refuse = false) {
+    return this.renderer.freeLook(refuse);
+  }
+
   forget() {
     this.renderer.forget();
     this.auto.reset();

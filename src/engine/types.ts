@@ -379,6 +379,12 @@ export interface Backend<S extends Sim = Sim> {
   measured(sim: S, settings?: Settings): Promise<Levels>;
   /** The levels frames use now. */
   levels(): Levels;
+  /**
+   * Frees the memory of the look that is display only and can go without it, the light of the agents (ADR 0117), and
+   * says whether it held any. The engine calls it before it gives up cells of the grid. The next frame makes it again,
+   * or with `refuse` none does until the settings leave that look.
+   */
+  freeLook?(refuse?: boolean): boolean;
   /** Drops caches tied to a replaced simulation and restarts auto levels. */
   forget(): void;
   destroy(): void;
