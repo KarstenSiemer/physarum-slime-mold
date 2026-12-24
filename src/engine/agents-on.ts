@@ -21,3 +21,10 @@ export function countOn(agents: Float32Array, alive: (i: number) => boolean, dis
   }
   return counts;
 }
+
+/** One lane of a map with 4 lanes per cell (Sim.strainTrail()). */
+export function laneOf(map: Float32Array, lane: number): Float32Array {
+  const out = new Float32Array(map.length / 4);
+  for (let i = 0; i < out.length; i++) out[i] = map[i * 4 + lane] ?? 0;
+  return out;
+}

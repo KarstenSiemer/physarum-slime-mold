@@ -161,3 +161,9 @@ export const LABELS: readonly { name: 'x' | 'y' | 'OR' | 'AND' | 'state'; at: Po
   { name: 'AND', at: at([404, 28]), shift: [0, -0.5] },
   { name: 'state', at: at([6, 162]), shift: [0, 0] },
 ];
+
+/** The lamps on the foods of the outputs (ADR 0122), each in the middle of its food. */
+export const LAMPS: readonly { name: 'OR' | 'AND'; at: Point; shift: Point }[] = [
+  { name: 'OR', at: at(GATE.foods.OR), shift: [-0.5, -0.5] },
+  { name: 'AND', at: at(GATE.foods.AND), shift: [-0.5, -0.5] },
+];

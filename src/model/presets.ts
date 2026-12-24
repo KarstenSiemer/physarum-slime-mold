@@ -9,6 +9,7 @@ import {
   type StepOrder,
   type Strain,
 } from './params';
+import { CIRCUITS, circuitShapes, planOf, startShapes, type CircuitId } from './circuits';
 import { GATE, gateShapes } from './gate';
 import { type MapData, mapShapes } from './maps';
 import { MAP as BEIJING } from './maps/city-beijing';
@@ -54,8 +55,8 @@ export interface EnvShape {
  * one rule set:
  * - `start` and `experiments`: this app's rules for the organism. One agent per cell, growth and shrinkage, the flow
  *   in the tubes and the slime, in the extended model.
- * - `circuits`: slime molds that compute by growing (ADR 0121). One agent per cell with growth, without the flow in the
- *   tubes and the slime.
+ * - `circuits`: slime molds that compute by growing (ADR 0121), and slime as a wire with light as its switch (ADR 0122).
+ *   One agent per cell with growth, without the flow in the tubes and the slime.
  * - `cities` and `countries`: the rules of `experiments`, on maps of famous capitals and of three countries, built as
  *   the scene Tokyo rail network (ADR 0104).
  * - `jones`: the patterns of Jones 2010, with the values and the model of the paper.
@@ -118,6 +119,11 @@ export interface Preset {
    * the truth table (ui/GateCard.svelte), and the picture has the names of its places (ui/GateLabels.svelte).
    */
   gate?: true;
+  /**
+   * The scene is a slime circuit with light as the switch (circuits.ts, ADR 0122). `env` holds the light of the switches
+   * as the scene loads; the list of its shapes (shapesAt()) also holds the light of every other position.
+   */
+  circuit?: CircuitId;
 }
 
 /** A link to a figure of a paper: the figure's name, and where and how a reader sees it. */
@@ -215,7 +221,8 @@ export const shapeRevision = (p: Preset) => p.envHistory?.length ?? 0;
 export function shapesAt(p: Preset, revision: number): EnvShape[] | undefined {
   const newest = shapeRevision(p);
   if (!Number.isInteger(revision) || revision < 0 || revision > newest) return undefined;
-  return revision === newest ? (p.env ?? []) : p.envHistory?.[revision];
+  if (revision < newest) return p.envHistory?.[revision];
+  return p.circuit ? circuitShapes(CIRCUITS[p.circuit]) : (p.env ?? []);
 }
 
 /** The scene the app starts with. */
@@ -1364,6 +1371,93 @@ SCENES.push({
   env: gateShapes(),
   gate: true,
 });
+
+/** Why the circuits with light have their settings: one text, since they share them. */
+const CIRCUIT_WHY =
+  'We searched the settings for a tube that fills a channel, breaks under light and heals. Two rules are needed: light stops growth, and the slime flees it. Without the first one the tube never broke, without the second one it broke late or not at all. The channels are 22 cells wide and a patch of light is 44 cells long, so that no thin thread stays. The flow in the tubes and the slime on the ground are off.';
+
+/**
+ * A slime circuit with light as the switch (ADR 0122). The settings and the counts in the texts come from
+ * research/light-circuits, which measured them in this engine. ui/CircuitCard.svelte has the switches and the table,
+ * ui/CircuitLayer.svelte draws the lamps and the joined tube over the picture.
+ */
+const lightCircuit = (id: CircuitId, text: Pick<Preset, 'name' | 'summary' | 'watch' | 'about' | 'why'>): Preset => ({
+  id,
+  group: 'circuits',
+  source: 'Made for this app',
+  strainRoles: ['The wire: grows from the battery and leaves the light'],
+  settings: () =>
+    settings({
+      resolution: 1536,
+      lattice: [...planOf(CIRCUITS[id]).lattice],
+      layout: 'food',
+      boundary: 'box',
+      collisions: true,
+      model: 'extended',
+      density: 0.01,
+      capacity: 0.4,
+      diffusion: 1,
+      foodStrength: 0.2,
+      scentDecay: 0.1,
+      lightStrength: 0.5,
+      lightGrowth: 1,
+      growth: true,
+      growthMin: 2,
+      growthMax: 20,
+      shrinkEvery: 2,
+      shrinkMin: 2,
+      shrinkMax: 9,
+      shrink: 0.002,
+      flow: false,
+      slimeLife: 0,
+      bloom: 0,
+      // Half the usual speed, so that one sees the tube break and heal.
+      speed: 60,
+      strains: strains([{ sensorAngle: 30, sensorOffset: 10, rotationAngle: 45, deposit: 1, decay: 0.05, light: 2 }]),
+    }),
+  env: startShapes(CIRCUITS[id]),
+  circuit: id,
+  ...text,
+});
+
+SCENES.push(
+  lightCircuit('stair-light', {
+    name: 'Stair light',
+    summary: 'Two switches and one lamp: each flip changes the light, as on a staircase.',
+    watch:
+      'Flip A or B. Light breaks the tube, and in the dark it grows together again. The lamp is on when an unbroken tube joins it to the battery. Then draw over the bright tube with the tool Cut and a wide brush: the lamp goes out, and it comes back when the tube has healed.',
+    about:
+      'The slime is the wire: it grows, breaks and heals by itself. The walls and the light do the computing: water in the dark channels would give the same table at once. In our study the lamp was right 100 steps after a flip in 128 of 128 runs. After a cut across the tube it was on again within about 80 steps.',
+    why: CIRCUIT_WHY,
+  }),
+  lightCircuit('two-of-three', {
+    name: 'Two votes of three',
+    summary: 'A machine that runs only when at least two of three say yes.',
+    watch:
+      'A, B and C are three sensors. With two of them on, the lamp says go. Turn the third one on and off, like a broken sensor: the lamp stays on, since the other two outvote it. With only one yes, the lamp goes out.',
+    about:
+      'Real machines use such a vote, so that one broken sensor cannot start or stop them alone. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study the lamp was right 100 steps after a change in 256 of 256 runs.',
+    why: CIRCUIT_WHY,
+  }),
+  lightCircuit('one-plus-one', {
+    name: 'One plus one',
+    summary: 'A circuit that adds two digits: its lamps are worth 2 and 1.',
+    watch:
+      'Turn A and B on and off and read the sum from the lamps. With both on, light cuts both ways to the 1, and the tube reaches the 2. A lamp waits until its tube is steady, so it does not flash while one tube breaks and another one heals.',
+    about:
+      'Computers add with this circuit, the half adder. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study both lamps were right 100 steps after a change in 127 of 128 runs, and in the other one a tube broke late.',
+    why: CIRCUIT_WHY,
+  }),
+  lightCircuit('adds-0-to-3', {
+    name: 'Adds 0 to 3',
+    summary: 'A calculator for two numbers from 0 to 3, with lamps worth 4, 2 and 1.',
+    watch:
+      'Set A and B with two switches each, worth 2 and 1. Up to 20 places change their light, and all of them work at the same time: so the answer comes as fast as in the small circuits. Only the first growth takes longer.',
+    about:
+      'Each switch lights several places, so no wire has to cross another one. The walls and the light do the computing, and the slime is the wire. Water in the dark channels would give the same table at once. In our study all three lamps were right 100 steps after a change in 511 of 512 runs.',
+    why: CIRCUIT_WHY,
+  }),
+);
 
 // The scenes without the rule of one agent per cell: this app's two scenes in the style of Jenson and Fogleman, which
 // were its start scenes until ADR 0064, its scene with the rules of shared cells (ADR 0109, ADR 0110), and Michael

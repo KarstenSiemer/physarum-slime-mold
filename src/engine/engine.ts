@@ -39,7 +39,7 @@ import {
 import { slimeModel } from './slime';
 import { compact, Placement, sweeping } from './sweep';
 import { TERRITORY, territoryOn } from './territory';
-import { paints, type Backend, type Levels, type Sim, type Stroke, type View } from './types';
+import { paints, paintsEnv, type Backend, type Levels, type Sim, type Stroke, type View } from './types';
 
 /**
  * Most frames in flight at which the loop still starts a frame (ADR 0028): with two frames on the GPU a third would
@@ -316,10 +316,45 @@ export class Engine {
   onEdits: (() => void) | undefined;
 
   /**
-   * The canvas pixels at the right edge that the page covers, such as with an open panel: fitView() fits the grid into
-   * the rest. Without it the grid takes the whole canvas.
+   * The canvas pixels that the page covers at the right edge, such as with an open panel, and at the top and the bottom:
+   * fitView() fits the grid into the rest. Without it the grid takes the whole canvas.
    */
-  covered: (() => number) | undefined;
+  covered: (() => { right: number; top: number; bottom: number }) | undefined;
+
+  /** Ends the sweeps that wait for frames, so that the edit list holds no edit that a later one cleared. */
+  finishSweep() {
+    if (this.sweepFor()) this.onEdits?.();
+  }
+
+  /**
+   * Replaces the edit list while the run goes on: a circuit turns the light of its switches on and off (ADR 0122). The
+   * shapes and the strokes are those of load(). The list then holds only what lies on the ground, so it does not grow
+   * with the switches, and a link of it starts with the same ground.
+   *
+   * The simulation gets an erase in place of each edit that goes, and then the whole new list in its order. That gives
+   * the ground of a load of the list, byte for byte: outside the erases every cell held the old list, and the strokes
+   * of the new one either write a cell anew or find what they wrote. Painted slime is not painted again: its stamp
+   * would be a new one.
+   */
+  swap(env: readonly EnvShape[], arena: Boundary, strokes: readonly EnvEdit[]) {
+    const old = this.edits;
+    this.edits = [...env.map((e) => fromShape(e, arena)), ...strokes];
+    this.placement = undefined;
+    [this.running, this.queue] = [undefined, []];
+    if (this.live) {
+      const { width, height } = this.sim;
+      const gone = old.slice(0, this.painted).filter((e) => !this.edits.some((now) => sameEdit(e, now)));
+      const list = [
+        ...gone.map((e): EnvEdit => ({ ...e, kind: 'erase' })),
+        ...this.edits.filter((e) => paintsEnv(e.kind)),
+      ];
+      this.sim.paint(list.flatMap((e) => strokeOn(e, width, height) ?? []));
+      this.painted = this.edits.length;
+      this.syncSites();
+      this.prepareSteps();
+    }
+    this.onEdits?.();
+  }
 
   /** The edit list as it is now, for a shared link (model/link.ts). The engine changes it; read it at once. */
   envList(): readonly EnvEdit[] {
@@ -660,9 +695,10 @@ export class Engine {
     // The sweeps that wait judge the grid on screen until now: they finish before it changes.
     if ((this.viewGrid?.[0] !== width || this.viewGrid[1] !== height) && this.sweepFor()) this.onEdits?.();
     this.viewGrid = [width, height];
-    const covered = Math.min(this.covered?.() ?? 0, this.canvas.width - 1);
-    const scale = Math.max(width / (this.canvas.width - covered), height / this.canvas.height);
-    this.view = { center: [width / 2 + (covered / 2) * scale, height / 2], scale };
+    const { right, top, bottom } = this.covered?.() ?? { right: 0, top: 0, bottom: 0 };
+    const free = [Math.max(1, this.canvas.width - right), Math.max(1, this.canvas.height - top - bottom)] as const;
+    const scale = Math.max(width / free[0], height / free[1]);
+    this.view = { center: [width / 2 + (right / 2) * scale, height / 2 + ((bottom - top) / 2) * scale], scale };
     this.fitted = { center: [...this.view.center], scale };
   }
 

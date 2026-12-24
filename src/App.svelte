@@ -8,6 +8,8 @@
   import { presetById, START } from './model/presets';
   import { letter } from './model/scene';
   import { decodeLink, encodeLink } from './model/url';
+  import CircuitLayer from './ui/CircuitLayer.svelte';
+  import { flip, patchUnder } from './ui/circuit.svelte';
   import GateLabels from './ui/GateLabels.svelte';
   import { disturbed } from './ui/gate.svelte';
   import Learn from './ui/Learn.svelte';
@@ -50,14 +52,21 @@
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
 
+  /** The room in CSS pixels above a circuit for its result, and below it for its switches and the toolbar. */
+  const CIRCUIT_ROOM = { top: 70, bottom: 130 };
+
   /**
-   * The canvas pixels that the open panel covers in the slime gate: there the panel hid the input y and the names of the
-   * outputs (ADR 0121). Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
+   * The canvas pixels that the page covers in the slime gate and in a circuit: there the open panel hid the input y and
+   * the names of the outputs (ADR 0121). A circuit also has its result above it and its switches below it (ADR 0122).
+   * Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
    */
-  function covered(): number {
-    if (!presetById(app.scene)?.gate || !panelWrap || app.hideUi) return 0;
-    if (matchMedia('(max-width: 720px)').matches) return 0;
-    return ((canvas.clientWidth - panelWrap.offsetLeft) * canvas.width) / Math.max(1, canvas.clientWidth);
+  function covered() {
+    const [none, scene] = [{ right: 0, top: 0, bottom: 0 }, presetById(app.scene)];
+    if (!(scene?.gate || scene?.circuit) || app.hideUi) return none;
+    const k = canvas.width / Math.max(1, canvas.clientWidth);
+    const beside = panelWrap && !matchMedia('(max-width: 720px)').matches ? panelWrap.offsetLeft : canvas.clientWidth;
+    const { top, bottom } = scene.circuit ? CIRCUIT_ROOM : none;
+    return { right: (canvas.clientWidth - beside) * k, top: top * k, bottom: bottom * k };
   }
 
   /** The page address of the view Nebula, with or without a seed (ADR 0120). It is no link of a scene. */
@@ -316,6 +325,12 @@
   /** The notice has 47 words: 0.3 s per word to read them (ADR 0023, ADR 0025), not the usual 7 s. */
   const NO_DEAD_NOTICE_MS = 14_100;
   let pinch = 0;
+  /** Where the press of the tool Pan began, while it can still be a tap on a patch of light of a circuit (ADR 0122). */
+  let tap: [number, number] | undefined;
+  /** Canvas pixels that a tap may move. */
+  const TAP = 8;
+  /** The pointer is over a patch of light that a tap switches. */
+  let overPatch = $state(false);
 
   function twoPointers(): [[number, number], [number, number]] {
     const list = [...pointers.values()];
@@ -362,6 +377,7 @@
     canvas.setPointerCapture(ev.pointerId);
     const p = pos(ev);
     pointers.set(ev.pointerId, p);
+    tap = pointers.size === 1 && ev.button === 0 && app.tool === 'pan' ? p : undefined;
     if (pointers.size === 2) {
       const [a, b] = twoPointers();
       pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -388,7 +404,11 @@
     const prev = pointers.get(ev.pointerId);
     const p = pos(ev);
     if (pointers.size <= 1) hover = p;
+    overPatch = e !== undefined && app.tool === 'pan' && patchUnder(e, p) !== undefined;
     if (!e || !prev) return;
+    // A hand is not still: a tap moves the picture only once it is a drag.
+    if (tap && Math.hypot(p[0] - tap[0], p[1] - tap[1]) <= TAP && patchUnder(e, tap) !== undefined) return;
+    tap = undefined;
     pointers.set(ev.pointerId, p);
     if (pointers.size === 2) {
       const [a, b] = twoPointers();
@@ -406,6 +426,10 @@
   }
 
   function onpointerup(ev: PointerEvent) {
+    const e = getEngine();
+    const input = e && tap && ev.type === 'pointerup' ? patchUnder(e, tap) : undefined;
+    if (input !== undefined) flip(input);
+    tap = undefined;
     pointers.delete(ev.pointerId);
     drag.end();
     straightPress = false;
@@ -414,6 +438,7 @@
 
   function onpointerleave() {
     hover = undefined;
+    overPatch = false;
   }
 
   // A straight line belongs to one tool: another tool ends its start (ADR 0035), and so does the other pole of the
@@ -525,6 +550,7 @@
   <canvas
     bind:this={canvas}
     class="tool-{app.tool}"
+    class:patch={overPatch}
     aria-label="Physarum simulation. Use the toolbar to place food, light, walls, electrodes, slime or agents."
     {onpointerdown}
     {onpointermove}
@@ -537,6 +563,7 @@
   <!-- The real rail network over the simulation: part of the picture, so it stays when the UI is hidden. -->
   <Rails />
 
+  <CircuitLayer />
   <GateLabels />
 
   {#if preview}
@@ -651,6 +678,9 @@
   }
   canvas.tool-pan:active {
     cursor: grabbing;
+  }
+  canvas.tool-pan.patch {
+    cursor: pointer;
   }
   .hide .ui {
     display: none;

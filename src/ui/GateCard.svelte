@@ -34,6 +34,7 @@
         {#each ['x', 'y'] as name, i (name)}
           <label>
             <input
+              class="toggle"
               type="checkbox"
               role="switch"
               checked={i === 0 ? x : y}
@@ -127,8 +128,8 @@
   <button type="button" onclick={runAgain}>Run again with another seed</button>
 
   <p>
-    We tuned the layout and the weights by hand. This is no full computer: a half adder does not work yet, and no gate
-    feeds another one.
+    We tuned the layout and the weights by hand. This is no full computer: a half adder of colonies does not work yet,
+    and no gate feeds another one.
   </p>
 
   <details>
@@ -215,36 +216,6 @@
     font-size: 12px;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
-  }
-  /* A switch drawn from the checkbox: a knob in a track, on the right while it is on. */
-  input {
-    appearance: none;
-    flex: none;
-    box-sizing: border-box;
-    width: 32px;
-    height: 18px;
-    margin: 0;
-    padding: 2px;
-    border: 1px solid var(--muted);
-    border-radius: 999px;
-    background: transparent;
-    cursor: pointer;
-  }
-  input::before {
-    content: '';
-    display: block;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--muted);
-  }
-  input:checked {
-    border-color: var(--accent);
-    background: var(--accent);
-  }
-  input:checked::before {
-    translate: 14px 0;
-    background: var(--bg);
   }
   .dot {
     flex: none;

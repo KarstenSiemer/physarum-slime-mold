@@ -1,8 +1,10 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { flowOn } from '../engine/flow';
+  import { circuitOf } from '../model/circuits';
   import { figureLead, presetById, sourceKind, sourceText } from '../model/presets';
   import { letter, strainNumbers } from '../model/scene';
+  import CircuitCard from './CircuitCard.svelte';
   import GateCard from './GateCard.svelte';
   import { app, linkUnchanged, loadPreset, openLearn, sceneChanged, type LearnTab } from './state.svelte';
 
@@ -88,6 +90,7 @@
     {/if}
     <p class="summary">{scene.summary}</p>
     {#if scene.gate}<GateCard />{/if}
+    {#if scene.circuit}<CircuitCard circuit={circuitOf(scene.circuit)} />{/if}
     {#if scene.watch}
       <p class="watch"><strong>What to watch:</strong> {scene.watch}</p>
     {/if}

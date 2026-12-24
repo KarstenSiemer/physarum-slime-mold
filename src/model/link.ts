@@ -2,6 +2,7 @@
 // (docs/adr/0021).
 import { fromShape, MIN_RADIUS, sameEdit, STEP, type EnvEdit } from '../engine/environment';
 import { EnvKind, paints, type EnvTool } from '../engine/types';
+import { circuitOf, keptFor, rowOf } from './circuits';
 import { inputsOf, withInputs } from './gate';
 import { BOUNDARIES, MAX_STRAINS, type Boundary } from './params';
 import { presetById, shapesAt, type EnvShape } from './presets';
@@ -140,12 +141,14 @@ export function kindsOf(d: Drawing): Set<EnvTool> {
 
 /**
  * The drawing of the scene as it loads: every shape, no stroke. The slime gate keeps its inputs, which are no part of
- * the drawing for its user (ADR 0121). Undefined without a scene.
+ * the drawing for its user (ADR 0121), and a circuit its switches (ADR 0122). Undefined without a scene.
  */
 export function sceneOnly(d: Drawing): Drawing | undefined {
   if (!d.scene) return undefined;
   const all = d.shapes.map(() => true);
-  const shapes = presetById(d.scene)?.gate ? withInputs(all, inputsOf(d.shapes)) : all;
+  const p = presetById(d.scene);
+  const c = p?.circuit && circuitOf(p.circuit);
+  const shapes = c ? keptFor(c, all, rowOf(c, d.shapes).row) : p?.gate ? withInputs(all, inputsOf(d.shapes)) : all;
   return { scene: d.scene, revision: d.revision, origins: [...d.origins], shapes, strokes: [] };
 }
 

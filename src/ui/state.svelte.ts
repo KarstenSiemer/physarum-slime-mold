@@ -6,6 +6,7 @@ import { strainAgents } from '../engine/pack';
 import { foodStrokes } from '../engine/sites';
 import { agentCount, gridOf } from '../engine/sizing';
 import { slimeSteps } from '../engine/slime';
+import { circuitOf, keptAtStart, keptFor, onlySwitches, rowOf, type Circuit, type Row } from '../model/circuits';
 import { onlyInputs, withInputs, type Bits } from '../model/gate';
 import { drawingOf, kindsOf, type Drawing } from '../model/link';
 import {
@@ -526,7 +527,9 @@ function sceneShapes() {
 function waiting() {
   const env = clearedBeforeStart ? [] : sceneShapes();
   const d = clearedBeforeStart ? undefined : linkDrawing;
-  return { shapes: env.filter((_, i) => d?.shapes[i] ?? true), strokes: d?.strokes ?? [] };
+  const c = circuitNow();
+  const kept = d?.shapes ?? (c && keptAtStart(c));
+  return { shapes: env.filter((_, i) => kept?.[i] ?? true), strokes: d?.strokes ?? [] };
 }
 
 /**
@@ -552,10 +555,41 @@ export function drawn(kind: EnvTool): boolean {
 
 /**
  * Whether a drawing holds the shapes of its scene and no stroke. The inputs of the slime gate are start spots, which the
- * switches of its card set (ADR 0121): another input is no change of that scene.
+ * switches of its card set (ADR 0121): another input is no change of that scene. So is another position of the switches
+ * of a circuit, which are light (ADR 0122).
  */
 const unchanged = (p: Preset, d: Drawing) =>
-  d.strokes.length === 0 && (p.gate ? onlyInputs(d.shapes) : d.shapes.every(Boolean));
+  d.strokes.length === 0 &&
+  (p.circuit ? onlySwitches(circuitOf(p.circuit), d.shapes) : p.gate ? onlyInputs(d.shapes) : d.shapes.every(Boolean));
+
+/** The circuit of the scene (ADR 0122), or undefined in another scene. */
+export function circuitNow(): Circuit | undefined {
+  const id = presetById(app.scene)?.circuit;
+  return id && circuitOf(id);
+}
+
+/** The positions of the switches of the circuit, as the light on the ground gives them. A derived value follows them. */
+export function switches(): ReturnType<typeof rowOf> | undefined {
+  const c = circuitNow();
+  return app.envVersion >= 0 && c ? rowOf(c, currentDrawing().shapes) : undefined;
+}
+
+/** Sets the switches of the circuit: their light goes on and off while the run goes on. The strokes stay. */
+export function setSwitches(row: Row) {
+  const c = circuitNow();
+  if (!c) return;
+  engine?.finishSweep();
+  const d = currentDrawing();
+  const next = { ...d, shapes: keptFor(c, d.shapes, row) };
+  if (engine) {
+    const shapes = sceneShapes().filter((_, i) => next.shapes[i]);
+    engine.swap(shapes, sceneArena(), next.strokes);
+    return;
+  }
+  // Before the engine exists, startScene() loads what a link would.
+  [linkDrawing, clearedBeforeStart] = [next, false];
+  app.envVersion++;
+}
 
 /** The drawing of the slime gate as it is now, or undefined in another scene. A derived value follows its changes. */
 export function gateDrawing(): Drawing | undefined {
@@ -1219,7 +1253,8 @@ export const setEngine = (e: Engine | undefined) => {
     // The list holds the shapes of the loaded revision; an earlier revision than the scene's newest is a change.
     const p = presetById(app.scene);
     const old = !!p && app.sceneRevision !== shapeRevision(p);
-    app.envChanged = old || (p?.gate ? !unchanged(p, currentDrawing()) : !e.matches(sceneShapes(), sceneArena()));
+    app.envChanged =
+      old || (p?.gate || p?.circuit ? !unchanged(p, currentDrawing()) : !e.matches(sceneShapes(), sceneArena()));
     app.envVersion++;
   };
 };
