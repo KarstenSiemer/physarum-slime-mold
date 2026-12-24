@@ -7,6 +7,7 @@
 - Extends [ADR 0121](0121-a-slime-gate-that-computes-by-growing.md) (the slime circuits),
   [ADR 0021](0021-links-carry-food-light-and-walls.md) (what a link holds) and
   [ADR 0050](0050-light-stops-growth.md) (a use of Light stops growth).
+- Extended by [ADR 0123](0123-films-of-the-simulation.md) (2026-12-24): the names go with the controls; films with the lamps.
 - The study, its counts and the sources: [research/light-circuits](../../research/light-circuits/README.md).
 
 ## Context

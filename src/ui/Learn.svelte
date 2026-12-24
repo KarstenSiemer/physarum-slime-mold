@@ -290,8 +290,8 @@
         {/each}
       </dl>
       <p>
-        Keys: Space play/pause, . step, R reset, 1–9 tools, [ and ] brush size, F fit view, S scent, H hide panels, L
-        this dialog.
+        Keys: Space play/pause, . step, R reset, 1–9 tools, [ and ] brush size, F fit view, S scent, H hide all
+        controls, V video, L this dialog.
       </p>
       <p>
         Food, Light, Wall, Erase, Electrode and Slime paint where you drag. The Slime tool is there in the extended

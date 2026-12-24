@@ -627,6 +627,18 @@ Also open for the owner:
 - [ ] Runs of more than 5 minutes, and more seeds than 21 and 42.
 - [ ] The owner's word on the clouds: how bright, and how many folds.
 
+## Films (ADR 0123)
+
+- [x] Hide all controls, the card Video, and the export as MP4 (2026-12-24).
+- [ ] One upload to YouTube by the owner: do the threads and the dark ground survive? Then fix the sizes and the rates.
+- [ ] One export on the owner's PC (Windows, NVIDIA): does the encoder of Chrome take 3840 × 2160 at 60 pictures per second?
+- [ ] An export of the Nebula. It needs a camera path of its own and a longer time to settle for each picture.
+- [ ] Switches that turn during an export: a list of steps at which a switch turns. Until then flip first and choose From now.
+- [ ] A log of the strokes of the user, so that an export can paint them again at the same steps.
+- [ ] A camera that moves from one view to another in a film.
+- [ ] Firefox and Safari: write to the private files of the page, then offer a download. It needs twice the room on the disk.
+- [ ] A full disk loses the film, since the browser drops the file. The same way over private files could keep it.
+
 ## From the papers read on 2026-11-15
 
 Findings of three readers of the papers in `papers/` (untracked) and of later papers of Jones and colleagues; the free links and licences are in [docs/knowledge-base/papers.md](docs/knowledge-base/papers.md). Ordered by value. Check every value on its page before it goes into code.

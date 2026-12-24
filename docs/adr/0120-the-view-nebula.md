@@ -4,6 +4,7 @@
   An agent decided the rest under the owner's delegation of 2026-11-12.
 - Date: 2026-12-24
 - Extends [ADR 0003](0003-browser-support-and-webgl2-fallback.md): this view runs on WebGPU only.
+- Extended by [ADR 0123](0123-films-of-the-simulation.md) (2026-12-24): H hides every control, the sentence about art too.
 
 **In short.** The button Nebula opens a view of its own. Up to 1.5 million agents fly along a web of points in a 3D
 box, and their light makes a picture that looks like a nebula. It is art, no simulation of a real nebula. The slime mold
