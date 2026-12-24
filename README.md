@@ -55,6 +55,9 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   than near fresh ground, so a colony grows away from slime, as the slime mold of Reid et al.
   (2012) does ([ADR 0055](docs/adr/0055-the-slime-field.md),
   [ADR 0088](docs/adr/0088-the-scenes-of-reid-run-the-rules-and-the-avoidance-of-slime-is-a-setting.md)).
+- Open **Nebula**: up to 1.5 million agents fly along a web of points in 3D, and their light looks like a nebula. It is
+  art, no simulation of a real nebula, and it needs WebGPU
+  ([ADR 0120](docs/adr/0120-the-view-nebula.md)).
 - Read what each scene shows: where its settings come from, what to watch, and why it uses them.
 - Switch looks (glow, gel relief, paper, agents), pan and zoom, save a PNG, share the settings,
   the scene and its food, light and walls as a link.
@@ -188,12 +191,14 @@ flow in the tubes, with a command for each step).
 
 WebGPU in current Chrome, Edge, Safari 26+ and Firefox (Windows, Apple Silicon macOS). Other
 browsers with WebGL2 (for example Firefox on Linux) use the fallback automatically. Force it
-with `?backend=webgl2`.
+with `?backend=webgl2`. The view Nebula needs WebGPU.
 
 ## Keyboard
 
 Space play/pause · `.` single step · R reset · 1–9 tools · `[` `]` brush size · F fit view ·
 S scent view · H hide panels · L learn
+
+In Nebula: Space pause · N another nebula · arrow keys turn · `+` `-` zoom · Escape close
 
 Shift and two clicks paint a straight line with Food, Light, Wall, Erase, Electrode or Slime. While Shift is held, each further click
 adds a line from the last end. Escape or letting go of Shift stops the line.

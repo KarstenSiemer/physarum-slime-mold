@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick as rendered, untrack, type Component } from 'svelte';
   import { at } from './engine/at';
   import { Engine } from './engine/engine';
   import { MIN_RADIUS } from './engine/environment';
@@ -47,6 +47,58 @@
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
 
+  /** The page address of the view Nebula (ADR 0120). It is no link of a scene. */
+  const NEBULA = '#nebula';
+  /** The view is open: the slime mold rests, without steps and pictures. */
+  let nebula = $state(false);
+  /** The view, once its code is loaded. The start of the app does not load it. */
+  let NebulaView = $state.raw<Component<{ onclose: () => void }> | undefined>();
+  let nebulaButton: HTMLButtonElement;
+  /** The entry of the history that this page made for the view holds the address of the scene behind it. */
+  const sceneBehind = () => (history.state as { behind?: string } | null)?.behind;
+
+  function openNebula() {
+    history.pushState({ behind: location.hash }, '', NEBULA);
+    nebula = true;
+  }
+
+  function closeNebula() {
+    if (!nebula) return;
+    nebula = false;
+    // Opened by the button: back to the entry of the scene. Opened by its address: no entry of a scene lies before it.
+    if (sceneBehind() !== undefined) history.back();
+    else history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  $effect(() => {
+    if (!nebula) return;
+    if (!untrack(() => NebulaView))
+      import('./nebula/Nebula.svelte').then(
+        (view) => (NebulaView = view.default),
+        () => {
+          closeNebula();
+          showNotice('The nebula could not be loaded. Check the connection and try again.');
+        },
+      );
+    // The focus goes back to the button when the view closes.
+    return () => {
+      void rendered().then(() => {
+        nebulaButton.focus();
+      });
+    };
+  });
+
+  // The frame loop of the slime mold runs only while the view is closed. After an error it stays stopped.
+  $effect(() => {
+    const engine = ready ? getEngine() : undefined;
+    if (!engine || nebula || untrack(() => app.error)) return;
+    engine.invalidate();
+    engine.start();
+    return () => {
+      engine.stop();
+    };
+  });
+
   onMount(() => {
     const life = new AbortController();
     // Phones: show the simulation first; the settings open on demand.
@@ -63,7 +115,9 @@
 
     void (async () => {
       // A shared link: its settings, and the scene with its food, light and walls, which startScene() loads.
-      const link = location.hash.length > 1 ? await decodeLink(location.hash.slice(1)) : undefined;
+      nebula = location.hash === NEBULA;
+      const hash = nebula ? (sceneBehind() ?? '') : location.hash;
+      const link = hash.length > 1 ? await decodeLink(hash.slice(1)) : undefined;
       const start = presetById(START);
       if (link) openLink(link);
       else if (start) setScene(start);
@@ -86,8 +140,7 @@
         // effect below does not run again for the new engine: load what the state holds now, with its environment.
         await startScene(engine);
         engine.paused = app.paused;
-        engine.start();
-        ready = true;
+        ready = true; // starts the frame loop, below the view Nebula later
         void engine.backend.lost.then((message) => {
           app.error = `The graphics device was lost (${message}).`;
         });
@@ -100,6 +153,8 @@
     const stats = setInterval(() => void updateStats(), 500);
     // A frame draws only what is new (Engine.frame): when the tab shows again, the next frame draws in any case.
     document.addEventListener('visibilitychange', () => getEngine()?.invalidate(), { signal: life.signal });
+    // Back and forward in the browser close and open the view.
+    window.addEventListener('popstate', () => (nebula = location.hash === NEBULA), { signal: life.signal });
     return () => {
       life.abort();
       clearInterval(stats);
@@ -143,11 +198,11 @@
   $effect(() => {
     const { settings } = shared;
     clearTimeout(urlTimer);
-    if (!addressRead) return;
+    if (!addressRead || nebula) return; // the address of the view stays while it is open
     urlTimer = setTimeout(() => {
       const run = ++urlRuns;
       void encodeLink(settings, currentDrawing()).then(({ hash, dropped: lost }) => {
-        if (run !== urlRuns) return; // a later encoding started meanwhile
+        if (run !== urlRuns || nebula) return; // a later encoding started meanwhile, or the view opened
         history.replaceState(null, '', `#${hash}`);
         if (lost && !dropped) showNotice('The drawing is too large for a link.');
         dropped = lost;
@@ -177,7 +232,11 @@
     const e = getEngine();
     if (!e) return;
     // Also while rebuilding: that time must not count.
-    if (tuner.running) autoTune(tuner, e, performance.now(), document.visibilityState === 'visible');
+    if (tuner.running) autoTune(tuner, e, performance.now(), document.visibilityState === 'visible' && !nebula);
+    if (nebula) {
+      last = { t: performance.now(), frames: e.frames, step: e.sim.step };
+      return;
+    }
     // The alive count waits for the GPU, which can take longer than the 500 ms interval under load. So
     // time, frames and steps are read together before it, and two counts never overlap.
     if (e.busy || counting) return;
@@ -379,7 +438,7 @@
   }
 
   function onkeydown(ev: KeyboardEvent) {
-    if (ev.metaKey || ev.ctrlKey || ev.altKey || keyUsed(ev.target as HTMLElement, ev.key)) return;
+    if (nebula || ev.metaKey || ev.ctrlKey || ev.altKey || keyUsed(ev.target as HTMLElement, ev.key)) return;
     const tool = toolsFor(app.settings).find((x) => x.key === ev.key);
     if (tool) app.tool = tool.id;
     else if (ev.key === 'Escape' && line.waiting) endLine();
@@ -458,6 +517,7 @@
     <header class="brand">
       <h1>Physarum</h1>
       <button type="button" onclick={() => (app.learn = true)}>Learn</button>
+      <button type="button" bind:this={nebulaButton} onclick={openNebula}>Nebula</button>
       <button type="button" aria-expanded={app.panel} aria-controls="settings" onclick={() => (app.panel = !app.panel)}>
         {app.panel ? 'Hide settings' : 'Settings'}
       </button>
@@ -501,6 +561,8 @@
   {/if}
 
   <Learn />
+
+  {#if nebula && NebulaView}<NebulaView onclose={closeNebula} />{/if}
 </main>
 
 <style>
