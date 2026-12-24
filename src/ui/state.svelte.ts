@@ -1,6 +1,9 @@
+import { tick } from 'svelte';
 import type { Engine } from '../engine/engine';
 import type { EnvTool, Pole } from '../engine/types';
 import { strainAgents } from '../engine/pack';
+import { foodStrokes } from '../engine/sites';
+import { agentCount, gridOf } from '../engine/sizing';
 import { slimeSteps } from '../engine/slime';
 import { drawingOf, kindsOf, type Drawing } from '../model/link';
 import {
@@ -10,6 +13,7 @@ import {
   JONES_DENSITY,
   MAX_STRAINS,
   MEAN_WINDOW,
+  PALETTE,
   RESOLUTIONS,
   sameLattice,
   strainLike,
@@ -18,8 +22,10 @@ import {
   withoutRule,
   withRule,
   type Lattice,
+  type Layout,
   type Model,
   type Settings,
+  type Strain,
 } from '../model/params';
 import {
   presetById,
@@ -30,7 +36,35 @@ import {
   usesRule,
   type Preset,
 } from '../model/presets';
-import { fmt, letter, list, modelChanged, signed } from '../model/scene';
+import { fmt, letter, list, modelChanged, sameBehaviour, signed } from '../model/scene';
+import {
+  agentsOf,
+  brought,
+  copied,
+  grows,
+  holdsRelation,
+  holdsWholeGrid,
+  LEVEL,
+  levelOf,
+  MOST_AGENTS,
+  MOST_ONE,
+  needsMixed,
+  population,
+  presetOf,
+  presetsFor,
+  relate,
+  relationFor,
+  RELATIONS,
+  removed,
+  sharePool,
+  SPOTS,
+  takePreset,
+  withPreset,
+  withRelation,
+  worldOf,
+  type RelationId,
+  type StrainPreset,
+} from '../model/strain-presets';
 import type { Link } from '../model/url';
 import { latticeResolution, type GridTuner } from './tune';
 
@@ -142,6 +176,19 @@ export const lightName = (model: Model) => (model === 'jones' ? 'repellent' : 'l
 export const clearLabel = (s: ToolSettings) =>
   `Clear food, ${lightName(s.model)}, walls${slimeSteps(s) > 0 ? ', electrodes and slime' : ' and electrodes'}`;
 
+/** The names of the start layouts in the panel and in the notices. */
+export const LAYOUT_LABEL: Record<Layout, string> = {
+  mixed: 'Mixed everywhere',
+  bands: 'Side by side',
+  sectors: 'Pie slices',
+  colonies: 'One colony each',
+  ring: 'Ring',
+  center: 'Center spot',
+  empty: 'Empty (inoculate)',
+  food: 'On food or start, one colony each',
+  line: 'Vertical line',
+};
+
 export const LEARN_TABS = ['Physarum', 'The model', 'Controls', 'Scenes', 'About'] as const;
 
 export type LearnTab = (typeof LEARN_TABS)[number];
@@ -181,6 +228,20 @@ export interface AppState {
    * later ones up a letter, so the scene card finds each strain's role here.
    */
   strainOrigin: number[];
+  /**
+   * For each strain, whether a preset gave it its agents (ADR 0118): removing it takes them away again. The agents of
+   * another strain go to those that stay.
+   */
+  strainBrought: boolean[];
+  /**
+   * For each added strain, the relation to the strains before it that the app chose (ADR 0118). While its weights still
+   * are that relation, a pick of another preset sets the relation of the new one (relateAgain()).
+   */
+  strainRelation: (RelationId | undefined)[];
+  /** The start layout that a preset replaced with Mixed (startFor()). The next preset that works from it gets it back. */
+  layoutBefore: Layout | undefined;
+  /** The agents per cell that the strains want, as the last preset or removal left them (strainWants()). */
+  wants: Wants | undefined;
   /** Settings → Scene is open (kept while the panel is hidden). */
   sceneSection: boolean;
   /** "About this scene" in the scene card is open. */
@@ -232,6 +293,21 @@ export interface AppState {
   stats: Stats;
 }
 
+/** Population of the strains: Agents per cell, and the share of each. */
+interface Population {
+  density: number;
+  shares: number[];
+}
+
+/**
+ * Agents per cell that each strain wants, from before a cut to the limit, and the population that they led to: while it
+ * runs, they hold. `base` is the population before the first preset.
+ */
+interface Wants extends Population {
+  agents: number[];
+  base: Population & { agents: number[] };
+}
+
 /** Reactive UI state shared by all components. The engine itself is not reactive. */
 export const app = $state<AppState>({
   settings: defaultSettings(),
@@ -241,6 +317,10 @@ export const app = $state<AppState>({
   envChanged: false,
   envVersion: 0,
   strainOrigin: [],
+  strainBrought: [],
+  strainRelation: [],
+  layoutBefore: undefined,
+  wants: undefined,
   sceneSection: true,
   sceneAbout: false,
   tool: 'pan',
@@ -293,6 +373,11 @@ export function setScene(p: Preset) {
   // A new load tries the scene's lattice again (ADR 0026).
   app.lostLattice = null;
   app.strainOrigin = s.strains.map((_, i) => i);
+  app.strainBrought = s.strains.map(() => false);
+  app.strainRelation = s.strains.map(() => undefined);
+  app.layoutBefore = undefined;
+  app.wants = undefined;
+  forgetStrainNotice();
   // The inoculate tool places the selected strain, and a scene with fewer strains has no such strain.
   app.strain = Math.min(app.strain, s.strains.length - 1);
   // The density that a switch to the rule replaced belonged to the scene before.
@@ -350,6 +435,11 @@ export function openLink({ settings, drawing, drawingLost }: Link) {
   app.settings = settings;
   app.linkBase = structuredClone(settings);
   app.densityBeforeRule = undefined;
+  app.strainBrought = settings.strains.map(() => false);
+  app.strainRelation = settings.strains.map(() => undefined);
+  app.layoutBefore = undefined;
+  app.wants = undefined;
+  forgetStrainNotice();
   linkDrawing = drawing;
   app.envVersion++;
   if (drawingLost) showNotice('This app cannot read the scene and drawing in this link, so only its settings load.');
@@ -359,11 +449,41 @@ export function openLink({ settings, drawing, drawingLost }: Link) {
     app.sceneRevision = drawing.revision;
     app.sceneBase = p.settings();
     app.strainOrigin = [...drawing.origins];
+    guessPresets(settings, app.sceneBase);
     // A link made with an earlier revision of the scene's shapes changes the scene too (ADR 0027).
     app.envChanged =
       drawing.revision !== shapeRevision(p) || drawing.strokes.length > 0 || drawing.shapes.some((kept) => !kept);
   }
   linkEnv = JSON.stringify(currentDrawing());
+}
+
+/**
+ * A link holds the numbers of the strains, and not which of them brought agents, which relation the app chose, or which
+ * start a preset replaced (ADR 0118). The numbers mostly tell. The page address is such a link, so a reload needs this.
+ */
+function guessPresets(s: Settings, base: Settings) {
+  const first = s.strains[0];
+  if (!first) return;
+  const agents = agentsOf(s);
+  // A copy has the share of strain A, and its numbers until the user changes them.
+  const copy = (st: Strain, i: number) => {
+    const p = presetOf(s, i);
+    if (st.share !== first.share) return false;
+    if (!sameBehaviour(st, first)) return p === undefined;
+    return p === undefined || Math.abs((agents[i] ?? 0) - p.agents) > 0.05 * p.agents;
+  };
+  app.strainBrought = s.strains.map((st, i) => {
+    const from = base.strains[app.strainOrigin[i] ?? -1];
+    if (grows(s)) return false;
+    return from ? presetOf(s, i) !== undefined && !sameBehaviour(st, from) : !copy(st, i);
+  });
+  app.strainRelation = s.strains.map((_, i) => {
+    if (i === 0 || (app.strainOrigin[i] ?? -1) >= 0) return undefined;
+    const p = presetOf(s, i);
+    const chosen: RelationId[] = p ? [relationFor(p, pairScene(s)), relationFor(p, ''), COPY] : [COPY];
+    return chosen.find((id) => holdsRelation(s.strains, i, id));
+  });
+  if (s.layout === 'mixed' && SPOTS.includes(base.layout) && holdsWholeGrid(s)) app.layoutBefore = base.layout;
 }
 
 /** The drawing as the shared link opened it (openLink()), for linkUnchanged(). */
@@ -449,38 +569,65 @@ const GROWTH_OFF =
   'Growth and shrinkage need one agent per cell, so they are off now. Switch them on again after you tick the rule.';
 
 /**
+ * Agents per cell after a switch to the rule: withRule(), and Jones' population too when presets of shared cells brought
+ * the agents. They bring less than 1 per cell, and with the rule that is still so many that the agents block each other.
+ */
+function densityUnderRule(s: Settings): number {
+  const { density } = withRule(s);
+  return !s.collisions && density > MOST_ONE && app.strainBrought.some(Boolean) ? JONES_DENSITY : density;
+}
+
+/** The presets that strains held before a switch of the rule belong to the other world: what to do about it. */
+function otherWorldNotice(before: Settings, after: Settings): string {
+  const lost = before.strains.flatMap((_, i) => (presetOf(before, i) && !presetOf(after, i) ? [letter(i)] : []));
+  if (!lost.length || !worldOf(after)) return '';
+  const world = before.collisions ? 'one agent per cell' : 'shared cells';
+  return lost.length === 1
+    ? ` The preset of strain ${list(lost)} is made for ${world}: pick another one on its card.`
+    : ` The presets of strains ${list(lost)} are made for ${world}: pick others on their cards.`;
+}
+
+/**
  * The panel's switch of the rule of one agent per cell (ADR 0008). The engine restarts the population on every
  * switch, so agents stacked without the rule do not stay stacked.
  *
  * On: settings with 1 agent per cell or more get Jones' population (withRule(), ADR 0063), and a notice says so: at 1
  * every cell would hold an agent, and none could move. Off: the Agents per cell that the switch on replaced comes
- * back, while the value is still the one that the switch set. A scene made for the rule gets the notice of what
- * changes without it, and growth, which needs the rule, the notice that it is off.
+ * back, while the value is still the one that the switch or a preset set. A scene made for the rule gets the notice of
+ * what changes without it, and growth, which needs the rule, the notice that it is off.
  */
 export function setRule(on: boolean) {
   const s = app.settings;
   if (on === s.collisions) return;
+  forgetStrainNotice();
+  const before = $state.snapshot(s);
   if (on) {
-    const { density } = withRule($state.snapshot(s));
+    const density = densityUnderRule(before);
+    const told: string[] = [];
     if (density !== s.density) {
       app.densityBeforeRule = s.density;
-      showNotice(
-        `With one agent per cell, Agents per cell is the share of the cells that hold an agent. It changed from ${fmt(s.density)} to ${fmt(density)}, Jones’ value: at 1 every cell is full, and no agent can move.`,
-        12_000,
+      const why =
+        s.density >= 1 ? 'at 1 every cell is full, and no agent can move' : 'with more agents they block each other';
+      told.push(
+        `With one agent per cell, Agents per cell is the share of the cells that hold an agent. It changed from ${fmt(s.density)} to ${fmt(density)}, Jones’ value: ${why}.`,
       );
       s.density = density;
     }
     s.collisions = true;
+    told.push(otherWorldNotice(before, s).trim());
+    if (told.some(Boolean)) tellStrain(told.join(' ').trim(), 12_000);
     return;
   }
   const growing = s.growth;
   s.collisions = false;
-  if (app.densityBeforeRule !== undefined && s.density === JONES_DENSITY) s.density = app.densityBeforeRule;
+  if (app.densityBeforeRule !== undefined && (s.density === JONES_DENSITY || wantsHold(before)))
+    s.density = app.densityBeforeRule;
   app.densityBeforeRule = undefined;
   const scene = presetById(app.scene);
+  const others = otherWorldNotice(before, s);
   const growth = growing ? ` ${GROWTH_OFF}` : '';
-  if (scene && usesRule(scene)) showNotice(ruleOffNotice(scene) + growth, 15_000);
-  else if (growing) showNotice(GROWTH_OFF);
+  if (scene && usesRule(scene)) showNotice(ruleOffNotice(scene) + growth + others, 15_000);
+  else if (growing || others) showNotice((growth + others).trim(), 12_000);
 }
 
 /**
@@ -519,11 +666,13 @@ export function setModel(model: Model) {
     showNotice('The Jones model needs one agent per cell, and this browser cannot run it.');
     return;
   }
-  const next = toJones(s);
+  const next = toJones({ ...s, density: densityUnderRule(s) });
   // The switch turns the rule on: a switch of the rule back puts the Agents per cell of before back (setRule()).
   if (!s.collisions && next.density !== s.density) app.densityBeforeRule = s.density;
   app.settings = next;
   app.strainOrigin = app.strainOrigin.slice(0, 1);
+  app.strainBrought = app.strainBrought.slice(0, 1);
+  app.strainRelation = app.strainRelation.slice(0, 1);
   app.strain = 0;
   // Only the extended model's sensors check walls on their way (ADR 0020): drawn walls act differently now.
   const kinds = kindsOf(currentDrawing());
@@ -597,25 +746,296 @@ export function adopt(valid: Settings) {
   }
 }
 
-/** Adds a strain that copies strain A: the defaults are Jones' values without the rule, which collapse. */
-export function addStrain() {
-  const s = app.settings;
-  const first = s.strains[0];
-  if (!first || s.strains.length >= MAX_STRAINS) return;
-  s.strains.push(strainLike($state.snapshot(first), s.strains.length));
-  app.strainOrigin.push(-1);
+/** The color of the slot, or the first color that no strain has: after a removal a strain can hold the slot's color. */
+function freeColor(strains: readonly { color: string }[], slot: number): string {
+  const free = PALETTE.filter((c) => !strains.some((st) => st.color === c));
+  const own = PALETTE[slot % PALETTE.length] ?? '#ffffff';
+  return free.includes(own) ? own : (free[0] ?? own);
 }
 
-/** Removes strain `i`; the strains after it move up a letter, and so do their trail weights. */
+const populationOf = (s: Settings): Population => ({ density: s.density, shares: s.strains.map((st) => st.share) });
+
+const samePopulation = (a: Population, b: Population) => a.density === b.density && a.shares.join() === b.shares.join();
+
+/** The population is still the one that the last preset or removal led to (app.wants). */
+const wantsHold = (s: Settings) => app.wants !== undefined && samePopulation(app.wants, populationOf(s));
+
+/**
+ * The agents per cell that each strain wants: what they wanted at the last preset or removal while the population is
+ * still that one. So a strain that was cut to the limit gets its agents back when another goes. After a link, the amounts
+ * of the presets and of the scene, if they lead to the population of the link. Else what the strains have.
+ */
+function strainWants(s: Settings): number[] {
+  if (app.wants && wantsHold(s)) return [...app.wants.agents];
+  const guess = presetAmounts(s);
+  return guess && samePopulation(populationFor(s, guess), populationOf(s)) ? guess : agentsOf(s);
+}
+
+/** What the strains would want if no user changed an amount: the presets their own, the others those of the scene. */
+function presetAmounts(s: Settings): number[] | undefined {
+  const base = app.sceneBase;
+  if (!base || grows(s)) return undefined;
+  const scene = agentsOf(base);
+  const own = [...app.strainBrought];
+  const agents = agentsOf(s).map((n, i) => (own[i] ? (presetOf(s, i)?.agents ?? NaN) : n));
+  if (agents.some(Number.isNaN)) return undefined;
+  const pool = scene.reduce((sum, n, i) => (own[app.strainOrigin.indexOf(i)] ? sum : sum + n), 0);
+  return sharePool({ agents, own }, pool).agents;
+}
+
+/** Width by height of the canvas: it shapes a grid that is no lattice. Square before the engine exists. */
+const aspectOf = (e: Engine | undefined) => (e ? e.canvas.width / Math.max(1, e.canvas.height) : 1);
+
+/**
+ * The population that gives the strains of `s` the agents that they want, as far as the limits allow (ADR 0118), and
+ * the part that stays. The limits are MOST_AGENTS or MOST_ONE, the agents of the backend, and the memory that holds
+ * this grid. A scene that runs more agents already keeps its Agents per cell: this device runs them.
+ */
+function populationFor(s: Settings, agents: readonly number[]): Population & { kept: number } {
+  // The amounts of the scene, or of before the first preset: their own numbers, without the rounding of the sliders.
+  const known = [app.wants?.base, app.sceneBase && baseOf(app.sceneBase)].find(
+    (b) => b?.agents.length === agents.length && b.agents.every((n, i) => Math.abs(n - (agents[i] ?? 0)) < 1e-9),
+  );
+  if (known) return { density: known.density, shares: [...known.shares], kept: 1 };
+  const e = engine;
+  const cells = agentCount({ density: 1, boundary: s.boundary }, ...gridOf(s, aspectOf(e)));
+  const limit = s.collisions ? MOST_ONE : Math.min(MOST_AGENTS, e?.backend.maxAgents ?? Infinity) / cells;
+  const holds = (density: number) => {
+    const f = e?.fit({ ...s, density });
+    return !f || (sameLattice(f.lattice, s.lattice) && f.resolution === s.resolution);
+  };
+  const running = s.density;
+  let most = Math.max(limit, running);
+  let next = population(agents, most);
+  while (next.density > running && !holds(next.density)) {
+    most = Math.max(running, next.density * 0.95);
+    next = population(agents, most);
+  }
+  return next;
+}
+
+/** A population with the agents per cell of each strain. */
+const baseOf = (s: Settings, agents: number[] = agentsOf(s)): Wants['base'] => ({ agents, ...populationOf(s) });
+
+/** Gives the strains of `s` the agents that they want (populationFor()), and keeps the wants: the part that stays. */
+function populate(s: Settings, agents: number[], base: Wants['base']): number {
+  const { density, shares, kept } = populationFor(s, agents);
+  s.density = density;
+  s.strains.forEach((st, i) => (st.share = shares[i] ?? 1));
+  app.wants = { agents, base, ...populationOf(s) };
+  return kept;
+}
+
+const cutNotice = (kept: number) =>
+  kept < 1
+    ? ` That is more agents than this app runs here, so every strain gets ${fmt(Math.round(kept * 100))} % of its agents.`
+    : '';
+
+/** The notice of the last change of a strain: it goes when the strains change again, as it would name what is gone. */
+let strainNotice = '';
+function tellStrain(text: string, ms?: number) {
+  strainNotice = text;
+  showNotice(text, ms);
+}
+function forgetStrainNotice() {
+  if (strainNotice && app.notice === strainNotice) app.notice = '';
+  strainNotice = '';
+}
+
+/**
+ * The run starts again: the look of many presets grows from the start (ADR 0118). After the settings have reached the
+ * engine (App.svelte), which restarts by itself only for some of them.
+ */
+const startAgain = () => void tick().then(() => engine?.reset());
+
+/** The start layout On food gives each strain a food of its own (Engine.seedAtFood()): what is missing for strain `i`. */
+function noFoodNotice(i: number): string {
+  if (!engine || app.settings.layout !== 'food') return '';
+  const edits = engine.envList();
+  const place = edits.filter((e) => e.kind === 'start')[i] ?? foodStrokes(edits)[i];
+  return place ? '' : ' It has no food of its own to start on: paint one and press Reset.';
+}
+
+/** The relation of a copy to strain A: the weights that strainLike() gives. */
+const COPY: RelationId = 'rivals';
+
+/** The scene whose tested pairs count: they were tested with strain A of the scene, not with another in its place. */
+function pairScene(s: Settings): string {
+  const [first, base] = [s.strains[0], app.sceneBase?.strains[0]];
+  return first && base && app.strainOrigin[0] === 0 && sameBehaviour(first, base) ? app.scene : '';
+}
+
+const relationText = (id: RelationId) => `${RELATIONS[id].name}: ${RELATIONS[id].see}.`;
+
+/**
+ * After a new preset in strain `i`: its weights become those of its best tested pair, while they are still those that
+ * the app chose. So do the weights of a strain with a preset when strain A was that of the scene and is not now, or the
+ * other way round (`scene`: pairScene() of before): no order of the picks gives another picture. What changed, for the
+ * notice.
+ */
+function relateAgain(next: Settings, i: number, scene: string): string[] {
+  const told: string[] = [];
+  const now = pairScene(next);
+  app.strainRelation.forEach((was, j) => {
+    const p = presetOf(next, j);
+    if (!was || !p || !holdsRelation(next.strains, j, was)) return;
+    // The weights of a copy, or of a pair that was not chosen by its preset, stay.
+    if (j !== i && was !== relationFor(p, scene)) return;
+    const relation = relationFor(p, now);
+    next.strains = withRelation(next.strains, j, relation);
+    app.strainRelation[j] = relation;
+    if (j === i) told.push(relationText(relation));
+    else if (relation !== was) told.push(`Strain ${letter(j)} changes to ${relationText(relation)}`);
+  });
+  return told;
+}
+
+/**
+ * The start that the presets of `next` need (needsMixed()): Mixed for preset `p` in place of a spot, and the layout of
+ * before again for a preset that works from it. What changed, for the notice.
+ */
+function startFor(next: Settings, p: StrainPreset): string[] {
+  if (needsMixed(p, next, next.strains.length < 2)) {
+    app.layoutBefore = next.layout;
+    next.layout = 'mixed';
+    return [`${p.name} needs a start on the whole grid, so the start layout is now ${LAYOUT_LABEL.mixed}.`];
+  }
+  const before = app.layoutBefore;
+  if (!before || holdsWholeGrid(next)) return [];
+  app.layoutBefore = undefined;
+  if (next.layout !== 'mixed') return [];
+  next.layout = before;
+  return [`The start layout is ${LAYOUT_LABEL[before]} again.`];
+}
+
+/** Hands the changed strains, their agents and the start to the settings. */
+function takeStrains(next: Settings) {
+  const s = app.settings;
+  s.strains = next.strains;
+  s.density = next.density;
+  s.layout = next.layout;
+}
+
+/**
+ * Adds a strain: one with the preset `id` (ADR 0118), else a copy of strain A, which shares the agents of the scene. A
+ * preset brings its agents, takes the trail level of strain A, and gets the weights of the best tested pair.
+ */
+export function addStrain(id?: string) {
+  const s = app.settings;
+  const n = s.strains.length;
+  if (!s.strains[0] || n >= MAX_STRAINS) return;
+  if (id === undefined) {
+    addCopy();
+    return;
+  }
+  const p = presetsFor(s).find((q) => q.id === id);
+  if (!p) return;
+  const next = $state.snapshot(s);
+  const before = strainWants(next);
+  const base = app.wants?.base ?? baseOf(next, before);
+  const relation = relationFor(p, pairScene(next));
+  next.strains = withPreset(next, p, relation, freeColor(next.strains, n));
+  const told = [`Strain ${letter(n)} is ${p.name}.`, relationText(relation), ...startFor(next, p)];
+  let kept = 1;
+  if (!grows(next)) kept = populate(next, [...before, p.agents], base);
+  takeStrains(next);
+  app.strainOrigin.push(-1);
+  app.strainBrought.push(!grows(next));
+  app.strainRelation.push(relation);
+  tellStrain(told.join(' ') + cutNotice(kept) + noFoodNotice(n), kept < 1 || told.length > 2 ? 12_000 : undefined);
+  startAgain();
+}
+
+/** Adds a copy of strain A. It brings no agents: the strains without agents of their own share theirs with it. */
+function addCopy() {
+  const next = $state.snapshot(app.settings);
+  const [first, n] = [next.strains[0], next.strains.length];
+  if (!first) return;
+  const before = { agents: strainWants(next), own: [...app.strainBrought] };
+  const base = app.wants?.base ?? baseOf(next, before.agents);
+  next.strains.push({ ...strainLike(first, n), color: freeColor(next.strains, n) });
+  const presets = !grows(next) && before.own.some(Boolean);
+  if (presets) {
+    const after = copied(before);
+    populate(next, after.agents, base);
+    app.strainBrought = after.own;
+  } else app.strainBrought.push(false);
+  takeStrains(next);
+  app.strainOrigin.push(-1);
+  app.strainRelation.push(holdsRelation(next.strains, n, COPY) ? COPY : undefined);
+  const share = presets ? 'It brings no agents of its own.' : 'All strains share the agents.';
+  tellStrain(`Strain ${letter(n)} is a copy of strain A. ${share}${noFoodNotice(n)}`);
+}
+
+/**
+ * Puts the preset `id` into strain `i` and starts the run again (ADR 0118). It sets the behaviour, the own weight and
+ * the amount. The color and the letter stay, and so do the weights to and from the others, unless they are still those
+ * that the app chose (relateAgain()). A strain of the scene that gets the preset it had there is the scene's strain
+ * again, with its numbers and its agents. The preset that the strain holds already changes nothing.
+ */
+export function pickPreset(i: number, id: string) {
+  const s = app.settings;
+  const next = $state.snapshot(s);
+  const p = presetsFor(next, i).find((q) => q.id === id);
+  const alone = next.strains.length < 2;
+  if (!p || !next.strains[i] || (presetOf(next, i) === p && !needsMixed(p, next, alone))) return;
+  const before = { agents: strainWants(next), own: [...app.strainBrought] };
+  const base = app.wants?.base ?? baseOf(next, before.agents);
+
+  const [scene, origin] = [app.sceneBase, app.strainOrigin[i] ?? -1];
+  const home = scene && worldOf(scene) === worldOf(next) && presetOf(scene, origin) === p ? scene : undefined;
+  const homeStrain = home?.strains[origin];
+  // The only strain takes the level at which the preset is stored, or that of the scene.
+  const level = alone && home ? levelOf(home, origin) : alone ? LEVEL : levelOf(next, i === 0 ? 1 : 0);
+  next.strains = takePreset(next, i, p, level);
+  if (home && homeStrain && Math.abs(level / levelOf(home, origin) - 1) < 0.01) {
+    const { color, share, attraction } = next.strains[i] ?? homeStrain;
+    next.strains[i] = { ...$state.snapshot(homeStrain), color, share, attraction };
+  }
+
+  const told = [`Strain ${letter(i)} is ${p.name}.`, ...relateAgain(next, i, pairScene(s)), ...startFor(next, p)];
+  let kept = 1;
+  if (!grows(next)) {
+    const after = brought(before, i, home ? (agentsOf(home)[origin] ?? p.agents) : p.agents, origin < 0);
+    kept = populate(next, after.agents, base);
+    app.strainBrought = after.own.with(i, !home);
+  }
+  takeStrains(next);
+  tellStrain(told.join(' ') + cutNotice(kept), kept < 1 || told.length > 2 ? 12_000 : undefined);
+  startAgain();
+}
+
+/**
+ * Removes strain `i`; the strains after it move up a letter, and so do their trail weights. The agents that a preset
+ * brought go with it, and the others get back what the limit had cut. The agents of another strain go to those that
+ * brought none: a preset keeps its own amount, whichever strain goes.
+ */
 export function removeStrain(i: number) {
   const s = app.settings;
   if (s.strains.length < 2 || i < 0 || i >= s.strains.length) return;
+  const before = { agents: strainWants(s), own: [...app.strainBrought] };
+  const base = app.wants?.base ?? baseOf(s, before.agents);
   s.strains.splice(i, 1);
   for (const st of s.strains) st.attraction = [...st.attraction.slice(0, i), ...st.attraction.slice(i + 1), -1];
+  if (!grows(s) && before.own.some(Boolean)) populate(s, removed(before, i).agents, base);
   app.strainOrigin.splice(i, 1);
+  app.strainBrought.splice(i, 1);
+  app.strainRelation.splice(i, 1);
+  forgetStrainNotice();
   // The inoculate tool keeps its strain when an earlier one goes.
   if (i < app.strain) app.strain--;
   app.strain = Math.min(app.strain, s.strains.length - 1);
+}
+
+/** A button below the attraction matrix: sets all weights between the strains (relate()). */
+export function relateStrains(weight: Parameters<typeof relate>[1]) {
+  const strains = app.settings.strains;
+  const rows = relate(
+    strains.map((st) => st.attraction),
+    weight,
+  );
+  strains.forEach((st, r) => (st.attraction = rows[r] ?? st.attraction));
+  forgetStrainNotice();
 }
 
 /**

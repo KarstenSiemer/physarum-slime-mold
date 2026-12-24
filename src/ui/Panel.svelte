@@ -44,7 +44,10 @@
     PRESETS,
     presetById,
   } from '../model/presets';
+  import { letter, list } from '../model/scene';
+  import { grows, needsMixed, presetOf, presetsFor, rulesRest } from '../model/strain-presets';
   import Matrix from './Matrix.svelte';
+  import PresetList from './PresetList.svelte';
   import { RAILS_ATTRIBUTION } from './rails';
   import SceneCard from './SceneCard.svelte';
   import Section from './Section.svelte';
@@ -56,9 +59,11 @@
     clearLabel,
     getEngine,
     latticeLeft,
+    LAYOUT_LABEL,
     latticeValue,
     loadPreset,
     pickGrid,
+    pickPreset,
     removeStrain,
     setModel,
     setRule,
@@ -104,17 +109,6 @@
     ),
   );
 
-  const LAYOUT_LABEL: Record<(typeof LAYOUTS)[number], string> = {
-    mixed: 'Mixed everywhere',
-    bands: 'Side by side',
-    sectors: 'Pie slices',
-    colonies: 'One colony each',
-    ring: 'Ring',
-    center: 'Center spot',
-    empty: 'Empty (inoculate)',
-    food: 'On food or start, one colony each',
-    line: 'Vertical line',
-  };
   const BOUNDARY_LABEL: Record<(typeof BOUNDARIES)[number], string> = {
     wrap: 'Wrap around (no edges)',
     box: 'Closed box',
@@ -134,6 +128,30 @@
     paper: 'Paper (like the article)',
     agents: 'Agents only',
   };
+
+  /** The presets of ADR 0118 for strain `i`, or for a new one; apart from the others those that change the start. */
+  function offered(i?: number) {
+    const all = presetsFor(s, i);
+    const alone = i !== undefined && s.strains.length < 2;
+    return { presets: all.filter((p) => !needsMixed(p, s, alone)), mixed: all.filter((p) => needsMixed(p, s, alone)) };
+  }
+
+  /** For the list of Add strain: strains that are set for shared cells spoil the picture of every preset (ADR 0118). */
+  const restingHint = $derived.by(() => {
+    const names = s.strains.flatMap((_, i) => (rulesRest(s, i) ? [letter(i)] : []));
+    if (names.length === 0) return '';
+    return names.length === 1
+      ? `Strain ${list(names)} is set for shared cells and makes only grains here: first pick a preset on its card.`
+      : `Strains ${list(names)} are set for shared cells and make only grains here: first pick presets on their cards.`;
+  });
+
+  /** The new strain gets the focus: with the fourth strain the button and its list go. */
+  async function add(id?: string) {
+    const n = s.strains.length;
+    addStrain(id);
+    await tick();
+    document.getElementById(`s${String(n)}-preset`)?.focus();
+  }
 
   let ruleHelp = $state(false);
   let modelHelpOpen = $state(false);
@@ -366,13 +384,37 @@
         removable={s.strains.length > 1}
         jones={!extended}
         shares={sharesCells(s)}
+        {...offered(i)}
+        preset={presetOf(s, i)}
+        onpreset={(id: string) => {
+          pickPreset(i, id);
+        }}
         onremove={() => {
           removeStrain(i);
         }}
       />
     {/each}
     {#if extended && s.strains.length < MAX_STRAINS}
-      <button type="button" onclick={addStrain}>Add strain</button>
+      <PresetList
+        id="add-preset"
+        title="Add strain"
+        label="Presets for the new strain"
+        {...offered()}
+        copy={{ name: 'Copy of strain A', see: 'The same numbers in another color. It brings no agents of its own.' }}
+        onpick={add}
+      >
+        {#snippet intro(open)}
+          {#if open}
+            <p class="helptext adding">
+              {grows(s)
+                ? 'Only the presets that grow well in a scene with growth.'
+                : 'A preset brings its own agents, so a step can take longer.'}
+              The run starts again.
+              {restingHint}
+            </p>
+          {/if}
+        {/snippet}
+      </PresetList>
     {/if}
   </Section>
 
@@ -770,6 +812,9 @@
     margin: -2px 0 8px;
     color: var(--muted);
     font-size: 12px;
+  }
+  .adding {
+    margin: 6px 0 4px;
   }
   .hint {
     margin: 4px 0 8px;

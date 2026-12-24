@@ -2,6 +2,8 @@
 
 - Status: accepted
 - Date: 2026-11-08
+- Extended by [ADR 0118](0118-presets-of-single-strains.md) (2026-12-24): presets of single strains; four strains
+  stay the limit.
 
 ## Context
 

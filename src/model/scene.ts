@@ -103,6 +103,9 @@ const NOT_MODEL = new Set<keyof Settings>([
 ]);
 const STRAIN_KEYS = Object.keys(strainSpec) as StrainKey[];
 
+/** Same numbers, whatever the shares, the colors and the weights on trails. */
+export const sameBehaviour = (a: Strain, b: Strain) => STRAIN_KEYS.every((k) => k === 'share' || a[k] === b[k]);
+
 /** Same numbers, and the same weights on the trails of the `n` strains that exist. */
 function sameStrain(a: Strain, b: Strain, n: number): boolean {
   return (
