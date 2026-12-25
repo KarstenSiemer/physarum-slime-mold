@@ -9,6 +9,7 @@
   [ADR 0064](0064-the-scenes-run-the-rules-of-the-organism.md) (the groups of scenes).
 - Extended by [ADR 0123](0123-films-of-the-simulation.md) (2026-12-24): the rails in a saved picture and in a film; the
   credit shows with every map from OpenStreetMap, also without the rails.
+- Extended by [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (2026-12-25): a picture of Paris in the app.
 - In short: [`research/maps/README.md`](../../research/maps/README.md) tells the story, and
   [`research/maps/SPEC.md`](../../research/maps/SPEC.md) holds every number.
 

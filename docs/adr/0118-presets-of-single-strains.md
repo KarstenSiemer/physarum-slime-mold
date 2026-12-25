@@ -6,6 +6,8 @@
 - Extends [ADR 0006](0006-strains-and-attraction-matrix.md) (Add strain, and the buttons of its matrix),
   [ADR 0022](0022-jones-and-extended-model.md) (the panel of the extended model) and
   [ADR 0115](0115-both-worlds-stay.md) (each world has presets of its own).
+- Extended by [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (2026-12-25): the Whirls of one agent per cell are now
+  called Turning pads.
 - The runs, the relations of every pair and what failed: [research/strains](../../research/strains/RESULT.md).
 
 ## Context
