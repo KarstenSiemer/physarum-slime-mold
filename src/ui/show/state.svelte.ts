@@ -4,8 +4,8 @@ import { tick as rendered } from 'svelte';
 import { flipped } from '../../model/circuits';
 import type { Settings } from '../../model/params';
 import { presetById, START } from '../../model/presets';
-import { GpuUnavailableError } from '../../engine/gpu';
-import type { Learned, Stage } from '../../nebula/stage';
+import type { Learned } from '../../nebula/late';
+import type { Stage } from '../../nebula/stage';
 import { stayAwake } from '../awake';
 import {
   app,
@@ -16,6 +16,8 @@ import {
   leaveFullScreen,
   leaving,
   loadShown,
+  POWER_OFF,
+  powerFailed,
   setSwitches,
   showControls,
   showNotice,
@@ -27,6 +29,7 @@ import {
   changesOf,
   entryAt,
   FADE_MS,
+  Faults,
   flipsAt,
   inputOf,
   leftOut,
@@ -132,9 +135,7 @@ let stage: Stage | undefined;
 let learned: Learned | undefined;
 /** The nets of this page so far: each has other colors. */
 let nets = 0;
-/** How often the net could not start or go on in this page. After MOST_FAILS times it is left out. */
-let fails = webgpu ? 0 : Infinity;
-const MOST_FAILS = 2;
+const faults = new Faults();
 /** What the show changed for its pictures, and what comes back at its end. */
 let before: (Pick<typeof app, 'rails'> & { view: ReturnType<typeof viewOf> }) | undefined;
 
@@ -162,7 +163,7 @@ function take(entry: Entry) {
   repeated = false;
   app.rails = entry.kind === 'scene' && entry.rails === true;
   if (entry.kind === 'net') {
-    show.net = netOf(nets++, Math.random());
+    show.net = netOf(nets++, Math.random(), show.camera && !calm);
     return;
   }
   const p = sceneOf(entry);
@@ -213,11 +214,11 @@ function keepLosses(l: Losses): boolean {
     return false;
   }
 }
-/** The entries that are left out: after two losses, and the net where it cannot run. */
+/** The entries that are left out: after two losses, and the net where it cannot run or rests after its faults. */
 const out = (l = losses()) => {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never rendered
   const gone = new Set(leftOut(l ?? { at: [], ran: {} }));
-  if (fails >= MOST_FAILS) for (const e of program) if (e.kind === 'net') gone.add(e.id);
+  if (!webgpu || faults.rests(performance.now())) for (const e of program) if (e.kind === 'net') gone.add(e.id);
   return gone;
 };
 /** The entry after `entry`. The net waits for the next round when its code is not there yet. */
@@ -259,6 +260,7 @@ export function startShow() {
   // The memory can be another one since.
   grids.clear();
   learned = undefined;
+  faults.clear();
   show.on = true;
   keepBefore();
   hideControls();
@@ -304,8 +306,9 @@ export function endShow() {
   if (!known?.power) return;
   const { power: _told, ...rest } = known;
   keepLosses(rest);
-  // On the page of the loss itself, the error says it.
-  if (!app.error) showNotice('The graphics device failed during the show. Full power is off now.', 12_000);
+  // On the page of the loss itself, the error says it, but not when the net lost its device first.
+  if (!app.error) showNotice(`The graphics device failed during the show.${POWER_OFF}`, 12_000);
+  else if (!app.error.includes(POWER_OFF)) app.error += POWER_OFF;
 }
 
 export function nextEntry() {
@@ -376,7 +379,7 @@ async function raiseNet(entry: NetEntry, own: ShowClock, ready: (ok: () => boole
   const fail = (err: unknown) => {
     if (mine !== turn) return;
     console.warn(`The show leaves the entry ${entry.id}.`, err);
-    fails = err instanceof GpuUnavailableError ? Infinity : fails + 1;
+    faults.add(performance.now());
     play(next(entry));
   };
   try {
@@ -388,12 +391,15 @@ async function raiseNet(entry: NetEntry, own: ShowClock, ready: (ok: () => boole
       ...show.net,
       canvas: show.canvas,
       fullPower: app.fullPower,
-      still: !show.camera || calm,
       tiny,
       learned,
       onfail: fail,
-      // The slime mold can have lost its own one too: the page loads again, as after every loss.
-      onlost: (err) => getEngine()?.onError?.(err),
+      // The slime mold can have lost its own one too: the page loads again, as after every loss. No error of the engine: it
+      // goes on when somebody ends the show before that.
+      onlost: (err) => {
+        console.warn(err);
+        showFailed({ ran: true, power: powerFailed() !== '' });
+      },
     }));
     await made.open();
     if (await ready(() => made.ready)) own.rise();
@@ -421,13 +427,14 @@ function tick(now: number) {
     again(scene);
     return;
   }
+  if (!scene && stage?.tooLarge) clock.skip();
   const phase = clock.tick(ms, step);
   [show.phase, show.curtain] = [phase, clock.curtain];
   if (phase === 'over') {
     if (clock.late) {
       console.warn(`The show leaves the scene ${entry.id}: its picture did not come.`);
-      if (!scene) fails++;
-    }
+      if (!scene) faults.add(performance.now());
+    } else if (!scene && clock.seconds > 0) faults.clear();
     play(next(entry));
     return;
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nebulaHash, parseNebula } from './address';
 import { KINDS, smaller, type Device } from './kinds';
-import { Lateness, Softness, type Verdict } from './late';
+import { Lateness, firstTurn, nextTurn, REST, Softness, type Learned, type Verdict } from './late';
 
 describe('the address of the Nebula', () => {
   it('holds the kind and the seed', () => {
@@ -136,5 +136,78 @@ describe('the size of the picture', () => {
     expect(soft.part).toBe(0.8);
     soft.keepSharp();
     expect(run(soft, 5, 60, clock)).toEqual(['slow 1']);
+  });
+
+  it('has room for more work only when it is sharp, and quick without a break up to now', () => {
+    const [soft, clock] = [new Softness(false), { now: 0 }];
+    run(soft, 9, 12, clock);
+    expect(soft.room).toBeUndefined();
+    run(soft, 3, 12, clock);
+    expect(soft.room).toBeCloseTo(12);
+    run(soft, 4, 14, clock);
+    expect(soft.room).toBeUndefined();
+    // Late pictures make it soft, and a soft picture leaves no room however quick it is.
+    run(soft, 5, 60, clock);
+    run(soft, 9, 12, clock);
+    expect([soft.part, soft.room]).toEqual([0.8, undefined]);
+    // The first sharp picture after that: nobody has measured it yet.
+    while (soft.part < 1) run(soft, 0.1, 12, clock);
+    expect(soft.room).toBeUndefined();
+    run(soft, 12, 12, clock);
+    expect(soft.room).toBeCloseTo(12);
+    soft.begin();
+    expect(soft.room).toBeUndefined();
+  });
+
+  describe('the colony of the next turn in the show', () => {
+    const sizes = [7500, 2000, 1500, 550, 280];
+    const softness = (part: number, room?: number) => ({ part, room }) as unknown as Softness;
+    const next = (turn: Learned, slow = false, all = sizes) => nextTurn(turn, slow, all, 1500);
+    const at = (agents: number, soft: Softness): Learned => ({ ...firstTurn(agents), soft });
+
+    it('is smaller after a slow turn, begins sharp, and comes back after a rest that doubles', () => {
+      const [late, sharp] = [softness(0.65), softness(1)];
+      let turn = at(1500, late);
+      /** One slow turn. Returns the number of turns with the smaller colony. */
+      const fail = () => {
+        turn = next({ ...turn, soft: late }, true);
+        expect([turn.agents, turn.soft.part]).toEqual([550, 1]);
+        for (let k = 0; k < 100; k++) {
+          turn = next({ ...turn, soft: sharp });
+          if (turn.agents === 1500) return k + 1;
+        }
+        return Infinity;
+      };
+      expect(turn.again).toBe(REST);
+      expect([fail(), fail(), fail()]).toEqual([REST + 1, 2 * REST + 1, 4 * REST + 1]);
+      expect(turn.soft.part).toBe(1);
+      // It came in time: the next slow turn is another matter.
+      turn = next({ ...turn, soft: softness(0.8) });
+      expect(turn.agents).toBe(1500);
+      expect(fail()).toBe(REST + 1);
+      // The smallest has nothing below it.
+      expect(next(at(280, late), true)).toEqual(at(280, late));
+    });
+
+    it('stays while it is soft, and keeps the sharpness that came in time', () => {
+      for (const agents of [1500, 550]) expect(next(at(agents, softness(0.8)))).toEqual(at(agents, softness(0.8)));
+    });
+
+    it('is above the usual one only with room for its work, and only while it stays sharp', () => {
+      const from = (agents: number, soft: Softness) => next(at(agents, soft)).agents;
+      expect(from(1500, softness(1))).toBe(1500);
+      expect(from(1500, softness(1, 12))).toBe(2000);
+      expect(from(2000, softness(1, 12))).toBe(2000);
+      expect(from(2000, softness(1, 6))).toBe(7500);
+      expect(from(7500, softness(1, 6))).toBe(7500);
+      expect(next(at(7500, softness(0.8)))).toMatchObject({ agents: 2000, rest: REST });
+      // Without Full power there is none above it.
+      expect(next(at(1500, softness(1, 5)), false, sizes.slice(2)).agents).toBe(1500);
+    });
+
+    it('is the same for the tiny one of the tests', () => {
+      const turn = at(35, softness(1, 5));
+      expect([next(turn), next(turn, true)]).toEqual([turn, turn]);
+    });
   });
 });

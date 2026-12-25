@@ -70,7 +70,7 @@ export const PROGRAM: readonly Entry[] = [
   { kind: 'scene', id: 'maze', pace: 60, from: 100, best: [200, 2900], ends: 3300 },
   { kind: 'scene', id: 'three-networks', pace: 60, from: 60, best: [400, 3600], ends: 3800 },
   // The ball grows for 12 s, then the camera flies in.
-  { kind: 'net', id: 'growing-net', pace: 30, from: 0, best: [60, 2400], ends: 2400 },
+  { kind: 'net', id: 'growing-net', pace: 30, from: 0, best: [60, 1950], ends: 1950 },
   {
     kind: 'scene',
     id: 'silk',
@@ -158,11 +158,44 @@ export const lineOf = (e: Entry) => (e.kind === 'net' ? NET.line : undefined);
 
 /** The colors of the net, one after the other. */
 export const COLORS: readonly PaletteId[] = ['nebula', 'ember', 'ice', 'moss'];
-/** The seed and the colors of the net that comes as number `n` (from 0). `random`: from 0 to 1, without 1. */
-export const netOf = (n: number, random: number) => ({
+/**
+ * The net that comes as number `n` (from 0). `random`: from 0 to 1, without 1. `moves`: the show has its slow camera, and the
+ * system wants no reduced motion. Without it, the camera stays outside, and the colony grows before it.
+ */
+export const netOf = (n: number, random: number, moves: boolean) => ({
   seed: 1 + Math.floor(random * 999_999),
   palette: COLORS[n % COLORS.length] ?? 'nebula',
+  still: !moves,
 });
+
+/** After so many faults one after the other the net rests, for this long the first time, in ms. */
+const MOST_FAULTS = 2;
+const REST_MS = 3_600_000;
+
+/**
+ * The faults of the net: it could not start or go on, or its picture did not come. A stream runs for days, so no fault ends
+ * it for good: after the second one in a row it rests for an hour, and after each more for twice as long.
+ */
+export class Faults {
+  private count = 0;
+  private until = -Infinity;
+
+  /** `now`: any clock, in ms. */
+  add(now: number) {
+    this.count++;
+    if (this.count >= MOST_FAULTS) this.until = now + REST_MS * 2 ** (this.count - MOST_FAULTS);
+  }
+
+  /** The net had its turn. */
+  clear() {
+    this.count = 0;
+    this.until = -Infinity;
+  }
+
+  rests(now: number): boolean {
+    return now < this.until;
+  }
+}
 
 /** What the show changes in `s`, the settings of the scene of the entry. */
 export function changesOf(e: SceneEntry, s: Settings): Partial<Settings> {

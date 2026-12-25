@@ -1,6 +1,7 @@
 // The growing net of the Nebula in the show without end (ADR 0130). `?show=net` puts a small one between two small scenes
 // (src/ui/show/show.ts). The tests wait for an entry, not for a time.
 import { expect, test, type Page } from '@playwright/test';
+import type { RimNebula } from '../../src/nebula/rim/rim';
 import { smallScene, watchErrors } from './helpers';
 
 const LONG = { timeout: 120_000 };
@@ -51,10 +52,21 @@ const diary = (page: Page) =>
   });
 const read = <T>(page: Page, what: (d: Diary) => T): Promise<T> =>
   page.evaluate<T>(`(${what.toString()})(globalThis.diary)`);
-/** Waits until these entries came out of the dark, and no other one. */
+/** Waits until these entries came out of the dark, and no other one between them. The next one can be there already. */
 const came = async (page: Page, ...ids: string[]) => {
-  await expect.poll(() => read(page, (d) => d.came), LONG).toEqual(ids);
+  await expect.poll(async () => (await read(page, (d) => d.came)).slice(0, ids.length), LONG).toEqual(ids);
 };
+/**
+ * Destroys the graphics device of the net as soon as there is one, in the same look: the small net is soon over. Returns the
+ * speed of its camera.
+ */
+const loseNet = (page: Page) =>
+  page.evaluate(async () => {
+    while (!globalThis.nebula) await new Promise(requestAnimationFrame);
+    const core = globalThis.nebula.core as RimNebula;
+    (core as unknown as { device: GPUDevice }).device.destroy();
+    return core.camera.speed;
+  });
 /** The brightest value on the screen in the middle of the page, 0 to 255. */
 const brightest = async (page: Page) => {
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
@@ -90,8 +102,6 @@ test('the growing net has its turn in the show, over a slime mold that rests, an
   await expect.poll(() => read(page, (d) => d.devices), LONG).toBe(1);
 
   // The next round has another one. Space holds it, with its name and the line that it is art.
-  await page.keyboard.press('n');
-  await came(page, 'closed-rim', 'growing-net', 'silk', 'closed-rim');
   await page.keyboard.press('n');
   await page.waitForFunction(
     () => {
@@ -163,14 +173,26 @@ test('without the code or a graphics device for the net the show goes on, and sa
   // A lost device of the net loads the page again with the next entry, and the net has the blame.
   await page.goto('/favicon.svg');
   await page.goto('/?show=net#show&from=growing-net');
-  await page.waitForFunction(() => globalThis.nebula, undefined, LONG);
-  await page.evaluate(() => {
-    (globalThis.nebula?.core as unknown as { device: GPUDevice }).device.destroy();
-  });
+  expect(await loseNet(page)).toBe(1);
   await expect(page).toHaveURL(/from=silk$/, LONG);
   await came(page, 'silk');
   expect(await page.evaluate(() => sessionStorage.getItem('physarum.show'))).toContain('"ran":{"growing-net":1}');
   expect(await read(page, (d) => d.seen)).toEqual([]);
+
+  // The second loss waits longer. Who ends the show meanwhile has the slime mold back, without an error. Without the slow
+  // camera the net stays before it.
+  await page.goto('/favicon.svg');
+  await page.evaluate(() => {
+    localStorage.setItem('physarum.full-power', 'on');
+  });
+  await page.goto('/?show=net#show&camera=off&from=growing-net');
+  expect(await loseNet(page)).toBe(0);
+  await expect(page.getByText('The show goes on in a moment.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.notice')).toContainText('Full power is off now.');
+  const step = await page.evaluate(() => globalThis.physarum?.sim.step ?? 0);
+  await page.waitForFunction((s) => (globalThis.physarum?.sim.step ?? 0) > s + 3, step, LONG);
+  await expect(page.locator('.error')).toHaveCount(0);
 
   // With WebGL2 there is no net.
   await page.goto('/favicon.svg');

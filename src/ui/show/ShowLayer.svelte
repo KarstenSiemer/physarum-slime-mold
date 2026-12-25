@@ -65,8 +65,9 @@
   }
   .scene-name span {
     display: block;
-    font-size: max(11px, 0.62em);
-    font-weight: 400;
+    /* 13 pixels in that player. */
+    font-size: max(13px, 0.8em);
+    font-weight: 500;
   }
   .wait {
     left: 50%;

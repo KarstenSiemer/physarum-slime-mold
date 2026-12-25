@@ -1431,6 +1431,8 @@ function keepShape(e: Engine) {
   showNotice(adjusted);
 }
 
+export const POWER_OFF = ' Full power is off now.';
+
 /**
  * The graphics device is lost, or the simulation does not start: Full power goes off, or a reload would fail again and
  * again. Gives the sentence for the message. The engine of this page stays as it is.
@@ -1438,7 +1440,7 @@ function keepShape(e: Engine) {
 export function powerFailed(): string {
   if (!app.fullPower) return '';
   storePower(false);
-  return ' Full power is off now.';
+  return POWER_OFF;
 }
 
 /**

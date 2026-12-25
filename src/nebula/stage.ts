@@ -2,8 +2,8 @@
 // which goes with it, so nothing stays in the memory. The show gives it the canvas and calls it for every picture.
 import { initGpu } from '../engine/gpu';
 import { paceAt } from './film';
-import { KINDS, makeNebula, smaller, thisDevice, type KindPlan, type PaletteId, type Running } from './kinds';
-import { Softness } from './late';
+import { KINDS, makeNebula, thisDevice, type KindPlan, type PaletteId, type Running } from './kinds';
+import { firstTurn, nextTurn, type Learned } from './late';
 import { pictureSize } from './sizes';
 
 /** Pictures that are not finished yet, at most, as in the view. */
@@ -15,17 +15,11 @@ const SETTLE_PICTURES = 90;
 /** Steps of the show per second (NetEntry). */
 const PACE = 30;
 
-/** What a turn of the net learned about this computer, for the next one. */
-export interface Learned {
-  /** The colony: each stage makes the plans anew, so its number of agents names it. */
-  agents: number;
-  soft: Softness;
-}
-
 export interface StageOrder {
   canvas: HTMLCanvasElement;
   seed: number;
   palette: PaletteId;
+  /** Colonies above the usual one may come, once the smaller ones left room (nextTurn()). */
   fullPower: boolean;
   /** The camera stays outside, and the colony grows before it. */
   still: boolean;
@@ -44,7 +38,12 @@ export class Stage {
   private net: Running | undefined;
   private plan: KindPlan;
   private readonly all: KindPlan[];
-  private readonly soft: Softness;
+  /** The colony, its sharpness, and when a larger one may come. */
+  private turn: Learned;
+  /** The agents of the usual colony, with which the show starts. */
+  private readonly usual: number;
+  /** The agents of all colonies that this computer may have, from the largest. */
+  private readonly sizes: number[];
   /** Only a smaller colony would help: the pictures come late, or the memory is full. */
   private slow = false;
   private closed = false;
@@ -60,11 +59,15 @@ export class Stage {
   private rested = 0;
 
   constructor(private readonly order: StageOrder) {
-    const { own, all } = KINDS.growing.plans(thisDevice(order.fullPower, order.tiny));
-    this.plan = all.find((p) => p.agents === order.learned?.agents) ?? own;
+    const { fullPower, tiny, learned } = order;
+    const { own, all } = KINDS.growing.plans(thisDevice(fullPower, tiny));
+    // In the view a person takes a smaller colony when Full power is too much. Here nobody does.
+    const usual = KINDS.growing.plans(thisDevice(false, tiny)).own;
+    this.turn = learned ?? firstTurn(usual.agents);
+    this.plan = all.find((p) => p.agents === this.turn.agents) ?? usual;
     this.all = all;
-    // With full power a person asked for the best picture (ADR 0124).
-    this.soft = order.learned?.soft ?? new Softness(order.fullPower);
+    this.usual = usual.agents;
+    this.sizes = all.map((p) => p.agents).filter((n) => n <= own.agents);
   }
 
   /** Builds the net. After close() it stops without a word. Throws when this computer cannot have one. */
@@ -92,12 +95,13 @@ export class Stage {
     try {
       const { plan, nebula } = await makeNebula(device, this.plan, this.all, seed, (p) => this.size(p));
       if (this.isClosed()) return; // its memory went with the device
+      if (plan !== this.plan) this.turn = { ...this.turn, agents: plan.agents, rest: this.turn.again }; // the memory was full
       this.plan = plan;
       this.net = globalThis.nebula = nebula;
       this.pace = nebula.pace;
       nebula.setPalette?.(palette);
       if (still) nebula.holdCamera?.();
-      this.soft.begin();
+      this.turn.soft.begin();
     } catch (err) {
       // A lost device can break the build: then `lost` above says so first, and the show closes this.
       await new Promise((done) => setTimeout(done));
@@ -110,7 +114,7 @@ export class Stage {
 
   private size({ pixels }: KindPlan): [number, number] {
     const { clientWidth, clientHeight } = this.order.canvas;
-    return pictureSize(clientWidth, clientHeight, devicePixelRatio, pixels, this.soft.part);
+    return pictureSize(clientWidth, clientHeight, devicePixelRatio, pixels, this.turn.soft.part);
   }
 
   /** Its time, in steps of the show. A graphics card that is behind has a slower net. */
@@ -123,10 +127,15 @@ export class Stage {
     return this.finished >= FIRST_PICTURES;
   }
 
-  /** What the next turn starts with: a smaller colony when this one came late to its end. */
+  /** A colony above the usual one that this computer does not carry: the show goes on at once. */
+  get tooLarge(): boolean {
+    return this.slow && this.plan.agents > this.usual;
+  }
+
+  /** What the next turn starts with. */
   get learned(): Learned {
-    const next = this.slow ? smaller(this.plan, this.all) : undefined;
-    return { agents: (next ?? this.plan).agents, soft: this.soft };
+    if (this.seconds === 0 && !this.slow) return this.turn; // nobody saw it
+    return nextTurn(this.turn, this.slow, this.sizes, this.usual);
   }
 
   /** The next picture, `ms` after the last call. `rests`: the net stands still. */
@@ -163,7 +172,7 @@ export class Stage {
       this.finished++;
       if (rests || document.hidden || this.isClosed()) return;
       const now = performance.now();
-      const news = this.soft.picture(now, now - from, net.heavy);
+      const news = this.turn.soft.picture(now, now - from, net.heavy);
       if (news === 'slow') this.slow = true;
       else if (news === 'well') this.slow = false;
     };

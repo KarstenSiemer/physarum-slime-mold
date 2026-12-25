@@ -274,6 +274,7 @@ const NEBULA_FILM = 'src/nebula/film.ts';
 const [NEBULA_FILM_UNIT, NEBULA_FILM_GPU] = ['src/nebula/film.test.ts', 'src/nebula/film.gpu.test.ts'];
 /** The growing net in the show without end (ADR 0130). */
 const [STAGE, STAGE_GPU] = ['src/nebula/stage.ts', 'src/nebula/stage.gpu.test.ts'];
+const LATE = 'src/nebula/late.ts';
 const [SHOW, SHOW_UNIT] = ['src/ui/show/show.ts', 'src/ui/show/show.test.ts'];
 const [FILM_LOOP, FILM_GPU] = ['src/ui/film/film.ts', 'src/ui/film/film.gpu.test.ts'];
 
@@ -10836,8 +10837,8 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'NS12 stage.ts: the next net forgets the size that came in time',
     STAGE,
-    'all.find((p) => p.agents === order.learned?.agents) ?? own',
-    'own',
+    'this.turn = learned ?? firstTurn(usual.agents);',
+    'this.turn = firstTurn(usual.agents);',
     '',
     STAGE_GPU,
   ],
@@ -10890,6 +10891,120 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '',
     STAGE_GPU,
   ],
+  [
+    'NS20 late.ts: the larger colony comes back at once',
+    LATE,
+    'rest: again, again: 2 * again',
+    'rest: 0, again: 2 * again',
+    '',
+    NEBULA_UNIT,
+  ],
+  [
+    'NS21 late.ts: the rest never gets longer',
+    LATE,
+    'rest: again, again: 2 * again',
+    'rest: again, again',
+    '',
+    NEBULA_UNIT,
+  ],
+  [
+    'NS22 late.ts: a smaller colony is for good',
+    LATE,
+    'if (rest === 0 && larger',
+    'if (rest < 0 && larger',
+    '',
+    NEBULA_UNIT,
+  ],
+  [
+    'NS23 late.ts: the largest colony comes without room for it',
+    LATE,
+    '(soft.room * larger) / agents < LONG',
+    'soft.room < LONG',
+    '',
+    NEBULA_UNIT,
+  ],
+  [
+    'NS24 late.ts: a colony above the usual one stays when it is soft',
+    LATE,
+    '(slow || (agents > usual && soft.part < 1))',
+    'slow',
+    '',
+    NEBULA_UNIT,
+  ],
+  [
+    'NS25 late.ts: a larger picture has room before anybody measured it',
+    LATE,
+    '      this.late.room = false; // nobody measured the larger picture yet\n',
+    '',
+    '',
+    NEBULA_UNIT,
+  ],
+  [
+    'NS26 late.ts: one quick time counts to the end',
+    LATE,
+    '    if (mean >= SHORT) this.room = false;\n',
+    '',
+    '',
+    NEBULA_UNIT,
+  ],
+  [
+    'NS27 late.ts: a slow turn long ago still counts',
+    LATE,
+    'agents >= usual && !slow ? REST : turn.again',
+    'turn.again',
+    '',
+    NEBULA_UNIT,
+  ],
+  [
+    'NS28 stage.ts: full power starts with the largest colony',
+    STAGE,
+    'learned ?? firstTurn(usual.agents)',
+    'learned ?? firstTurn(own.agents)',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS29 stage.ts: also the usual colony gives up at once',
+    STAGE,
+    'this.slow && this.plan.agents > this.usual',
+    'this.slow',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS30 stage.ts: a colony without memory comes again at once',
+    STAGE,
+    'rest: this.turn.again }',
+    'rest: 0 }',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS31 stage.ts: a net that nobody saw counts as a good turn',
+    STAGE,
+    'if (this.seconds === 0 && !this.slow) return this.turn;',
+    '',
+    '',
+    STAGE_GPU,
+  ],
+  ['NS32 show.ts: the camera flies in although it must rest', SHOW, 'still: !moves', 'still: false', '', SHOW_UNIT],
+  [
+    'NS33 show.ts: the net tries again after every fault',
+    SHOW,
+    'if (this.count >= MOST_FAULTS)',
+    'if (this.count < 0)',
+    '',
+    SHOW_UNIT,
+  ],
+  [
+    'NS34 show.ts: faults that are days apart add up',
+    SHOW,
+    '    this.count = 0;\n    this.until',
+    '    this.until',
+    '',
+    SHOW_UNIT,
+  ],
+  ['NS35 show.ts: every rest is an hour', SHOW, 'REST_MS * 2 ** (this.count - MOST_FAULTS)', 'REST_MS', '', SHOW_UNIT],
 ];
 
 const only = process.argv.slice(2);

@@ -504,6 +504,8 @@
 
   /** Nothing runs any more: the page says why, or the show brings it back. `ran`: false without a graphics device. */
   function failed(message: string, ran = true) {
+    // The first reason stands. A lost device can bring more than one, and the later ones know nothing of Full power.
+    if (app.error) return;
     const power = ran ? powerFailed() : '';
     app.error = message + power;
     showFailed({ ran, power: power !== '' });

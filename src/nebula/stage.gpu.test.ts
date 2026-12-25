@@ -1,6 +1,6 @@
 // The growing net in the show without end (ADR 0130), without the page around it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Softness } from './late';
+import { firstTurn, REST, type Softness } from './late';
 import { OutOfMemoryError } from '../engine/gpu';
 import { KINDS, type KindPlan } from './kinds';
 import type { RimNebula } from './rim/rim';
@@ -126,7 +126,7 @@ describe('the net in the show', { timeout: 300_000 }, () => {
     }));
     let news: 'slow' | 'well' = 'slow';
     const soft = { part: 1, begin: () => undefined, picture: () => news } as unknown as Softness;
-    const { o, said } = order({ still: true, learned: { agents: 3000, soft } });
+    const { o, said } = order({ still: true, learned: { ...firstTurn(3000), soft } });
     const stage = new Stage(o);
     await stage.open();
     expect(core().camera.speed).toBe(0);
@@ -141,7 +141,8 @@ describe('the net in the show', { timeout: 300_000 }, () => {
     devices[0]?.device.dispatchEvent(full);
     expect(said).toEqual(['fail full']);
     const { learned } = stage;
-    expect(learned).toEqual({ agents: 2000, soft });
+    expect(learned).toMatchObject({ agents: 2000, rest: REST });
+    expect(stage.tooLarge).toBe(false); // the usual one plays to its end
     stage.close();
 
     const next = new Stage({ ...order().o, learned });
@@ -151,11 +152,45 @@ describe('the net in the show', { timeout: 300_000 }, () => {
     const lost = order({ learned });
     const last = new Stage(lost.o);
     await last.open();
-    expect(last.learned.agents).toBe(1000);
+    expect(last.learned).toMatchObject({ agents: 1000, rest: 2 * REST });
     devices.at(-1)?.device.destroy();
     await expect.poll(() => lost.said.length).toBe(1);
     expect(lost.said[0]).toMatch(/^lost The nebula lost the graphics device/);
     last.close();
+  });
+
+  it('starts with the usual colony also with full power, and gives a larger one up at once when it is slow', async () => {
+    const all = [plan(3000), plan(2000), plan(1000)];
+    const plans = vi
+      .spyOn(KINDS.growing, 'plans')
+      .mockImplementation(({ fullPower }) => ({ own: plan(fullPower ? 3000 : 2000), choices: [], all }));
+    let news: 'slow' | 'well' = 'well';
+    const soft = { part: 1, room: 5, begin: () => undefined, picture: () => news } as unknown as Softness;
+    const first = new Stage(order({ fullPower: true, learned: undefined }).o);
+    expect(plans).toHaveBeenCalledTimes(2);
+    expect(first.learned.agents).toBe(2000);
+    // The quick turn before found room for more.
+    const learned = { ...firstTurn(2000), soft };
+    /** The colony after a turn that went well. */
+    const after = async (fullPower: boolean) => {
+      const quick = new Stage(order({ fullPower, learned }).o);
+      await quick.open();
+      expect(quick.learned).toBe(learned); // no turn yet
+      await draw(quick, 10, false, () => quick.step > 0);
+      quick.close();
+      return quick.learned.agents;
+    };
+    expect(await after(false)).toBe(2000);
+    const agents = await after(true);
+    expect(agents).toBe(3000);
+    const stage = new Stage(order({ fullPower: true, learned: { ...firstTurn(agents), soft } }).o);
+    await stage.open();
+    await draw(stage, 10, true, () => stage.ready);
+    expect(stage.tooLarge).toBe(false);
+    news = 'slow';
+    await draw(stage, 10, false, () => stage.tooLarge);
+    expect(stage.learned).toMatchObject({ agents: 2000, rest: REST });
+    stage.close();
   });
 
   it('draws no more pictures after a while of rest, until it goes on', async () => {
