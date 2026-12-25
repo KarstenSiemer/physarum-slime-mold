@@ -10,8 +10,8 @@
 // of the crown: the flow over 8 neighbours, the base conductance and the flux to the front (ADR 0086), and of the
 // avoidance of slime as settings: the weight on slime and the reach to fresh ground (ADR 0088), and of the rules of
 // agents that share cells: thick trail, uneven steps and the limit of a crowd, and of the light of the agents in the
-// style Agents only (ADR 0117), of the slime circuits with light as the switch (ADR 0122), and of the growing net of the view Nebula
-// (ADR 0127). The script
+// style Agents only (ADR 0117), of the slime circuits with light as the switch (ADR 0122), of the growing net of the view Nebula
+// (ADR 0127), and of its film (ADR 0129). The script
 // puts one wrong rule at a time into a source file of the app,
 // runs the GPU tests of the flow, of the picture or of the agents on the backend of that file, and puts the file back.
 // A wrong rule of the food sites on the CPU (decision 17, sites.ts) runs the unit tests of its file, and so does one of
@@ -269,6 +269,10 @@ const SCENT_UNIT = 'src/engine/scent.test.ts';
 const RIM = 'src/nebula/rim/';
 const [RIM_PASSES, RIM_PICTURE] = [`${RIM}rim.gpu.test.ts`, `${RIM}rim.picture.gpu.test.ts`];
 const NEBULA_UNIT = 'src/nebula/view.test.ts';
+/** The film of a nebula, and the loop that it shares with the films of the scenes (ADR 0129). */
+const NEBULA_FILM = 'src/nebula/film.ts';
+const [NEBULA_FILM_UNIT, NEBULA_FILM_GPU] = ['src/nebula/film.test.ts', 'src/nebula/film.gpu.test.ts'];
+const [FILM_LOOP, FILM_GPU] = ['src/ui/film/film.ts', 'src/ui/film/film.gpu.test.ts'];
 
 /**
  * A wrong rule: its name, the file, the text of the right rule in it, the wrong text, the tests to run (a part of their
@@ -10478,6 +10482,214 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '',
     '',
     'src/nebula/nebula.test.ts',
+  ],
+  [
+    'FN1 nebula/film.ts: the first picture moves on too',
+    NEBULA_FILM,
+    'const on = i === 0 ? 0 : at(times, i) - at(times, i - 1);',
+    'const on = at(times, Math.max(i, 1)) - at(times, Math.max(i, 1) - 1);',
+    '',
+    NEBULA_FILM_GPU,
+  ],
+  [
+    'FN2 nebula/film.ts: a new colony does not take the colors',
+    NEBULA_FILM,
+    '          nebula?.setPalette?.(o.palette);\n',
+    '',
+    '',
+    NEBULA_FILM_GPU,
+  ],
+  [
+    'FN3 nebula/film.ts: the end keeps the memory of the film pictures',
+    NEBULA_FILM,
+    '      nebula?.endFilm();\n      if',
+    '      if',
+    '',
+    NEBULA_FILM_GPU,
+  ],
+  [
+    'FN4 nebula/film.ts: the end keeps the colony of the film',
+    NEBULA_FILM,
+    '      if (!running) nebula?.destroy();\n',
+    '',
+    '',
+    NEBULA_FILM_GPU,
+  ],
+  [
+    'FN5 nebula/film.ts: the end frees the nebula of the page',
+    NEBULA_FILM,
+    'if (!running) nebula?.destroy();',
+    'nebula?.destroy();',
+    '',
+    NEBULA_FILM_GPU,
+  ],
+  [
+    'FN6 nebula/film.ts: too little memory for the pictures counts as a lost graphics card',
+    NEBULA_FILM,
+    "full ? 'memory' : 'device'",
+    "'device'",
+    '',
+    NEBULA_FILM_GPU,
+  ],
+  [
+    'FN7 nebula/film.ts: the errors of the first picture are lost',
+    NEBULA_FILM,
+    '        if (error) throw error;\n',
+    '',
+    '',
+    NEBULA_FILM_GPU,
+  ],
+  [
+    'FN8 nebula/film.ts: from now has the pace of a new colony',
+    NEBULA_FILM,
+    'now ? () => clock.pace : fresh',
+    'fresh',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN9 nebula/film.ts: from now begins at the first step',
+    NEBULA_FILM,
+    'from: now ? clock.at : colony.first',
+    'from: colony.first',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN10 nebula/film.ts: from now takes another colony than that of the page',
+    NEBULA_FILM,
+    'const colony = now ? page : (',
+    'const colony = (',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN11 nebula/film.ts: the slow start counts the steps of a large volume as those of a small one',
+    NEBULA_FILM,
+    '(grown(step, cells) - SLOW.from)',
+    '(step - SLOW.from)',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN12 nebula/film.ts: a large volume fills more slowly',
+    NEBULA_FILM,
+    '((30 * cells) / 224)',
+    '30',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN13 nebula/film.ts: the clock takes all pictures for the same',
+    NEBULA_FILM,
+    'net ? weight(time, o.cells) : 1',
+    '1',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN14 nebula/film.ts: the clock forgets the steps',
+    NEBULA_FILM,
+    'STEP * (o.cells / 224) ** 3 * steps',
+    '0 * steps',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN15 nebula/film.ts: a colony that does not fit is offered',
+    NEBULA_FILM,
+    ' && p.filmBytes(pixelsOf(size)) <= budget',
+    '',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN16 nebula/film.ts: a smaller colony than that of the page is offered',
+    NEBULA_FILM,
+    'p.agents > page.agents && ',
+    '',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN17 nebula/film.ts: the star web has films in 4K',
+    NEBULA_FILM,
+    'pixelsOf(SIZES.qhd)',
+    'pixelsOf(SIZES.uhd)',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN18 nebula/film.ts: a 4K picture has one sample',
+    NEBULA_FILM,
+    'Math.max(2, Math',
+    'Math.max(1, Math',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN19 nebula/film.ts: the speed counts twice for the star web',
+    NEBULA_FILM,
+    "kind === 'growing' ? paceAt",
+    'kind.length > 0 ? paceAt',
+    '',
+    NEBULA_FILM_UNIT,
+  ],
+  [
+    'FN20 kinds.ts: the star web moves on with every sample',
+    'src/nebula/kinds.ts',
+    'core.frame(k === 0 ? on : 0, target, k > 0 || on === 0)',
+    'core.frame(on, target, on === 0)',
+    '',
+    NEBULA_FILM_GPU,
+  ],
+  [
+    'FN21 film.ts: the film of a nebula waits while its tab is hidden',
+    FILM_LOOP,
+    'if (!source.hides) await visible();',
+    'await visible();',
+    '',
+    NEBULA_FILM_GPU,
+  ],
+  [
+    'FN22 film.ts: the first picture of a run moves on too',
+    FILM_LOOP,
+    'i === 0 ? 0 : steps);\n',
+    'steps);\n',
+    '',
+    FILM_GPU,
+  ],
+  [
+    'FN23 film.ts: the source keeps the canvas',
+    FILM_LOOP,
+    '  } finally {\n    source.end();\n  }',
+    '  } finally {\n    // nothing\n  }',
+    '',
+    FILM_GPU,
+  ],
+  [
+    'FN24 film.ts: a view that a person moved is lost',
+    FILM_LOOP,
+    '        if (!e.untouched) e.view = view;\n',
+    '',
+    '',
+    FILM_GPU,
+  ],
+  [
+    'FN25 film.ts: the levels of the last picture are not awaited',
+    FILM_LOOP,
+    '      await e.backend.measurement;\n',
+    '',
+    '',
+    'src/ui/film/film.test.ts',
+  ],
+  [
+    'FN26 state: the time that is left takes all pictures for the same',
+    'src/ui/film/state.svelte.ts',
+    'subject.work ?? (',
+    '(',
+    '',
+    'src/ui/film/state.test.ts',
   ],
 ];
 
