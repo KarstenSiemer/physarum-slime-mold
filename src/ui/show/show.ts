@@ -29,6 +29,8 @@ export interface SceneEntry {
   readonly camera?: Move;
   /** A circuit turns one switch at a time: at the step `first`, and then again after `every` steps. */
   readonly flips?: { readonly first: number; readonly every: number };
+  /** A slow computer leaves the scene after so many seconds. Without it, after LONGEST times the seconds of its steps. */
+  readonly most?: number;
 }
 export type Entry = SceneEntry;
 export type Move = 'in' | 'out';
@@ -100,8 +102,18 @@ export const TINY: readonly Entry[] = [
     ends: 60,
     settings: { lattice: [320, 180] },
     camera: 'out',
+    most: 100, // a runner of CI makes few steps per second, and the camera must move
   },
-  { kind: 'scene', id: 'two-of-three', pace: 60, from: 5, best: [5, 60], ends: 60, flips: { first: 10, every: 10 } },
+  {
+    kind: 'scene',
+    id: 'two-of-three',
+    pace: 60,
+    from: 5,
+    best: [5, 60],
+    ends: 60,
+    flips: { first: 10, every: 10 },
+    most: 100, // and a switch must turn
+  },
   { kind: 'scene', id: 'tokyo', pace: 60, from: 5, best: [5, 60], ends: 1e6 },
 ];
 
@@ -121,6 +133,7 @@ export function changesOf(e: Entry, s: Settings): Partial<Settings> {
 export const secondsOf = (e: Entry) => (e.ends - e.from) / e.pace;
 /** A slow computer leaves a scene after this many times its seconds. */
 export const LONGEST = 1.5;
+const mostOf = (e: Entry) => e.most ?? LONGEST * secondsOf(e);
 
 /** The length of a round in minutes, with `dark` seconds for each change. */
 export const minutesOf = (program: readonly Entry[], dark: number) =>
@@ -213,8 +226,7 @@ export class ShowClock {
     }
     if (this.phase === 'dark' || this.phase === 'over') return this.phase;
     this.seconds += passed / 1000;
-    if (this.phase !== 'out' && (step >= this.entry.ends || this.seconds >= LONGEST * secondsOf(this.entry)))
-      this.phase = 'out';
+    if (this.phase !== 'out' && (step >= this.entry.ends || this.seconds >= mostOf(this.entry))) this.phase = 'out';
     const share = passed / this.fade;
     this.shade = this.phase === 'out' ? Math.min(1, this.shade + share) : Math.max(0, this.shade - share);
     if (this.phase === 'in' && this.shade === 0) this.phase = 'run';
@@ -225,7 +237,7 @@ export class ShowClock {
   /** The part of the entry that is done: by its steps or by its time, whichever is further. */
   share(step: number): number {
     const { from, ends } = this.entry;
-    const time = this.seconds / (LONGEST * secondsOf(this.entry));
+    const time = this.seconds / mostOf(this.entry);
     return Math.min(1, Math.max(0, (step - from) / (ends - from), time));
   }
 }
