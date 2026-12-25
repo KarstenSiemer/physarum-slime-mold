@@ -22,9 +22,6 @@ const light = (p: number[], width: number, where: (x: number, y: number) => bool
   return sum / count;
 };
 
-/** Half the side of TINY. Most of a step is the volume, so on SwiftShader a step takes a seventh of the time. */
-const SMALL = { ...TINY.settings, cells: 32, agents: 4400 };
-
 // The name of the backend puts these tests into a part of CI (ADR 0061). A slow runner takes twice as long as a fast one.
 describe('the growing net on webgpu', { timeout: 180_000 }, () => {
   it('the same seed gives the same agents, camera and film picture, live or not', async () => {
@@ -36,7 +33,7 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
     const steps = 27;
     /** A run that comes to the same time in another way, its agents, its camera and its picture. */
     const result = async (seed: number, way: (n: RimNebula) => void | Promise<void>) => {
-      const n = await RimNebula.create(device, 'rgba8unorm', seed, SMALL);
+      const n = await RimNebula.create(device, 'rgba8unorm', seed, TINY.settings);
       await way(n);
       n.advance(steps - n.now);
       n.picture(view, w, h, 2);
@@ -53,7 +50,7 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
       for (let k = 0; n.now < steps - 2; k++) n.frame(at([0.01, 0.05, 0.2], k % 3), view);
     });
     expect(live).toEqual(once);
-    expect(once.agents.length).toBe(SMALL.agents);
+    expect(once.agents.length).toBe(TINY.settings.agents);
     expect(errors).toEqual([]);
     target.destroy();
     device.destroy();
@@ -163,8 +160,8 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
 
   it('the class runs each step by its rules: early, with the slow stream, and with the late flights', async () => {
     const { device, errors, readBuffer, cells } = await readable();
-    // Dense, or no agent begins a flight.
-    const dense = { ...SMALL, agents: 24_000 };
+    // Half the side of TINY: on SwiftShader a step takes a seventh of the time. Dense, or no agent begins a flight.
+    const dense = { ...TINY.settings, cells: 32, agents: 24_000 };
     const { cells: n, agents } = dense;
     const nebula = await RimNebula.create(device, 'rgba8unorm', 5, dense);
     const parts = inside(nebula);
@@ -297,7 +294,7 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
     const [w, h] = [160, 104];
     const target = screen(w, h);
     const view = target.createView();
-    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, SMALL);
+    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, TINY.settings);
     nebula.resize(w, h);
     await nebula.run(70);
     const film = async () => {
@@ -351,7 +348,7 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
     const { device, errors, screen, pixels, cells, paint } = await readable();
     const [w, h] = [96, 64];
     const target = screen(w, h);
-    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, SMALL);
+    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, TINY.settings);
     const parts = inside(nebula);
     // Late enough for empty blocks beside full ones.
     await nebula.run(90);
@@ -360,7 +357,7 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
       return pixels(target);
     };
     const [one, four] = [await film(1), await film(4)];
-    expect(apart(one, four)).toBeGreaterThan(0.1);
+    expect(apart(one, four)).toBeGreaterThan(0.2);
     expect(light(four, w) / light(one, w)).toBeCloseTo(1, 1);
     // Near the eye the reads stay close, however far apart they are elsewhere: else a tube shows a knitted grid.
     nebula.picture(target.createView(), w, h, 4, 4);
