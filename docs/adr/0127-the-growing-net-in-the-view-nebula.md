@@ -8,6 +8,7 @@
   [ADR 0124](0124-full-power-the-wide-weave-and-a-test-of-the-computer.md) (Full power also holds here) and
   [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (the picture of the Nebula in the dialog Scenes).
 - Extended by [ADR 0129](0129-films-of-the-nebula.md) (2026-12-25): the export of a film, which decision 8 left open.
+- Extended by [ADR 0130](0130-the-growing-net-in-the-show.md) (2026-12-25): the net also plays in the show without end.
 
 **In short.** The view Nebula has two kinds. **Growing net** is new and opens by default: up to 7.5 million agents build
 a net of tubes themselves, and the camera flies through it. **Star web** is the nebula of ADR 0120. Both are art.
