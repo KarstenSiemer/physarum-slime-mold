@@ -2069,3 +2069,58 @@ it('tells of agents that were cut, together with a grid that was lowered just be
   agentsCut('Few agents.');
   expect(app.notice).toBe('Few agents.');
 });
+
+// Back in the browser (ADR 0125): App.svelte keeps the scene that goes (`leaving.keep`) and hands it back (returnTo()).
+describe('a scene that comes back', () => {
+  const painted: EnvEdit = {
+    kind: 'food',
+    from: [100, 100],
+    to: [100, 100],
+    radius: 8,
+    grid: [384, 384],
+    boundary: 'dish',
+  };
+
+  it('has its settings and its drawing again, and the view of now', async () => {
+    const { app, currentDrawing, keepScene, leaving, loadPreset, returnTo, sceneChanged, setEngine, startScene } =
+      await fresh();
+    loadPreset('rival-networks');
+    const canvas = { width: 800, height: 600 } as HTMLCanvasElement;
+    const engine = await Engine.create(canvas, structuredClone(app.settings), undefined, new CpuBackend());
+    setEngine(engine);
+    await startScene(engine);
+    engine.paint({ kind: 'food', from: [100, 100], to: [100, 100], radius: 8 });
+    app.settings.speed = 60;
+    const drawing = currentDrawing();
+    expect([drawing.strokes.length, app.envChanged]).toEqual([1, true]);
+
+    let visit: ReturnType<typeof keepScene> | undefined;
+    leaving.keep = () => (visit = keepScene());
+    loadPreset('siege');
+    expect(app.notice).toBe('Siege is loaded. Back in the browser brings your drawing back.');
+    expect([app.scene, currentDrawing().strokes.length, sceneChanged()]).toEqual(['siege', 0, false]);
+    app.settings.showScent = true;
+    if (!visit) throw new Error('not kept');
+    await returnTo(visit);
+    expect([app.scene, app.settings.speed, app.settings.showScent]).toEqual(['rival-networks', 60, true]);
+    expect(currentDrawing().strokes).toEqual(drawing.strokes);
+    expect([app.envChanged, sceneChanged()]).toEqual([true, true]);
+    setEngine(undefined);
+  });
+
+  it('comes back before the engine exists, on a grid that this device runs by now', async () => {
+    const { app, currentDrawing, keepScene, loadPreset, openLink, returnTo } = await fresh();
+    const settings = presetById('dunes')?.settings() ?? defaultSettings();
+    settings.resolution = 2048;
+    const drawing = { scene: 'dunes', revision: 0, origins: [0], shapes: [], strokes: [painted] };
+    openLink({ settings, drawing });
+    const visit = keepScene();
+    loadPreset('siege');
+    app.maxResolution = 1024;
+    void returnTo(visit);
+    expect([app.scene, app.settings.resolution, app.envChanged]).toEqual(['dunes', 1024, true]);
+    expect(currentDrawing().strokes).toEqual([painted]);
+    loadPreset('siege');
+    expect(app.notice).not.toContain('Back in the browser'); // nothing keeps the scene here
+  });
+});

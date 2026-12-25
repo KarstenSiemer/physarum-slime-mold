@@ -301,7 +301,8 @@
         touch screen without a keyboard has no straight lines.
       </p>
       <p>
-        The page address is a link to what you see: the settings, the scene, and the food, light, walls, electrodes and
+        Back in the browser returns to the scene before, with its settings and your drawing, and starts it again. The
+        page address is a link to what you see: the settings, the scene, and the food, light, walls, electrodes and
         slime you painted. Copy it to share the scene or to come back to it. The agents and their trails start again
         when the link opens. If the drawing is too large for a link, a notice says so. The link then opens the scene as
         it loads, without the drawing. If this app cannot read the drawing in a link, a notice says so, and only the

@@ -33,10 +33,14 @@
     deviceAdjusted,
     getEngine,
     hideControls,
+    keepScene,
     keepTool,
+    leaving,
     openLink,
     powerFailed,
+    returnTo,
     ruleUnavailable,
+    sceneChanged,
     setEngine,
     setScene,
     showControls,
@@ -44,10 +48,12 @@
     startScene,
     strokeKind,
     toolsFor,
+    type Visit,
   } from './ui/state.svelte';
   import Toolbar from './ui/Toolbar.svelte';
   import { BrushDrag, StraightLine } from './ui/drag';
   import { GridTuner } from './ui/tune';
+  import { Visits } from './ui/visits';
 
   let canvas: HTMLCanvasElement;
   let panelWrap = $state<HTMLElement>();
@@ -130,8 +136,54 @@
   let nebulaButton: HTMLButtonElement;
   /** The last address of a scene. */
   let sceneHash = '';
+  /** The state of an entry: the address of the scene behind the view, or the key of a scene that this page showed. */
+  const stateOf = () => history.state as { behind?: string; scene?: string } | null;
   /** The entry of the history that this page made for the view holds the address of the scene behind it. */
-  const sceneBehind = () => (history.state as { behind?: string } | null)?.behind;
+  const sceneBehind = () => stateOf()?.behind;
+
+  /** The scenes that Back and Forward bring back (ADR 0125). After a reload the links of their entries must do. */
+  const visits = new Visits<Visit>();
+  /** The key of the scene on screen. A page after a reload makes other keys. */
+  let shown = newKey();
+  /** When the scene on screen was picked, by performance.now(); the first scene and one that came back count as old. */
+  let since = -Infinity;
+  /** A scene that goes sooner than this, in ms, and unchanged was only passed on the way through the list. */
+  const PASSED_MS = 2000;
+
+  function newKey() {
+    return `${performance.timeOrigin}-${Math.random()}`;
+  }
+
+  /** The scene on screen goes for another one: Back brings it back. */
+  function keepForBack() {
+    const passed = performance.now() - since < PASSED_MS && !sceneChanged();
+    if (!passed) visits.keep(shown, keepScene());
+    shown = newKey();
+    since = performance.now();
+    forgetLink();
+    // While the code of the view loads, the entry on top is the one of the view.
+    if (passed || nebula) history.replaceState({ scene: shown }, '', sceneHash || location.pathname + location.search);
+    else history.pushState({ scene: shown }, '');
+    nebula = false;
+  }
+
+  /** Goes to the scene of the entry that the browser shows now. False: only its link can open it. */
+  function arrive(): boolean {
+    const key = stateOf()?.scene;
+    if (key === shown) return true;
+    const visit = visits.get(key);
+    if (key !== undefined && visit) {
+      visits.keep(shown, keepScene());
+      [shown, since] = [key, -Infinity];
+      forgetLink();
+      void returnTo(visit);
+      return true;
+    }
+    // An entry from before a reload can hold the scene that is on screen: the one behind the view.
+    if (location.hash !== sceneHash) return false;
+    history.replaceState({ scene: shown }, '');
+    return true;
+  }
 
   function openNebula() {
     if (nebula || resting) return; // a double click
@@ -156,12 +208,15 @@
     nebula = false;
     // Opened by the button: back to the entry of the scene. Opened by its address: no entry of a scene lies before it.
     if (sceneBehind() !== undefined) history.back();
-    else history.replaceState(null, '', location.pathname + location.search);
+    else history.replaceState({ scene: shown }, '', location.pathname + location.search);
   }
 
   /** The address changed while a film was made or the test ran. */
   let addressWaits = false;
-  /** Back and forward in the browser, or an address typed by hand, close and open the view. After a film, not during it. */
+  /**
+   * Back and forward in the browser, or an address typed by hand: they open and close the view, and they bring a scene.
+   * After a film, not during it.
+   */
   function onpopstate() {
     addressWaits = resting;
     if (addressWaits) return;
@@ -169,9 +224,9 @@
     const open = NEBULA.test(hash);
     // The entry may hold an old scene behind the view: a reload must bring back the last one.
     if (open && !nebula) history.replaceState({ behind: sceneHash }, '', hash);
-    // A link of another scene, put into the address while the view is open: start with it, as in a new tab.
-    if (nebula && !open && hash.length > 1 && hash !== sceneHash) location.reload();
-    else nebula = open;
+    // A link put into the address, or an entry from before a reload: start with its link, as in a new tab.
+    if (open || arrive()) nebula = open;
+    else location.reload();
   }
 
   $effect(() => {
@@ -234,6 +289,8 @@
       if (link) openLink(link);
       else if (start) setScene(start);
       addressRead = true;
+      if (!nebula) history.replaceState({ scene: shown }, '');
+      leaving.keep = keepForBack;
       try {
         // The engine lowers the grid when the device cannot hold it, also for the first allocation. The steps of a new
         // simulation wait for the build of their passes, while the frames draw the dish (ADR 0105).
@@ -274,6 +331,7 @@
     window.addEventListener('popstate', onpopstate, { signal: life.signal });
     return () => {
       life.abort();
+      leaving.keep = undefined;
       clearInterval(stats);
       observer.disconnect();
       getEngine()?.destroy();
@@ -323,6 +381,11 @@
   // drag records many segments for one encoding. Until the address was read at startup, it is left as it is.
   let urlTimer: ReturnType<typeof setTimeout> | undefined;
   let urlRuns = 0;
+  /** The link that is being made belongs to another entry of the history now. */
+  function forgetLink() {
+    clearTimeout(urlTimer);
+    urlRuns++;
+  }
   /** The last link left the drawing out: the notice comes once each time a drawing grows too large. */
   let dropped = false;
   const shared = $derived({ settings: $state.snapshot(app.settings), edits: app.envVersion });
@@ -335,7 +398,7 @@
       void encodeLink(settings, currentDrawing()).then(({ hash, dropped: lost }) => {
         if (run !== urlRuns || nebula) return; // a later encoding started meanwhile, or the view opened
         sceneHash = `#${hash}`;
-        history.replaceState(null, '', sceneHash);
+        history.replaceState({ scene: shown }, '', sceneHash);
         if (lost && !dropped) showNotice('The drawing is too large for a link.');
         dropped = lost;
       });
