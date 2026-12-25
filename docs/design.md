@@ -334,7 +334,8 @@ clock. `?film=tiny` makes a film of 12 small pictures for the tests.
 `src/ui/show/show.ts` holds the program and the pure rules: order, clock, camera, switches, address and waiting times.
 `src/ui/show/state.svelte.ts` loads the entries, and `src/ui/show/ShowLayer.svelte` lays the name and the black over the
 picture. Its attributes `data-entry` and `data-phase` say what shows. While `show.on` is true, the page writes no link of
-a scene into the address, takes no keys but those of the show, and hides every error. `showFailed()` loads the page again
+a scene into the address, takes no keys but those of the show, and hides every error. In a film and in the show the layers
+over the picture have a page of a fixed size, which is scaled to the picture (`laid` in `src/App.svelte`). `showFailed()` loads the page again
 after a loss. `?show=tiny` gives the tests small grids and short scenes.
 
 **Test this computer** (ADR 0124), shown with Full power on. `runBench()` in `src/ui/bench/bench.ts` runs four fixed

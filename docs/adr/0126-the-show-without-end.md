@@ -24,21 +24,27 @@
 
 Option 3.
 
-1. **The program** (`src/ui/show/show.ts`) has nine entries, a round takes about nine minutes, and no two of one kind come in a
-   row. An entry has a kind, so that something that is not a scene, such as the Nebula, can come in later.
+1. **The program** (`src/ui/show/show.ts`) has nine entries, and a round takes about nine minutes. Two entries that
+   follow each other never look alike, and the last one and the first one do not either: the yellow nets that grow from the
+   middle (Closed rim, Silk, Paris) stand apart. The code gives an entry a `kind`. All nine are scenes today. Something else,
+   such as the Nebula, can come in later.
 2. **The scenes were chosen by eye**, from pictures at 2560 × 1440 at several steps:
 
    | Entry              | Steps per s | Shows steps  | Remark                                              |
    | ------------------ | ----------- | ------------ | --------------------------------------------------- |
-   | Closed rim         | 60          | 200 to 3,600 | on 3,072 × 1,728; above 4,000 it meets its own copy |
+   | Closed rim         | 45          | 200 to 2,600 | on 3,072 × 1,728; soon after it meets the edge      |
    | Siege              | 60          | 60 to 2,400  | not its own 960; above 3,000 it gets thin           |
-   | Maze               | 120         | 100 to 5,600 |                                                     |
-   | Wide weave         | 60          | 100 to 4,000 |                                                     |
-   | Two votes of three | 60          | 60 to 4,600  | turns one switch every 400 steps from 1,300 on      |
+   | Maze               | 60          | 100 to 3,300 | the path is found at about 2,850                    |
    | Three strains      | 60          | 60 to 3,800  | a slow computer stops it before                     |
    | Silk               | 60          | 60 to 3,000  | a strain preset on the ground of Closed rim         |
    | Cyclones           | 90          | 800 to 5,000 | on 1,536 cells, without slime; broken pieces before |
    | Paris              | 120         | 250 to 6,000 | with the real rails                                 |
+   | Wide weave         | 60          | 100 to 4,000 |                                                     |
+   | Two votes of three | 60          | 60 to 4,600  | turns one switch every 400 steps from 1,300 on      |
+
+   **Closed rim ends before the edge.** The grid has the shape of the picture, so a colony that leaves it at the top comes in
+   again at the bottom. In ten runs with ten seeds, the earliest colony reached the edge between step 2,850 and 2,900. At 2,700,
+   when the picture is nearly black, the smallest gap was 2 % of the height. The first version ran to 3,600 and showed the cut.
 
    Left out: **Tokyo rail network** (a small map in an empty picture; Paris fills the dish), **Dunes** and **Dot grid** (rough
    edges and crumbs), **Crown of veins** (small, below a grey bar), **Foraging maze** (a second maze), and the presets
@@ -47,23 +53,32 @@ Option 3.
 
 3. **A change of scene goes through black**: 2.5 s out, 2.5 s in. The run goes on meanwhile. The next scene comes up only
    when the engine built all its passes, the first steps are done, the picture is whole and its brightness is settled.
-   With reduced motion a fade takes 0.5 s.
+   With reduced motion a fade takes 0.5 s. When the engine starts a run again by itself, since the memory is too small, the
+   show goes black and shows the new run on the grid that the engine chose. It keeps this grid for the next rounds. After a
+   second time in one entry the next one takes its turn.
 4. **An entry ends by its steps**, or after 1.5 times its seconds, so that a slow computer does not hang in one scene. After
-   8 s in the dark an entry shows whatever step it has, and after 60 s without a picture the next one takes its turn.
+   8 s in the dark an entry shows whatever step it has, and after 60 s without a picture the next one takes its turn. The time
+   of a pause and of a hidden tab does not count.
 5. **The slow camera** moves in or out over the whole entry, starts and ends at rest, and goes at most 1 % per second. It
    never passes the zoom at which a film is sharp (0.795 cells per pixel). So it rests in 4K and in scenes with a small
    grid. It rests with reduced motion too.
 6. **The switches of the circuit** turn in the order of the Gray code: one at a time, through all eight positions.
-7. **Start:** the button on the card Video, the key P, or the address `#show`. N goes on, Space rests, Escape and H end it.
+7. **Start:** the button on the card Video, the key P, or the address `#show`. N goes on, also while the show rests,
+   Space rests, Escape and H end it.
    All other keys, the pointer and the tools rest. `names=off`, `camera=off` and `from=<entry>` are choices in the address,
    since the source in OBS keeps nothing else.
 8. **The address stays `#show`**, and a round makes no entry in the history. Back returns the scene of the user.
-9. **No text of the app shows on the stream**: no notice, hint, help line or error. The name of the scene and the credit of a
-   map stay.
+9. **No text of the controls shows on the stream**: no notice, hint, help line or error. Three texts belong to the picture: the
+   name of the scene, the credit of a map, and in Two votes of three the result and the names of the bars of light.
+   `names=off` hides all but the credit. All of them grow with the picture, since most people watch a stream on a phone. The
+   name has 3.4 % of the short side. The layers over the picture are laid out on the page of a film, 1,280 pixels wide (ADR
+   0123): the credit has 1.1 % of the long side, and the names in a circuit 1.25 %, now in a film too.
 10. **After any error of the engine the page loads again** with the next entry, and says “The show goes on in a moment.” It
     waits 3 s, or 150 s after another loss within 10 minutes: Chrome blocks a page that comes back too fast
     ([device loss](https://toji.dev/webgpu-best-practices/device-loss)). It first asks whether its site answers. An entry that
-    ran at two losses is left out until the page closes. A browser that never showed a picture says why.
+    ran at two losses is left out until the page closes. While the browser gives no graphics device, no entry ran, and none
+    gets the blame. A browser that never showed a picture says why. A loss still turns Full power off (ADR 0124). Nobody is
+    there to read it, so the page says it when somebody ends the show.
 11. **The export has a box Fade in and out of black.** It dims the first and the last 2.5 s in the picture itself. The first and
     the last picture are black, so the film repeats without a hard cut. A film that was stopped early has no fade at its end,
     and the card says so.

@@ -649,6 +649,7 @@ Also open for the owner:
 - [ ] A film that repeats with a crossfade, for scenes that look the same all the time. The first 2.5 s must wait on the disk.
 - [ ] A real loss of the graphics device, by hand with `about:gpucrash`.
 - [ ] The speeds and the steps of the program again on the owner's PC. Three strains can then run longer.
+      Does it start too empty at step 60? On a slow computer a later step costs more time in the dark.
 
 ## Full power (ADR 0124)
 
