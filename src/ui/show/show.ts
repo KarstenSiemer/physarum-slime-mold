@@ -98,8 +98,8 @@ export const TINY: readonly Entry[] = [
     id: 'closed-rim',
     pace: 60,
     from: 5,
-    best: [5, 60],
-    ends: 60,
+    best: [5, 35],
+    ends: 35,
     settings: { lattice: [320, 180] },
     camera: 'out',
     most: 100, // a runner of CI makes few steps per second, and the camera must move
@@ -109,8 +109,8 @@ export const TINY: readonly Entry[] = [
     id: 'two-of-three',
     pace: 60,
     from: 5,
-    best: [5, 60],
-    ends: 60,
+    best: [5, 35],
+    ends: 35,
     flips: { first: 10, every: 10 },
     most: 100, // and a switch must turn
   },

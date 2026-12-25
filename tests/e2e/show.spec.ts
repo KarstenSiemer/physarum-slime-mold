@@ -197,8 +197,10 @@ test('a lost graphics device leads to the next scene; the names can be off, the 
 test('a picture that does not come leads to the next scene, and the end of the show stops a reload', async ({
   page,
 }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await diary(page);
+  // The wait of 60 s counts at most 250 ms for a picture, so it needs 240 pictures: small ones come faster on CI.
+  await page.setViewportSize({ width: 240, height: 135 });
   await page.addInitScript(() => {
     // Two losses of an entry: the show leaves it out.
     sessionStorage.setItem('physarum.show', '{"at":[],"ran":{"two-of-three":2}}');
@@ -233,7 +235,7 @@ test('a picture that does not come leads to the next scene, and the end of the s
     });
   });
   await page.goto(`${APP}#show`);
-  await came(page, 'tokyo');
+  await expect.poll(() => read(page, (d) => d.came), { timeout: 240_000 }).toEqual(['tokyo']);
   // An error in place of the brightness: the show waits for a new page, and Escape shows the error and keeps the page.
   await page.evaluate(() => {
     if (globalThis.physarum) globalThis.physarum.settle = () => Promise.reject(new Error('made up'));
@@ -301,7 +303,10 @@ test('P starts the show from the app, and Back brings the scene of the user back
   expect(new URL(page.url()).hash).toBe('#show');
   expect(await scent()).toBe(false);
   // Neither the stroke goes on nor a new one starts, and the wheel moves nothing. Tokyo has no camera.
-  await expect.poll(() => read(page, (d) => d.came.at(-1)), LONG).toBe('tokyo');
+  await page.keyboard.press('n');
+  await came(page, 'closed-rim', 'two-of-three');
+  await page.keyboard.press('n');
+  await came(page, 'closed-rim', 'two-of-three', 'tokyo');
   const coast = await walls();
   await page.mouse.move(700, 420, { steps: 5 });
   await page.waitForTimeout(300);

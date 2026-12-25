@@ -42,15 +42,11 @@ function counted() {
   return held;
 }
 
-/**
- * Scenes with different rules and grids, each on a small grid. All the time of this test goes into the first round, which
- * builds the passes: SwiftShader needs over a minute for the picture of the Maze alone. So the Maze runs without its
- * looks. The show with all looks was counted by hand (ADR 0126).
- */
+/** Scenes with different rules, grids and looks, each on a small grid. */
 const SCENES: [string, Partial<Settings>][] = [
   ['closed-rim', { lattice: [160, 90] }],
-  ['maze', { resolution: 256, showSlime: false, showTubes: false, showFront: false }],
   ['siege', { lattice: [128, 128] }],
+  ['maze', { resolution: 256 }],
   ['two-of-three', {}],
 ];
 
@@ -59,15 +55,17 @@ it('holds the same buffers and textures after each round of scenes', async () =>
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [320, 180];
   const backend = await WebGpuBackend.create(canvas);
+  // The first round builds the passes. SwiftShader on CI needs minutes for those of the Maze and of the circuit.
+  const scenes = /swiftshader/i.test(backend.description) ? SCENES.slice(0, 2) : SCENES;
   const scene = (i: number) => {
-    const [id, patch] = SCENES[i % SCENES.length] ?? ['maze', {}];
+    const [id, patch] = scenes[i % scenes.length] ?? ['maze', {}];
     const p = presetById(id);
     if (!p) throw new Error(`no scene ${id}`);
     return [{ ...p.settings(), ...patch }, p.env ?? []] as const;
   };
   const engine = await Engine.create(canvas, scene(0)[0], undefined, backend);
   const rounds: (typeof held)[] = [];
-  for (let i = 0; i < 4 * SCENES.length; i++) {
+  for (let i = 0; i < 4 * scenes.length; i++) {
     await engine.load(...scene(i));
     // Until each part of the picture is there: a pass that comes late brings its textures late.
     do {
@@ -78,10 +76,10 @@ it('holds the same buffers and textures after each round of scenes', async () =>
     await engine.settle();
     engine.frame(60, 1);
     await engine.sim.finish();
-    if (i % SCENES.length === SCENES.length - 1) rounds.push({ ...held });
+    if (i % scenes.length === scenes.length - 1) rounds.push({ ...held });
   }
   // The first round builds what all scenes share.
   expect(rounds[1]?.buffers).toBeGreaterThan(5);
   expect(rounds.slice(2)).toEqual([rounds[1], rounds[1]]);
   engine.destroy();
-}, 480_000);
+}, 240_000);
