@@ -1,9 +1,11 @@
 // The sums of the card Video (ADR 0123).
 import { expect, it } from 'vitest';
+import type { Engine } from '../../engine/engine';
 import {
   bytesOf,
   bytesText,
   encoderConfig,
+  engineSource,
   FADE_PICTURES,
   filmPage,
   fitBox,
@@ -22,7 +24,7 @@ it('counts the steps: a new run has its first steps before the first picture', (
 
 it('fades in and out of black in 2.5 s each, without a jump, also over the start of the next round', () => {
   const of = 1800;
-  const light = Array.from({ length: of }, (_, i) => lightOf(i, of, true));
+  const light = Array.from({ length: of }, (_, i) => lightOf(i, of, 'both'));
   expect([light[0], light.at(-1)]).toEqual([0, 0]);
   expect(light.indexOf(1)).toBe(FADE_PICTURES);
   expect(light.lastIndexOf(1)).toBe(of - 1 - FADE_PICTURES);
@@ -32,9 +34,13 @@ it('fades in and out of black in 2.5 s each, without a jump, also over the start
   expect(light[1]).toBeLessThan(0.0005);
   expect(1 - (light[FADE_PICTURES - 1] ?? 0)).toBeLessThan(0.0005);
   // A film shorter than two fades has shorter ones, and without the choice nothing changes.
-  expect(Array.from({ length: 5 }, (_, i) => lightOf(i, 5, true))).toEqual([0, 0.5, 1, 0.5, 0]);
-  expect(lightOf(0, 1, true)).toBe(1);
-  expect(lightOf(0, of, false)).toBe(1);
+  expect(Array.from({ length: 5 }, (_, i) => lightOf(i, 5, 'both'))).toEqual([0, 0.5, 1, 0.5, 0]);
+  expect(lightOf(0, 1, 'both')).toBe(1);
+  expect(lightOf(0, of, 'none')).toBe(1);
+  // Only into black: the first picture is whole, and the end is the same.
+  const end = Array.from({ length: of }, (_, i) => lightOf(i, of, 'end'));
+  expect(end.slice(0, of / 2).every((v) => v === 1)).toBe(true);
+  expect(end.slice(of / 2)).toEqual(light.slice(of / 2));
 });
 
 it('guesses the size of the file from the rate', () => {
@@ -45,13 +51,16 @@ it('guesses the size of the file from the rate', () => {
 });
 
 it('says the time that is left without false exactness', () => {
-  expect([3, 14, 54, 58, 100, 600].map(timeText)).toEqual([
+  expect([3, 14, 54, 58, 100, 600, 89 * 60, 5400, 7200].map(timeText)).toEqual([
     'a few seconds',
     'about 10 seconds',
     'about 50 seconds',
     'about a minute',
     'about 2 minutes',
     'about 10 minutes',
+    'about 89 minutes',
+    'about 1.5 hours',
+    'about 2 hours',
   ]);
 });
 
@@ -75,4 +84,19 @@ it('offers sizes that H.264 can hold: even sides, and no more than level 5.2 all
     expect(encoderConfig(size)).toMatchObject({ codec: 'avc1.640034', framerate: 60, avc: { format: 'avc' } });
   }
   expect(sizeText(SIZES.square)).toBe('Square, 2160 × 2160');
+});
+
+it('waits for the levels of a picture before the next one: else a slow graphics card changes the film', async () => {
+  let measured = (): void => undefined;
+  const measurement = new Promise<void>((done) => (measured = done));
+  const engine = { sim: { finish: () => Promise.resolve() }, backend: { measurement } } as unknown as Engine;
+  const order: string[] = [];
+  const done = engineSource(engine, 1, false)
+    .done()
+    .then(() => order.push('done'));
+  await new Promise((later) => setTimeout(later, 5));
+  order.push('measured');
+  measured();
+  await done;
+  expect(order).toEqual(['measured', 'done']);
 });

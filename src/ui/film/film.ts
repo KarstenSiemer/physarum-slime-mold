@@ -1,5 +1,6 @@
-// The export of a film (ADR 0123): picture by picture, each with the same number of steps, however long it takes. Without
-// Svelte: the card (VideoCard.svelte) shows it, and tests run it with a made-up encoder.
+// The export of a film (ADR 0123): picture by picture, however long it takes. The pictures come from a source: the
+// simulation (engineSource()), or the view Nebula (src/nebula/film.ts, ADR 0129). Without Svelte: the cards show it, and
+// tests run it with a made-up encoder.
 import type { Engine } from '../../engine/engine';
 import { OutOfMemoryError } from '../../engine/gpu';
 import { Mp4Writer, type Sink } from './mp4';
@@ -38,6 +39,7 @@ export const SIZES = {
     short: '4K',
     shape: '16:9',
   },
+  qhd: { label: '1440p', width: 2560, height: 1440, rate: 60e6, file: '1440p60', short: '1440p', shape: '16:9' },
   hd: { label: 'Full HD', width: 1920, height: 1080, rate: 40e6, file: '1080p60', short: 'Full HD', shape: '16:9' },
   shorts: {
     label: 'Upright for Shorts',
@@ -101,6 +103,7 @@ export function timeText(seconds: number): string {
   if (seconds < 10) return 'a few seconds';
   if (seconds < 55) return `about ${Math.round(seconds / 10) * 10} seconds`;
   const minutes = Math.round(seconds / 60);
+  if (minutes >= 90) return `about ${Number((minutes / 60).toFixed(1))} hours`;
   return minutes <= 1 ? 'about a minute' : `about ${minutes} minutes`;
 }
 
@@ -124,34 +127,65 @@ export function fitBox(w: number, h: number, { width, height }: Size): [number, 
 /** From this many cells of the grid for each pixel of the film on, the threads look sharp. 3,072 cells in 4K are 0.8. */
 export const SHARP = 0.795;
 
-/** With a fade, a film comes out of black and goes back into it in this many pictures: 2.5 s. */
+/** Where a film fades: nowhere, into black at its end, or also out of black at its start. */
+export type Fade = 'none' | 'end' | 'both';
+/** The pictures of a fade: 2.5 s. */
 export const FADE_PICTURES = 2.5 * FPS;
 
 /**
- * The part of the light that picture `i` of `of` keeps. With a fade the first and the last picture are black, so a player
- * that starts the film again shows no hard cut. A film shorter than two fades gets shorter ones.
+ * The part of the light that picture `i` of `of` keeps. With both fades the first and the last picture are black, so a
+ * player that starts the film again shows no hard cut. A film shorter than two fades gets shorter ones.
  */
-export function lightOf(i: number, of: number, fade: boolean): number {
+export function lightOf(i: number, of: number, fade: Fade): number {
   const way = Math.min(FADE_PICTURES, (of - 1) / 2);
-  if (!fade || way <= 0) return 1;
-  const t = Math.min(1, i / way, (of - 1 - i) / way);
+  if (fade === 'none' || way <= 0) return 1;
+  const t = Math.min(1, fade === 'both' ? i / way : 1, (of - 1 - i) / way);
   return t * t * (3 - 2 * t);
 }
 
 /** Why a film ended: at its length, by the button, or by an error. `picture`: a part of the picture was never built. */
 export type End = 'whole' | 'stopped' | 'device' | 'memory' | 'picture' | 'encoder' | 'disk';
 
+/** Where the pictures of a film come from. */
+export interface FilmSource {
+  readonly canvas: HTMLCanvasElement;
+  /** Settles when the graphics card is lost. */
+  readonly lost: Promise<unknown>;
+  /** The film also goes on while its tab is hidden. */
+  readonly hides?: boolean;
+  /** Gives the canvas the size of the film and builds everything that the first picture needs. */
+  begin(size: Size, watch: Watch): Promise<void>;
+  /**
+   * Moves on, but not before picture 0, and draws picture `i`. When it resolves, the canvas still holds the picture: nothing
+   * may wait for a task after the last draw. False: stopped or failed before the picture was whole.
+   */
+  picture(i: number): Promise<boolean>;
+  /** Resolves when the graphics card has done all of that picture. */
+  done(): Promise<unknown>;
+  /** Gives the canvas and the view back. It also comes after a begin() that failed or never ran. */
+  end(): void;
+}
+
+/** What the loop tells its source. */
+export interface Watch {
+  /** Ends the film. Only the first reason counts. */
+  fail(why: End, err: unknown): void;
+  /** Resolves at the first error: nothing waits longer than that. */
+  readonly broken: Promise<void>;
+  /** No error so far. */
+  fine(): boolean;
+  stopped(): boolean;
+  /** How long a source waits for a part of the picture that is still being built, in ms. */
+  readonly patience: number;
+}
+
 export interface FilmJob {
-  engine: Engine;
+  source: FilmSource;
   size: Size;
   pictures: number;
-  /** Steps of the simulation between two pictures. */
-  steps: number;
-  /** Start the run again, with its seed and its drawing. */
-  fresh: boolean;
   sink: Sink;
-  /** The film comes out of black and goes back into it (lightOf()). */
-  fade?: boolean | undefined;
+  /** lightOf(). */
+  fade?: Fade | undefined;
   /** Draws what lies over the simulation. `ms`: the time of the film since the last picture. */
   over?: ((ctx: OffscreenCanvasRenderingContext2D, ms: number) => Promise<void>) | undefined;
   stopped: () => boolean;
@@ -178,34 +212,131 @@ async function visible() {
     });
 }
 
+/** An error of a source or of the browser. */
+const reasonOf = (err: unknown): End => (err instanceof OutOfMemoryError ? 'memory' : 'encoder');
+
 /**
- * Makes a film of the run and writes it to `sink`. The caller stops the frame loop before and starts it again after. The
- * canvas has the size of the film meanwhile and shows its pictures; its size and the view come back at the end. The
- * film shows what the canvas shows: the cells along its short side stay.
+ * The run of an engine, with `steps` steps of the simulation between two pictures. `fresh`: it starts again, with its seed
+ * and its drawing. The caller stops the frame loop before and starts it again after. The canvas has the size of the film
+ * meanwhile and shows its pictures; its size and the view come back at the end. The film shows what the canvas shows: the
+ * cells along its short side stay.
  */
+export function engineSource(e: Engine, steps: number, fresh: boolean): FilmSource {
+  const { canvas } = e;
+  let watch: Watch;
+  let back: () => void = () => undefined;
+  /** The run of the film. Without memory the engine makes a new simulation on a smaller grid: that is another run. */
+  let own = e.restarts;
+  const lives = () => {
+    if (e.busy || e.restarts !== own) watch.fail('memory', new Error('The graphics card ran out of memory.'));
+    return watch.fine();
+  };
+
+  /**
+   * Draws the picture again until every part of it is there: the pass of a rule or of a zoom can still be being built.
+   * WebGPU says when it is (Backend.prepare()). WebGL2 only answers when a frame asks.
+   */
+  const whole = async () => {
+    const { broken, patience } = watch;
+    const limit = performance.now() + patience;
+    while (!e.whole && lives() && !watch.stopped()) {
+      if (performance.now() > limit) {
+        watch.fail('picture', new Error(`A part of the picture was not built in ${patience / 1000} s.`));
+        return;
+      }
+      const built = Promise.all([
+        e.backend.prepare?.(e.sim, e.settings, e.view, true),
+        new Promise((done) => setTimeout(done, LOOK)),
+      ]);
+      await Promise.race([built, broken]);
+      await Promise.race([e.sim.finish(), broken]);
+      if (!lives()) return;
+      e.invalidate();
+      e.frame(performance.now(), 0);
+    }
+  };
+
+  return {
+    canvas,
+    lost: e.backend.lost,
+    async begin({ width, height }, w) {
+      watch = w;
+      const { broken } = watch;
+      // A simulation that is being built takes the shape of the window, not that of the film.
+      await Promise.race([e.prepared(), e.backend.lost]).catch(() => undefined);
+      const { onError } = e;
+      const before = { width: canvas.width, height: canvas.height };
+      const view = { center: [...e.view.center] as [number, number], scale: e.view.scale };
+      back = () => {
+        e.onError = onError;
+        [canvas.width, canvas.height] = [before.width, before.height];
+        // A fitted view fits again and stays one; the user's own comes back as it was.
+        e.resized(width, height);
+        if (!e.untouched) e.view = view;
+      };
+      [canvas.width, canvas.height] = [width, height];
+      e.resized(before.width, before.height);
+      // Also when no smaller grid is left: then the engine starts no new run.
+      e.onError = (err) => {
+        watch.fail(reasonOf(err), err);
+        onError?.(err);
+      };
+      own = e.restarts;
+      if (fresh) {
+        e.reset();
+        own = e.restarts;
+        await Promise.race([e.prepared(), broken]);
+      }
+      // The first frame of this size asks for its memory here, before the first picture. The picture of a new run shows its
+      // first trail (stepsOf()).
+      if (lives()) e.frame(performance.now(), fresh ? steps : 0);
+      await whole();
+      if (lives()) await Promise.race([e.sim.finish(), broken]);
+      // The levels are measured on that picture: else the first ones are too dark or too bright.
+      if (lives()) await Promise.race([e.settle(), broken]);
+      lives();
+    },
+    async picture(i) {
+      e.invalidate();
+      e.frame(performance.now(), i === 0 ? 0 : steps);
+      await whole();
+      // Stopped while a part of it was still missing: such a picture goes into no film.
+      return lives() && e.whole;
+    },
+    async done() {
+      await e.sim.finish();
+      // The levels of the next picture are those of this one in every export of this run.
+      await e.backend.measurement;
+    },
+    end() {
+      back();
+    },
+  };
+}
+
+/** Makes a film of the pictures of a source and writes it to `sink`. */
 export async function makeFilm(job: FilmJob): Promise<Film> {
-  const { engine: e, size, steps, over, fade = false } = job;
-  const { canvas, onError } = e;
-  // A simulation that is being built takes the shape of the window, not that of the film.
-  await Promise.race([e.prepared(), e.backend.lost]).catch(() => undefined);
-  const before = { width: canvas.width, height: canvas.height };
-  const view = { center: [...e.view.center] as [number, number], scale: e.view.scale };
-  const [width, height] = [size.width, size.height];
-  [canvas.width, canvas.height] = [width, height];
-  e.resized(before.width, before.height);
+  const {
+    source,
+    size,
+    pictures,
+    sink,
+    over,
+    fade = 'none',
+    stopped,
+    Encoder = VideoEncoder,
+    patience = PATIENCE,
+  } = job;
+  const { width, height } = size;
   try {
-    return await run(job, over || fade ? new OffscreenCanvas(width, height).getContext('2d') : undefined);
+    return await run();
   } finally {
-    e.onError = onError;
-    [canvas.width, canvas.height] = [before.width, before.height];
-    // A fitted view fits again and stays one; the user's own comes back as it was.
-    e.resized(width, height);
-    if (!e.untouched) e.view = view;
+    source.end();
   }
 
-  async function run(j: FilmJob, ctx: OffscreenCanvasRenderingContext2D | null | undefined): Promise<Film> {
-    const { Encoder = VideoEncoder, patience = PATIENCE } = j;
-    const writer = new Mp4Writer(j.sink, { width, height, fps: FPS, pictures: j.pictures });
+  async function run(): Promise<Film> {
+    const ctx = over || fade !== 'none' ? new OffscreenCanvas(width, height).getContext('2d') : undefined;
+    const writer = new Mp4Writer(sink, { width, height, fps: FPS, pictures });
     const film: Film = { end: 'whole', error: undefined, pictures: 0, bytes: 0 };
     /** Resolves at the first error: nothing waits longer than that. */
     let broke: () => void = () => undefined;
@@ -216,21 +347,9 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
       broke();
     };
     const fine = () => film.end === 'whole';
-    void e.backend.lost.then(fail('device'));
-    /** An error of the engine or of the browser. */
+    void source.lost.then(fail('device'));
     const threw = (err: unknown) => {
-      fail(err instanceof OutOfMemoryError ? 'memory' : 'encoder')(err);
-    };
-    // Also when no smaller grid is left: then the engine starts no new run.
-    e.onError = (err) => {
-      threw(err);
-      onError?.(err);
-    };
-    /** The run of the film. Without memory the engine makes a new simulation on a smaller grid: that is another run. */
-    let own = e.restarts;
-    const lives = () => {
-      if (e.busy || e.restarts !== own) fail('memory')(new Error('The graphics card ran out of memory.'));
-      return fine();
+      fail(reasonOf(err))(err);
     };
 
     /** The writes, one after the other, and how many of them are still on their way. */
@@ -246,81 +365,48 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
       error: fail('encoder'),
     });
 
-    /**
-     * Draws the picture again until every part of it is there: the pass of a rule or of a zoom can still be being built.
-     * WebGPU says when it is (Backend.prepare()). WebGL2 only answers when a frame asks.
-     */
-    const whole = async () => {
-      const limit = performance.now() + patience;
-      while (!e.whole && lives() && !j.stopped()) {
-        if (performance.now() > limit) {
-          fail('picture')(new Error(`A part of the picture was not built in ${patience / 1000} s.`));
-          return;
-        }
-        const built = Promise.all([
-          e.backend.prepare?.(e.sim, e.settings, e.view, true),
-          new Promise((done) => setTimeout(done, LOOK)),
-        ]);
-        await Promise.race([built, broken]);
-        await Promise.race([e.sim.finish(), broken]);
-        if (!lives()) return;
-        e.invalidate();
-        e.frame(performance.now(), 0);
-      }
-    };
     try {
       encoder.configure(encoderConfig(size));
-      if (j.fresh) {
-        e.reset();
-        own = e.restarts;
-        await Promise.race([e.prepared(), broken]);
-      }
-      // The first frame of this size asks for its memory here, before the first picture. The picture of a new run shows its
-      // first trail (stepsOf()).
-      if (lives()) e.frame(performance.now(), j.fresh ? steps : 0);
-      await whole();
-      if (lives()) await Promise.race([e.sim.finish(), broken]);
-      // The levels are measured on that picture: else the first ones are too dark or too bright.
-      if (lives()) await Promise.race([e.settle(), broken]);
-      lives();
+      await source.begin(size, {
+        fail: (why, err) => {
+          fail(why)(err);
+        },
+        broken,
+        fine,
+        stopped,
+        patience,
+      });
     } catch (err) {
       threw(err);
     }
-    for (let i = 0; i < j.pictures && fine(); i++) {
-      if (j.stopped()) {
+    for (let i = 0; i < pictures && fine(); i++) {
+      if (stopped()) {
         film.end = 'stopped';
         break;
       }
-      await visible();
+      if (!source.hides) await visible();
       const ms = i === 0 ? 0 : 1000 / FPS;
       try {
-        e.invalidate();
-        e.frame(performance.now(), i === 0 ? 0 : steps);
-        await whole();
-        if (!lives()) break;
-        // Stopped while a part of it was still missing: such a picture goes into no film.
-        if (!e.whole) {
-          film.end = 'stopped';
+        if (!(await source.picture(i))) {
+          if (fine()) film.end = 'stopped';
           break;
         }
         // In the task of the draw: later the canvas can be empty.
-        if (ctx) ctx.drawImage(canvas, 0, 0);
+        if (ctx) ctx.drawImage(source.canvas, 0, 0);
         if (ctx && over) await Promise.race([over(ctx, ms), broken]);
         if (!fine()) break;
-        const light = lightOf(i, j.pictures, fade);
+        const light = lightOf(i, pictures, fade);
         if (ctx && light < 1) {
           ctx.fillStyle = `rgba(0, 0, 0, ${1 - light})`;
           ctx.fillRect(0, 0, width, height);
         }
-        const picture = new VideoFrame(ctx ? ctx.canvas : canvas, {
+        const picture = new VideoFrame(ctx ? ctx.canvas : source.canvas, {
           timestamp: Math.round((i * 1e6) / FPS),
           duration: Math.round(1e6 / FPS),
         });
         encoder.encode(picture, { keyFrame: i % KEY_EVERY === 0 });
         picture.close();
-        await Promise.race([e.sim.finish(), broken]);
-        // The levels of the next picture are those of this one in every export of this run.
-        await Promise.race([e.backend.measurement, broken]);
+        await Promise.race([source.done(), broken]);
       } catch (err) {
         threw(err);
         break;
@@ -333,7 +419,7 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
           broken,
         ]);
       while (waiting > MOST_WAITING && fine()) await writes;
-      j.onpicture?.(i + 1, writer.bytes);
+      job.onpicture?.(i + 1, writer.bytes);
     }
 
     // An error of the encoder closes it; what came before it is in the file.
@@ -348,7 +434,7 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
       } catch (err) {
         [film.end, film.error, film.bytes] = ['disk', err, 0];
       }
-    await j.sink.abort?.().catch(() => undefined);
+    await sink.abort?.().catch(() => undefined);
     return film;
   }
 }

@@ -3,7 +3,7 @@
 // here: the page gets a stand-in that writes to the private files of the page.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { smallScene, watchErrors } from './helpers';
+import { saved, smallScene, standIns, watchErrors } from './helpers';
 
 const LONG = { timeout: 120_000 };
 
@@ -69,56 +69,7 @@ test('H hides every control, and nothing but the picture shows; the view stays',
   expect(errors).toEqual([]);
 });
 
-/** A place on the disk for the film, without the dialog; and with `madeUp` an encoder that gives four bytes per picture. */
-const standIns = (page: Page, madeUp: boolean) =>
-  page.addInitScript((madeUp) => {
-    const g = globalThis as unknown as Record<string, unknown>;
-    g.showSaveFilePicker = async ({ suggestedName }: { suggestedName: string }) => {
-      const handle = await (await navigator.storage.getDirectory()).getFileHandle('film.mp4', { create: true });
-      Object.assign(g, { filmName: suggestedName, filmHandle: handle });
-      return handle;
-    };
-    if (!madeUp) return;
-    const small = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true });
-    const brightest: number[] = [];
-    g.filmLight = brightest;
-    g.VideoEncoder = class extends EventTarget {
-      static isConfigSupported = () => Promise.resolve({ supported: true });
-      state = 'unconfigured';
-      encodeQueueSize = 0;
-      constructor(private readonly init: VideoEncoderInit) {
-        super();
-      }
-      configure() {
-        this.state = 'configured';
-      }
-      encode(picture: VideoFrame, options?: VideoEncoderEncodeOptions) {
-        const { timestamp } = picture;
-        small?.drawImage(picture, 0, 0, 8, 8);
-        brightest.push(Math.max(...(small?.getImageData(0, 0, 8, 8).data.filter((_, i) => i % 4 < 3) ?? [])));
-        const chunk = { type: options?.keyFrame ? 'key' : 'delta', timestamp, byteLength: 4, copyTo: () => undefined };
-        const description = Uint8Array.of(1, 100, 0, 52).buffer;
-        this.init.output(chunk as unknown as EncodedVideoChunk, {
-          decoderConfig: { codec: 'avc1.640034', description },
-        });
-      }
-      flush() {
-        return Promise.resolve();
-      }
-      close() {
-        this.state = 'closed';
-      }
-    };
-  }, madeUp);
-
 const card = (page: Page) => page.getByRole('region', { name: 'Video' });
-const saved = (page: Page) =>
-  page.evaluate(async () => {
-    const g = globalThis as unknown as { filmName: string; filmHandle: FileSystemFileHandle };
-    const file = await g.filmHandle.getFile();
-    const head = String.fromCharCode(...new Uint8Array(await file.slice(4, 8).arrayBuffer()));
-    return { name: g.filmName, size: file.size, head };
-  });
 
 test('the card Video frames the film and exports it with the same steps between all pictures', async ({
   page,
@@ -149,7 +100,7 @@ test('the card Video frames the film and exports it with the same steps between 
   expect(before.center).not.toEqual(middle);
 
   await card(page).getByLabel('From now').check();
-  await card(page).getByLabel('Fade in and out of black').check();
+  await card(page).getByLabel('Fade').selectOption('both');
   await page.evaluate(() => {
     const e = globalThis.physarum;
     if (e) e.paused = true;
@@ -197,10 +148,37 @@ test('an export ends the count to the hidden controls, and the page stays as it 
   test.setTimeout(300_000);
   const errors = watchErrors(page);
   await standIns(page, true);
-  // The dialog stays open until the test answers it, longer than the count takes.
+  // The dialog stays open until the test answers it, longer than the count takes. The seconds of the count pass only
+  // when the test says so: on a slow runner of CI the three seconds were over before the second click, and the button
+  // was gone. Only the count waits for 1,000 ms (VideoCard.svelte).
   await page.addInitScript(() => {
     const g = globalThis as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
     const pick = g.showSaveFilePicker;
+    const [later, clear] = [setTimeout.bind(globalThis), clearTimeout.bind(globalThis)];
+    const seconds = new Map<number, () => void>();
+    let last = 0;
+    Object.assign(globalThis, {
+      setTimeout: (run: () => void, ms?: number, ...rest: unknown[]) => {
+        if (ms !== 1000) return later(run, ms, ...rest);
+        seconds.set(--last, run);
+        return last;
+      },
+      clearTimeout: (id?: number) => {
+        if (id === undefined || !seconds.delete(id)) clear(id);
+      },
+      /** Lets `n` seconds of the count pass, and says how many of them the count waited for. */
+      countOn: async (n: number) => {
+        let passed = 0;
+        for (let i = 0; i < n; i++) {
+          const due = [...seconds.values()];
+          seconds.clear();
+          for (const run of due) run();
+          passed += due.length;
+          await new Promise((done) => later(done, 50));
+        }
+        return passed;
+      },
+    });
     g.showSaveFilePicker = async (options) => {
       await new Promise((done) => {
         document.addEventListener('answer', done, { once: true });
@@ -212,23 +190,29 @@ test('an export ends the count to the hidden controls, and the page stays as it 
   await page.keyboard.press('v');
   const hide = card(page).getByRole('button', { name: /^Hide/ });
   const full = () => page.evaluate(() => document.fullscreenElement !== null);
+  const countOn = (n: number) =>
+    page.evaluate((n) => (globalThis as unknown as { countOn: (n: number) => Promise<number> }).countOn(n), n);
 
   // A second press ends the count, and the page leaves the full screen again.
   await hide.click();
   await expect.poll(full).toBe(true);
+  expect(await countOn(1)).toBe(1);
+  await expect(hide).toHaveText('Hides in 2 … press again to cancel');
   await hide.click();
   await expect(hide).toHaveText('Hide all controls');
   await expect.poll(full).toBe(false);
 
+  // Without the full screen only the export itself can end the count: the end of the full screen would end it too.
+  await card(page).getByRole('checkbox', { name: 'Full screen' }).uncheck();
   await hide.click();
-  await expect.poll(full).toBe(true);
+  await expect(hide).toHaveText('Hides in 3 … press again to cancel');
   await card(page).getByRole('button', { name: 'Export video' }).click();
   await expect(card(page).getByText('Choose a place for the file.')).toBeVisible();
-  await expect.poll(full).toBe(false);
   const step = await page.evaluate(() => globalThis.physarum?.sim.step);
   const frame = await page.locator('.stage').boundingBox();
-  // Longer than the count: nothing hides, and the run rests.
-  await page.waitForTimeout(3500);
+  // The export ended the count: no second of it is left, nothing hides, and the run rests.
+  expect(await countOn(4)).toBe(0);
+  await page.waitForTimeout(500);
   await page.keyboard.press('h');
   expect(await page.locator('.stage').boundingBox()).toEqual(frame);
   expect(await page.evaluate(() => globalThis.physarum?.sim.step)).toBe(step);

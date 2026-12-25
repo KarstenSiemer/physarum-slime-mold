@@ -74,7 +74,8 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   - **Export a file** (Chrome or Edge on a computer): press **Video**, choose the size and the length, move the picture
     in the frame, and press **Export video**. The film is an MP4 with 60 pictures per second, up to 4K. Where the card
     says “soft in 4K”, press **New run, sharp in 4K** before. Keep the tab in front, and leave room on the disk: 60 s in
-    4K take up to 900 MB.
+    4K take up to 900 MB. The view Nebula has its own card **Video** with an export
+    ([ADR 0129](docs/adr/0129-films-of-the-nebula.md)): from the first step with up to 7.5 million agents, or from now.
   - **Record the screen**, for a film in which you play: press **H**. All controls go away. Then start the recorder of
     your computer. The keys 1 to 9 choose a tool. H brings the controls back.
   - **Show without end** ([ADR 0126](docs/adr/0126-the-show-without-end.md)): press **P**. Nine scenes play one after
@@ -220,7 +221,7 @@ with `?backend=webgl2`. The view Nebula needs WebGPU.
 Space play/pause · `.` single step · R reset · 1–9 tools · `[` `]` brush size · F fit view ·
 S scent view · H hide all controls · V video · L learn
 
-In Nebula: Space pause · N another nebula · arrow keys turn · `+` `-` zoom · H hide all controls · Escape close
+In Nebula: Space pause · N another nebula · arrow keys turn · `+` `-` zoom · H hide all controls · V video · Escape close
 
 Shift and two clicks paint a straight line with Food, Light, Wall, Erase, Electrode or Slime. While Shift is held, each further click
 adds a line from the last end. Escape or letting go of Shift stops the line.

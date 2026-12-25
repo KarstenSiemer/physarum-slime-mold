@@ -5,17 +5,37 @@ import { figureLattice, presetById } from '../../model/presets';
 import { app, getEngine, latticeValue, pickGrid, sceneChanged, sceneShapes, showControls } from '../state.svelte';
 import { creditOf } from '../rails';
 import { stayAwake } from '../awake';
-import type { Engine } from '../../engine/engine';
-import { bytesOf, bytesText, canEncode, FPS, makeFilm, SHARP, SIZES, stepsOf, type End, type SizeId } from './film';
+import {
+  bytesOf,
+  bytesText,
+  canEncode,
+  engineSource,
+  FPS,
+  makeFilm,
+  SHARP,
+  SIZES,
+  stepsOf,
+  type End,
+  type Fade,
+  type FilmJob,
+  type FilmSource,
+  type SizeId,
+} from './film';
 import { drawLayers, FilmClock, layers } from './layers';
 
 const query = typeof location === 'undefined' ? '' : location.search;
 /** `?film=tiny` gives the tests a film of 12 small pictures. */
-const TINY = new URLSearchParams(query).get('film') === 'tiny';
-const TINY_PICTURES = 12;
+export const TINY = /[?&]film=tiny(&|$)/.test(query);
+export const TINY_PICTURES = 12;
 
 export const LENGTH = { min: 5, max: 180 } as const;
 export const STEPS = { min: 1, max: 8 } as const;
+
+/** What an export says at its end: it saved a film, with its text for YouTube, or why not. */
+export interface Said {
+  text: string;
+  youTube?: string;
+}
 
 interface Film {
   size: SizeId;
@@ -23,12 +43,11 @@ interface Film {
   /** Steps of the simulation for each picture. */
   steps: number;
   start: 'beginning' | 'now';
-  /** The film comes out of black and goes back into it: it repeats without a hard cut. */
-  fade: boolean;
+  fade: Fade;
   /** The film that is being made. `left`: seconds that it still takes, once some pictures are done. */
   run: { pictures: number; of: number; bytes: number; left: number | undefined; stopping: boolean } | undefined;
-  /** What the last export says: it saved a film, with its text for YouTube, or why not. */
-  said: { text: string; youTube?: string } | undefined;
+  /** What the last export of the simulation says. */
+  said: Said | undefined;
   /** The sizes that this browser can encode; undefined until it has answered. */
   can: Partial<Record<SizeId, boolean>> | undefined;
 }
@@ -37,7 +56,7 @@ export const film = $state<Film>({
   seconds: 30,
   steps: 2,
   start: 'beginning',
-  fade: false,
+  fade: 'none',
   run: undefined,
   said: undefined,
   can: undefined,
@@ -67,14 +86,16 @@ export function openVideo() {
   const pace = `${app.scene}|${speed}`;
   if (pace !== paced) film.steps = Math.min(STEPS.max, Math.max(STEPS.min, Math.round(speed / FPS)));
   paced = pace;
-  if (!film.can) void askEncoder();
+  void askEncoder();
 }
 
 export function closeVideo() {
   if (!app.filming) app.video = false;
 }
 
-async function askEncoder() {
+/** Asks the browser once which sizes it can encode. */
+export async function askEncoder() {
+  if (film.can) return;
   const answers = await Promise.all(sizes.map(async (id) => [id, await canEncode(SIZES[id])] as const));
   film.can = Object.fromEntries(answers);
   if (film.size === 'uhd' && !film.can.uhd && film.can.hd) film.size = 'hd';
@@ -83,12 +104,12 @@ async function askEncoder() {
 /** This browser has no dialog for a place on the disk, or no encoder for any size. */
 export const cannotExport = () => !picker() || (film.can !== undefined && !Object.values(film.can).some(Boolean));
 
-/** Why there is no export, or undefined. */
-export function noExport(): string | undefined {
+/** Why there is no export of this size, or undefined. */
+export function noExport(size: SizeId = film.size): string | undefined {
   const { can } = film;
   if (cannotExport()) return 'This browser cannot export. Use Chrome or Edge on a computer, or Record the screen.';
-  if (can && !can[film.size])
-    return `This computer cannot encode this size.${film.size !== 'hd' && can.hd ? ' Try Full HD.' : ''}`;
+  if (can && !can[size])
+    return `This computer cannot encode this size.${size !== 'hd' && can.hd ? ' Try Full HD.' : ''}`;
   return undefined;
 }
 
@@ -234,59 +255,97 @@ export function stopFilm() {
   if (film.run) film.run.stopping = true;
 }
 
+/** What a film shows, for exportTo(). */
+export interface Subject {
+  /** The name of the file, and the text for YouTube. */
+  name: string;
+  youTube: string;
+  size: SizeId;
+  pictures: number;
+  fade: Fade;
+  /** Called after the dialog: closing it changes nothing. */
+  source: () => FilmSource;
+  /** The work of the first `n` pictures, for the time that is left. Without it all pictures count the same. */
+  work?: (n: number) => number;
+  over?: FilmJob['over'];
+  /** Other words for an end. */
+  said?: Partial<typeof SAID>;
+}
+
 /**
- * Asks for a place on the disk and makes the film. The run rests from the click on, so that From now begins with the
- * picture of the click. The page starts the frame loop again when `app.filming` is false (App.svelte).
+ * Asks for a place on the disk, makes the film and says how it ended; undefined when a person closed the dialog. Call it in
+ * the task of a click: the browser opens the dialog only then.
+ */
+export async function exportTo(subject: Subject): Promise<Said | undefined> {
+  const pick = picker();
+  if (!pick) return undefined;
+  try {
+    const handle = await pick({
+      suggestedName: subject.name,
+      types: [{ description: 'MP4 film', accept: { 'video/mp4': ['.mp4'] } }],
+    }).catch((err: unknown) => {
+      if (err instanceof DOMException && err.name === 'AbortError') return undefined;
+      console.warn('No dialog for the film:', err);
+      return DIALOG;
+    });
+    return typeof handle === 'string' ? { text: handle } : handle && (await filmInto(handle, subject));
+  } finally {
+    film.run = undefined;
+  }
+}
+
+/**
+ * Exports the simulation. The run rests from the click on, so that From now begins with the picture of the click. The page
+ * starts the frame loop again when `app.filming` is false (App.svelte).
  */
 export async function exportFilm() {
-  const [e, pick] = [getEngine(), picker()];
-  if (!e || !pick || app.filming || noExport() !== undefined) return;
+  const e = getEngine();
+  if (!e || !picker() || app.filming || noExport() !== undefined) return;
   film.said = undefined;
   showControls();
   app.filming = true;
   e.stop();
+  const clock = new FilmClock();
+  const over = async (ctx: OffscreenCanvasRenderingContext2D, ms: number) => {
+    for (const layer of layers) await layer.advance(ms);
+    clock.tick(ms);
+    drawLayers(ctx);
+  };
   try {
-    // First, while the click still counts: the browser opens the dialog only for a click.
-    const handle = await pick({
-      suggestedName: fileName(),
-      types: [{ description: 'MP4 film', accept: { 'video/mp4': ['.mp4'] } }],
-    }).catch((err: unknown) => {
-      // Closing the dialog changes nothing.
-      if (err instanceof DOMException && err.name === 'AbortError') return undefined;
-      console.warn('No dialog for the film:', err);
-      film.said = { text: DIALOG };
-      return undefined;
+    film.said = await exportTo({
+      name: fileName(),
+      youTube: youTubeText(),
+      size: film.size,
+      pictures: pictures(),
+      fade: film.fade,
+      source: () => engineSource(e, film.steps, film.start === 'beginning'),
+      over: layers.size === 0 ? undefined : over,
     });
-    if (handle) film.said = await filmInto(handle, e);
   } finally {
-    film.run = undefined;
+    clock.end();
     app.filming = false;
   }
 }
 
-/** Makes the film and says how it ended. */
-async function filmInto(handle: FileSystemFileHandle, e: Engine): Promise<NonNullable<Film['said']>> {
-  const of = pictures();
+async function filmInto(handle: FileSystemFileHandle, subject: Subject): Promise<Said> {
+  const { size, pictures: of, fade, youTube } = subject;
+  const work = subject.work ?? ((n: number) => n);
   film.run = { pictures: 0, of, bytes: 0, left: undefined, stopping: false };
-  const youTube = youTubeText();
   const sink = await handle.createWritable().catch((err: unknown) => {
     console.warn('No file for the film:', err);
     return undefined;
   });
   if (!sink) return { text: NO_FILE };
   const sleep = stayAwake();
-  const clock = new FilmClock();
   try {
     let first = 0;
     const made = await makeFilm({
-      engine: e,
-      size: SIZES[film.size],
+      source: subject.source(),
+      size: SIZES[size],
       pictures: of,
-      steps: film.steps,
-      fresh: film.start === 'beginning',
-      fade: film.fade,
+      fade,
       sink,
-      over: layers.size === 0 ? undefined : draw,
+      over: subject.over,
       stopped: () => film.run?.stopping === true,
       onpicture: (n, bytes) => {
         const now = performance.now();
@@ -296,13 +355,14 @@ async function filmInto(handle: FileSystemFileHandle, e: Engine): Promise<NonNul
         if (!run || (now - shown < 100 && n < of)) return;
         shown = now;
         [run.pictures, run.bytes] = [n, bytes];
-        if (n > MEASURED) run.left = ((now - first) / (n - 1) / 1000) * (of - n);
+        if (n > MEASURED) run.left = ((now - first) / (work(n) - work(1)) / 1000) * (work(of) - work(n));
       },
     });
     if (made.error) console.warn('The film ended early:', made.error);
-    const why = made.end === 'whole' || made.end === 'stopped' ? '' : made.end === 'disk' ? DISK : SAID[made.end];
+    const words = { ...SAID, ...subject.said };
+    const why = made.end === 'whole' || made.end === 'stopped' ? '' : made.end === 'disk' ? DISK : words[made.end];
     if (made.pictures > 0) {
-      const hard = film.fade && made.pictures < of ? '. It ends without the fade' : '';
+      const hard = fade !== 'none' && made.pictures < of ? '. It ends without the fade' : '';
       const saved = `${Number((made.pictures / FPS).toFixed(1))} s, ${bytesText(made.bytes)}${hard}`;
       return { text: why ? `${why} The film so far is saved: ${saved}` : `Saved: ${saved}`, youTube };
     }
@@ -312,14 +372,7 @@ async function filmInto(handle: FileSystemFileHandle, e: Engine): Promise<NonNul
     console.warn('The film failed:', err);
     return { text: DISK };
   } finally {
-    clock.end();
     sleep();
-  }
-
-  async function draw(ctx: OffscreenCanvasRenderingContext2D, ms: number) {
-    for (const layer of layers) await layer.advance(ms);
-    clock.tick(ms);
-    drawLayers(ctx);
   }
 }
 

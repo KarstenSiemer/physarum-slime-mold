@@ -635,7 +635,10 @@ Also open for the owner:
 - [x] Hide all controls, the card Video, and the export as MP4 (2026-12-24).
 - [ ] One upload to YouTube by the owner: do the threads and the dark ground survive? Then fix the sizes and the rates.
 - [ ] One export on the owner's PC (Windows, NVIDIA): does the encoder of Chrome take 3840 × 2160 at 60 pictures per second?
-- [ ] An export of the Nebula. It needs a camera path of its own and a longer time to settle for each picture.
+- [x] An export of the Nebula, both kinds, and 1440p for every film (ADR 0129, 2026-12-25).
+- [ ] One film of the Nebula on the owner's PC: does the encoder take 4K, and how long does it take with 7.5 million agents?
+- [ ] A frame in the shape of the film before the start. Until then an upright film from now shows less at the sides.
+- [ ] The star web in 4K: its near threads look like sand. It needs more agents or wider points. Its films end at 1440p.
 - [ ] Switches that turn during an export: a list of steps at which a switch turns. Until then flip first and choose From now.
 - [ ] A log of the strokes of the user, so that an export can paint them again at the same steps.
 - [ ] A real phone: does its recorder give a clean picture once the button Show controls went away?

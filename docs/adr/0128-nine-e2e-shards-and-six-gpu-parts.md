@@ -21,6 +21,10 @@
 2. **The GPU tests outside `sim.gpu.test.ts` run in two shards for each backend**, by `--shard` of Vitest. With the times
    of that run the four parts take 12.0 to 14.8 min of tests in place of 24.1 and 27.4.
 3. **Lint, types and unit tests** move to the part `rest-sim`, the shortest one (7.6 min).
+4. **The test of the Y-maze moves to `reid-y-maze.spec.ts`** (2026-12-25, an agent under the owner's delegation of
+   2026-11-12). Under its old name it ran in the ninth shard, behind the test of the Crown of veins. Together they took
+   13.4 min in the first run of `main` that passed. In the run before, a retry of 5 min came on top, and the shard
+   reached the limit. The new name sorts into the fourth shard, which took 4.9 min.
 
 ## Consequences
 

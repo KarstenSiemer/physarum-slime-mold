@@ -102,7 +102,7 @@ the values of the crown (E5b, ADR 0087).
   within one step of each sink, so a reach of 1 gives every sink the weight on slime.
 - The measure: `research/front/e4-reid.gpu.test.ts` and `research/front/e4.sh`; the story in `E4-NOTES.md`. It steps
   with `Sim.run()`; `VITE_FRAME=1` steps with `Engine.frame()`, which gives the same run.
-- The e2e test: `tests/e2e/y-maze.spec.ts`, the last file, so CI runs it in shard 4 of 4 (ADR 0088, decision 7).
+- The e2e test: `tests/e2e/reid-y-maze.spec.ts` (ADR 0088, decision 7; its shard of CI: ADR 0128).
 - Left for part 4: the drift of the other scenes and a drift per strain, the other scenes with growth and the flow,
   and a test where a second strain grows on the slime of the first. It waits: the owner tried the crown on 2026-11-21
   and found most things not right yet, so no other scene turns the rules on until the owner finds them ready (ADR

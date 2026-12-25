@@ -1,8 +1,20 @@
 import type { KindId } from './address';
 import { Nebula } from './nebula';
-import { PALETTES, PLANS as RIM_PLANS, rimChoicesFor, rimPlanFor, TINY as RIM_TINY, type RimPlan } from './rim/plans';
+import {
+  filmBytes,
+  PALETTES,
+  PLANS as RIM_PLANS,
+  rimBytes,
+  rimChoicesFor,
+  rimPlanFor,
+  TINY as RIM_TINY,
+  type RimPlan,
+} from './rim/plans';
 import { FIRST, RimNebula } from './rim/rim';
-import { choicesFor, planFor, PLANS, TINY, type Plan } from './sizes';
+import { choicesFor, nebulaBytes, planFor, PLANS, TINY, type Plan } from './sizes';
+
+/** The speeds that a person chooses, on the page and for a film. */
+export const SPEEDS = [0.25, 0.5, 1, 2] as const;
 
 // The view knows a nebula only by what stands here, so both kinds have the same controls.
 
@@ -12,6 +24,8 @@ export type PaletteId = keyof typeof PALETTES;
 export interface Running {
   readonly kind: KindId;
   readonly agents: number;
+  /** Cells per side of its volume. */
+  readonly cells: number;
   /** The nebula itself. */
   readonly core: Nebula | RimNebula;
   readonly camera: { attach(element: HTMLElement): () => void; key(name: string): boolean; readonly moving: boolean };
@@ -25,6 +39,17 @@ export interface Running {
   aim?(right: number, up: number, atOnce: boolean): void;
   /** Draws this moment as a still of any size. The next live picture needs resize() before it. */
   photo(target: GPUTextureView, width: number, height: number): void;
+  /** Its time as a film counts it: steps of the net, seconds of the star web. */
+  readonly clock: number;
+  /** How fast that time goes, per second of the page. */
+  readonly pace: number;
+  /**
+   * Moves the clock on by `on` and draws a picture of a film, the mean of `samples`. Every film of a seed gets the same
+   * ones; those of the star web can differ in the last digit. The next live picture needs resize() before it.
+   */
+  picture(target: GPUTextureView, width: number, height: number, samples: number, on: number): void;
+  /** Frees the memory that only the pictures of a film take. */
+  endFilm(): void;
   seed(seed: number): void;
   /** For reduced motion: runs until the nebula is grown, without a picture. The camera then stands still. */
   finish(stop: () => boolean): Promise<void>;
@@ -37,11 +62,16 @@ export interface Running {
 
 /** What a person chooses by the number of agents. */
 export interface KindPlan {
+  kind: KindId;
   agents: number;
   /** Cells per side of the volume. */
   cells: number;
+  /** The clock (Running.clock) of a nebula that begins. */
+  first: number;
   /** Pixels of a picture, at most. */
   pixels: number;
+  /** Bytes on the graphics card while a film with pictures of this many pixels is made. */
+  filmBytes(pixels: number): number;
   create(device: GPUDevice, format: GPUTextureFormat, seed: number): Promise<Running>;
 }
 
@@ -80,15 +110,19 @@ const WAY_IN = 330;
 const TURN = 0.035;
 
 const starPlan = (plan: Plan): KindPlan => ({
+  kind: 'stars',
   agents: plan.settings.agents,
   cells: plan.settings.cells,
   pixels: plan.pixels,
+  first: 0,
+  filmBytes: (pixels) => nebulaBytes(plan.settings, pixels),
   async create(device, format, seed) {
     const core = await Nebula.create(device, format, seed, plan.settings);
     let still = false;
     return {
       kind: 'stars',
       agents: plan.settings.agents,
+      cells: plan.settings.cells,
       core,
       camera: core.camera,
       heavy: false,
@@ -99,6 +133,17 @@ const starPlan = (plan: Plan): KindPlan => ({
         core.resize(width, height);
         for (let k = 0; k < STILLS; k++) core.frame(0, target, true);
       },
+      get clock() {
+        return core.time;
+      },
+      // Its own speed is in its steps.
+      pace: 1,
+      // The picture keeps the light of the last ones: a few of the same moment are enough.
+      picture(target, width, height, samples, on) {
+        core.resize(width, height);
+        for (let k = 0; k < samples; k++) core.frame(k === 0 ? on : 0, target, k > 0 || on === 0);
+      },
+      endFilm: () => undefined,
       resize: core.resize.bind(core),
       frame: core.frame.bind(core),
       seed: core.seed.bind(core),
@@ -117,9 +162,12 @@ const starPlan = (plan: Plan): KindPlan => ({
 });
 
 const rimPlan = (plan: RimPlan): KindPlan => ({
+  kind: 'growing',
   agents: plan.settings.agents,
   cells: plan.settings.cells,
   pixels: plan.pixels,
+  first: FIRST,
+  filmBytes: (pixels) => rimBytes(plan.settings, 0) + filmBytes(pixels),
   async create(device, format, seed) {
     // A copy: the speed and the colours change while it runs.
     const settings = { ...plan.settings, look: { ...plan.settings.look } };
@@ -127,6 +175,7 @@ const rimPlan = (plan: RimPlan): KindPlan => ({
     return {
       kind: 'growing',
       agents: settings.agents,
+      cells: settings.cells,
       core,
       camera: core.camera,
       get heavy() {
@@ -137,6 +186,17 @@ const rimPlan = (plan: RimPlan): KindPlan => ({
         core.picture(target, width, height);
         core.endFilm();
       },
+      get clock() {
+        return core.now;
+      },
+      get pace() {
+        return settings.pace;
+      },
+      picture(target, width, height, samples, on) {
+        core.advance(on);
+        core.picture(target, width, height, samples);
+      },
+      endFilm: core.endFilm.bind(core),
       get time() {
         return (core.now - FIRST) / plan.settings.pace;
       },

@@ -238,6 +238,15 @@ it('keeps the computer awake, and asks again after the tab was hidden', async ()
     Promise.resolve({ createWritable: () => Promise.resolve(sink), remove: () => Promise.resolve() }),
   );
   film.can = { uhd: true };
+  vi.stubGlobal(
+    'VideoEncoder',
+    class {
+      state = 'unconfigured';
+      configure() {
+        this.state = 'closed';
+      }
+    },
+  );
   // The film waits for this engine until the test lets it go, and fails then.
   let go: () => void = () => undefined;
   const prepared = () => new Promise<void>((done) => (go = done));
@@ -275,4 +284,57 @@ it('keeps the grid once the card is open, and stays open while a film is made', 
   app.filming = false;
   closeVideo();
   expect(app.video).toBe(false);
+});
+
+it('tells the time that is left from the work of the pictures, when the source knows it', async () => {
+  const { exportTo, film } = await fresh();
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }));
+  vi.stubGlobal('navigator', {});
+  vi.stubGlobal(
+    'VideoEncoder',
+    class {
+      state = 'configured';
+      encodeQueueSize = 0;
+      configure = () => undefined;
+      encode = () => undefined;
+      flush = () => Promise.resolve();
+      close = () => undefined;
+    },
+  );
+  vi.stubGlobal(
+    'VideoFrame',
+    class {
+      close = () => undefined;
+    },
+  );
+  const sink = { write: () => Promise.resolve(), close: () => Promise.resolve() };
+  vi.stubGlobal('showSaveFilePicker', () => Promise.resolve({ createWritable: () => Promise.resolve(sink) }));
+  // 31 pictures of one second each, then 9 that take ten times as long.
+  const cost = (i: number) => (i < 31 ? 1 : 10);
+  let time = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => 1000 * time);
+  const left: (number | undefined)[] = [];
+  const source = {
+    canvas: {} as HTMLCanvasElement,
+    lost: new Promise(() => undefined),
+    begin: () => Promise.resolve(),
+    picture: (i: number) => {
+      left.push(film.run?.left);
+      time += cost(i);
+      return Promise.resolve(true);
+    },
+    done: () => Promise.resolve(),
+    end: () => undefined,
+  };
+  const subject = { name: 'a.mp4', youTube: '', size: 'hd', pictures: 40, fade: 'none', source: () => source } as const;
+  const work = (n: number) => Array.from({ length: n }, (_, i) => cost(i)).reduce((a, b) => a + b, 0);
+  await exportTo({ ...subject, work });
+  expect([left[30], left[31], left[39]]).toEqual([undefined, 90, 10]);
+  expect(film.run).toBeUndefined();
+  // Without it every picture counts the same.
+  left.length = 0;
+  await exportTo(subject);
+  expect(left[31]).toBe(9);
+  vi.restoreAllMocks();
 });
