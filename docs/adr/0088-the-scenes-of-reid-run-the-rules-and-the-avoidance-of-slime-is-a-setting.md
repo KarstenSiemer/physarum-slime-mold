@@ -81,7 +81,7 @@ both arms (1.05 times as late as without slime), 15 : 24 and a split without sli
    2.15 steps per second in the app, which draws in every step, and at 16.2 steps per second without the picture, in
    the image of CI on 4 cores of an M3 Pro; GitHub is about three times slower (ADR 0010). The first food comes after
    2,825 to 3,670 steps: 66 to 85 minutes on GitHub in the app, too long for a shard of 30 minutes (ADR 0061), and up
-   to 11 minutes with `Sim.run()`. So `tests/e2e/y-maze.spec.ts` loads the scene from the panel, checks the rules and
+   to 11 minutes with `Sim.run()`. So `tests/e2e/reid-y-maze.spec.ts` loads the scene from the panel, checks the rules and
    the two settings, pauses the app and steps the scene with `Sim.run()` to step 1,800, as the measure does, and asks
    that the territory covers more than 1.2 times as much of the blank arm as of the arm with slime: at step 1,800 the
    least of 40 runs is 1.47 (1.07 at step 1,500). That tells the avoidance with a margin at half the cost of the first

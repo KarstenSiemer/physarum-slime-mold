@@ -105,7 +105,7 @@ veins, which runs the rules with the defaults of the two settings, keeps its byt
   WebGPU and 1.47 to 1.83 ms on WebGL2, without them 0.20 to 0.28 and 1.15 to 1.25 ms; the Corn maze 1.58 to 1.66 and
   2.13 to 2.19 ms.
 - SwiftShader in the image of CI (`research/start/run.sh`, 4 cores): the Y-maze runs at 2.15 steps per second in the
-  app and at 16.2 with `Sim.run()` from the page. So the e2e test `tests/e2e/y-maze.spec.ts` pauses the app and steps
+  app and at 16.2 with `Sim.run()` from the page. So the e2e test `tests/e2e/reid-y-maze.spec.ts` pauses the app and steps
   the scene to step 1,800 itself; it passes in the image in 2.6 minutes. It is the last file, so it runs in shard 4.
 - Wrong rules SA1 to SA23: each fails at least one test. SA8 first named an equivalent change (the paths of the CPU
   copy end at the reach already); it now cuts the paths at the edge.

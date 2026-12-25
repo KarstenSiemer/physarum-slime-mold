@@ -148,10 +148,37 @@ test('an export ends the count to the hidden controls, and the page stays as it 
   test.setTimeout(300_000);
   const errors = watchErrors(page);
   await standIns(page, true);
-  // The dialog stays open until the test answers it, longer than the count takes.
+  // The dialog stays open until the test answers it, longer than the count takes. The seconds of the count pass only
+  // when the test says so: on a slow runner of CI the three seconds were over before the second click, and the button
+  // was gone. Only the count waits for 1,000 ms (VideoCard.svelte).
   await page.addInitScript(() => {
     const g = globalThis as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
     const pick = g.showSaveFilePicker;
+    const [later, clear] = [setTimeout.bind(globalThis), clearTimeout.bind(globalThis)];
+    const seconds = new Map<number, () => void>();
+    let last = 0;
+    Object.assign(globalThis, {
+      setTimeout: (run: () => void, ms?: number, ...rest: unknown[]) => {
+        if (ms !== 1000) return later(run, ms, ...rest);
+        seconds.set(--last, run);
+        return last;
+      },
+      clearTimeout: (id?: number) => {
+        if (id === undefined || !seconds.delete(id)) clear(id);
+      },
+      /** Lets `n` seconds of the count pass, and says how many of them the count waited for. */
+      countOn: async (n: number) => {
+        let passed = 0;
+        for (let i = 0; i < n; i++) {
+          const due = [...seconds.values()];
+          seconds.clear();
+          for (const run of due) run();
+          passed += due.length;
+          await new Promise((done) => later(done, 50));
+        }
+        return passed;
+      },
+    });
     g.showSaveFilePicker = async (options) => {
       await new Promise((done) => {
         document.addEventListener('answer', done, { once: true });
@@ -163,23 +190,29 @@ test('an export ends the count to the hidden controls, and the page stays as it 
   await page.keyboard.press('v');
   const hide = card(page).getByRole('button', { name: /^Hide/ });
   const full = () => page.evaluate(() => document.fullscreenElement !== null);
+  const countOn = (n: number) =>
+    page.evaluate((n) => (globalThis as unknown as { countOn: (n: number) => Promise<number> }).countOn(n), n);
 
   // A second press ends the count, and the page leaves the full screen again.
   await hide.click();
   await expect.poll(full).toBe(true);
+  expect(await countOn(1)).toBe(1);
+  await expect(hide).toHaveText('Hides in 2 … press again to cancel');
   await hide.click();
   await expect(hide).toHaveText('Hide all controls');
   await expect.poll(full).toBe(false);
 
+  // Without the full screen only the export itself can end the count: the end of the full screen would end it too.
+  await card(page).getByRole('checkbox', { name: 'Full screen' }).uncheck();
   await hide.click();
-  await expect.poll(full).toBe(true);
+  await expect(hide).toHaveText('Hides in 3 … press again to cancel');
   await card(page).getByRole('button', { name: 'Export video' }).click();
   await expect(card(page).getByText('Choose a place for the file.')).toBeVisible();
-  await expect.poll(full).toBe(false);
   const step = await page.evaluate(() => globalThis.physarum?.sim.step);
   const frame = await page.locator('.stage').boundingBox();
-  // Longer than the count: nothing hides, and the run rests.
-  await page.waitForTimeout(3500);
+  // The export ended the count: no second of it is left, nothing hides, and the run rests.
+  expect(await countOn(4)).toBe(0);
+  await page.waitForTimeout(500);
   await page.keyboard.press('h');
   expect(await page.locator('.stage').boundingBox()).toEqual(frame);
   expect(await page.evaluate(() => globalThis.physarum?.sim.step)).toBe(step);
