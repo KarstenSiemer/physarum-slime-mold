@@ -1,14 +1,14 @@
 <!-- What every film asks for: its size, its length and the fade. The fields of its card stand between them. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { SIZES, sizeText, type SizeId } from './film';
+  import { SIZES, sizeText, type Fade, type SizeId } from './film';
   import FilmRange from './FilmRange.svelte';
   import { LENGTH } from './state.svelte';
 
   interface Props {
     size: SizeId;
     seconds: number;
-    fade: boolean;
+    fade: Fade;
     sizes: readonly SizeId[];
     children: Snippet;
   }
@@ -21,7 +21,14 @@
     {#each sizes as id (id)}<option value={id}>{sizeText(SIZES[id])}</option>{/each}
   </select>
 </label>
-<FilmRange id="seconds" label="Length" limits={LENGTH} unit="seconds" bind:value={seconds} />
+<FilmRange label="Length" limits={LENGTH} unit="seconds" bind:value={seconds} />
 {@render children()}
-<label class="check"><input type="checkbox" bind:checked={fade} /> Fade in and out of black</label>
-<p class="help">The first and the last 2.5 seconds. The film then repeats without a hard cut.</p>
+<label class="field">
+  <span>Fade</span>
+  <select bind:value={fade}>
+    <option value="none">None</option>
+    <option value="end">Into black at the end</option>
+    <option value="both">Out of black and into black</option>
+  </select>
+</label>
+<p class="help">A fade takes 2.5 seconds. With both the film repeats without a hard cut.</p>

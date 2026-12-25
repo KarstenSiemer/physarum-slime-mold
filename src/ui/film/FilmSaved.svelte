@@ -11,6 +11,8 @@
   let [line, button] = $state<(HTMLElement | undefined)[]>([]);
   $effect(() => {
     first = button ?? line;
+    // The next export takes this part away: nothing may give the focus to it then.
+    return () => (first = undefined);
   });
 
   async function copy(text: string) {

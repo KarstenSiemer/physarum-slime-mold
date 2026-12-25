@@ -100,7 +100,7 @@ test('the card Video frames the film and exports it with the same steps between 
   expect(before.center).not.toEqual(middle);
 
   await card(page).getByLabel('From now').check();
-  await card(page).getByLabel('Fade in and out of black').check();
+  await card(page).getByLabel('Fade').selectOption('both');
   await page.evaluate(() => {
     const e = globalThis.physarum;
     if (e) e.paused = true;

@@ -2,7 +2,7 @@
 import { expect, it, describe } from 'vitest';
 import { at } from '../engine/at';
 import { makeFilm, SIZES, type FilmJob } from '../ui/film/film';
-import { nebulaSource, samplesOf } from './film';
+import { nebulaSource, probe, samplesOf } from './film';
 import { KINDS } from './kinds';
 import { readable } from './rim/test-device';
 
@@ -16,8 +16,9 @@ function pixels(from: CanvasImageSource) {
   return Array.from(ctx?.getImageData(0, 0, SMALL.width, SMALL.height).data ?? []);
 }
 
+// 23 s with software graphics on a fast computer; a slow runner of CI needs eight times that.
 // Without the name of the backend: that part of CI is full (ADR 0061, ADR 0129).
-describe('the film of a nebula', { timeout: 180_000 }, () => {
+describe('the film of a nebula', { timeout: 300_000 }, () => {
   it('has the pictures of its seed, of a new colony and from now, and ends when the memory is too small', async () => {
     const { device, errors, live } = await readable();
     const format = navigator.gpu.getPreferredCanvasFormat();
@@ -91,6 +92,11 @@ describe('the film of a nebula', { timeout: 180_000 }, () => {
     page.endFilm();
     const before = live.size;
 
+    // The card measures this computer. Too little memory for that is no error of the view.
+    expect(await probe(device, page, SMALL)).toBeGreaterThan(0);
+    expect(await probe(device, page, { width: 1e5, height: 1e5 })).toBeUndefined();
+    expect(live.size).toBe(before);
+
     // The film goes on in a hidden tab.
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
     try {
@@ -131,8 +137,12 @@ describe('the film of a nebula', { timeout: 180_000 }, () => {
     ];
     expect([once.end, new Set(once.seen.map((p) => p.join())).size]).toEqual(['whole', 3]);
     // Its threads add up light in an order that the graphics card chooses: the last digit can differ.
-    const apart = once.seen.flatMap((p, i) => p.map((v, k) => Math.abs(v - at(at(again.seen, i), k))));
-    expect(apart.reduce((most, v) => Math.max(most, v), 0)).toBeLessThanOrEqual(3);
+    const apart = (other: number[][]) =>
+      once.seen.flatMap((p, i) => p.map((v, k) => Math.abs(v - at(at(other, i), k)))).reduce((a, b) => Math.max(a, b));
+    expect(apart(again.seen)).toBeLessThanOrEqual(3);
+    // Twice the speed shows another film.
+    const quick = await film({ plan: web, speed: 2 }, [0, 1 / 60, 2 / 60]);
+    expect(apart(quick.seen)).toBeGreaterThan(10);
     // Its clock goes on once for each picture, not for each of the samples.
     const stars = await web.create(device, format, 3);
     await film({ plan: web, running: stars }, [0, 1 / 60, 2 / 60]);

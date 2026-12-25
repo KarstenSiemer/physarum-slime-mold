@@ -191,7 +191,7 @@
   <h3>Export a file</h3>
   <p class="help">Draws the film picture by picture. On a slow computer it takes longer, and the film stays even.</p>
   <FilmFields bind:size={film.size} bind:seconds={film.seconds} bind:fade={film.fade} {sizes}>
-    <FilmRange id="steps" label="Steps per picture" limits={STEPS} bind:value={film.steps} />
+    <FilmRange label="Steps per picture" limits={STEPS} bind:value={film.steps} />
     <p class="help">
       More steps make the slime faster. 1 to 3 look calm. The frame shows this speed if your computer keeps up.
     </p>

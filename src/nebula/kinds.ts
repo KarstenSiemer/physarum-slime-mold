@@ -13,6 +13,9 @@ import {
 import { FIRST, RimNebula } from './rim/rim';
 import { choicesFor, nebulaBytes, planFor, PLANS, TINY, type Plan } from './sizes';
 
+/** The speeds that a person chooses, on the page and for a film. */
+export const SPEEDS = [0.25, 0.5, 1, 2] as const;
+
 // The view knows a nebula only by what stands here, so both kinds have the same controls.
 
 export type PaletteId = keyof typeof PALETTES;
@@ -42,7 +45,7 @@ export interface Running {
   readonly pace: number;
   /**
    * Moves the clock on by `on` and draws a picture of a film, the mean of `samples`. Every film of a seed gets the same
-   * ones. The next live picture needs resize() before it.
+   * ones; those of the star web can differ in the last digit. The next live picture needs resize() before it.
    */
   picture(target: GPUTextureView, width: number, height: number, samples: number, on: number): void;
   /** Frees the memory that only the pictures of a film take. */

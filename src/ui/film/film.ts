@@ -127,17 +127,19 @@ export function fitBox(w: number, h: number, { width, height }: Size): [number, 
 /** From this many cells of the grid for each pixel of the film on, the threads look sharp. 3,072 cells in 4K are 0.8. */
 export const SHARP = 0.795;
 
-/** With a fade, a film comes out of black and goes back into it in this many pictures: 2.5 s. */
+/** Where a film fades: nowhere, into black at its end, or also out of black at its start. */
+export type Fade = 'none' | 'end' | 'both';
+/** The pictures of a fade: 2.5 s. */
 export const FADE_PICTURES = 2.5 * FPS;
 
 /**
- * The part of the light that picture `i` of `of` keeps. With a fade the first and the last picture are black, so a player
- * that starts the film again shows no hard cut. A film shorter than two fades gets shorter ones.
+ * The part of the light that picture `i` of `of` keeps. With both fades the first and the last picture are black, so a
+ * player that starts the film again shows no hard cut. A film shorter than two fades gets shorter ones.
  */
-export function lightOf(i: number, of: number, fade: boolean): number {
+export function lightOf(i: number, of: number, fade: Fade): number {
   const way = Math.min(FADE_PICTURES, (of - 1) / 2);
-  if (!fade || way <= 0) return 1;
-  const t = Math.min(1, i / way, (of - 1 - i) / way);
+  if (fade === 'none' || way <= 0) return 1;
+  const t = Math.min(1, fade === 'both' ? i / way : 1, (of - 1 - i) / way);
   return t * t * (3 - 2 * t);
 }
 
@@ -182,8 +184,8 @@ export interface FilmJob {
   size: Size;
   pictures: number;
   sink: Sink;
-  /** The film comes out of black and goes back into it (lightOf()). */
-  fade?: boolean | undefined;
+  /** lightOf(). */
+  fade?: Fade | undefined;
   /** Draws what lies over the simulation. `ms`: the time of the film since the last picture. */
   over?: ((ctx: OffscreenCanvasRenderingContext2D, ms: number) => Promise<void>) | undefined;
   stopped: () => boolean;
@@ -320,7 +322,7 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
     pictures,
     sink,
     over,
-    fade = false,
+    fade = 'none',
     stopped,
     Encoder = VideoEncoder,
     patience = PATIENCE,
@@ -333,7 +335,7 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
   }
 
   async function run(): Promise<Film> {
-    const ctx = over || fade ? new OffscreenCanvas(width, height).getContext('2d') : undefined;
+    const ctx = over || fade !== 'none' ? new OffscreenCanvas(width, height).getContext('2d') : undefined;
     const writer = new Mp4Writer(sink, { width, height, fps: FPS, pictures });
     const film: Film = { end: 'whole', error: undefined, pictures: 0, bytes: 0 };
     /** Resolves at the first error: nothing waits longer than that. */

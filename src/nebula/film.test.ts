@@ -5,12 +5,14 @@ import { memoryBudget } from '../engine/sizing';
 import { SIZES, type SizeId } from '../ui/film/film';
 import {
   filmColonies,
+  insideAt,
   nebulaFilmName,
   nebulaYouTube,
   orderOf,
   paceAt,
   samplesOf,
   sizesOf,
+  tooYoung,
   weight,
   type FilmChoice,
 } from './film';
@@ -26,7 +28,7 @@ const of = (cells: number) => {
 const choice: FilmChoice = {
   size: 'hd',
   seconds: 40,
-  fade: false,
+  fade: 'end',
   start: 'beginning',
   cells: undefined,
   speed: 1,
@@ -51,14 +53,18 @@ describe('the pace of a film', () => {
 
   it('fills every volume in the same time', () => {
     const inside = [128, 224, 384].map((cells) => {
-      const { times } = film(cells).plan;
-      return times.findIndex((step) => (step * 224) / cells >= 330) / 60;
+      const seconds = insideAt(film(cells).plan.times, cells);
+      if (seconds === undefined) throw new Error('the film is too short');
+      return seconds;
     });
     // Every colony is 6 steps old when it first shows, and in a small volume these are a larger part of the way.
     expect(Math.max(...inside) - Math.min(...inside)).toBeLessThan(0.6);
     // As in the film of 2026-12-25: the camera is inside after about 18 s.
     expect(at(inside, 1)).toBeGreaterThan(16);
     expect(at(inside, 1)).toBeLessThan(20);
+    // The card says so when a film ends before.
+    expect(insideAt(film(384, {}, 480).plan.times, 384)).toBeUndefined();
+    expect(insideAt(film(384, { speed: 2, slow: false }, 480).plan.times, 384)).toBeCloseTo(5.4, 1);
   });
 
   it('from now is that of the page, from its step on and without a slow start, with its own agents', () => {
@@ -90,8 +96,24 @@ describe('the work of a film', () => {
   });
 
   it('takes the weight of a picture between two measured steps, and that of the flight after them', () => {
-    expect([0, 25, 100, 200, 350, 5000].map((s) => weight(s, 224))).toEqual([0.15, 0.2, 0.7, 1.7, 1, 1]);
-    expect(weight(384, 384)).toBe(weight(224, 224));
+    expect([0, 25, 100, 200, 600, 5000].map((s) => weight(s, 224))).toEqual([0.04, 0.06, 0.57, 1.53, 1.05, 1.05]);
+    expect(weight(62.5, 224)).toBeCloseTo(0.23);
+    // A large colony costs more on the way in, at the same share of its way. A small one costs as one of 224 cells.
+    expect(weight((200 * 384) / 224, 384)).toBeCloseTo(2.29);
+    expect(weight((200 * 304) / 224, 304)).toBeCloseTo((1.53 + 2.29) / 2);
+    expect(weight((200 * 128) / 224, 128)).toBeCloseTo(1.53);
+  });
+
+  it('is measured on a net that has grown, and at once on the star web', () => {
+    const young = (cells: number, clock: number) => tooYoung({ kind: 'growing', clock, cells });
+    expect([young(224, 6), young(224, 80), young(224, 100), young(384, 80), young(384, 171)]).toEqual([
+      true,
+      true,
+      false,
+      true,
+      false,
+    ]);
+    expect(tooYoung({ kind: 'stars', clock: 0, cells: 128 })).toBe(false);
   });
 
   it('counts the pixels, the samples and the steps', () => {
@@ -101,7 +123,8 @@ describe('the work of a film', () => {
     // Four times the pixels and half the samples.
     expect(uhd / hd).toBeGreaterThan(1.9);
     expect(uhd / hd).toBeLessThan(2);
-    expect(last(film(384))).toBeGreaterThan(last(film(224)) + 1500);
+    // In a small picture the steps count most.
+    expect(last(film(384, { size: 'tiny' })) / last(film(224, { size: 'tiny' }))).toBeGreaterThan(3);
   });
 
   it('has more samples where a picture has fewer pixels', () => {
@@ -138,20 +161,24 @@ describe('the colonies of a film', () => {
 });
 
 it('names the file and the text for YouTube after what the film shows, and says that it is art', () => {
-  const growing = { kind: 'growing', seed: 9, palette: 'ember', agents: 7_500_000, cells: 384 } as const;
+  const growing = { kind: 'growing', seed: 9, palette: 'ember', agents: 7_500_000, now: false, speed: 1 } as const;
   expect(nebulaFilmName(growing, SIZES.uhd)).toBe('nebula-growing-seed9-ember-7.5M-2160p60.mp4');
   expect(nebulaYouTube(growing, 'https://example.org/').split('\n')).toEqual([
-    'Growing net, a nebula of 7,500,000 agents',
+    'Growing net, a nebula of 7,500,000 small agents',
     'Art, no simulation of a nebula or of a slime mold. No one draws the tubes: the agents build them, by rules inspired by the slime mold Physarum polycephalum.',
-    'Seed 9, colors Ember, 384 cells per side, 60 pictures per second',
-    'Fly through one yourself: https://example.org/#nebula=growing,9',
+    'Seed 9, colors Ember, 60 pictures per second',
+    'Fly through a smaller one yourself: https://example.org/#nebula=growing,9',
   ]);
+  // The name says what is not as usual.
+  const other = { ...growing, palette: 'nebula', agents: 1_500_000, now: true, speed: 0.5 } as const;
+  expect(nebulaFilmName(other, SIZES.hd)).toBe('nebula-growing-seed9-1.5M-from-now-0.5x-1080p60.mp4');
+  expect(nebulaYouTube(other, 'https://example.org/')).toContain('Fly through one yourself: ');
   // The star web has no colors to choose from.
-  const stars = { ...growing, kind: 'stars', agents: 350_000, cells: 128 } as const;
+  const stars = { ...growing, kind: 'stars', agents: 350_000 } as const;
   expect(nebulaFilmName(stars, SIZES.qhd)).toBe('nebula-stars-seed9-350k-1440p60.mp4');
   expect(nebulaYouTube(stars, 'https://example.org/').split('\n').slice(1)).toEqual([
     'Art, no simulation of a real nebula. Agents light up threads between bright points, with clouds of gas.',
-    'Seed 9, 128 cells per side, 60 pictures per second',
+    'Seed 9, 60 pictures per second',
     'See one yourself: https://example.org/#nebula=stars,9',
   ]);
 });

@@ -327,7 +327,7 @@ it('tells the time that is left from the work of the pictures, when the source k
     done: () => Promise.resolve(),
     end: () => undefined,
   };
-  const subject = { name: 'a.mp4', youTube: '', size: 'hd', pictures: 40, fade: false, source: () => source } as const;
+  const subject = { name: 'a.mp4', youTube: '', size: 'hd', pictures: 40, fade: 'none', source: () => source } as const;
   const work = (n: number) => Array.from({ length: n }, (_, i) => cost(i)).reduce((a, b) => a + b, 0);
   await exportTo({ ...subject, work });
   expect([left[30], left[31], left[39]]).toEqual([undefined, 90, 10]);

@@ -2,7 +2,8 @@
 // (src/ui/film/film.ts). Without Svelte: FilmCard.svelte asks, and Nebula.svelte starts it.
 import { at } from '../engine/at';
 import { OutOfMemoryError } from '../engine/gpu';
-import { FPS, SIZES, type FilmSource, type Size, type SizeId, type Watch } from '../ui/film/film';
+import { memoryBudget } from '../engine/sizing';
+import { FPS, SIZES, type Fade, type FilmSource, type Size, type SizeId, type Watch } from '../ui/film/film';
 import { nebulaHash, type KindId } from './address';
 import { KINDS, PALETTE_NAMES, type KindPlan, type PaletteId, type Running } from './kinds';
 import { errorOf, scoped } from './scoped';
@@ -11,7 +12,7 @@ import { errorOf, scoped } from './scoped';
 export interface FilmChoice {
   size: SizeId;
   seconds: number;
-  fade: boolean;
+  fade: Fade;
   /** A colony of its own that grows from the first step, or the nebula of the page as it is. */
   start: 'beginning' | 'now';
   /** Cells per side of the colony of its own; undefined: the largest that fits. */
@@ -51,26 +52,44 @@ export function paceAt(step: number, cells: number, speed: number, slow: boolean
   return ((30 * cells) / 224) * speed * share;
 }
 
-/** The work of a picture of the net at a step, against one that flies inside of it. Measured with seed 9 on an M3 Pro. */
+/** The camera of a new net is inside from this second of the film on; undefined: the film ends before. */
+export function insideAt(times: readonly number[], cells: number): number | undefined {
+  const i = times.findIndex((step) => grown(step, cells) >= SLOW.to);
+  return i < 0 ? undefined : i / FPS;
+}
+
+/**
+ * The work of a picture of the net at a step, with 224 and with 384 cells per side: about 1 for one that flies inside of it.
+ * A large colony costs more on the way in. Seed 9 on an M3 Pro, with other work on the graphics card (ADR 0129).
+ */
 const WEIGHTS = [
-  [0, 0.15],
-  [50, 0.25],
-  [100, 0.7],
-  [150, 1],
-  [200, 1.7],
-  [250, 1.2],
-  [300, 0.9],
-  [350, 1],
+  [0, 0.04, 0.05],
+  [25, 0.06, 0.1],
+  [50, 0.15, 0.18],
+  [75, 0.31, 0.45],
+  [100, 0.57, 0.89],
+  [125, 0.86, 1.31],
+  [150, 1.04, 1.51],
+  [175, 1.15, 1.81],
+  [200, 1.53, 2.29],
+  [225, 1.45, 1.86],
+  [250, 1.27, 1.14],
+  [275, 1.07, 0.78],
+  [300, 0.91, 0.82],
+  [450, 0.92, 0.85],
+  [600, 1.05, 1.2],
 ] as const;
 export function weight(step: number, cells: number): number {
   const s = grown(step, cells);
+  const large = Math.min(1, Math.max(0, (cells - 224) / (384 - 224)));
+  const of = ([, a, b]: (typeof WEIGHTS)[number]) => a + (b - a) * large;
   const i = WEIGHTS.findIndex(([to]) => to > s);
-  if (i < 0) return 1;
-  const [[a, from], [b, to]] = [at(WEIGHTS, Math.max(0, i - 1)), at(WEIGHTS, i)];
-  return b === a ? to : from + ((to - from) * (s - a)) / (b - a);
+  if (i < 1) return of(at(WEIGHTS, i < 0 ? WEIGHTS.length - 1 : 0));
+  const [a, b] = [at(WEIGHTS, i - 1), at(WEIGHTS, i)];
+  return of(a) + ((of(b) - of(a)) * (s - a[0])) / (b[0] - a[0]);
 }
 /** The work of one step of 224 cells. */
-const STEP = 0.23;
+const STEP = 0.14;
 
 export interface FilmPlan {
   /** The time of every picture: steps of the net, or seconds of the star web. */
@@ -153,22 +172,49 @@ const targetOf = (device: GPUDevice, { width, height }: Shape) =>
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
 
-/** Milliseconds of this computer for the unit of work, from the nebula that runs. It then needs a new live size. */
-export async function probe(device: GPUDevice, nebula: Running, size: Shape = SIZES.hd): Promise<number> {
-  const target = targetOf(device, size);
-  const net = nebula.kind === 'growing';
-  let ms = 0;
-  // The first picture also makes the textures.
-  for (let k = 0; k < 2; k++) {
-    await device.queue.onSubmittedWorkDone();
-    const start = performance.now();
-    nebula.picture(target.createView(), size.width, size.height, 1, 0);
-    await device.queue.onSubmittedWorkDone();
-    ms = performance.now() - start;
+/** What a measurement gave: milliseconds for the unit of work, or nothing when the memory was too small for it. */
+export interface Measured {
+  unit?: number | undefined;
+}
+/** The first pictures of a net cost so little that they say nothing about the later ones. */
+export const tooYoung = ({ kind, clock, cells }: Pick<Running, 'kind' | 'clock' | 'cells'>) =>
+  kind === 'growing' && weight(clock, cells) < 0.5;
+
+/** Pictures of a measurement. The fastest counts: other work on the graphics card only makes them slower. */
+const TRIES = 5;
+
+/**
+ * Milliseconds of this computer for the unit of work, from the nebula that runs; undefined when the memory is too small for
+ * it. The nebula then needs a new live size. A film can begin meanwhile: `stop`.
+ */
+export async function probe(
+  device: GPUDevice,
+  nebula: Running,
+  size: Shape,
+  stop: () => boolean = () => false,
+): Promise<number | undefined> {
+  let target: GPUTexture | undefined;
+  let least = Infinity;
+  try {
+    // One more: the first picture also makes the textures.
+    for (let k = 0; k <= TRIES && !stop(); k++) {
+      await device.queue.onSubmittedWorkDone();
+      const work = nebula.kind === 'growing' ? weight(nebula.clock, nebula.cells) : 1;
+      const start = performance.now();
+      // An error here is no error of the view.
+      const errors = await scoped(device, () => {
+        target ??= targetOf(device, size);
+        nebula.picture(target.createView(), size.width, size.height, 1, 0);
+      });
+      if (errors.length > 0) return undefined;
+      await device.queue.onSubmittedWorkDone();
+      if (k > 0) least = Math.min(least, (performance.now() - start) / work);
+    }
+    return (least * HD) / pixelsOf(size);
+  } finally {
+    target?.destroy();
+    nebula.endFilm();
   }
-  target.destroy();
-  nebula.endFilm();
-  return (ms * HD) / pixelsOf(size) / (net ? weight(nebula.clock, nebula.cells) : 1);
 }
 
 /**
@@ -255,16 +301,33 @@ interface Named {
   seed: number;
   palette: PaletteId;
   agents: number;
-  cells: number;
+  /** From now, in place of from the beginning. */
+  now: boolean;
+  speed: number;
 }
 
 const short = (n: number) => (n >= 1e6 ? `${n / 1e6}M` : `${n / 1e3}k`);
 /** Only the net has colors to choose from. */
 const colors = ({ kind, palette }: Named) => (KINDS[kind].palettes ? PALETTE_NAMES[palette] : undefined);
 
+/** What is as usual stays out of the name: the first colors, the start from the beginning and the speed 1. */
 export const nebulaFilmName = (n: Named, { file }: Pick<Size, 'file'>) =>
-  ['nebula', n.kind, `seed${n.seed}`, colors(n)?.toLowerCase(), short(n.agents), file].filter(Boolean).join('-') +
-  '.mp4';
+  [
+    'nebula',
+    n.kind,
+    `seed${n.seed}`,
+    n.palette !== 'nebula' && colors(n)?.toLowerCase(),
+    short(n.agents),
+    n.now && 'from-now',
+    n.speed !== 1 && `${n.speed}x`,
+    file,
+  ]
+    .filter(Boolean)
+    .join('-') + '.mp4';
+
+/** The agents of the nebula that the page starts on a usual computer. */
+const usual = (kind: KindId) =>
+  KINDS[kind].plans({ budget: memoryBudget(8), touch: false, fullPower: false, tiny: false }).own.agents;
 
 /** `page`: the address of the app. The one in the text opens the colony that fits the device of the visitor. */
 export function nebulaYouTube(n: Named, page: string): string {
@@ -274,10 +337,11 @@ export function nebulaYouTube(n: Named, page: string): string {
       ? 'No one draws the tubes: the agents build them, by rules inspired by the slime mold Physarum polycephalum.'
       : `${line}.`;
   const look = colors(n);
+  const one = n.agents > usual(n.kind) ? 'a smaller one' : 'one';
   return [
-    `${name}, a nebula of ${count(n.agents)} agents`,
+    `${name}, a nebula of ${count(n.agents)} small agents`,
     `${art}. ${what}`,
-    `Seed ${n.seed}, ${look ? `colors ${look}, ` : ''}${n.cells} cells per side, ${FPS} pictures per second`,
-    `${n.kind === 'growing' ? 'Fly through one' : 'See one'} yourself: ${page}${nebulaHash(n.kind, n.seed)}`,
+    `Seed ${n.seed}, ${look ? `colors ${look}, ` : ''}${FPS} pictures per second`,
+    `${n.kind === 'growing' ? 'Fly through' : 'See'} ${one} yourself: ${page}${nebulaHash(n.kind, n.seed)}`,
   ].join('\n');
 }

@@ -13,15 +13,16 @@
   import { askEncoder, cannotExport, exportTo, stopFilm, type Said } from '../ui/film/state.svelte';
   import { SIZES } from '../ui/film/film';
   import HiddenControls from '../ui/HiddenControls.svelte';
-  import { app } from '../ui/state.svelte';
+  import { app, showNotice } from '../ui/state.svelte';
   import { nebulaHash, parseNebula, type KindId } from './address';
   import Explanation from './Explanation.svelte';
-  import { nebulaFilmName, nebulaSource, nebulaYouTube, probe, type FilmOrder } from './film';
+  import { nebulaFilmName, nebulaSource, nebulaYouTube, probe, tooYoung, type FilmOrder, type Measured } from './film';
   import FilmCard from './FilmCard.svelte';
   import {
     KINDS,
     PALETTE_NAMES,
     paletteStripes,
+    SPEEDS,
     smaller,
     type Device,
     type KindPlan,
@@ -46,12 +47,13 @@
   const MOST_IN_FLIGHT = 2;
   /** Pictures after the last change while paused: the light settles, then the graphics card rests. */
   const SETTLE_PICTURES = 90;
+  /** How long the card Video waits for a young net to grow before it measures, in ms: 3 s are enough at normal speed. */
+  const GROW_FIRST = 6000;
   /** Save PNG: the longer side has at least so many pixels, and the picture at most so many: those of 4K. */
   const PHOTO_SIDE = 1920;
   const PHOTO_PIXELS = 3840 * 2160;
   /** Bytes per pixel of a still, for the kind that needs more. */
   const PHOTO_BYTES = 40;
-  const SPEEDS = [0.25, 0.5, 1, 2];
 
   const query = new URLSearchParams(location.search);
   const tiny = query.get('nebula') === 'tiny';
@@ -83,6 +85,8 @@
   let softer = $state(false);
   /** Save PNG draws. */
   let saving = $state(false);
+  /** The card Video measures this computer: the live picture rests. */
+  let measuring = false;
   /** On a small screen: the controls that are used less show too. */
   let moreControls = $state(false);
   let paused = $state(false);
@@ -174,7 +178,7 @@
     release?.();
     nebula?.destroy();
     release = nebula = globalThis.nebula = undefined;
-    saving = false;
+    saving = measuring = false;
   }
 
   function fail(text: string, forever = false) {
@@ -342,7 +346,7 @@
 
   function loop(now: number) {
     raf = requestAnimationFrame(loop);
-    if (!nebula || growing || saving || filming || inFlight >= MOST_IN_FLIGHT) return;
+    if (!nebula || growing || saving || measuring || filming || inFlight >= MOST_IN_FLIGHT) return;
     const dt = last === undefined ? 0 : Math.max(0, now - last) / 1000;
     last = now;
     still = paused && !nebula.camera.moving ? still + 1 : 0;
@@ -365,7 +369,7 @@
     const [current, from] = [nebula, performance.now()];
     const done = () => {
       inFlight = Math.max(0, inFlight - 1);
-      if (current !== nebula || paused || saving || document.hidden) return;
+      if (current !== nebula || paused || saving || measuring || document.hidden) return;
       const now = performance.now();
       const news = soft.picture(now, now - from, current.heavy);
       if (news === 'size') refit = true;
@@ -529,7 +533,8 @@
   const runs = $derived(message === '' && !growing && !saving);
 
   function toggleFilm() {
-    if (failed || cannotExport()) return;
+    // It always closes: the graphics card can stop, or the browser say late that it has no encoder.
+    if (!filmCard && (failed || cannotExport())) return;
     filmCard = !filmCard;
     said = undefined;
     moreControls = false;
@@ -537,18 +542,24 @@
     if (!filmCard) dialog.focus();
   }
 
-  /** How long this computer draws, for the time that the card says. The picture rests for a moment. */
-  async function measure(): Promise<number | undefined> {
+  /** How long this computer draws, for the time that the card says; undefined when another nebula or a film came in between. */
+  async function measure(): Promise<Measured | undefined> {
     const [current, on] = [nebula, device];
-    if (!current || !on || !runs) return undefined;
-    saving = true;
+    if (!current || !on || !runs) return {};
+    const over = () => current !== nebula || filming;
+    const limit = performance.now() + GROW_FIRST;
+    while (!over() && !paused && tooYoung(current) && performance.now() < limit)
+      await new Promise((done) => setTimeout(done, 100));
+    if (over()) return undefined;
+    measuring = true;
     try {
-      return await probe(on, current, tiny ? SIZES.tiny : SIZES.hd);
+      const unit = await probe(on, current, tiny ? SIZES.tiny : SIZES.hd, over);
+      return over() ? undefined : { unit };
     } catch {
-      return undefined; // the time is only a help
+      return {}; // the time is only a help
     } finally {
       if (current === nebula) {
-        saving = false;
+        measuring = false;
         last = undefined;
         fit();
       }
@@ -562,8 +573,15 @@
   async function record({ choice, colony, plan: { times, work } }: FilmOrder) {
     if (filming || !runs || !nebula || !device || !context) return;
     const [live, on, screen, { size, start, fade }] = [nebula, device, context, choice];
-    const named = { kind: kind.id, seed: running, palette, agents: colony.agents, cells: colony.cells };
     const fresh = start === 'beginning';
+    const named = {
+      kind: kind.id,
+      seed: running,
+      palette,
+      agents: colony.agents,
+      now: !fresh,
+      speed: fresh ? choice.speed : speed,
+    };
     said = undefined;
     filming = app.nebulaFilm = true;
     try {
@@ -597,6 +615,9 @@
       if (!gone && !failed) goOn();
       if (addressWaits && !gone) onpopstate();
     }
+    // Back during the film closed the view at its end, and the card with it.
+    await tick();
+    if (gone && said) showNotice(said.text);
   }
   /** After a film: the nebula that was filmed, or a new one in place of the one that made room. */
   function goOn() {
@@ -755,6 +776,7 @@
         all={tiny ? [] : plans.all}
         {seed}
         palette={kind.palettes ? palette : undefined}
+        {speed}
         budget={filmBudget}
         {runs}
         {filming}

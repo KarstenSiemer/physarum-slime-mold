@@ -197,11 +197,11 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
       before.push(ctx.getImageData(0, 0, 320, 180));
       return Promise.resolve();
     };
-    const { all } = job({ fade: true, pictures: 9, over, Encoder: Encoder as typeof VideoEncoder });
+    const { all } = job({ fade: 'both', pictures: 9, over, Encoder: Encoder as typeof VideoEncoder });
     expect(await makeFilm(all)).toMatchObject({ end: 'whole', pictures: 9 });
     expect([before.length, after.length]).toEqual([9, 9]);
     for (const [i, { data }] of before.entries()) {
-      const share = lightOf(i, 9, true);
+      const share = lightOf(i, 9, 'both');
       let worst = 0;
       for (const [k, v] of data.entries())
         if (k % 4 < 3) worst = Math.max(worst, Math.abs((after[i]?.data[k] ?? 0) - v * share));

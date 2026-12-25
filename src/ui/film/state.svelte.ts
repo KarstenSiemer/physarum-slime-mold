@@ -16,6 +16,7 @@ import {
   SIZES,
   stepsOf,
   type End,
+  type Fade,
   type FilmJob,
   type FilmSource,
   type SizeId,
@@ -42,8 +43,7 @@ interface Film {
   /** Steps of the simulation for each picture. */
   steps: number;
   start: 'beginning' | 'now';
-  /** The film comes out of black and goes back into it: it repeats without a hard cut. */
-  fade: boolean;
+  fade: Fade;
   /** The film that is being made. `left`: seconds that it still takes, once some pictures are done. */
   run: { pictures: number; of: number; bytes: number; left: number | undefined; stopping: boolean } | undefined;
   /** What the last export of the simulation says. */
@@ -56,7 +56,7 @@ export const film = $state<Film>({
   seconds: 30,
   steps: 2,
   start: 'beginning',
-  fade: false,
+  fade: 'none',
   run: undefined,
   said: undefined,
   can: undefined,
@@ -262,7 +262,7 @@ export interface Subject {
   youTube: string;
   size: SizeId;
   pictures: number;
-  fade: boolean;
+  fade: Fade;
   /** Called after the dialog: closing it changes nothing. */
   source: () => FilmSource;
   /** The work of the first `n` pictures, for the time that is left. Without it all pictures count the same. */
@@ -362,7 +362,7 @@ async function filmInto(handle: FileSystemFileHandle, subject: Subject): Promise
     const words = { ...SAID, ...subject.said };
     const why = made.end === 'whole' || made.end === 'stopped' ? '' : made.end === 'disk' ? DISK : words[made.end];
     if (made.pictures > 0) {
-      const hard = fade && made.pictures < of ? '. It ends without the fade' : '';
+      const hard = fade !== 'none' && made.pictures < of ? '. It ends without the fade' : '';
       const saved = `${Number((made.pictures / FPS).toFixed(1))} s, ${bytesText(made.bytes)}${hard}`;
       return { text: why ? `${why} The film so far is saved: ${saved}` : `Saved: ${saved}`, youTube };
     }
