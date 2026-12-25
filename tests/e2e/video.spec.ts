@@ -79,6 +79,9 @@ const standIns = (page: Page, madeUp: boolean) =>
       return handle;
     };
     if (!madeUp) return;
+    const small = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true });
+    const brightest: number[] = [];
+    g.filmLight = brightest;
     g.VideoEncoder = class extends EventTarget {
       static isConfigSupported = () => Promise.resolve({ supported: true });
       state = 'unconfigured';
@@ -89,7 +92,10 @@ const standIns = (page: Page, madeUp: boolean) =>
       configure() {
         this.state = 'configured';
       }
-      encode({ timestamp }: VideoFrame, options?: VideoEncoderEncodeOptions) {
+      encode(picture: VideoFrame, options?: VideoEncoderEncodeOptions) {
+        const { timestamp } = picture;
+        small?.drawImage(picture, 0, 0, 8, 8);
+        brightest.push(Math.max(...(small?.getImageData(0, 0, 8, 8).data.filter((_, i) => i % 4 < 3) ?? [])));
         const chunk = { type: options?.keyFrame ? 'key' : 'delta', timestamp, byteLength: 4, copyTo: () => undefined };
         const description = Uint8Array.of(1, 100, 0, 52).buffer;
         this.init.output(chunk as unknown as EncodedVideoChunk, {
@@ -114,7 +120,10 @@ const saved = (page: Page) =>
     return { name: g.filmName, size: file.size, head };
   });
 
-test('the card Video frames the film and exports it with the same steps between all pictures', async ({ page }) => {
+test('the card Video frames the film and exports it with the same steps between all pictures', async ({
+  page,
+  context,
+}) => {
   test.setTimeout(300_000);
   const errors = watchErrors(page);
   await standIns(page, true);
@@ -140,6 +149,7 @@ test('the card Video frames the film and exports it with the same steps between 
   expect(before.center).not.toEqual(middle);
 
   await card(page).getByLabel('From now').check();
+  await card(page).getByLabel('Fade in and out of black').check();
   await page.evaluate(() => {
     const e = globalThis.physarum;
     if (e) e.paused = true;
@@ -154,8 +164,28 @@ test('the card Video frames the film and exports it with the same steps between 
   expect(file.name).toMatch(/^physarum-.*seed\d+-tiny\.mp4$/);
   expect(file.head).toBe('ftyp');
 
-  // The button went while the film was made: the focus lies on what comes next. Escape closes the card.
-  await expect(card(page).getByRole('button', { name: 'Copy text for YouTube' })).toBeFocused();
+  // It comes out of black and goes back into it.
+  const light = await page.evaluate(() => (globalThis as unknown as { filmLight: number[] }).filmLight);
+  expect([light.length, light[0], light.at(-1)]).toEqual([12, 0, 0]);
+  expect(Math.min(...light.slice(4, 8))).toBeGreaterThan(20);
+
+  // The button went while the film was made: the focus lies on what comes next.
+  const youTube = card(page).getByRole('button', { name: 'Copy text and open YouTube' });
+  await expect(youTube).toBeFocused();
+  // It opens the page of YouTube only with the text in the clipboard, and that page learns nothing of this one.
+  await page.evaluate(() => {
+    const opened: unknown[] = [];
+    Object.assign(globalThis, { opened });
+    globalThis.open = (...what) => (opened.push(what), null);
+  });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await youTube.click();
+  await expect(card(page).getByText('Copied', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Seed 1, 4 steps per picture');
+  expect(await page.evaluate(() => (globalThis as unknown as { opened: unknown[] }).opened)).toEqual([
+    ['https://studio.youtube.com', '_blank', 'noopener,noreferrer'],
+  ]);
+  // Escape closes the card.
   await page.keyboard.press('Escape');
   await expect(card(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Video', exact: true })).toBeFocused();

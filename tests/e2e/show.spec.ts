@@ -115,3 +115,30 @@ test('P starts the show from the app, and Back brings the scene of the user back
   await page.waitForFunction(() => globalThis.physarum?.settings.seed === 77, undefined, LONG);
   expect(errors).toEqual([]);
 });
+
+test('the card Video starts the show, and copies its address for OBS', async ({ page, context }) => {
+  test.setTimeout(300_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // No slow camera for a person who asked for less motion.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto((await smallScene({ resolution: 256 })).replace('/#', `${APP}#`));
+  await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 5, undefined, LONG);
+  await page.keyboard.press('v');
+  const card = page.getByRole('region', { name: 'Video' });
+  await card.getByLabel('Names of the scenes').uncheck();
+  await card.getByRole('button', { name: 'Copy address for OBS' }).click();
+  await expect(card.getByText(/^Copied\. In OBS/)).toBeVisible();
+  const address = await page.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(address).hash).toBe('#show&names=off');
+  await card.getByRole('button', { name: 'Start the show' }).click();
+  const layer = page.locator('.show-layer');
+  await expect(layer).not.toHaveAttribute('data-phase', 'dark', LONG);
+  await expect(card).toBeHidden();
+  await expect(layer.locator('.scene-name')).toHaveCount(0);
+  const scale = () => page.evaluate(() => globalThis.physarum?.view.scale);
+  const still = await scale();
+  await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 40, undefined, LONG);
+  expect(await scale()).toBe(still);
+  await page.keyboard.press('Escape');
+  await expect(layer).toHaveCount(0);
+});

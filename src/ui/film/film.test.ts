@@ -1,11 +1,37 @@
 // The sums of the card Video (ADR 0123).
 import { expect, it } from 'vitest';
-import { bytesOf, bytesText, encoderConfig, filmPage, fitBox, sizeText, SIZES, stepsOf, timeText } from './film';
+import {
+  bytesOf,
+  bytesText,
+  encoderConfig,
+  FADE_PICTURES,
+  filmPage,
+  fitBox,
+  lightOf,
+  sizeText,
+  SIZES,
+  stepsOf,
+  timeText,
+} from './film';
 
 it('counts the steps: a new run has its first steps before the first picture', () => {
   expect(stepsOf(1800, 2, true)).toBe(3600);
   expect(stepsOf(1800, 2, false)).toBe(3598);
   expect(stepsOf(1, 8, false)).toBe(0);
+});
+
+it('fades in and out of black in 2.5 s each, without a jump, also over the start of the next round', () => {
+  const of = 1800;
+  const light = Array.from({ length: of }, (_, i) => lightOf(i, of, true));
+  expect([light[0], light.at(-1)]).toEqual([0, 0]);
+  expect(light.indexOf(1)).toBe(FADE_PICTURES);
+  expect(light.lastIndexOf(1)).toBe(of - 1 - FADE_PICTURES);
+  expect(light.filter((v) => v === 1)).toHaveLength(of - 2 * FADE_PICTURES);
+  for (const [i, v] of light.entries()) expect(Math.abs(v - (light[(i + 1) % of] ?? 1))).toBeLessThan(0.0101);
+  // A film shorter than two fades has shorter ones, and without the choice nothing changes.
+  expect(Array.from({ length: 5 }, (_, i) => lightOf(i, 5, true))).toEqual([0, 0.5, 1, 0.5, 0]);
+  expect(lightOf(0, 1, true)).toBe(1);
+  expect(lightOf(0, of, false)).toBe(1);
 });
 
 it('guesses the size of the file from the rate', () => {

@@ -124,6 +124,20 @@ export function fitBox(w: number, h: number, { width, height }: Size): [number, 
 /** From this many cells of the grid for each pixel of the film on, the threads look sharp. 3,072 cells in 4K are 0.8. */
 export const SHARP = 0.795;
 
+/** With a fade, a film comes out of black and goes back into it in this many pictures: 2.5 s. */
+export const FADE_PICTURES = 2.5 * FPS;
+
+/**
+ * The part of the light that picture `i` of `of` keeps. With a fade the first and the last picture are black, so a player
+ * that starts the film again shows no hard cut. A film shorter than two fades gets shorter ones.
+ */
+export function lightOf(i: number, of: number, fade: boolean): number {
+  const way = Math.min(FADE_PICTURES, (of - 1) / 2);
+  if (!fade || way <= 0) return 1;
+  const t = Math.min(1, i / way, (of - 1 - i) / way);
+  return t * t * (3 - 2 * t);
+}
+
 /** Why a film ended: at its length, by the button, or by an error. `picture`: a part of the picture was never built. */
 export type End = 'whole' | 'stopped' | 'device' | 'memory' | 'picture' | 'encoder' | 'disk';
 
@@ -136,6 +150,8 @@ export interface FilmJob {
   /** Start the run again, with its seed and its drawing. */
   fresh: boolean;
   sink: Sink;
+  /** The film comes out of black and goes back into it (lightOf()). */
+  fade?: boolean | undefined;
   /** Draws what lies over the simulation. `ms`: the time of the film since the last picture. */
   over?: ((ctx: OffscreenCanvasRenderingContext2D, ms: number) => Promise<void>) | undefined;
   stopped: () => boolean;
@@ -168,7 +184,7 @@ async function visible() {
  * film shows what the canvas shows: the cells along its short side stay.
  */
 export async function makeFilm(job: FilmJob): Promise<Film> {
-  const { engine: e, size, steps, over } = job;
+  const { engine: e, size, steps, over, fade = false } = job;
   const { canvas, onError } = e;
   // A simulation that is being built takes the shape of the window, not that of the film.
   await Promise.race([e.prepared(), e.backend.lost]).catch(() => undefined);
@@ -178,7 +194,7 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
   [canvas.width, canvas.height] = [width, height];
   e.resized(before.width, before.height);
   try {
-    return await run(job, over && new OffscreenCanvas(width, height).getContext('2d'));
+    return await run(job, over || fade ? new OffscreenCanvas(width, height).getContext('2d') : undefined);
   } finally {
     e.onError = onError;
     [canvas.width, canvas.height] = [before.width, before.height];
@@ -291,6 +307,11 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
         if (ctx) ctx.drawImage(canvas, 0, 0);
         if (ctx && over) await Promise.race([over(ctx, ms), broken]);
         if (!fine()) break;
+        const light = lightOf(i, j.pictures, fade);
+        if (ctx && light < 1) {
+          ctx.fillStyle = `rgba(0, 0, 0, ${1 - light})`;
+          ctx.fillRect(0, 0, width, height);
+        }
         const picture = new VideoFrame(ctx ? ctx.canvas : canvas, {
           timestamp: Math.round((i * 1e6) / FPS),
           duration: Math.round(1e6 / FPS),

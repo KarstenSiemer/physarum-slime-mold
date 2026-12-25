@@ -5,8 +5,8 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import { latticeText, presetById } from '../../model/presets';
-  import { copyText } from '../copy';
-  import { roundMinutes, show, startShow } from '../show/state.svelte';
+  import { COPIED, copyText } from '../copy';
+  import { roundMinutes, show, showAddress, startShow } from '../show/state.svelte';
   import { app, hideControls, leaveFullScreen, toolsFor, undoLowering } from '../state.svelte';
   import { bytesText, FPS, SIZES, sizeText, timeText } from './film';
   import {
@@ -42,6 +42,8 @@
   const named = $derived(scene?.gate === true || scene?.circuit !== undefined);
 
   let fullScreen = $state(true);
+  /** Nothing goes there but the visit: the text waits in the clipboard. */
+  const STUDIO = 'https://studio.youtube.com';
   /** Seconds until the controls hide: time to start the recorder. */
   let left = $state(0);
   let copied = $state('');
@@ -103,6 +105,18 @@
 
   async function copy(text: string) {
     copied = await copyText(text);
+  }
+
+  /** The text first: the new tab takes the focus, and a page without the focus cannot copy. */
+  async function openYouTube(text: string) {
+    await copy(text);
+    if (copied === COPIED) window.open(STUDIO, '_blank', 'noopener,noreferrer');
+  }
+
+  let obs = $state('');
+  async function copyAddress() {
+    const said = await copyText(showAddress());
+    obs = said === COPIED ? 'Copied. In OBS add a Browser source with this address, 2560 × 1440.' : said;
   }
 
   const commit = (ev: Event & { currentTarget: HTMLInputElement }, { min, max }: { min: number; max: number }) => {
@@ -168,6 +182,8 @@
     <label class="check"><input type="checkbox" bind:checked={show.names} /> Names of the scenes</label>
     <label class="check"><input type="checkbox" bind:checked={show.camera} /> Slow camera</label>
     <button type="button" class="wide" onclick={startShow} disabled={nebula} title="P">Start the show</button>
+    <button type="button" class="action" onclick={() => void copyAddress()}>Copy address for OBS</button>
+    <span class="help" role="status">{obs}</span>
     <p class="help keys">Escape ends the show. N goes on to the next scene.</p>
   </div>
 {/snippet}
@@ -242,6 +258,8 @@
     </label>
     <label><input type="radio" name="film-start" value="now" bind:group={film.start} /> From now</label>
   </fieldset>
+  <label class="check"><input type="checkbox" bind:checked={film.fade} /> Fade in and out of black</label>
+  <p class="help">The first and the last 2.5 seconds. The film then repeats without a hard cut.</p>
   {@render namesBox()}
   {#if named}
     <p class="help">An export cannot press the switches. For that, use Record the screen.</p>
@@ -303,9 +321,10 @@
     {@const { text, youTube } = film.said}
     <p class="said" class:saved={youTube} role="status" tabindex="-1" bind:this={said}>{text}</p>
     {#if youTube}
-      <button type="button" class="action" bind:this={copyButton} onclick={() => void copy(youTube)}>
-        Copy text for YouTube
+      <button type="button" class="action" bind:this={copyButton} onclick={() => void openYouTube(youTube)}>
+        Copy text and open YouTube
       </button>
+      <button type="button" class="action" onclick={() => void copy(youTube)}>Copy text only</button>
       <span class="help" role="status">{copied}</span>
     {/if}
   {/if}
