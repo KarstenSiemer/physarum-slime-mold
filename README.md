@@ -61,9 +61,9 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   than near fresh ground, so a colony grows away from slime, as the slime mold of Reid et al.
   (2012) does ([ADR 0055](docs/adr/0055-the-slime-field.md),
   [ADR 0088](docs/adr/0088-the-scenes-of-reid-run-the-rules-and-the-avoidance-of-slime-is-a-setting.md)).
-- Open **Nebula**: up to 1.5 million agents fly along a web of points in 3D, and their light looks like a nebula. It is
-  art, no simulation of a real nebula, and it needs WebGPU
-  ([ADR 0120](docs/adr/0120-the-view-nebula.md)).
+- Open **Nebula**: agents build a net of glowing tubes in 3D, by the rules of the scene Closed rim, and you fly through it.
+  A second kind, the star web, lights up threads between bright points. Both are art, no simulation of a real nebula, and
+  they need WebGPU ([ADR 0120](docs/adr/0120-the-view-nebula.md), [ADR 0127](docs/adr/0127-the-growing-net-in-the-view-nebula.md)).
 - Pick a scene by its picture: **Scenes** (key G) shows twelve pictures and the names of all scenes. **Back** in the browser
   returns the scene before, with your drawing but without agents that you placed
   ([ADR 0125](docs/adr/0125-a-choice-of-scenes-with-pictures.md)).

@@ -22,6 +22,7 @@ are in the ADRs it names.
 | `src/model/`                                 | settings and their help texts (`params.ts`), scenes (`presets.ts`), links (`link.ts`)  |
 | `src/ui/`                                    | the Svelte panel                                                                       |
 | `src/nebula/`                                | the view Nebula: a small 3D engine of its own, WebGPU only, art (ADR 0120)             |
+| `src/nebula/rim/`                            | its second kind: agents build a net in 3D by the rules of Closed rim (ADR 0127)        |
 | `docs/model.md`                              | the rules of the model in force (ADR 0030)                                             |
 | `docs/fidelity.md`                           | the model against the organism, with sources                                           |
 | `docs/adr/`                                  | the decisions, one file each; `0000-template.md`                                       |

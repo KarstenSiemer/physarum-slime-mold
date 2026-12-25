@@ -616,10 +616,13 @@ Also open for the owner:
 - [ ] A living counterpart. In the sources that we found, only heat has opened a tube between two places, not light.
 - [ ] The rows of the four scenes again after a change of growth, light or the sensors.
 
-## The view Nebula (ADR 0120)
+## The view Nebula (ADR 0120, ADR 0127)
 
 - [x] The nebula in the app, with its explanation and with clouds (the owner asked for it, 2026-12-24).
-- [ ] The rules of Closed rim in 3D as a second kind of nebula (the owner asked for it).
+- [x] The rules of Closed rim in 3D as a second kind of nebula (the owner asked for it, 2026-12-25).
+- [ ] The owner's word on the growing net: its colors, its speed, and whether it is the right one to open first.
+- [ ] The growing net on the owner's PC: does the volume of 384 cells run live with Full power?
+- [ ] More dark room in the growing net after step 1,000, and in the dive around step 210 to 240.
 - [ ] WebGL2: sums per pixel by blending of points, and the volume as slices of a 2D texture.
 - [ ] A real phone: speed, heat and touch. So far only a phone screen in Chromium on a Mac.
 - [ ] Runs of more than 5 minutes, and more seeds than 21 and 42.

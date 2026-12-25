@@ -8,6 +8,7 @@
   [ADR 0123](0123-films-of-the-simulation.md) (a new scene while the card Video is open),
   [ADR 0118](0118-presets-of-single-strains.md) (the name of a preset) and
   [ADR 0104](0104-maps-of-cities-and-countries-and-the-real-rail-network.md) (the credit of the map of Paris).
+- Extended by [ADR 0127](0127-the-growing-net-in-the-view-nebula.md) (2026-12-25): the picture of the Nebula shows its new kind.
 
 ## Context
 
