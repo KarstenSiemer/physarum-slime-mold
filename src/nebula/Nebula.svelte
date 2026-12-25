@@ -9,7 +9,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { GpuUnavailableError, initGpu, OutOfMemoryError } from '../engine/gpu';
-  import { askEncoder, cannotExport, exportTo, stopFilm, type Said } from '../ui/film/state.svelte';
+  import { askEncoder, exportTo, stopFilm, type Said } from '../ui/film/state.svelte';
   import { SIZES } from '../ui/film/film';
   import HiddenControls from '../ui/HiddenControls.svelte';
   import { app, showNotice } from '../ui/state.svelte';
@@ -505,8 +505,8 @@
   const runs = $derived(message === '' && !growing && !saving);
 
   function toggleFilm() {
-    // It always closes: the graphics card can stop, or the browser say late that it has no encoder.
-    if (!filmCard && (failed || cannotExport())) return;
+    // It always closes: the graphics card can stop.
+    if (!filmCard && failed) return;
     filmCard = !filmCard;
     said = undefined;
     moreControls = false;
@@ -842,18 +842,16 @@
         <button type="button" class="rare" disabled={!ready || growing || saving} onclick={save}>
           {saving ? 'Saving…' : 'Save PNG'}
         </button>
-        {#if !cannotExport()}
-          <button
-            type="button"
-            class="rare"
-            aria-expanded={filmCard}
-            aria-controls="nebula-video"
-            onclick={toggleFilm}
-            title="V"
-          >
-            Video
-          </button>
-        {/if}
+        <button
+          type="button"
+          class="rare"
+          aria-expanded={filmCard}
+          aria-controls="nebula-video"
+          onclick={toggleFilm}
+          title="V"
+        >
+          Video
+        </button>
         <button
           type="button"
           onclick={() => {

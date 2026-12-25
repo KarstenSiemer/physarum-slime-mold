@@ -35,7 +35,9 @@ Option 2.
 2. **A card of its own in the view Nebula.** The card of the scenes asks about grids, names and tools. The parts that are the
    same are shared.
 3. **Sizes** as in ADR 0123, and **2560 × 1440** with 60 Mb/s for every film. The star web ends there. The card offers only
-   sizes that the browser can encode.
+   sizes that the browser can encode. A browser that cannot save a film (Firefox, Safari, a phone) has the button too, and
+   the card says why and how to record the screen. At first the button was missing there without a word (changed
+   2026-12-25).
 4. **Samples** follow from the size: 4 in Full HD, 3 in 1440p, 2 in 4K. The star web takes 4.
 5. **From the beginning** (the first choice) grows a colony of its own from the seed and the colors of the page. The nebula of
    the page gives its memory back first and starts again after the film: no browser says how much memory is free, and an
