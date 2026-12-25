@@ -27,7 +27,7 @@ describe('the growing net on webgpu', () => {
     const [w, h] = [96, 64];
     const target = screen(w, h);
     const view = target.createView();
-    // One sort of the agents lies before it.
+    // One sort of the agents lies before it, and one more in the colony that ran before.
     const steps = 27;
     /** A run that comes to the same time in another way, its agents, its camera and its picture. */
     const result = async (seed: number, way: (n: RimNebula) => void | Promise<void>) => {
@@ -42,7 +42,7 @@ describe('the growing net on webgpu', () => {
     const once = await result(3, (n) => n.run(steps - n.now));
     // Another colony ran before in the same volumes, and the pictures come unevenly, as on a busy machine.
     const live = await result(9, (n) => {
-      n.advance(10);
+      n.advance(20);
       n.seed(3);
       n.resize(48, 32);
       for (let k = 0; n.now < steps - 2; k++) n.frame(at([0.01, 0.05, 0.2], k % 3), view);
@@ -280,7 +280,8 @@ describe('the growing net on webgpu', () => {
     const target = screen(w, h);
     const nebula = await RimNebula.create(device, 'rgba8unorm', 5, TINY.settings);
     const parts = inside(nebula);
-    await nebula.run(50);
+    // Late enough for empty blocks beside full ones.
+    await nebula.run(90);
     const film = async (samples: number) => {
       nebula.picture(target.createView(), w, h, samples);
       return pixels(target);
