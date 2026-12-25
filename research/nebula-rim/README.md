@@ -45,7 +45,7 @@ listen on port 4251; `PORT` changes it. Films and pictures need `ffmpeg`, `even.
 | `film.mjs <file.mp4> '{"seed":5,"seconds":40}'`     | a film, picture by picture                            |
 | `even.py <file.mp4>`                                | how much each picture of a film differs from the next |
 
-The wrong rules RN1 to RN75 are in `research/flow/engine/mutate.ts`.
+The wrong rules RN1 to RN104 are in `research/flow/engine/mutate.ts`.
 
 ## How to measure the speed
 

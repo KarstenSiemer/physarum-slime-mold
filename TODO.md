@@ -625,6 +625,8 @@ Also open for the owner:
 - [ ] More dark room in the growing net after step 1,000, and in the dive around step 210 to 240.
 - [ ] WebGL2: sums per pixel by blending of points, and the volume as slices of a 2D texture.
 - [ ] A real phone: speed, heat and touch. So far only a phone screen in Chromium on a Mac.
+- [ ] Tubes of the growing net look a little like soft plastic in a large window: 224 cells set the limit, not the pixels.
+      An export should take 384 cells.
 - [ ] Runs of more than 5 minutes, and more seeds than 21 and 42.
 - [ ] The owner's word on the clouds: how bright, and how many folds.
 

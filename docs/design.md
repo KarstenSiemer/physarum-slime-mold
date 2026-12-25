@@ -310,14 +310,15 @@ the arrows. After a press of the mouse, a pen or a finger the picture has the ke
 again, a button and a checkbox then give up theirs, but for Enter. A field for a number or a text keeps every key. Tab or
 an arrow ends that. A letter without a shortcut then does nothing in the list.
 
-The button Nebula beside Learn opens the view of ADR 0120 over the whole page (`src/nebula/`). Two buttons under its title
-choose the kind: Growing net (ADR 0127, the default) or Star web. The address holds kind and seed: `#nebula=growing,42` or
-`#nebula=stars,7`. `#nebula` alone opens the kind used last, and `#nebula=42` the star web of seed 42. The slime mold rests
-until the view closes. The view has the glass groups of the toolbar: Pause (Space), New nebula (N), the speed, the number
-of agents, the colors (growing net only), Save PNG, Hide controls and What is this?, which opens the explanation. When
-pictures come late for some seconds, the picture gets smaller once or twice, and never back by itself (ADR 0127). The explanation lies at the right on a large
-screen and in the lower part on a phone. Drag, wheel, pinch, the arrow keys, `+` and `-` move the camera; Escape or Back
-closes the view. `?nebula=tiny` makes it small for the tests.
+The button Nebula beside Learn opens the view of ADR 0120 over the whole page (`src/nebula/`). Two buttons under its
+title choose the kind: Growing net (ADR 0127, the default) or Star web. The address holds kind and seed:
+`#nebula=growing,42` or `#nebula=stars,7`. `#nebula` alone opens the kind used last and then names it, and
+`#nebula=42` the star web of seed 42. The slime mold rests until the view closes. The view has the glass groups of the
+toolbar: Pause (Space), New nebula (N), the speed, the number of agents, the colors (growing net only), Save PNG, Hide
+controls and What is this?, which opens the explanation. When pictures come late for some seconds, the picture gets
+smaller once or twice, says so, and goes back when there is room again (ADR 0127). The explanation lies at the right
+on a large screen and in the lower part on a phone. Drag, wheel, pinch, the arrow keys, `+` and `-` move the camera;
+Escape or Back closes the view. `?nebula=tiny` makes it small for the tests.
 
 **Films** (ADR 0123). H or the button Hide controls hides all controls, here and in the Nebula. The class of an element
 says what goes: `ui` is a control and goes, `names` are names and results over the picture and go unless the user keeps
