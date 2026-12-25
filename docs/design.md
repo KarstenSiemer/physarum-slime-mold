@@ -338,8 +338,8 @@ clock. `?film=tiny` makes a film of 12 small pictures for the tests.
 scenes, `nebulaSource()` in `src/nebula/film.ts` for both kinds of nebula. `exportTo()` in `src/ui/film/state.svelte.ts` asks
 for the file and runs the export for both cards, and they share the parts `FilmFields`, `FilmProgress` and `FilmSaved`. The
 card of the Nebula is `src/nebula/FilmCard.svelte`. `planFilm()` gives the step of every picture and its share of the work:
-the clock on the card counts work, not pictures, since the first pictures cost a sixth of the later ones. While a film is
-made, the view, its keys and the address of the page rest.
+the clock on the card counts work, not pictures, since the first pictures cost a tenth of the later ones or less, and those
+of the way in up to twice as much. While a film is made, the view, its keys and the address of the page rest.
 
 **The show without end** (ADR 0126) is the last part of the card Video, the key P and the address `#show`.
 `src/ui/show/show.ts` holds the program and the pure rules: order, clock, camera, switches, address and waiting times.
