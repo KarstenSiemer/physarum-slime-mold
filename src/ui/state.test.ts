@@ -1868,6 +1868,18 @@ describe('hidden controls', () => {
     expect(app.notice).toBe('');
   });
 
+  it('stay while a film is made or the test of this computer runs', async () => {
+    const { app, hideControls } = await fresh();
+    for (const busy of ['filming', 'testing'] as const) {
+      app[busy] = true;
+      hideControls();
+      expect(app.hideUi).toBe(false);
+      app[busy] = false;
+    }
+    hideControls();
+    expect(app.hideUi).toBe(true);
+  });
+
   it('go back to the grid from before the check, whose largest grid counts again', async () => {
     const { app, undoLowering } = await fresh();
     const before = [app.settings.resolution, app.maxResolution];
@@ -1882,4 +1894,178 @@ describe('hidden controls', () => {
     undoLowering();
     expect(app.settings.lattice).toEqual([2048, 2048]);
   });
+});
+
+// ADR 0124.
+describe('Full power', () => {
+  /** The storage of a browser, which outlives a page. */
+  function storage(refuse = false) {
+    const held = new Map<string, string>();
+    const no = () => {
+      throw new DOMException('no', 'SecurityError');
+    };
+    return {
+      held,
+      getItem: refuse ? no : (k: string) => held.get(k) ?? null,
+      setItem: refuse ? no : (k: string, v: string) => held.set(k, v),
+      removeItem: refuse ? no : (k: string) => held.delete(k),
+    };
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is off at first, stays on after a reload, and is in no link', async () => {
+    const kept = storage();
+    vi.stubGlobal('localStorage', kept);
+    const first = await fresh();
+    expect(first.app.fullPower).toBe(false);
+    first.loadPreset('closed-rim');
+    const link = await encodeLink(first.app.settings, first.currentDrawing());
+    first.setFullPower(true);
+    expect(await encodeLink(first.app.settings, first.currentDrawing())).toEqual(link);
+    const second = await fresh();
+    expect(second.app.fullPower).toBe(true);
+    second.setFullPower(false);
+    expect([(await fresh()).app.fullPower, kept.held.size]).toEqual([false, 0]);
+  });
+
+  it('lasts for the page where the browser refuses its storage', async () => {
+    vi.stubGlobal('localStorage', storage(true));
+    const { app, setFullPower } = await fresh();
+    expect(app.fullPower).toBe(false);
+    setFullPower(true);
+    expect(app.fullPower).toBe(true);
+    expect((await fresh()).app.fullPower).toBe(false);
+  });
+
+  it('goes off with a lost device, once, and changes nothing else', async () => {
+    const kept = storage();
+    vi.stubGlobal('localStorage', kept);
+    const { app, powerFailed, setEngine, setFullPower } = await fresh();
+    expect(powerFailed()).toBe('');
+    setFullPower(true);
+    const apply = vi.fn(() => Promise.resolve());
+    setEngine({ apply } as unknown as Engine);
+    expect(powerFailed()).toBe(' Full power is off now.');
+    expect([app.fullPower, kept.held.size, powerFailed()]).toEqual([false, 0, '']);
+    expect(apply).not.toHaveBeenCalled(); // the device is gone
+  });
+
+  it('ends the check at the start', async () => {
+    const { app, autoTune, loadPreset, setFullPower } = await fresh();
+    const { GridTuner } = await import('./tune');
+    loadPreset('three-strains');
+    setFullPower(true);
+    const tuner = new GridTuner();
+    const e = {
+      settings: app.settings,
+      canvas: { width: 1280, height: 720 },
+      busy: false,
+      restarts: 0,
+      frames: 0,
+      sim: { step: 0 },
+      budget: { requested: 0, idleFrames: 0, idleMs: 0 },
+    };
+    autoTune(tuner, e as unknown as Parameters<typeof autoTune>[1], 0, true);
+    expect([tuner.running, app.gridPicked, app.lowered]).toEqual([false, false, undefined]);
+  });
+
+  it('brings back what the check at the start took', async () => {
+    const { app, loadPreset, sceneChanged, setFullPower } = await fresh();
+    loadPreset('three-strains');
+    app.lowered = { from: 1536, to: 768, max: 4096 };
+    [app.settings.resolution, app.maxResolution] = [768, 768];
+    loadPreset('dunes'); // at most 768 cells too
+    expect(app.settings.resolution).toBe(768);
+    setFullPower(true);
+    expect([app.settings.resolution, app.maxResolution, app.lowered]).toEqual([1536, 4096, undefined]);
+    expect(sceneChanged()).toBe(presetById('dunes')?.settings().resolution !== 1536);
+  });
+
+  it('brings back the lattice and the grid that the memory took, unless the user chose another since', async () => {
+    const { app, deviceAdjusted, loadPreset, pickGrid, sceneChanged, setFullPower } = await fresh();
+    loadPreset('closed-rim');
+    deviceAdjusted('no room', 1024, [1536, 1536]);
+    // It did not hold the next one either: the way back is the first grid.
+    deviceAdjusted('still no room', 768);
+    expect([app.settings.lattice, app.settings.resolution]).toEqual([null, 768]);
+    expect(app.notice).toBe('still no room');
+    setFullPower(true);
+    expect([app.settings.lattice, app.lostLattice, sceneChanged()]).toEqual([[1536, 1536], null, false]);
+    expect(app.notice).toBe(''); // it says what is no longer true
+
+    setFullPower(false);
+    pickGrid('3840');
+    deviceAdjusted('no room', 3072);
+    expect(app.settings.resolution).toBe(3072);
+    setFullPower(true);
+    expect([app.settings.resolution, app.maxResolution]).toEqual([3840, 4096]);
+
+    setFullPower(false);
+    deviceAdjusted('no room', 2048);
+    pickGrid('1024');
+    setFullPower(true);
+    expect(app.settings.resolution).toBe(1024);
+  });
+
+  it('gives the engine its budget, and fits the grid again when it goes off', async () => {
+    const { app, setEngine, setFullPower } = await fresh();
+    const apply = vi.fn(() => Promise.resolve());
+    const engine = { apply, fit: (s: Settings) => s, fullPower: false } as unknown as Engine;
+    setEngine(engine);
+    setFullPower(true);
+    expect([engine.fullPower, apply.mock.calls.length]).toEqual([true, 0]);
+    setFullPower(false);
+    expect(engine.fullPower).toBe(false);
+    expect(apply).toHaveBeenCalledWith(constrain(structuredClone({ ...app.settings })));
+  });
+
+  it('goes to the next smaller grid of the same shape when it goes off, and back', async () => {
+    const { app, loadPreset, pickGrid, setEngine, setFullPower } = await fresh();
+    let most = 3072;
+    const apply = vi.fn((_: Settings) => Promise.resolve());
+    const fit = (s: Settings, full: boolean) =>
+      s.lattice && Math.max(...s.lattice) <= (full ? 4096 : most) ? s : { ...s, lattice: null };
+    setEngine({ apply, fit, load: () => undefined, fullPower: false } as unknown as Engine);
+    loadPreset('closed-rim');
+    setFullPower(true);
+    pickGrid('3840x2160');
+    setFullPower(false);
+    expect(app.settings.lattice).toEqual([3072, 1728]);
+    expect(apply.mock.lastCall?.[0].lattice).toEqual([3072, 1728]);
+    expect(app.notice.replaceAll('\u00a0', ' ')).toBe(
+      'Without Full power the app cannot hold a lattice of 3840 × 2160 cells. The scene runs on 3072 × 1728 cells.',
+    );
+    setFullPower(true);
+    expect([app.settings.lattice, app.notice]).toEqual([[3840, 2160], '']);
+
+    // Upright, as a film for Shorts.
+    pickGrid('2160x3840');
+    setFullPower(false);
+    expect(app.settings.lattice).toEqual([1728, 3072]);
+    // This one fits, and the engine deals with the lattice of a scene.
+    app.notice = '';
+    setFullPower(true);
+    pickGrid('2048x1152');
+    setFullPower(false);
+    expect([app.settings.lattice, app.notice]).toEqual([[2048, 1152], '']);
+    loadPreset('closed-rim');
+    most = 1024;
+    setFullPower(true);
+    setFullPower(false);
+    expect([app.settings.lattice, app.notice]).toEqual([[1536, 1536], '']);
+  });
+});
+
+it('tells of agents that were cut, together with a grid that was lowered just before (ADR 0124)', async () => {
+  const { agentsCut, app, deviceAdjusted, showNotice } = await fresh();
+  agentsCut('Few agents.');
+  expect(app.notice).toBe('Few agents.');
+  deviceAdjusted('Lowered.', 1024);
+  agentsCut('Few agents.');
+  expect(app.notice).toBe('Lowered. Few agents.');
+  showNotice('Something else.');
+  agentsCut('Few agents.');
+  expect(app.notice).toBe('Few agents.');
 });

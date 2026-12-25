@@ -553,10 +553,8 @@ Also open for the owner:
 - [ ] Name the setting by what an agent stands for (owner decision): a choice "What an agent stands for", a piece of
       area or an amount of plasm, in place of the switch One agent per cell. Texts and panel only; no stored value and
       no link changes (ADR 0115).
-- [ ] WebGL2 holds at most 4,194,304 agents and cuts more without a notice (`Engine.rebuild()`; the notices of
-      `Engine.supported()` are for the grid alone). On a 16:10 window the Three-strain weave (1,536 × 960)
-      wants 4,423,680 and Cyclones (1,024 × 640) wants 5,242,880. Say so in a notice, or lower the grid (owner decision).
-      WebGPU cuts at 2^24 the same way: the owner's link of Siege asked for 33.5 million agents (ADR 0112).
+- [x] A notice when the app runs fewer agents than a scene asks for, on both backends (ADR 0124, 2026-12-24). WebGL2
+      holds at most 4,194,304 agents and WebGPU 16,777,216. The grid stays as it is.
 - [x] The scene Siege (ADR 0112, 2026-12-22): the owner made it in the app from Closed rim with four strains. Agents per
       cell 1 on 2,048 × 2,048 cells and Deposit 10 in place of his 4 agents per cell, so that it runs on WebGL2 too.
 - [ ] The owner's word on Siege: 1 agent per cell on both backends (grainier red tubes, fewer closed red loops), or his
@@ -641,6 +639,15 @@ Also open for the owner:
       Closed rim the largest step was 1.5 % of the light.
 - [ ] Firefox and Safari: write to the private files of the page, then offer a download. It needs twice the room on the disk.
 - [ ] A full disk loses the film, since the browser drops the file. The same way over private files could keep it.
+
+## Full power (ADR 0124)
+
+- [x] The switch Full power, 3,840 cells in the list of grids, the scene Wide weave and Test this computer (2026-12-24).
+- [ ] The numbers of the owner's PC (RTX 4080 Super): turn on Full power, press Test this computer, and send the text. It
+      also says whether Chrome takes the right graphics card. Then choose which grids and scenes to name for that PC.
+- [ ] More than 16.8 million agents, only if a picture asks for it. The number of an agent has 24 bits today.
+- [ ] Nebula in 4K: first find the cause of its fine lines, which look like a comb.
+- [ ] Wide weave on the graphics card of a PC, on a phone, and in Firefox and Safari.
 
 ## From the papers read on 2026-11-15
 

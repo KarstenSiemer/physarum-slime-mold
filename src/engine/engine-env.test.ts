@@ -1741,7 +1741,7 @@ describe('lattices', () => {
     expect([engine.sim.width, engine.sim.height]).toEqual([256, 144]);
     expect(told).toEqual([
       [
-        'This device cannot hold a lattice of 300\u00a0×\u00a0300 cells. The scene runs on a grid of 256 cells on the long side.',
+        'Without Full power the app cannot hold a lattice of 300\u00a0×\u00a0300 cells. The scene runs on a grid of 256 cells on the long side. The switch is under Scene.',
         256,
         [300, 300],
       ],

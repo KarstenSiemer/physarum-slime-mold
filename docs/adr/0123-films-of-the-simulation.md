@@ -7,6 +7,8 @@
   [ADR 0121](0121-a-slime-gate-that-computes-by-growing.md) (the names over the gate),
   [ADR 0120](0120-the-view-nebula.md) (its sentence “Art, no simulation of a real nebula”) and
   [ADR 0104](0104-maps-of-cities-and-countries-and-the-real-rail-network.md) (the credit of the rails).
+- Extended by [ADR 0124](0124-full-power-the-wide-weave-and-a-test-of-the-computer.md) (2026-12-24): with Full
+  power, the button for a sharp grid offers 3,840 × 2,160.
 
 ## Context
 

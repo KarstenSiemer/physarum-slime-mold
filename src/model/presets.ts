@@ -436,6 +436,8 @@ const L1536 = (): Lattice => [1536, 1536];
  * WebGL2 runs (4,194,304).
  */
 const L2048 = (): Lattice => [2048, 2048];
+/** The lattice of the scene Wide weave (ADR 0124): the shape of a film, and sharp in 4K. */
+const L3072 = (): Lattice => [3072, 1728];
 
 /**
  * `count` foods on a ring of radius `radius` around the middle. The first one lies on the right, or `turn` degrees
@@ -1478,7 +1480,7 @@ SCENES.push(
     source: 'Made for this app',
     summary: 'Three rival strains start in one disc and weave their networks around each other.',
     about:
-      'Three strains begin as slices of one disc. Each follows its own trail and steers away from the other two, so their networks wind around each other instead of merging. It works like the versions of Sage Jenson and Michael Fogleman: several agents per cell and no one-agent-per-cell rule, which gives thin, sharp filaments.',
+      'Three strains begin as slices of one disc. Each follows its own trail and steers away from the other two, so their networks wind around each other instead of merging. It works like the versions of Sage Jenson and Michael Fogleman: several agents per cell and no one-agent-per-cell rule, which gives thin, sharp filaments. For a film in 4K take the scene Wide weave.',
     strainRoles: ['One of three equal rivals', 'The same settings as A', 'The same settings as A'],
     why: 'Chosen for this app, not taken from a paper. As in Fogleman’s version, agents share cells (3 agents per cell) and the trail gets two blur passes. Decay 0.6 removes most of the trail every step, so a path lasts only while agents keep walking it. Sensor distance 18 sets the size of the mesh (Jones, Fig. 10). A weight of −0.7 on the other strains’ trails keeps the networks apart.',
     settings: () =>
@@ -1492,6 +1494,39 @@ SCENES.push(
             rotationAngle: 40,
             sensorOffset: 18,
             stepSize: 1.4,
+            decay: 0.6,
+            attraction: repulsion(i, 0.7),
+          })),
+        ),
+      }),
+  },
+  {
+    id: 'wide-weave',
+    name: 'Wide weave',
+    group: 'shared',
+    source: 'Made for this app',
+    summary: 'The Three-strain weave for a film in 4K, 8 million agents. Heavy: for a fast computer.',
+    watch:
+      'By step 150 each strain has a net of its own in its slice of the disc. By step 1,000 the nets wind around each other in the middle. By about step 2,000 thin loops reach both sides. After about step 3,000 the weave fills the picture. Then strands go on to close and to move slowly.',
+    about:
+      'The same three rivals as in the Three-strain weave, on a grid in the shape of a film: 3,072 × 1,728 cells. Each cell is as large as 1.25 pixels of a 4K picture, so the edges are sharp. With less memory the scene runs on a smaller grid, where its loops are larger. Firefox and Safari need the switch Full power for the whole grid.',
+    strainRoles: ['One of three equal rivals', 'The same settings as A', 'The same settings as A'],
+    why: 'Made from the Three-strain weave for a wide picture (ADR 0124). The grid has twice as many cells across, so Sensor distance 36 and Step size 2.8 are twice as long: with the old lengths the outer third stays empty for 1,500 steps. 1.5 agents per cell in place of 3 give an even weave and fit into 1 GB of memory. No slime: over a long run its film turns the holes grey.',
+    settings: () =>
+      settings({
+        lattice: L3072(),
+        // The most that a device without room for the lattice gets.
+        resolution: 2048,
+        density: 1.5,
+        diffusion: 2,
+        layout: 'sectors',
+        slimeLife: 0,
+        strains: strains(
+          [0, 1, 2].map((i) => ({
+            sensorAngle: 35,
+            rotationAngle: 40,
+            sensorOffset: 36,
+            stepSize: 2.8,
             decay: 0.6,
             attraction: repulsion(i, 0.7),
           })),
@@ -1919,15 +1954,15 @@ export function latticeNotice(lattice: Lattice, now: Pick<Settings, 'lattice' | 
   return `This grid has ${gridText(now)}. For this figure, Jones used ${latticeText(lattice)}. Jones gives lengths in cells, as for Sensor distance and Step size. So the pattern keeps its size in cells, and another grid holds more or less of it. The result is then different from the paper.`;
 }
 
-/** Shown below the grid while the device cannot hold the lattice of the scene (ADR 0026): no way back. */
+/** Shown below the grid while the memory does not hold the lattice of the scene (ADR 0026, ADR 0124): no way back. */
 export function latticeLostNotice(
   lattice: Lattice,
   now: Pick<Settings, 'lattice' | 'resolution'>,
   figure = true,
 ): string {
   if (!figure)
-    return `This device cannot hold the scene’s grid of ${latticeText(lattice)}. The scene runs on a grid of ${gridText(now)}, so it can run differently.`;
-  return `This device cannot hold Jones’ grid of ${latticeText(lattice)} for this figure. The scene runs on a grid of ${gridText(now)}, so the result can be different from the paper.`;
+    return `The scene’s grid of ${latticeText(lattice)} does not fit into the memory that the app may use. The scene runs on a grid of ${gridText(now)}, so it can run differently.`;
+  return `Jones’ grid of ${latticeText(lattice)} for this figure does not fit into the memory that the app may use. The scene runs on a grid of ${gridText(now)}, so the result can be different from the paper.`;
 }
 
 export type SourceKind =

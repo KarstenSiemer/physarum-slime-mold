@@ -894,3 +894,84 @@ describe('a canvas that gets another size', () => {
     expect(engine.view.scale).toBeCloseTo(scale, 8);
   });
 });
+
+// ADR 0124.
+describe('Full power and the largest number of agents', () => {
+  const canvas = { width: 1600, height: 900 } as HTMLCanvasElement;
+  /** Too large for the CPU: the simulation of the test holds a few cells. */
+  const small = (backend: CpuBackend) => {
+    const createSim = backend.createSim.bind(backend);
+    backend.createSim = async (settings, width, height, agents) => {
+      const sim = await createSim(settings, 16, 16, 16);
+      return Object.assign(sim, { width, height, agents });
+    };
+    return backend;
+  };
+  const shared = (patch: Partial<Settings>): Settings => ({ ...defaultSettings(), collisions: false, ...patch });
+  const rim: Settings = { ...(presetById('closed-rim')?.settings() ?? shared({})), lattice: [3840, 2160] };
+
+  it('holds a grid with a cell for each pixel of 4K only with Full power, and says so', async () => {
+    const said: string[] = [];
+    const engine = await Engine.create(canvas, rim, (m) => said.push(m), small(new CpuBackend()));
+    expect(engine.settings.lattice).toBeNull();
+    expect(said).toEqual([
+      expect.stringMatching(/^Without Full power the app cannot hold.*The switch is under Scene\.$/),
+    ]);
+    engine.fullPower = true;
+    await engine.load(rim);
+    expect([engine.sim.width, engine.sim.height, said.length]).toEqual([3840, 2160, 1]);
+    // Off again: the next change fits the grid to the smaller budget.
+    engine.fullPower = false;
+    await engine.apply(rim);
+    expect([engine.settings.lattice, said.length]).toEqual([null, 2]);
+    await engine.apply({ ...rim, lattice: null, resolution: 4096 });
+    expect(said[2]).toMatch(
+      /^Lowered the grid to \d+ cells: without Full power, under Scene, the app cannot hold more\.$/,
+    );
+  });
+
+  it('names no way out that Full power does not have', async () => {
+    const said: string[] = [];
+    const lattice: [number, number] = [4096, 4096];
+    const flow = { ...(presetById('three-networks')?.settings() ?? shared({})), lattice };
+    const engine = await Engine.create(canvas, flow, (m) => said.push(m), small(new CpuBackend()));
+    expect(said).toEqual([expect.stringMatching(/cells on the long side\.$/)]);
+    said.length = 0;
+    engine.fullPower = true;
+    await engine.load(flow);
+    expect(said).toEqual([expect.stringMatching(/^This device cannot hold.*cells on the long side\.$/)]);
+  });
+
+  it('says when the backend runs fewer agents than the settings ask for', async () => {
+    const said: string[] = [];
+    const onCut = (m: string) => said.push(m);
+    const cut = shared({ lattice: [3072, 2048], density: 4 });
+    const engine = await Engine.create(canvas, cut, undefined, small(new CpuBackend()), { fullPower: true, onCut });
+    expect(engine.sim.agents).toBe(2 ** 24);
+    const sentence = 'This scene asks for 25.2 million agents. The app runs 16.8 million, its largest number.';
+    expect(said).toEqual([sentence]);
+    // A load without a new simulation says it too; a grid that holds them all says nothing.
+    await engine.load(cut);
+    expect(said).toEqual([sentence, sentence]);
+    await engine.apply({ ...cut, density: 2 });
+    expect(said).toHaveLength(2);
+
+    const gl = Object.assign(small(new CpuBackend()), { kind: 'webgl2', maxAgents: 2 ** 22 });
+    said.length = 0;
+    await Engine.create(canvas, shared({ lattice: [1536, 960], density: 3 }), undefined, gl, { onCut });
+    expect(said).toEqual(['This scene asks for 4.4 million agents. Without WebGPU the app runs at most 4.2 million.']);
+    said.length = 0;
+    const colony: Settings = {
+      ...(presetById('three-networks')?.settings() ?? shared({})),
+      flow: false,
+      boundary: 'box',
+      lattice: [2560, 2048],
+      capacity: 1,
+      density: 0.01,
+    };
+    await Engine.create(canvas, colony, undefined, gl, { fullPower: true, onCut });
+    expect(said).toEqual([
+      'This scene asks for room for 5.2 million agents. Without WebGPU the app has room for at most 4.2 million.',
+    ]);
+  });
+});

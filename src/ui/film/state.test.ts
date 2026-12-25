@@ -87,23 +87,29 @@ it('starts with the speed of the scene, and keeps the steps that the user chose 
   expect(film.steps).toBe(2);
 });
 
-/** What the card asks of an engine. `most`: the most cells on the long side that this graphics card holds. */
-function anEngine(width: number, height: number, most = 4096) {
+/**
+ * What the card asks of an engine. `most`: the most cells on the long side that it holds; `full`: with Full power;
+ * `maxAgents`: the most agents that it runs.
+ */
+function anEngine(width: number, height: number, most = 4096, full = most, maxAgents = 2 ** 24) {
   const canvas = { width: 1920, height: 1080 };
   return {
     busy: false,
+    backend: { maxAgents },
     sim: { width, height },
     canvas,
     view: { center: [0, 0], scale: Math.max(width / canvas.width, height / canvas.height) },
     untouched: true,
     stop: () => undefined,
     load: () => undefined,
-    fit: (s: Settings) => (s.lattice && Math.max(...s.lattice) <= most ? s : { ...s, lattice: null }),
+    apply: () => Promise.resolve(),
+    fit: (s: Settings, power = false) =>
+      s.lattice && Math.max(...s.lattice) <= (power ? full : most) ? s : { ...s, lattice: null },
   };
 }
 
 it('offers a run that is sharp in the film, as large as the graphics card holds, and says why there is none', async () => {
-  const { app, film, loadPreset, setEngine, shapeGrid, sharpGrid, sharpness } = await fresh();
+  const { app, film, loadPreset, setEngine, setFullPower, shapeGrid, sharpGrid, sharpness } = await fresh();
   const use = (e: ReturnType<typeof anEngine>) => {
     setEngine(e as unknown as Engine);
   };
@@ -123,6 +129,38 @@ it('offers a run that is sharp in the film, as large as the graphics card holds,
   expect(sharpGrid()).toBeUndefined();
   expect(sharpness()).toMatch(/holds no finer grid\.$/);
 
+  // ADR 0124: Full power has more memory, and one cell for each pixel.
+  use(anEngine(1536, 1536, 1536, 4096));
+  expect(sharpGrid()).toBeUndefined();
+  expect(sharpness()).toMatch(/Full power, under Scene, holds a sharp grid\.$/);
+  use(anEngine(1536, 1536, 1536, 2048));
+  expect(sharpness()).toMatch(/Full power, under Scene, holds a finer grid\.$/);
+  use(anEngine(1536, 1536, 1536, 4096));
+  setFullPower(true);
+  expect(sharpGrid()).toEqual({ text: 'New run, sharpest in 4K (3,840 × 2,160)', lattice: [3840, 2160] });
+  use(anEngine(3072, 1728, 1536, 4096));
+  expect([sharpness(), sharpGrid()?.text]).toEqual([
+    '3,072 × 1,728 cells: sharp in 4K',
+    'New run, sharpest in 4K (3,840 × 2,160)',
+  ]);
+  use(anEngine(1536, 864, 1536, 3072));
+  expect(sharpGrid()?.text).toBe('New run, sharp in 4K (3,072 × 1,728)');
+  use(anEngine(3840, 2160, 1536, 4096));
+  expect(sharpGrid()).toBeUndefined();
+  setFullPower(false);
+
+  // The check at the start found this computer slow. Only Full power goes above its grid.
+  use(anEngine(1536, 1536, 2048, 4096));
+  app.maxResolution = 1536;
+  expect(sharpGrid()).toBeUndefined();
+  expect(sharpness()).toMatch(/cells: soft in 4K\. Full power, under Scene, holds a sharp grid\.$/);
+  app.maxResolution = 4096;
+  // The button offers less than the switch would.
+  expect(sharpGrid()?.lattice).toEqual([2048, 1152]);
+  expect(sharpness()).toMatch(/grows another network\. Full power, under Scene, holds a sharp grid\.$/);
+  use(anEngine(1536, 1536, 3072, 4096));
+  expect(sharpness()).toMatch(/grows another network\.$/);
+
   // Sharp enough, but the user looks at a part of it.
   const near = anEngine(3072, 1728);
   use(near);
@@ -135,6 +173,26 @@ it('offers a run that is sharp in the film, as large as the graphics card holds,
   use(anEngine(512, 512));
   expect(sharpGrid()).toBeUndefined();
   expect(sharpness()).toBe('512 × 512 cells: soft in 4K. This scene has a fixed grid. Try Full HD.');
+});
+
+it('offers no grid whose agents would be cut, and says so', async () => {
+  const { loadPreset, setEngine, setFullPower, sharpGrid, sharpness } = await fresh();
+  const use = (e: ReturnType<typeof anEngine>) => {
+    setEngine(e as unknown as Engine);
+  };
+  loadPreset('three-strains'); // 3 agents per cell
+  setFullPower(true);
+  use(anEngine(1536, 864));
+  // 3,840 × 2,160 cells would ask for 24.9 million.
+  expect(sharpGrid()).toEqual({ text: 'New run, sharp in 4K (3,072 × 1,728)', lattice: [3072, 1728] });
+  use(anEngine(3072, 1728));
+  expect([sharpGrid(), sharpness()]).toEqual([undefined, '3,072 × 1,728 cells: sharp in 4K']);
+  setFullPower(false);
+  use(anEngine(1536, 864, 4096, 4096, 2 ** 22)); // WebGL2
+  expect(sharpGrid()).toBeUndefined();
+  expect(sharpness()).toMatch(/A finer grid asks for more agents than the app runs\.$/);
+  use(anEngine(1536, 864, 1536, 1536, 2 ** 22));
+  expect(sharpness()).toMatch(/This graphics card holds no finer grid\.$/);
 });
 
 it('opens one dialog for two clicks, and says in its own words why there is no file', async () => {
@@ -183,7 +241,7 @@ it('keeps the computer awake, and asks again after the tab was hidden', async ()
   // The film waits for this engine until the test lets it go, and fails then.
   let go: () => void = () => undefined;
   const prepared = () => new Promise<void>((done) => (go = done));
-  const engine = { ...anEngine(256, 144), prepared, backend: { lost: new Promise(() => undefined) } };
+  const engine = { ...anEngine(256, 144), prepared, backend: { maxAgents: 1, lost: new Promise(() => undefined) } };
   setEngine(engine as unknown as Engine);
   const { exportFilm } = await import('./state.svelte');
   const made = exportFilm();

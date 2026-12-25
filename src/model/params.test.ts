@@ -488,11 +488,20 @@ describe('Slime life time (ADR 0055)', () => {
     expect(globalSpec.slimeLife.help).toContain('With Flow in the tubes');
   });
 
-  it('is the default in every scene but Closed rim, Siege and the slime circuits, so a scene keeps the time of its starved ground', () => {
+  it('is the default in every scene but Closed rim, Siege, Wide weave and the slime circuits, so a scene keeps the time of its starved ground', () => {
     // Closed rim has no slime: over a long run its film turns the holes of the net grey (ADR 0110). Siege was made
-    // from it (ADR 0112).
+    // from it (ADR 0112). Wide weave has none for the same reason (ADR 0124).
     // The slime circuits were measured without the slime (ADR 0121, ADR 0122).
-    const none = ['closed-rim', 'siege', 'gate-or-and', 'stair-light', 'two-of-three', 'one-plus-one', 'adds-0-to-3'];
+    const none = [
+      'closed-rim',
+      'siege',
+      'wide-weave',
+      'gate-or-and',
+      'stair-light',
+      'two-of-three',
+      'one-plus-one',
+      'adds-0-to-3',
+    ];
     for (const p of PRESETS) expect(p.settings().slimeLife, p.id).toBe(none.includes(p.id) ? 0 : 144);
   });
 

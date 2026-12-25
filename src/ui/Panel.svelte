@@ -46,6 +46,7 @@
   } from '../model/presets';
   import { letter, list } from '../model/scene';
   import { grows, needsMixed, presetOf, presetsFor, rulesRest } from '../model/strain-presets';
+  import Bench from './bench/Bench.svelte';
   import Matrix from './Matrix.svelte';
   import PresetList from './PresetList.svelte';
   import { RAILS_ATTRIBUTION } from './rails';
@@ -65,6 +66,7 @@
     pickGrid,
     pickPreset,
     removeStrain,
+    setFullPower,
     setModel,
     setRule,
     setRules,
@@ -94,6 +96,7 @@
     max: 1,
     step: 0.05,
   };
+  let powerHelp = $state(false);
   let gridSelect = $state<HTMLSelectElement>();
 
   // The button removes itself with the hint: the focus goes to the grid choice it changed, not to the page.
@@ -268,6 +271,40 @@
     {:else if lost}
       <p class="helptext" id="lattice-help">{latticeLostNotice(lost, s, figure)}</p>
     {/if}
+    <div class="check">
+      <label>
+        <input
+          type="checkbox"
+          checked={app.fullPower}
+          aria-describedby={powerHelp ? 'power-help' : undefined}
+          onchange={(e) => {
+            setFullPower(e.currentTarget.checked);
+          }}
+        />
+        <span>Full power</span>
+      </label>
+      <button
+        class="help"
+        type="button"
+        aria-expanded={powerHelp}
+        aria-controls="power-help"
+        aria-label="About Full power"
+        onclick={() => (powerHelp = !powerHelp)}
+      >
+        ?
+      </button>
+    </div>
+    {#if powerHelp}
+      <p class="helptext" id="power-help">
+        For a computer with a strong graphics card, such as an RTX 4080. The app may use up to 4 GB of memory in place
+        of 1, so finer grids and more agents fit. Try Closed rim, then Video, New run, sharpest in 4K: 10 million
+        agents. Best with the scenes under Agents share cells. Scenes with flow get very slow on a large grid, and a
+        weak graphics card can stop. The app never lowers the grid for speed: the run gets slower. If the memory does
+        not suffice, the grid still gets smaller, and a notice says so. This browser keeps the switch. A link does not
+        hold it.
+      </p>
+    {/if}
+    <Bench />
     <div class="check">
       <label>
         <input
