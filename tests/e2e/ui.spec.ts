@@ -727,7 +727,8 @@ test('shortcuts work after a click on a toolbar button', async ({ page }) => {
   await expect(page.getByRole('toolbar', { name: 'Simulation controls' })).toBeHidden();
   await page.keyboard.press('h');
   await expect(page.getByRole('toolbar', { name: 'Simulation controls' })).toBeVisible();
-  // Space presses the focused button, not the shortcut.
+  // With the keyboard, Space presses the focused button, not the shortcut.
+  await page.keyboard.press('Tab');
   const paused = await page.evaluate(() => globalThis.physarum?.paused);
   await page.getByRole('button', { name: 'Fit' }).focus();
   await page.keyboard.press(' ');

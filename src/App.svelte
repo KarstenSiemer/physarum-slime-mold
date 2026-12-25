@@ -600,25 +600,60 @@
   });
 
   /**
+   * The last input was a press of the mouse, a pen or a finger. A button or a list that was used in this way keeps the
+   * focus, but the keys belong to the picture (ADR 0125). Any key that is no shortcut ends it: somebody who then uses the
+   * keyboard has the focus where it is.
+   */
+  let pressed = false;
+
+  /**
    * Whether the focused element uses the key itself: a field or a list takes every key, a button, link or switch takes
    * Space and Enter, a slider and the tabs of Learn the arrows. A modal dialog takes every key. Every other key is a
-   * shortcut, also after a click on a toolbar button.
+   * shortcut. After a press of the mouse a closed list and a button leave their keys to the picture, but for Enter.
    */
   function keyUsed(t: HTMLElement, key: string): boolean {
-    if (t.closest('dialog, select, textarea, [contenteditable]:not([contenteditable="false"])')) return true;
+    if (t.closest('dialog, textarea, [contenteditable]:not([contenteditable="false"])')) return true;
+    const list = t.closest('select');
+    if (list && (!pressed || opened(list))) return true;
     const input = t.closest('input');
     if (input && !['button', 'checkbox', 'radio', 'range', 'color', 'submit', 'reset'].includes(input.type))
       return true;
+    if (key === ' ' && pressed) return false;
     if (key === ' ' || key === 'Enter') return t.closest('button, summary, a, input, [role="button"]') !== null;
     return key.startsWith('Arrow') || key === 'Home' || key === 'End' || key.startsWith('Page');
   }
 
+  /** The choices of the list are open. A browser without the selector `:open` cannot say it. */
+  function opened(list: HTMLSelectElement): boolean {
+    try {
+      return list.matches(':open');
+    } catch {
+      return false;
+    }
+  }
+
   function onkeydown(ev: KeyboardEvent) {
-    if (nebulaShows || resting || ev.metaKey || ev.ctrlKey || ev.altKey || keyUsed(ev.target as HTMLElement, ev.key))
-      return;
+    const focus = ev.target as HTMLElement;
+    if (
+      !nebulaShows &&
+      !resting &&
+      !ev.metaKey &&
+      !ev.ctrlKey &&
+      !ev.altKey &&
+      !keyUsed(focus, ev.key) &&
+      shortcut(ev)
+    ) {
+      ev.preventDefault();
+      // The focus goes to the picture: Space going up would still press the button.
+      if (pressed && focus !== document.body) focus.blur();
+    } else if (ev.key !== 'Shift') pressed = false;
+  }
+
+  /** Runs the shortcut of a key. False: the key has none. */
+  function shortcut(ev: KeyboardEvent): boolean {
     if (nebula && ev.key === 'Escape') {
       closeNebula(); // its code still loads
-      return;
+      return true;
     }
     // Also while the card Video is open: the tool is then the one for the time without controls.
     const picked = toolsFor(app.settings).find((x) => x.key === ev.key);
@@ -638,8 +673,8 @@
     else if (ev.key === 'l') app.learn = true;
     else if (ev.key === '[') app.brush = Math.max(4, app.brush - 4);
     else if (ev.key === ']') app.brush = Math.min(120, app.brush + 4);
-    else return;
-    ev.preventDefault();
+    else return false;
+    return true;
   }
 
   // Without Shift no straight line waits. The page can lose the key going up when it loses the focus.
@@ -653,6 +688,7 @@
 <svelte:window
   {onkeydown}
   {onkeyup}
+  onpointerdowncapture={() => (pressed = true)}
   onblur={endLine}
   bind:innerWidth={wide}
   bind:innerHeight={high}
