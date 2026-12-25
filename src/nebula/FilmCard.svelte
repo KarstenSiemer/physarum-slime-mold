@@ -106,6 +106,8 @@
       <h2>Video</h2>
       <button type="button" class="ghost" onclick={onclose} title="V">Close</button>
     </header>
+    <!-- First: below the choices it would lie out of sight. -->
+    {#if said}<FilmSaved {said} bind:first />{/if}
     <h3>Export a file</h3>
     <p class="help">
       Draws the film picture by picture. It takes much longer than the film lasts, and the film stays even.
@@ -179,7 +181,6 @@
     >
       Export video
     </button>
-    {#if said}<FilmSaved {said} bind:first />{/if}
   </section>
 {/if}
 
@@ -187,7 +188,12 @@
   /* The button stays in sight while the choices scroll: a small window and a phone show only a part of them. */
   .export {
     position: sticky;
-    bottom: 10px;
+    /* 10 px above the edge: sticky counts from inside the padding of 14 px. */
+    bottom: -4px;
     box-shadow: 0 10px 0 10px #0d0e12;
+  }
+  /* A field that gets the focus by the keyboard then lies above that button. */
+  .film-card {
+    scroll-padding-bottom: 64px;
   }
 </style>

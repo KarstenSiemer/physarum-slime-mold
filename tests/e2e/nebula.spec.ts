@@ -373,6 +373,7 @@ test('Video exports a film of the nebula, and the page and its address wait for 
   expect(await page.evaluate(() => (globalThis as unknown as { filmLight: number[] }).filmLight)).toHaveLength(12);
   const youTube = card.getByRole('button', { name: 'Copy text and open YouTube' });
   await expect(youTube).toBeFocused();
+  await expect(said).toBeInViewport({ ratio: 1 });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await card.getByRole('button', { name: 'Copy text only' }).click();
   await expect(card.getByText('Copied', { exact: true })).toBeVisible();
