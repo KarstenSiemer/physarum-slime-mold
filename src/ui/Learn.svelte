@@ -277,8 +277,9 @@
       <p>
         The wet film on the ground is slime. A slime mold leaves slime where it was, and the extended model marks that
         ground. The film is thick where a tube stayed for a long time, so you still see where a tube ran after it is
-        gone. The film gets thinner as the slime gets older, and it is gone after the Slime life time. No rule of the
-        model reads the slime yet. The switch Show slime, in the panel under Slime, hides the film.
+        gone. The film gets thinner as the slime gets older, and it is gone after the Slime life time. While the Rules
+        of the growth front run, a colony grows away from slime: its rim takes less flux on slime than near fresh
+        ground. No other rule reads the slime. The switch Show slime, in the panel under Slime, hides the film.
       </p>
     {:else if app.learnTab === 'Controls'}
       <dl>
@@ -317,10 +318,10 @@
         draw the real rail network over the colony. Scenes marked Jones 2010 use the settings of a figure in his paper,
         on the grid of that figure. Paper experiments are the experiments of the papers on Jones’ model, each with the
         model and the values of its paper. Under Agents share cells the rule of one agent per cell is off: Fogleman 2020
-        scenes are his saved settings, and the two weaves, Closed rim and Siege were made for this app. Most scenes have
-        a grid of their own on every screen, so a dish stays round, a corridor keeps its width and north stays up on the
-        map of Tokyo. Maze, Foraging maze and the other scenes where agents share cells, but for Closed rim and Siege,
-        use a grid shaped like your screen.
+        scenes are his saved settings, and the three weaves, Closed rim and Siege were made for this app. Most scenes
+        have a grid of their own on every screen, so a dish stays round, a corridor keeps its width and north stays up
+        on the map of Tokyo. Maze, Foraging maze and the other scenes where agents share cells, but for Wide weave,
+        Closed rim and Siege, use a grid shaped like your screen.
       </p>
       {#each GROUPS as g (g.id)}
         <h3>{g.label}</h3>

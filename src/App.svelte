@@ -511,6 +511,14 @@
     if (back instanceof HTMLElement && back !== document.body) back.focus({ preventScroll: true });
   });
 
+  // Another scene while the card Video is open: the film takes the speed of that scene.
+  $effect(() => {
+    const _scene = app.scene;
+    untrack(() => {
+      if (app.video && !resting) openVideo();
+    });
+  });
+
   let videoButton: HTMLButtonElement;
   /** Closes the card Video. The focus goes to its button if it was in the card. */
   async function leaveVideo() {

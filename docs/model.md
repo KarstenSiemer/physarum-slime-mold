@@ -282,8 +282,9 @@ ADR 0055 and ADR 0057. Code: `shaders/slime.wgsl`, `shaders/amount.wgsl`, `gl/gl
 `src/engine/slime-reference.ts`.
 
 Slime is the layer that a plasmodium leaves on its ground. Only the extended model has the slime field. It is one field
-for all strains. It says where a colony was, when it was there last, and how much slime it built there. No rule of the
-model reads the field yet, so it changes no run (ADR 0055, decision 1). Only the picture reads it.
+for all strains. It says where a colony was, when it was there last, and how much slime it built there. Only the
+avoidance of slime reads it (8.7, ADR 0088), while the rules of the growth front run. In every other run only the picture
+reads it (ADR 0055, decision 1).
 
 - **A cell holds plasm** in a step when the trail of at least one strain of the settings, as the diffusion of that
   step leaves it, is at or above the low level of that strain: T_s ≥ 0.2 · u_s (section 8.1). The test is the same

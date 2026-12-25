@@ -279,9 +279,9 @@ export const STRAIN_PRESETS: readonly StrainPreset[] = [
   },
   {
     id: 'whirls-one',
-    name: 'Whirls',
+    name: 'Turning pads',
     world: 'one',
-    see: 'Turning pads with ragged edges; beside a net one sits in each hole.',
+    see: 'Round pads that turn, with ragged edges; beside a net one sits in each hole.',
     source: 'Made for this app (after strain B of Cyclones by Michael Fogleman, MIT)',
     agents: 0.12,
     tested: { network: 'lodger' },

@@ -48,9 +48,9 @@ const preset = (id: string) => {
 const network = () => scene('network', { model: 'extended' });
 
 describe('the presets', () => {
-  it('have ids of their own, and names of their own in each world', () => {
+  it('have ids and names of their own', () => {
     expect(new Set(STRAIN_PRESETS.map((p) => p.id)).size).toBe(STRAIN_PRESETS.length);
-    expect(new Set(STRAIN_PRESETS.map((p) => `${p.world} ${p.name}`)).size).toBe(STRAIN_PRESETS.length);
+    expect(new Set(STRAIN_PRESETS.map((p) => p.name)).size).toBe(STRAIN_PRESETS.length);
   });
 
   it('hold values on the steps of the sliders, and the settings of shared cells only for that world', () => {
