@@ -28,7 +28,7 @@
   p {
     position: absolute;
     margin: 0;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(255, 255, 255, 0.8);
     /* It grows with the picture: a stream is mostly watched small. */
     font-size: max(14px, 1.9vmin);
   }
@@ -36,7 +36,11 @@
     left: 2.6vmin;
     bottom: 2.2vmin;
     font-weight: 600;
-    text-shadow: 0 0 0.35em rgba(0, 0, 0, 0.9);
+    /* Readable over bright slime too, without a box. */
+    text-shadow:
+      0 0 0.12em #000,
+      0 0 0.3em #000,
+      0 0 0.8em #000;
   }
   .wait {
     left: 50%;

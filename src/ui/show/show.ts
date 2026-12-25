@@ -85,7 +85,7 @@ export const PROGRAM: readonly Entry[] = [
     ends: 5000,
     settings: { resolution: 1536, slimeLife: 0 },
   },
-  { kind: 'scene', id: 'city-paris', pace: 60, from: 200, best: [600, 3000], ends: 3000, rails: true },
+  { kind: 'scene', id: 'city-paris', pace: 120, from: 250, best: [800, 6000], ends: 6000, rails: true },
 ];
 
 /** For the e2e tests (`?show=tiny`): small grids. The first two are over after some steps, and only the key N ends the last. */
