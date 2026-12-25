@@ -7,7 +7,7 @@ import { WebGl2Backend } from '../../engine/gl/backend';
 import type { Backend } from '../../engine/types';
 import { WebGpuBackend } from '../../engine/webgpu';
 import { defaultSettings } from '../../model/params';
-import { canEncode, lightOf, makeFilm, SIZES, type FilmJob } from './film';
+import { canEncode, engineSource, lightOf, makeFilm, SIZES, type FilmJob } from './film';
 import type { Sink } from './mp4';
 
 const BACKENDS = {
@@ -115,16 +115,15 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
     engine.destroy();
   });
 
-  const job = (patch: Partial<FilmJob> = {}) => {
+  type Patch = Partial<FilmJob> & { engine?: Engine; steps?: number; fresh?: boolean };
+  const job = ({ engine: e = engine, steps: each = 2, fresh = true, ...patch }: Patch = {}) => {
     const { seen, Encoder } = madeUp();
     const sink = new Memory();
     const steps: number[] = [];
     const all: FilmJob = {
-      engine,
+      source: engineSource(e, each, fresh),
       size: SIZES.tiny,
       pictures: 12,
-      steps: 2,
-      fresh: true,
       sink,
       stopped: () => false,
       onpicture: () => {

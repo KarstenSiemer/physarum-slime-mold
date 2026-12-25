@@ -238,6 +238,15 @@ it('keeps the computer awake, and asks again after the tab was hidden', async ()
     Promise.resolve({ createWritable: () => Promise.resolve(sink), remove: () => Promise.resolve() }),
   );
   film.can = { uhd: true };
+  vi.stubGlobal(
+    'VideoEncoder',
+    class {
+      state = 'unconfigured';
+      configure() {
+        this.state = 'closed';
+      }
+    },
+  );
   // The film waits for this engine until the test lets it go, and fails then.
   let go: () => void = () => undefined;
   const prepared = () => new Promise<void>((done) => (go = done));

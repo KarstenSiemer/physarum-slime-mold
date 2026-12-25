@@ -45,13 +45,16 @@ it('guesses the size of the file from the rate', () => {
 });
 
 it('says the time that is left without false exactness', () => {
-  expect([3, 14, 54, 58, 100, 600].map(timeText)).toEqual([
+  expect([3, 14, 54, 58, 100, 600, 89 * 60, 5400, 7200].map(timeText)).toEqual([
     'a few seconds',
     'about 10 seconds',
     'about 50 seconds',
     'about a minute',
     'about 2 minutes',
     'about 10 minutes',
+    'about 89 minutes',
+    'about 1.5 hours',
+    'about 2 hours',
   ]);
 });
 
