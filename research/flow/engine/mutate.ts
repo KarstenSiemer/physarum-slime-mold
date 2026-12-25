@@ -11,7 +11,8 @@
 // avoidance of slime as settings: the weight on slime and the reach to fresh ground (ADR 0088), and of the rules of
 // agents that share cells: thick trail, uneven steps and the limit of a crowd, and of the light of the agents in the
 // style Agents only (ADR 0117), of the slime circuits with light as the switch (ADR 0122), of the growing net of the view Nebula
-// (ADR 0127), and of its film (ADR 0129). The script
+// (ADR 0127), of its film (ADR 0129), and of the cut and a wall that bring the agents back into their colony (ADR 0131).
+// The script
 // puts one wrong rule at a time into a source file of the app,
 // runs the GPU tests of the flow, of the picture or of the agents on the backend of that file, and puts the file back.
 // A wrong rule of the food sites on the CPU (decision 17, sites.ts) runs the unit tests of its file, and so does one of
@@ -45,6 +46,7 @@ const SIM_SPEC = 'src/engine/sim.gpu.test.ts';
 const [UNDER_WALL_GPU, UNDER_WALL_GL] = ['webgpu .*under a painted wall', 'webgl2 .*under a painted wall'];
 /** The tests of the agent tools on each backend, with those of the cut and a wall while growth runs (ADR 0039). */
 const [TOOLS_GPU, TOOLS_GL] = ['webgpu .*agent tools', 'webgl2 .*agent tools'];
+const TOOLS_BOTH = 'agent tools';
 /** The settings as the GPU gets them, for both backends, and the tests of the Jones model's repellent (ADR 0044). */
 const PACK = 'src/engine/pack.ts';
 const REPELLENT = 'repellent|food and light';
@@ -602,8 +604,8 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'L3 webgl2: the claims of the agents with the flow memory of the first strain alone',
     'src/engine/gl/sim.ts',
-    '      const spots = { occ: occ.texture, ...flowMemory, ...held };',
-    '      const spots = { occ: occ.texture, flowMemory: flowMemory.flowMemory ?? occ.texture, ...held };',
+    'trail: this.trail[this.p].texture, ...flowMemory, ...held };',
+    'trail: this.trail[this.p].texture, flowMemory: flowMemory.flowMemory ?? occ.texture, ...held };',
     GL,
   ],
   [
@@ -1755,16 +1757,16 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'U7 webgpu: a painted wall never sets the flag of a wall over agents',
     'src/engine/sim.ts',
-    "if (stroke.kind === 'wall') [this.walls, this.wallOverAgents] = [true, true];",
-    "if (stroke.kind === 'wall') [this.walls, this.wallOverAgents] = [true, false];",
+    "if (stroke.kind === 'wall') [this.walls, this.wallStep] = [true, this.step];",
+    "if (stroke.kind === 'wall') this.walls = true;",
     UNDER_WALL_GPU,
     SIM_SPEC,
   ],
   [
     'U8 webgl2: a painted wall never sets the flag of a wall over agents',
     'src/engine/gl/sim.ts',
-    'if (k === EnvKind.wall) [this.walls, this.wallOverAgents] = [true, true];',
-    'if (k === EnvKind.wall) [this.walls, this.wallOverAgents] = [true, false];',
+    'if (k === EnvKind.wall) [this.walls, this.wallStep] = [true, this.step];',
+    'if (k === EnvKind.wall) this.walls = true;',
     UNDER_WALL_GL,
     SIM_SPEC,
   ],
@@ -1848,6 +1850,160 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '  if (alive) alive = !removed(a);\n',
     '',
     TOOLS_GL,
+    SIM_SPEC,
+  ],
+  // The cut and a painted wall bring the agents back into their colony (ADR 0131), in the extended model without growth.
+  // Against the tests of the agent tools in sim.gpu.test.ts.
+  [
+    'CB1 wgsl: an agent of a cut lands on ground without plasm',
+    AGENTS_WGSL,
+    '[s] >= P.slimeLow[s]; }',
+    '[s] >= 0.0; }',
+    TOOLS_GPU,
+    SIM_SPEC,
+  ],
+  [
+    'CB2 wgsl: plasm of the first strain counts for every strain',
+    AGENTS_WGSL,
+    'if (hasPlasm(c, a.bits & 3u))',
+    'if (hasPlasm(c, 0u))',
+    TOOLS_GPU,
+    SIM_SPEC,
+  ],
+  [
+    'CB3 wgsl: an agent of a cut lands in the wound',
+    AGENTS_WGSL,
+    'if (!openCell(c) || (cut && toolDistance(p, P.tool.xy) < P.tool.z)) { continue; }',
+    'if (!openCell(c)) { continue; }',
+    TOOLS_GPU,
+    SIM_SPEC,
+  ],
+  [
+    'CB4 wgsl: only the first square of a cut',
+    AGENTS_WGSL,
+    'let last = select(2.0 * reach, reach, walled);',
+    'let last = reach;',
+    TOOLS_GPU,
+    SIM_SPEC,
+  ],
+  [
+    'CB5 wgsl: the Jones model brings the agents back too',
+    AGENTS_WGSL,
+    'if (P.model.z == 0.0) {',
+    'if (true) {',
+    TOOLS_GPU,
+    SIM_SPEC,
+  ],
+  [
+    'CB6 wgsl: the extended model scatters the agents too',
+    AGENTS_WGSL,
+    'if (P.model.z == 0.0) {',
+    'if (false) {',
+    TOOLS_GPU,
+    SIM_SPEC,
+  ],
+  [
+    'CB7 wgsl: an agent under a wall lands in the wound of a held cut',
+    AGENTS_WGSL,
+    'if (!openCell(c) || (cut && toolDistance',
+    'if (!openCell(c) || (cut && !walled && toolDistance',
+    TOOLS_GPU,
+    SIM_SPEC,
+  ],
+  [
+    'CB8 webgpu: settle reads the trail of the other parity',
+    GPU_SIM,
+    '          this.params,\n          this.agentBuffer,\n          trail,\n          null,\n',
+    '          this.params,\n          this.agentBuffer,\n          this.trailViews[flip(p)],\n          null,\n',
+    TOOLS_GPU,
+    SIM_SPEC,
+  ],
+  [
+    'CB9 webgpu: a painted wall keeps the step of the first one',
+    GPU_SIM,
+    "if (stroke.kind === 'wall') [this.walls, this.wallStep] = [true, this.step];",
+    "if (stroke.kind === 'wall') [this.walls, this.wallStep] = [true, this.wallStep ?? 0];",
+    TOOLS_GPU,
+    SIM_SPEC,
+  ],
+  [
+    'CB10 glsl: an agent of a cut lands on ground without plasm',
+    TOOLS_GLSL,
+    '[int(s)] >= P.slimeLow[int(s)]; }',
+    '[int(s)] >= 0.0; }',
+    TOOLS_GL,
+    SIM_SPEC,
+  ],
+  [
+    'CB11 glsl: plasm of the first strain counts for every strain',
+    TOOLS_GLSL,
+    'if (hasPlasm(c, bits & 3u))',
+    'if (hasPlasm(c, 0u))',
+    TOOLS_GL,
+    SIM_SPEC,
+  ],
+  [
+    'CB12 glsl: an agent of a cut lands in the wound',
+    TOOLS_GLSL,
+    'if (!openCell(c) || (cut && toolDistance(p, P.tool.xy) < P.tool.z)) continue;',
+    'if (!openCell(c)) continue;',
+    TOOLS_GL,
+    SIM_SPEC,
+  ],
+  [
+    'CB13 glsl: only the first square of a cut',
+    TOOLS_GLSL,
+    'float last = walled ? reach : 2.0 * reach;',
+    'float last = reach;',
+    TOOLS_GL,
+    SIM_SPEC,
+  ],
+  [
+    'CB14 glsl: the Jones model brings the agents back too',
+    TOOLS_GLSL,
+    'if (P.model.z == 0.0) {',
+    'if (true) {',
+    TOOLS_GL,
+    SIM_SPEC,
+  ],
+  [
+    'CB15 glsl: the extended model scatters the agents too',
+    TOOLS_GLSL,
+    'if (P.model.z == 0.0) {',
+    'if (false) {',
+    TOOLS_GL,
+    SIM_SPEC,
+  ],
+  [
+    'CB16 glsl: an agent under a wall lands in the wound of a held cut',
+    TOOLS_GLSL,
+    'if (!openCell(c) || (cut && toolDistance',
+    'if (!openCell(c) || (cut && !walled && toolDistance',
+    TOOLS_GL,
+    SIM_SPEC,
+  ],
+  [
+    'CB17 webgl2: the claim points read the trail of the other parity',
+    GL_SIM,
+    'trail: this.trail[this.p].texture, ...flowMemory',
+    'trail: this.trail[flip(this.p)].texture, ...flowMemory',
+    TOOLS_GL,
+    SIM_SPEC,
+  ],
+  [
+    'CB18 webgl2: a painted wall keeps the step of the first one',
+    GL_SIM,
+    'if (k === EnvKind.wall) [this.walls, this.wallStep] = [true, this.step];',
+    'if (k === EnvKind.wall) [this.walls, this.wallStep] = [true, this.wallStep ?? 0];',
+    TOOLS_GL,
+    SIM_SPEC,
+  ],
+  [
+    'CB19 pack: the square under a wall never grows',
+    PACK,
+    '1 + Math.min(rt.wallAge, CUT_REACH_DOUBLINGS)',
+    '1',
+    TOOLS_BOTH,
     SIM_SPEC,
   ],
   // The repellent source of the Jones model (ADR 0044): drawn light is a source below 0 of Jones' one map, and the

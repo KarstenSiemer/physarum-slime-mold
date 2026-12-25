@@ -117,7 +117,7 @@ export const TOOLS = [
     id: 'cut',
     key: '7',
     label: 'Cut',
-    help: 'Wound the network: moves the agents in an area away. With Growth and shrinkage, they die instead, and the colony grows back from the edge. In the extended model the area also loses its trail.',
+    help: 'Wound the network. The agents in the area go back into their own colony, next to the wound. So the colony keeps its agents, and the wound closes from the edge. In the Jones model they go to random places, as in the paper. With Growth and shrinkage they die, and the colony grows back from the edge. In the extended model the area also loses its trail.',
   },
   {
     id: 'electrode',

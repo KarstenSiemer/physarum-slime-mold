@@ -484,11 +484,12 @@ export class GlSim implements Sim {
    */
   private clearanceDue = false;
   /**
-   * An alive agent may stand on a wall cell: a wall was painted, or bytes or an agent were written, since the agents
-   * were last placed on open cells (reset()) or the environment was cleared. Only then does the agent pass read the
-   * wall byte of each agent's cell (tools.glsl underWall, ADR 0038, decision 8).
+   * The step before which a wall was last painted, or bytes or an agent were written, since the agents were last placed
+   * on open cells (reset()) or the environment was cleared. Only then may an alive agent stand on a wall cell, and the
+   * agent pass reads the wall byte of each agent's cell (tools.glsl underWall, ADR 0038, decision 8). An agent under a
+   * wall looks for its colony farther away with each step after it (ADR 0131).
    */
-  private wallOverAgents = false;
+  private wallStep: number | undefined;
   /** Per clearance tile: whether it holds a wall cell, and how far the nearest wall lies at least (walls.frag). */
   private readonly walled: Target;
   private readonly clearance: Target;
@@ -1176,7 +1177,7 @@ export class GlSim implements Sim {
     const gl = this.gl;
     this.changed();
     // init.frag starts every alive agent on an open cell, after the walls (ADR 0038, decision 8).
-    this.wallOverAgents = false;
+    this.wallStep = undefined;
     // The scent targets are cleared below, and without a food or a light no step adds scent.
     this.scentless = !this.sources;
     this.step = 0;
@@ -1397,7 +1398,7 @@ export class GlSim implements Sim {
       const k = EnvKind[stroke.kind];
       const pole = isPole(stroke.kind);
       if (b !== this.settings.boundary) foreign = true;
-      if (k === EnvKind.wall) [this.walls, this.wallOverAgents] = [true, true];
+      if (k === EnvKind.wall) [this.walls, this.wallStep] = [true, this.step];
       if (releases(stroke.kind)) [this.sources, this.scentless] = [true, false];
       if (k !== EnvKind.erase) this.hasEnvironment = true;
       if (pole) this.hasElectrodes = true;
@@ -1552,7 +1553,7 @@ export class GlSim implements Sim {
     for (const t of this.amount ?? []) clearUint(this.gl, t);
     if (this.front) clearUint(this.gl, this.front);
     this.stamped = false;
-    [this.walls, this.wallOverAgents] = [false, false];
+    [this.walls, this.wallStep] = [false, undefined];
     this.hasEnvironment = false;
     this.hasElectrodes = false;
     // The scent that the targets hold stays until the next reset.
@@ -1684,7 +1685,7 @@ export class GlSim implements Sim {
     const x = index % this.agentWidth;
     const y = Math.floor(index / this.agentWidth);
     // A test can put an agent anywhere, also on a wall.
-    if (this.walls) this.wallOverAgents = true;
+    if (this.walls) this.wallStep = this.step;
     this.trace?.forget();
     writeTarget(this.gl, this.agentsTex[this.a], x, y, 1, 1, new Float32Array([a.x, a.y, a.heading, a.bits & 7]));
   }
@@ -1714,7 +1715,7 @@ export class GlSim implements Sim {
     clear(this.gl, this.shape);
     const any = (channel: number) => data.some((v, i) => i % 4 === channel && v > 0);
     this.walls = any(0);
-    this.wallOverAgents = this.walls;
+    this.wallStep = this.walls ? this.step : undefined;
     [0, 1, 2].forEach((c) => (this.layers[c] = any(c)));
     this.hasElectrodes = any(3);
     this.dropPoles();
@@ -1828,7 +1829,7 @@ export class GlSim implements Sim {
       step: this.step,
       tool,
       walls: this.walls,
-      wallOverAgents: this.wallOverAgents,
+      wallAge: this.wallStep === undefined ? undefined : this.step - this.wallStep,
       round,
       start: this.start,
     };
@@ -1992,9 +1993,10 @@ export class GlSim implements Sim {
         claimed = A;
       }
       clear(gl, col.claims);
-      // A tool's spot needs the occupancy (tools.glsl placement), and a spot of the flow its memory and the territory.
+      // A tool's spot needs the occupancy and the trail of the agent passes (tools.glsl placement), and a spot of the flow
+      // its memory and the territory.
       const claimPoints = territory ? this.prog.territory().points : flow ? this.prog.flow().points : this.prog.points;
-      const spots = { occ: occ.texture, ...flowMemory, ...held };
+      const spots = { occ: occ.texture, trail: this.trail[this.p].texture, ...flowMemory, ...held };
       this.points(1, col.claims, gl.MAX, claimed, [0, 0, 0, 0], spots, claimPoints);
       if (sinks) {
         // Settle into B, and count the respawns that came to life.
@@ -2783,9 +2785,11 @@ export class GlSim implements Sim {
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
     gl.viewport(0, 0, dst.width, dst.height);
     gl.useProgram(p.program);
-    // Kinds 1 and 5 read env and occ. Both are bound always: an active sampler on the target is a feedback loop.
+    // Kinds 1 and 5 read env and occ, and kind 1 the trail. All are bound always: an active sampler on the target is a
+    // feedback loop.
     const order = this.order[this.o].texture;
-    textures(gl, p.program, { agents: agents.texture, order, env: this.env.texture, occ: this.env.texture, ...more });
+    const env = this.env.texture;
+    textures(gl, p.program, { agents: agents.texture, order, env, occ: env, trail: env, ...more });
     gl.uniform1i(p.loc('agentWidth'), this.agentWidth);
     gl.uniform1i(p.loc('kind'), kind);
     gl.uniform1i(p.loc('tallySide'), TALLY_SIDE);

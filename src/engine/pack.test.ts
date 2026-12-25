@@ -89,14 +89,16 @@ describe('Params layout', () => {
       }
   });
 
-  it('packs the layout, the walls flag, the start claim round and a wall over agents into extra', () => {
+  it('packs the layout, the walls flag, the start claim round and the age of a wall over agents into extra', () => {
     const s = { ...defaultSettings(), layout: 'ring' as const };
-    const extra = (more: { walls?: boolean; round?: number; wallOverAgents?: boolean }) => [
+    const extra = (more: { walls?: boolean; round?: number; wallAge?: number }) => [
       ...new Uint32Array(packParams(s, { width: 8, height: 8, agents: 1, step: 0, ...more })).slice(19 * 4, 20 * 4),
     ];
     expect(extra({})).toEqual([4, 0, 0, 0]);
     expect(extra({ walls: true, round: 7 })).toEqual([4, 1, 7, 0]);
-    expect(extra({ walls: true, wallOverAgents: true })).toEqual([4, 1, 0, 1]);
+    // The square under a wall doubles in each step, 12 times at most (ADR 0131).
+    const ages = [0, 1, 12, 500].map((wallAge) => extra({ walls: true, wallAge }));
+    expect(ages).toEqual([1, 2, 13, 13].map((v) => [4, 1, 0, v]));
     // The start layout Vertical line is LINE = 8 in init.wgsl and init.frag (ADR 0047); Food packs as Empty.
     const layout = (name: Settings['layout']) =>
       new Uint32Array(packParams({ ...s, layout: name }, { width: 8, height: 8, agents: 1, step: 0 }))[19 * 4];
@@ -199,6 +201,7 @@ describe('model slot and sources', () => {
   });
 
   // Jones' lattice diffuses at every site, walls too; the extended model's walls are sinks (ADR 0027).
+  // The same value says whether a cut scatters its agents or brings them back into their colony (ADR 0131).
   it('packs whether walls diffuse: 1 in the Jones model, 0 in the extended model', () => {
     expect(model(jones())[2]).toBe(1);
     expect(model({ ...jones(), model: 'extended' })[2]).toBe(0);

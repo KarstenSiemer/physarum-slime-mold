@@ -78,6 +78,12 @@ export function startRounds(s: Pick<Settings, 'layout' | 'boundary'>, walls: boo
  */
 export const CLEAR_TILE = 8;
 
+/**
+ * How often the square in which an agent under a painted wall looks for its colony doubles, a step after the other (ADR
+ * 0131): from 16 cells to each side to 65,536, more than any grid has.
+ */
+export const CUT_REACH_DOUBLINGS = 12;
+
 /** Agent-pass tools (`Params.tool.w`). */
 export const AgentToolKind = { inoculate: 1, cut: 2 } as const;
 
@@ -128,10 +134,11 @@ export interface Runtime {
   /** The environment may hold walls: moves and sensors then check every cell they cross (agents.wgsl `clearPath`). */
   walls?: boolean;
   /**
-   * An alive agent may stand on a wall cell: a wall was painted after the agents were placed (ADR 0038, decision 8).
-   * Only then does the agent pass read the wall byte of each agent's cell (agents.wgsl `underWall`).
+   * The steps since the last wall was painted over the placed agents, or undefined while no alive agent can stand on a
+   * wall cell (ADR 0038, decision 8). Only with a number does the agent pass read the wall byte of each agent's cell
+   * (agents.wgsl `underWall`), and the number says how far an agent under the wall looks for its colony (ADR 0131).
    */
-  wallOverAgents?: boolean;
+  wallAge?: number | undefined;
   /** The claim round of the start placement with one agent per cell (init.wgsl). */
   round?: number;
   /**
@@ -261,9 +268,11 @@ export function packParams(s: Settings, rt: Runtime, buf = new ArrayBuffer(PARAM
   u.set(strainEnds(strains, rt.agents), slot('strainEnd'));
   // The start layout 'food' starts every agent dead, as 'empty' does; the engine then places the colony (ADR 0025).
   const layout = LAYOUTS.indexOf(s.layout === 'food' ? 'empty' : s.layout);
-  u.set([layout, rt.walls ? 1 : 0, rt.round ?? 0, rt.wallOverAgents ? 1 : 0], slot('extra'));
-  // model.z: walls diffuse as part of Jones' lattice in the Jones model, and are sinks in the extended model; model.w:
-  // 1 if a step senses first, in either model (ADR 0027).
+  const wallAge = rt.wallAge === undefined ? 0 : 1 + Math.min(rt.wallAge, CUT_REACH_DOUBLINGS);
+  u.set([layout, rt.walls ? 1 : 0, rt.round ?? 0, wallAge], slot('extra'));
+  // model.z: 1 in the Jones model. There walls diffuse as part of Jones' lattice, and in the extended model they are
+  // sinks; and there a cut scatters its agents over the grid, and in the extended model they go back into their colony
+  // (ADR 0131). model.w: 1 if a step senses first, in either model (ADR 0027).
   const senseFirst = s.stepOrder === 'sense-first' ? 1 : 0;
   f.set([trailSaturation(s), s.coveredFood ? s.coveredFoodFactor : 1, jones ? 1 : 0, senseFirst], slot('model'));
   // Growth and shrinkage (ADR 0025): an interval of 0 turns a test off, and both are off without the rule.

@@ -2,7 +2,6 @@
 // mode 0 advance (several agents per cell), 1 claim and 2 settle (one agent per cell, ADR 0008).
 
 uniform sampler2D agentsIn;
-uniform sampler2D trail;
 uniform sampler2D scent;
 uniform sampler2D claims; // highest claim key per cell (collision mode)
 uniform sampler2D clearance; // per clearance tile (walls.frag)

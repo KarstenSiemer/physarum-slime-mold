@@ -5,6 +5,7 @@
 - Date: 2026-11-15
 - Extended by ADR 0039 (2026-11-15): while growth runs, an alive agent under a painted wall dies instead of being
   placed; without growth it is placed as decided here.
+- Extended by ADR 0131 (2026-12-25): in the extended model it is placed back into its colony.
 
 ## Context
 
