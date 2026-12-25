@@ -458,7 +458,29 @@ function noteMissingRule(first = '') {
   showNotice(first + RULE_MISSING_NOTICE, 12_000);
 }
 
-const WAY_BACK = 'Back in the browser brings your drawing back.';
+/** The run of the engine that agents were placed in with the tool Inoculate: they belong to no scene and to no link. */
+let placedIn = -1;
+export const agentsPlaced = (e: Pick<Engine, 'restarts'>) => (placedIn = e.restarts);
+
+/** What loadPreset() says about the drawing and the agents of the scene before. It is true until the next scene. */
+let farewell = '';
+function sayFarewell(name: string) {
+  const lost = engine?.restarts === placedIn;
+  const back = leaving.keep !== undefined && app.envChanged;
+  endFarewell();
+  if (!lost && !back) return;
+  farewell = [
+    `${name} is loaded.`,
+    ...(back ? ['Back in the browser brings your drawing back.'] : []),
+    ...(lost ? ['The agents that you placed are gone.'] : []),
+  ].join(' ');
+}
+function endFarewell() {
+  // Another notice can stand behind it (noteMissingRule()).
+  if (farewell && app.notice.startsWith(farewell)) app.notice = app.notice.slice(farewell.length).trim();
+  farewell = '';
+}
+
 /** What the page does before a scene goes for another one: App.svelte keeps it for Back in the browser (ADR 0125). */
 export const leaving: { keep?: (() => void) | undefined } = {};
 
@@ -466,11 +488,11 @@ export const leaving: { keep?: (() => void) | undefined } = {};
 export function loadPreset(id: string) {
   const p = presetById(id);
   if (!p) return;
-  const back = leaving.keep && app.envChanged ? `${p.name} is loaded. ${WAY_BACK}` : '';
+  sayFarewell(p.name);
   leaving.keep?.();
   setScene(p);
-  if (back) showNotice(back);
-  noteMissingRule(back && `${back} `);
+  if (farewell) showNotice(farewell);
+  noteMissingRule(farewell && `${farewell} `);
   clearedBeforeStart = false;
   linkDrawing = undefined;
   app.envChanged = false;
@@ -635,7 +657,7 @@ export function returnTo(visit: Visit): Promise<void> | undefined {
   if (!app.canCollide) kept.settings = withoutRule(kept.settings);
   Object.assign(app, kept);
   forgetStrainNotice();
-  if (app.notice.endsWith(WAY_BACK)) app.notice = ''; // done
+  endFarewell();
   [linkEnv, linkDrawing, clearedBeforeStart] = [visit.linkEnv, visit.drawing, false];
   app.envVersion++;
   return engine && startScene(engine);

@@ -25,17 +25,16 @@ const MAZE_FOOD = PRESETS.find((p) => p.id === 'maze')?.settings().foodStrength 
 test('keys go to the picture after the mouse, and stay in a list that the keyboard reached', async ({ page }) => {
   const errors = watchErrors(page);
   await openSmallScene(page);
-  await preset(page).click();
-  await page.keyboard.press('Escape'); // the choices close
-  await preset(page).click();
   await preset(page).selectOption('maze');
-  await page.keyboard.press('Escape');
   await foodIs(page, MAZE_FOOD);
-  // A click on the list itself, and then R: the run starts again, and the list picks no scene with an R.
+  // A click on the list, and Escape closes its choices. D is no shortcut: it must not pick Dunes. R starts the run again
+  // and does not pick Rival networks.
   await preset(page).click();
   await page.keyboard.press('Escape');
-  await preset(page).dispatchEvent('pointerdown');
+  await expect.poll(() => preset(page).evaluate((list) => list.matches(':open'))).toBe(false);
   const before = await restarts(page);
+  await page.keyboard.press('d');
+  await expect(preset(page)).toHaveValue('maze');
   await page.keyboard.press('r');
   await expect.poll(() => restarts(page)).toBe(before + 1);
   await expect(preset(page)).toHaveValue('maze');
@@ -73,6 +72,9 @@ test('Back returns the scene before with its drawing, and Forward the one after'
     return [link?.drawing?.scene, link?.drawing?.strokes.length, link?.settings.speed];
   };
   await expect.poll(linked).toEqual(['spots', 1, 30]);
+  // The page has no time to write the link with this one before the scene goes.
+  await page.mouse.click(360, 400);
+  await strokesPainted(page);
 
   await preset(page).selectOption('maze');
   await expect(page.getByRole('status')).toHaveText('Maze is loaded. Back in the browser brings your drawing back.');
@@ -80,9 +82,11 @@ test('Back returns the scene before with its drawing, and Forward the one after'
   expect(await strokes(page)).toBe(0);
   await page.goBack();
   await expect(preset(page)).toHaveValue('spots');
-  await expect.poll(() => strokes(page)).toBe(1);
+  await expect.poll(() => strokes(page)).toBe(2);
   await expect(page.getByRole('status')).toHaveCount(0);
   expect(await page.evaluate(() => globalThis.physarum?.settings.speed)).toBe(30);
+  await page.mouse.click(420, 400);
+  await strokesPainted(page);
   await page.goForward();
   await expect(preset(page)).toHaveValue('maze');
   await expect.poll(() => strokes(page)).toBe(0);
@@ -94,9 +98,61 @@ test('Back returns the scene before with its drawing, and Forward the one after'
   await expect(preset(page)).toHaveValue('maze');
   await page.goBack();
   await expect(preset(page)).toHaveValue('spots');
-  await expect.poll(() => strokes(page), LONG).toBe(1);
+  await expect.poll(() => strokes(page), LONG).toBe(3);
   expect(await page.evaluate(() => history.length)).toBe(entries);
   expect(errors).toEqual([]);
+});
+
+test('scenes on the way through the list fill no history, and one can be picked while the Nebula loads', async ({
+  page,
+}) => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/\/Nebula-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto((await smallScene()).replace('/#', '/?nebula=tiny#'));
+  await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 2, undefined, LONG);
+  const name = page.locator('.scene-label .name');
+  const entries = () => page.evaluate(() => history.length);
+  const first = await entries();
+  // At once, as with the arrows in the list.
+  await preset(page).evaluate((list: HTMLSelectElement) => {
+    for (const id of ['spots', 'closed-rim', 'maze']) {
+      list.value = id;
+      list.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  await expect(name).toHaveText('Maze');
+  expect(await entries()).toBe(first + 1);
+  await page.goBack();
+  await expect(name).toHaveText('Custom settings');
+  await page.goForward();
+  await expect(name).toHaveText('Maze');
+
+  // The entry of the view becomes the one of the scene, and the list keeps the focus.
+  await page.getByRole('button', { name: 'Nebula', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Loading…' })).toBeVisible();
+  await preset(page).focus();
+  await preset(page).selectOption('spots');
+  await expect(page.getByRole('button', { name: 'Nebula', exact: true })).toBeVisible();
+  await expect(preset(page)).toBeFocused();
+  expect(await page.evaluate(() => location.hash)).not.toContain('nebula');
+  expect(await entries()).toBe(first + 2);
+  await page.goBack();
+  await expect(name).toHaveText('Maze');
+
+  // The dialog Scenes does not wait below the view.
+  await page.getByRole('button', { name: 'Nebula', exact: true }).click();
+  await page.keyboard.press('g');
+  await expect(dialog(page)).toBeVisible();
+  release();
+  await expect(page.getByRole('dialog', { name: 'Nebula' })).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Nebula' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Nebula', exact: true })).toBeFocused();
 });
 
 test('Scenes shows twelve pictures and every scene by its name, and opens one by the keyboard', async ({ page }) => {
@@ -156,6 +212,18 @@ test('a picture opens its scene, the one of the Nebula its view, and a click bes
   await expect(dialog(page)).toBeVisible();
   await page.mouse.click(700, 6);
   await expect(dialog(page)).toBeHidden();
+  // The empty space below the names is a part of the dialog. A click on a button of the bar above opens what it says.
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await button.click();
+  await page.mouse.click(640, 1370);
+  await expect(dialog(page)).toBeVisible();
+  const settings = page.locator('header').getByRole('button', { name: 'Settings', includeHidden: true });
+  await expect(settings).toHaveText('Settings');
+  const learn = await page.locator('header button', { hasText: 'Learn' }).boundingBox();
+  await page.mouse.click((learn?.x ?? 0) + 9, (learn?.y ?? 0) + 9);
+  await expect(dialog(page)).toBeHidden();
+  await expect(page.locator('dialog[open]')).toHaveAttribute('aria-labelledby', 'learn-title');
+  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'All scenes with pictures' }).click();
   await dialog(page)
@@ -172,11 +240,29 @@ test('a picture opens its scene, the one of the Nebula its view, and a click bes
   await page.goBack();
   await expect(page.getByRole('dialog', { name: 'Nebula' })).toBeHidden();
   await expect(preset(page)).toHaveValue('food-ring');
+  // Back changes the scene behind the dialog, so the dialog goes.
+  await page.keyboard.press('g');
+  await expect(dialog(page)).toBeVisible();
+  await page.goBack();
+  await expect(dialog(page)).toBeHidden();
+  await expect(preset(page)).not.toHaveValue('food-ring');
 });
 
-test('the line of help goes with the first action on the picture', async ({ page }) => {
+test('the line of help goes with the first stroke of a tool', async ({ page }) => {
   await openSmallScene(page);
   const help = page.getByText('Pick a tool below and draw on the picture. H hides all controls.');
+  await expect(help).toBeVisible();
+  // To move the picture is no drawing yet.
+  await page.mouse.move(300, 400);
+  await page.mouse.down();
+  await page.mouse.move(340, 420);
+  await page.mouse.up();
+  await page.mouse.wheel(0, 100);
+  await expect(help).toBeVisible();
+  // A circuit has switches, not tools.
+  await preset(page).selectOption('stair-light');
+  await expect(help).toBeHidden();
+  await preset(page).selectOption('maze');
   await expect(help).toBeVisible();
   await page.getByRole('radio', { name: 'Food' }).click();
   await page.keyboard.press('v');
@@ -198,7 +284,9 @@ for (const [width, height] of [
   test(`the dialog Scenes fits the window (${width} × ${height})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openSmallScene(page);
-    await page.getByRole('button', { name: 'Scenes', exact: true }).click();
+    const phone = width === 375;
+    if (phone) await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: phone ? 'All scenes with pictures' : 'Scenes', exact: true }).click();
     await expect(dialog(page)).toBeVisible();
     const box = await dialog(page).evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -211,11 +299,13 @@ for (const [width, height] of [
     });
     expect(Math.min(box.left, box.right, box.bottom)).toBeGreaterThanOrEqual(0);
     expect(box.wide).toBe(0);
-    // The last name comes into view above the button Close.
+    // The last name comes into view.
     const last = dialog(page).getByRole('button', { name: 'Dot grid' });
     await last.scrollIntoViewIfNeeded();
     await last.click();
     await expect(dialog(page)).toBeHidden();
+    // On a phone the settings would hide the new scene.
+    await expect(page.locator('#settings')).toHaveCount(phone ? 0 : 1);
     await page.getByRole('button', { name: 'Scenes', exact: true }).click();
     await dialog(page).getByRole('button', { name: 'Close', exact: true }).click();
     await expect(dialog(page)).toBeHidden();

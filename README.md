@@ -65,7 +65,8 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   art, no simulation of a real nebula, and it needs WebGPU
   ([ADR 0120](docs/adr/0120-the-view-nebula.md)).
 - Pick a scene by its picture: **Scenes** (key G) shows twelve pictures and the names of all scenes. **Back** in the browser
-  returns the scene before, with your drawing ([ADR 0125](docs/adr/0125-a-choice-of-scenes-with-pictures.md)).
+  returns the scene before, with your drawing but without agents that you placed
+  ([ADR 0125](docs/adr/0125-a-choice-of-scenes-with-pictures.md)).
 - Read what each scene shows: where its settings come from, what to watch, and why it uses them.
 - Switch looks (glow, gel relief, paper, agents), pan and zoom, save a PNG, share the settings,
   the scene and its food, light and walls as a link.

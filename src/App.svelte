@@ -27,6 +27,7 @@
   import {
     adopt,
     agentsCut,
+    agentsPlaced,
     app,
     autoTune,
     currentDrawing,
@@ -54,7 +55,7 @@
   import Toolbar from './ui/Toolbar.svelte';
   import { BrushDrag, StraightLine } from './ui/drag';
   import { GridTuner } from './ui/tune';
-  import { Visits } from './ui/visits';
+  import { LateLinks, Visits } from './ui/visits';
 
   let canvas: HTMLCanvasElement;
   let panelWrap = $state<HTMLElement>();
@@ -67,8 +68,13 @@
   let statsHeight = $state(20);
   /** Height of the header and the scene name alone: a notice must not move the frame of a film. */
   let headHeight = $state(72);
-  /** The line of help shows until the first action on the picture (ADR 0125). */
+  /** The line of help shows until the first stroke of a tool on the picture (ADR 0125). */
   let helping = $state(true);
+  /** A circuit has switches, and its result stands where the line would be. */
+  const noTools = $derived.by(() => {
+    const scene = presetById(app.scene);
+    return scene?.gate !== undefined || scene?.circuit !== undefined;
+  });
   /** A touch screen has no key H. */
   const touch = matchMedia('(pointer: coarse)').matches;
   /** Height of the header alone: the dialog Scenes lies below it. */
@@ -81,6 +87,8 @@
   const framed = $derived(app.video && (app.filming || !app.hideUi));
   /** The names over a circuit and over the slime gate go with the controls, unless the user keeps them (ADR 0123). */
   const noNames = $derived((app.hideUi || app.video) && !app.names);
+  /** The settings are in sight: the card Video takes their place, and the dialog Scenes lies over them. */
+  const settingsShow = $derived(app.panel && !app.video && !app.scenes);
   /** While the card Video is open, a drag moves the picture in its frame, and the tools rest. */
   const tool = $derived(framed ? 'pan' : app.tool);
 
@@ -150,6 +158,7 @@
 
   /** The scenes that Back and Forward bring back (ADR 0125). After a reload the links of their entries must do. */
   const visits = new Visits<Visit>();
+  const lateLink = new LateLinks();
   /** The key of the scene on screen. A page after a reload makes other keys. */
   let shown = newKey();
   /** When the scene on screen was picked, by performance.now(); the first scene and one that came back count as old. */
@@ -161,10 +170,22 @@
     return `${performance.timeOrigin}-${Math.random()}`;
   }
 
+  /** Keeps the scene on screen for its entry, which another one leaves now. */
+  function keepShown() {
+    const visit = keepScene();
+    visits.keep(shown, visit);
+    // The browser writes only the address of the entry on top: a link that is not written yet waits for its entry.
+    if (linked) return;
+    const key = shown;
+    void encodeLink(visit.kept.settings, visit.drawing).then(({ hash }) => {
+      lateLink.set(key, `#${hash}`);
+    });
+  }
+
   /** The scene on screen goes for another one: Back brings it back. */
   function keepForBack() {
     const passed = performance.now() - since < PASSED_MS && !sceneChanged();
-    if (!passed) visits.keep(shown, keepScene());
+    if (!passed) keepShown();
     shown = newKey();
     since = performance.now();
     forgetLink();
@@ -178,14 +199,16 @@
   function arrive(): boolean {
     const key = stateOf()?.scene;
     if (key === shown) return true;
-    const visit = visits.get(key);
+    const visit = visits.take(key);
     if (key !== undefined && visit) {
-      visits.keep(shown, keepScene());
+      keepShown();
       [shown, since] = [key, -Infinity];
       forgetLink();
       void returnTo(visit);
       return true;
     }
+    const late = key === undefined ? undefined : lateLink.get(key);
+    if (late !== undefined) history.replaceState(history.state, '', late);
     // An entry from before a reload can hold the scene that is on screen: the one behind the view.
     if (location.hash !== sceneHash) return false;
     history.replaceState({ scene: shown }, '');
@@ -227,6 +250,7 @@
   function onpopstate() {
     addressWaits = resting;
     if (addressWaits) return;
+    app.scenes = false; // the scene behind the dialog changes
     const { hash } = location;
     const open = NEBULA.test(hash);
     // The entry may hold an old scene behind the view: a reload must bring back the last one.
@@ -239,12 +263,17 @@
   $effect(() => {
     if (!nebula) return;
     if (!untrack(() => NebulaView)) void loadNebula();
-    // The focus goes back to the button when the view closes.
+    // The view had the focus: it goes back to the button. A person who picked a scene while the view loaded keeps theirs.
     return () => {
       void rendered().then(() => {
-        nebulaButton.focus();
+        if (document.activeElement === document.body) nebulaButton.focus();
       });
     };
+  });
+
+  // The view opens over the page: a dialog that was opened while its code loaded would wait below it.
+  $effect(() => {
+    if (nebulaShows) app.scenes = app.learn = false;
   });
 
   // The frame loop of the slime mold runs only while the view is closed. After an error it stays stopped.
@@ -388,7 +417,9 @@
   // drag records many segments for one encoding. Until the address was read at startup, it is left as it is.
   let urlTimer: ReturnType<typeof setTimeout> | undefined;
   let urlRuns = 0;
-  /** The link that is being made belongs to another entry of the history now. */
+  /** The address holds the link of what the page shows. */
+  let linked = true;
+  /** The link that is being made is out of date, or it belongs to another entry of the history now. */
   function forgetLink() {
     clearTimeout(urlTimer);
     urlRuns++;
@@ -398,14 +429,20 @@
   const shared = $derived({ settings: $state.snapshot(app.settings), edits: app.envVersion });
   $effect(() => {
     const { settings } = shared;
-    clearTimeout(urlTimer);
-    if (!addressRead || nebula) return; // the address of the view stays while it is open
+    forgetLink();
+    if (!addressRead) return;
+    linked = false;
+    // The address of the view stays while it is open. During a film or the test the browser can go to another entry,
+    // and the page follows it afterwards (onpopstate()).
+    if (nebula || resting) return;
     urlTimer = setTimeout(() => {
-      const run = ++urlRuns;
+      const run = urlRuns;
       void encodeLink(settings, currentDrawing()).then(({ hash, dropped: lost }) => {
-        if (run !== urlRuns || nebula) return; // a later encoding started meanwhile, or the view opened
+        if (run !== urlRuns || nebula) return; // something changed meanwhile, or the view opened
         sceneHash = `#${hash}`;
         history.replaceState({ scene: shown }, '', sceneHash);
+        linked = true;
+        lateLink.drop(shown);
         if (lost && !dropped) showNotice('The drawing is too large for a link.');
         dropped = lost;
       });
@@ -559,7 +596,6 @@
   function onpointerdown(ev: PointerEvent) {
     const e = getEngine();
     if (!e || resting) return;
-    helping = false;
     canvas.setPointerCapture(ev.pointerId);
     const p = pos(ev);
     pointers.set(ev.pointerId, p);
@@ -571,6 +607,7 @@
       return;
     }
     if (ev.button !== 0 || tool === 'pan') return;
+    helping = false;
     drag.end();
     const kind = strokeOf();
     if (ev.shiftKey && kind) {
@@ -638,7 +675,6 @@
 
   function onwheel(ev: WheelEvent) {
     ev.preventDefault();
-    helping = false;
     if (!resting) getEngine()?.zoomAt(...pos(ev), Math.exp(-ev.deltaY * 0.0015));
   }
 
@@ -660,6 +696,7 @@
           const dead = deadLeft(e);
           // Paused, the hold runs steps only while a dead agent is known: else they would only move the scene.
           e.agentTool({ kind: AgentToolKind.inoculate, x, y, radius, strain: app.strain, rate, idle: dead !== true });
+          if (dead !== false) agentsPlaced(e);
           if (!toldNoDead && dead === false) {
             toldNoDead = true;
             showNotice(
@@ -681,10 +718,11 @@
 
   /**
    * The last input was a press of the mouse, a pen or a finger. A button or a list that was used in this way keeps the
-   * focus, but the keys belong to the picture (ADR 0125). Any key that is no shortcut ends it: somebody who then uses the
-   * keyboard has the focus where it is.
+   * focus, but the keys belong to the picture (ADR 0125). A key that moves the focus or a choice ends it: somebody who
+   * uses the keyboard has the focus where it is.
    */
   let pressed = false;
+  const MOVES = /^(Tab|Home|End|Arrow.*|Page.*)$/;
 
   /**
    * Whether the focused element uses the key itself: a field or a list takes every key, a button, link or switch takes
@@ -713,20 +751,20 @@
   }
 
   function onkeydown(ev: KeyboardEvent) {
+    // A modal dialog has all keys, also when the focus is on no part of it.
+    if (app.scenes || app.learn) return;
     const focus = ev.target as HTMLElement;
-    if (
-      !nebulaShows &&
-      !resting &&
-      !ev.metaKey &&
-      !ev.ctrlKey &&
-      !ev.altKey &&
-      !keyUsed(focus, ev.key) &&
-      shortcut(ev)
-    ) {
+    const list = focus.closest('select');
+    const open = list !== null && opened(list);
+    const plain = !ev.metaKey && !ev.ctrlKey && !ev.altKey;
+    if (!nebulaShows && !resting && plain && !keyUsed(focus, ev.key) && shortcut(ev)) {
       ev.preventDefault();
       // The focus goes to the picture: Space going up would still press the button.
       if (pressed && focus !== document.body) focus.blur();
-    } else if (ev.key !== 'Shift') pressed = false;
+    } else if (open) return;
+    else if (MOVES.test(ev.key)) pressed = false;
+    // A letter without a shortcut would pick another scene in the closed list.
+    else if (pressed && list && plain && ev.key.length === 1) ev.preventDefault();
   }
 
   /** Runs the shortcut of a key. False: the key has none. */
@@ -751,7 +789,8 @@
     else if (ev.key === 'v' && !app.hideUi) (app.video ? () => void leaveVideo() : openVideo)();
     else if (ev.key === 's') app.settings.showScent = !app.settings.showScent;
     else if (ev.key === 'l') app.learn = true;
-    else if (ev.key === 'g' && !app.hideUi) app.scenes = true;
+    else if (ev.key === 'g' && !app.hideUi)
+      app.scenes ||= !ev.repeat; // held, it only opens or closes the dialog
     else if (ev.key === '[') app.brush = Math.max(4, app.brush - 4);
     else if (ev.key === ']') app.brush = Math.min(120, app.brush + 4);
     else return false;
@@ -889,21 +928,21 @@
         </button>
         <button
           type="button"
-          aria-expanded={app.panel && !app.video}
+          aria-expanded={settingsShow}
           aria-controls="settings"
           onclick={() => {
-            // The settings and the card Video share one place.
-            app.panel = app.video || !app.panel;
+            app.panel = !settingsShow;
             app.video = false;
           }}
         >
-          {app.panel && !app.video ? 'Hide settings' : 'Settings'}
+          {settingsShow ? 'Hide settings' : 'Settings'}
         </button>
       </header>
       <SceneLabel />
     </div>
-    {#if helping && !app.video}
+    {#if helping && !app.video && !noTools}
       <p class="help-line">
+        {#if app.scene === START}A slime mold grows to its food.{/if}
         Pick a tool below and draw {app.settings.boundary === 'dish' ? 'in the dish' : 'on the picture'}.
         {#if !touch}<span>H hides all controls.</span>{/if}
       </p>
@@ -1081,7 +1120,8 @@
     position: absolute;
     top: 12px;
     right: 12px;
-    bottom: 68px;
+    /* Above the toolbar, which can take two rows. */
+    bottom: calc(16px + var(--toolbar-height));
     width: 340px;
     display: flex;
     border-radius: 14px;
@@ -1089,14 +1129,14 @@
     border: 1px solid var(--line);
     overflow: hidden;
   }
-  /* Beside the button Close of the dialog Scenes. It stays in the page: the focus goes back to its button. */
+  /* Under the dialog Scenes and beside its button Close. It stays in the page: the focus goes back to its button. */
   .picking .panel-wrap {
     opacity: 0;
   }
   /* The card is as high as it needs. */
   .panel-wrap.card {
     bottom: auto;
-    max-height: calc(100% - 80px);
+    max-height: calc(100% - 28px - var(--toolbar-height));
   }
   .toolbar-wrap {
     position: absolute;
@@ -1177,8 +1217,17 @@
       max-width: 100%;
       padding-left: 8px;
     }
-    /* The five buttons stay in one row on a phone of 375 pixels. */
+    .head {
+      width: 100%;
+    }
+    .brand {
+      width: 100%;
+      justify-content: space-between;
+      padding-block: 0;
+    }
+    /* The five buttons stay in one row on a phone of 375 pixels, as high as a finger needs. */
     .brand button {
+      min-height: 44px;
       padding: 5px 3px;
     }
     h1 {
@@ -1191,12 +1240,12 @@
       top: calc(12px + var(--top-height) + 8px);
       left: 8px;
       right: 8px;
-      bottom: 64px;
+      bottom: calc(12px + var(--toolbar-height));
       width: auto;
     }
     .panel-wrap.card {
       top: calc(var(--frame-end) + 8px);
-      bottom: 64px;
+      bottom: calc(12px + var(--toolbar-height));
       max-height: none;
     }
     .caption {

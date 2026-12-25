@@ -253,19 +253,22 @@ strains (not in the agents style, and only with more than one strain), Gel depth
 
 **The choice of a scene** (ADR 0125). The button Scenes, the button All scenes with pictures in the panel and the key G
 open a dialog over the page (`src/ui/Scenes.svelte`). It shows twelve pictures, one of each kind first, and below them
-every scene by its name in its group. The arrows go through all of them, Enter opens one and Escape closes the dialog. The
-list of the pictures is `src/ui/scene-pictures.ts`. The files are WebP, 600 × 350 pixels, below 500 kB together, and the
+every scene by its name in its group. The arrows go through all of them, Enter opens one and Escape closes the dialog. A
+click on a button of the header closes the dialog and does what the button says. The scene on screen has a light frame and
+the label On screen. The list of the pictures is `src/ui/scene-pictures.ts`. The files are WebP, 600 × 350 pixels, below 500 kB together, and the
 browser loads them only when the dialog opens. `research/look/scene-pictures.mjs` makes them again: run it after a
 change of the look. The list Preset in the panel stays.
 
 **Back** (ADR 0125). Each scene that the user picks is an entry of the browser's history (`keepForBack()` in
 `src/App.svelte`). The page keeps the settings and the drawing of the last 10 scenes that it left
 (`src/ui/visits.ts`), and Back or Forward loads them as a new run. After a reload, and for an older entry, the page starts
-again with the link of the entry. A scene that goes within 2 s and unchanged gets no entry of its own: with the arrows
-one passes many scenes in the list. A scene that is drawn on says what to do when another one takes its place.
+again with the link of the entry, or with a newer one from `sessionStorage` when the scene went before its address was
+written (`LateLinks`). A scene that goes within 2 s and unchanged gets no entry of its own: with the arrows
+one passes many scenes in the list. When another scene takes the place of a drawing or of agents that the user placed, a
+notice says what Back brings back: the drawing, not the agents.
 
-A line of help stands under the scene name until the first action on the picture. The chips of the scene card (its source
-and its rules) lie in About this scene.
+A line of help stands under the scene name until the first stroke of a tool; a circuit has none. The chips of the
+scene card (its source and its rules) lie in About this scene.
 
 Scenes (each sets a preset, an environment, a text that says what to watch and, where a figure of its paper shows its
 result, a link to that figure, ADR 0037): the list is `PRESETS` in
@@ -304,8 +307,8 @@ Keyboard: Space pause, `.` step, R reset, 1–9 tools, `[`/`]` brush size, F fit
 Video, G Scenes, L Learn, Shift and two clicks a straight line, Escape ends it.
 A key is a shortcut unless the focused element uses it: a field takes every key, a button Space and Enter, a slider
 the arrows. After a press of the mouse, a pen or a finger the picture has the keys (ADR 0125): a list that is closed
-again, a button and a checkbox then give up theirs, but for Enter. A field for a number or a text keeps every key. The
-next key that is no shortcut, such as Tab or an arrow, ends that.
+again, a button and a checkbox then give up theirs, but for Enter. A field for a number or a text keeps every key. Tab or
+an arrow ends that. A letter without a shortcut then does nothing in the list.
 
 The button Nebula beside Learn opens the view of ADR 0120 over the whole page (`src/nebula/`, address `#nebula`, or
 `#nebula=42` for the web of seed 42). The slime mold rests until it closes. The view has the glass groups of the toolbar: Pause (Space), New nebula (N), the

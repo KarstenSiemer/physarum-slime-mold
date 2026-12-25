@@ -2108,6 +2108,32 @@ describe('a scene that comes back', () => {
     setEngine(undefined);
   });
 
+  it('is named in a notice with what comes back and what is gone, until the next scene', async () => {
+    const { agentsPlaced, app, leaving, loadPreset, setEngine } = await fresh();
+    const engine = { restarts: 3 } as unknown as Engine;
+    Object.assign(engine, { load: () => Promise.resolve(), clearEnvironment: () => undefined });
+    setEngine(engine);
+    leaving.keep = () => undefined;
+    app.envChanged = true;
+    loadPreset('siege');
+    expect(app.notice).toBe('Siege is loaded. Back in the browser brings your drawing back.');
+    loadPreset('food-ring');
+    expect(app.notice).toBe('');
+
+    agentsPlaced(engine);
+    loadPreset('siege');
+    expect(app.notice).toBe('Siege is loaded. The agents that you placed are gone.');
+    engine.restarts++;
+    loadPreset('food-ring');
+    expect(app.notice).toBe('');
+
+    // A notice of something else stays.
+    app.notice = 'Something else.';
+    loadPreset('siege');
+    expect(app.notice).toBe('Something else.');
+    setEngine(undefined);
+  });
+
   it('comes back before the engine exists, on a grid that this device runs by now', async () => {
     const { app, currentDrawing, keepScene, loadPreset, openLink, returnTo } = await fresh();
     const settings = presetById('dunes')?.settings() ?? defaultSettings();

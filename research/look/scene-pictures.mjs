@@ -6,7 +6,11 @@
 //
 // APP is the address of the app, http://localhost:4261/ by default. It needs a graphics card with WebGPU and takes some
 // minutes. A picture is taken at 1200 × 700 pixels, without the controls and with the rails and the lamps of the scene,
-// and then made half as large. The scene runs `steps` steps; `zoom` 1 shows the whole grid.
+// and then made half as large. The scene runs `steps` steps; `zoom` 1 shows the whole grid. The grid is a little lighter
+// than the page around it: `round` paints over its corners, which showed as a faint box around a round dish.
+//
+// Every run of a scene is different. OUT is another folder for the files: take a few there, look at them at full size and
+// keep the best one. The app can lower the grid while a computer is busy: the script prints the grid of each picture.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -14,19 +18,19 @@ const APP = process.env.APP ?? 'http://localhost:4261/';
 const OUT = process.env.OUT ?? 'src/ui/scene-pictures';
 const [WIDTH, HEIGHT, QUALITY] = [600, 350, 0.82];
 
-/** @type {{ id: string, steps?: number, seconds?: number, zoom?: number, rails?: boolean }[]} */
+/** @type {{ id: string, steps?: number, seconds?: number, zoom?: number, rails?: boolean, round?: boolean }[]} */
 const PICTURES = [
-  { id: 'three-networks', steps: 1700, zoom: 1.5 },
-  { id: 'closed-rim', steps: 2200, zoom: 1.5 },
+  { id: 'three-networks', steps: 1300, zoom: 1.3 },
+  { id: 'closed-rim', steps: 1100, zoom: 1.75 },
   { id: 'two-of-three', steps: 2400 },
-  { id: 'maze', steps: 800 },
+  { id: 'maze', steps: 5000 },
   { id: 'siege', steps: 600, zoom: 1.6 },
   { id: 'nebula', seconds: 25 },
   { id: 'wide-weave', steps: 600, zoom: 2 },
   { id: 'city-paris', steps: 2400, zoom: 1.3, rails: true },
   { id: 'rival-networks', steps: 1500, zoom: 1.1 },
   { id: 'cyclones', steps: 1000, zoom: 1.2 },
-  { id: 'snail-maze', steps: 6000 },
+  { id: 'snail-maze', steps: 9000, round: true },
   { id: 'food-ring', steps: 4000, zoom: 1.1 },
 ];
 
@@ -37,7 +41,7 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'],
 });
 let sum = 0;
-for (const { id, steps = 0, seconds = 0, zoom = 1, rails } of PICTURES) {
+for (const { id, steps = 0, seconds = 0, zoom = 1, rails, round } of PICTURES) {
   if (only.length > 0 && !only.includes(id)) continue;
   const page = await browser.newPage({ viewport: { width: 2 * WIDTH, height: 2 * HEIGHT } });
   await page.goto(id === 'nebula' ? `${APP}#nebula=1` : APP);
@@ -71,6 +75,10 @@ for (const { id, steps = 0, seconds = 0, zoom = 1, rails } of PICTURES) {
     await page.waitForTimeout(1500);
     await page.keyboard.press(' ');
   }
+  const grid = await page.evaluate(() => {
+    const sim = globalThis.physarum?.sim;
+    return sim && `${sim.width} × ${sim.height} cells`;
+  });
   // The text about the key H goes after 3 s.
   await page.waitForTimeout(3500);
   // The credit of the map stands in the dialog: here nobody could read it.
@@ -82,21 +90,30 @@ for (const { id, steps = 0, seconds = 0, zoom = 1, rails } of PICTURES) {
   const png = (await page.screenshot()).toString('base64');
   // The browser makes the picture smaller and packs it.
   const webp = await page.evaluate(
-    async ([data, width, height, quality]) => {
+    async ([data, width, height, quality, radius]) => {
       const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
       const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
       const canvas = new OffscreenCanvas(width, height);
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(bitmap, 0, 0, width, height);
+      if (radius > 0) {
+        ctx.fillStyle = `rgb(${ctx
+          .getImageData(4, height / 2, 1, 1)
+          .data.slice(0, 3)
+          .join()})`;
+        ctx.rect(0, 0, width, height);
+        ctx.arc(width / 2, height / 2, radius, 0, 2 * Math.PI);
+        ctx.fill('evenodd');
+      }
       const blob = await canvas.convertToBlob({ type: 'image/webp', quality });
       return [...new Uint8Array(await blob.arrayBuffer())];
     },
-    [png, WIDTH, HEIGHT, QUALITY],
+    [png, WIDTH, HEIGHT, QUALITY, round ? (zoom * HEIGHT) / 2 : 0],
   );
   writeFileSync(`${OUT}/${id}.webp`, Buffer.from(webp));
   sum += webp.length;
-  console.log(`${id}: ${(webp.length / 1000).toFixed(1)} kB`);
+  console.log(`${id}: ${(webp.length / 1000).toFixed(1)} kB${grid ? `, ${grid}` : ''}`);
   await page.close();
 }
 console.log(`${(sum / 1000).toFixed(0)} kB together`);

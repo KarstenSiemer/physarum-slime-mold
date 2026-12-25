@@ -14,15 +14,15 @@ export interface ScenePicture {
 export const SCENE_PICTURES: readonly ScenePicture[] = [
   { id: 'three-networks', line: 'Three rivals weave their nets.' },
   { id: 'closed-rim', line: 'A net grows behind its rim.' },
-  { id: 'two-of-three', line: 'Slime is the wire, light the switch.' },
+  { id: 'two-of-three', line: 'Light switches the slime.' },
   { id: 'maze', line: 'It joins two foods.' },
-  { id: 'siege', line: 'Red tubes cut the others apart.' },
+  { id: 'siege', line: 'Red tubes cut the others.' },
   { id: NEBULA_ID, line: 'Fly through a glowing web.' },
   { id: 'wide-weave', line: 'Three nets that never merge.' },
   { id: 'city-paris', line: 'Slime against the real rails.' },
   { id: 'rival-networks', line: 'Two colonies fight for food.' },
   { id: 'cyclones', line: 'Balls spin in a honeycomb.' },
-  { id: 'snail-maze', line: 'Round and round to the middle.' },
+  { id: 'snail-maze', line: 'Round to the middle.' },
   { id: 'food-ring', line: 'One colony joins nine foods.' },
 ];
 

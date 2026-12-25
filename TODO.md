@@ -653,8 +653,9 @@ Also open for the owner:
 
 - [x] The dialog Scenes with twelve pictures, Back to the last scene with its drawing, keys after a click, Style and Speed
       at the top of the panel, a line of help (2026-12-25).
-- [ ] The first ten seconds of the start scene are three small dots. A close camera did not help (ADR 0125). Try more
-      agents per colony at the start: it changes the scene, so the owner decides.
+- [ ] The first two seconds of the start scene are three small dots, longer on a slow computer. A close camera did not
+      help (ADR 0125). Try more agents per colony at the start: it changes the scene, so the owner decides.
+- [ ] Agents of the tool Inoculate do not come back with Back: a notice says so (ADR 0125).
 - [ ] The pictures of the dialog go stale when the look changes: run `research/look/scene-pictures.mjs` again.
 - [ ] Back returns a new run, not the old one. The state of the agents would take up to 1 GB for each scene.
 - [ ] A phone, a tablet and Safari: only emulated so far.
