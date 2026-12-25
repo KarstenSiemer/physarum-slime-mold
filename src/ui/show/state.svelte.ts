@@ -1,8 +1,11 @@
 // The state of the show without end (ADR 0126): it loads the entries of the program one after another, and it brings the
-// page back after a lost graphics device.
+// page back after a lost graphics device. The growing net of the view Nebula is one of them (ADR 0130).
 import { tick as rendered } from 'svelte';
 import { flipped } from '../../model/circuits';
 import type { Settings } from '../../model/params';
+import { presetById, START } from '../../model/presets';
+import { GpuUnavailableError } from '../../engine/gpu';
+import type { Learned, Stage } from '../../nebula/stage';
 import { stayAwake } from '../awake';
 import {
   app,
@@ -29,6 +32,7 @@ import {
   leftOut,
   lost,
   minutesOf,
+  netOf,
   PROGRAM,
   readLosses,
   sceneOf,
@@ -36,23 +40,35 @@ import {
   ShowClock,
   showHash,
   TINY,
+  TINY_NET,
   type Entry,
   type Losses,
+  type NetEntry,
   type Options,
   type Phase,
+  type SceneEntry,
 } from './show';
 
 const query = typeof location === 'undefined' ? '' : location.search;
-/** `?show=tiny` gives the tests small grids and short scenes. */
-const tiny = new URLSearchParams(query).get('show') === 'tiny';
-const program = tiny ? TINY : PROGRAM;
+/** `?show=tiny` gives the tests small grids and short scenes, and `?show=net` the growing net between two of them. */
+const test = new URLSearchParams(query).get('show');
+const tiny = test === 'tiny' || test === 'net';
+const program = test === 'tiny' ? TINY : test === 'net' ? TINY_NET : PROGRAM;
+/** The net needs WebGPU, and an address that asks for WebGL2 gets none, as in the view Nebula. */
+const webgpu =
+  typeof navigator !== 'undefined' && 'gpu' in navigator && new URLSearchParams(query).get('backend') !== 'webgl2';
 /** Steps per second in the dark, up to the first step of an entry that shows. */
 const DARK_PACE = 480;
 /** The time between two questions whether the site answers again, in ms. */
 const ASK_MS = tiny ? 1000 : 10_000;
 
 /** The length of a round for the card Video, with 2 s in the dark at each change. */
-export const roundMinutes = Math.round(minutesOf(program, (2 * FADE_MS) / 1000 + 2));
+export const roundMinutes = Math.round(
+  minutesOf(
+    program.filter((e) => webgpu || e.kind === 'scene'),
+    (2 * FADE_MS) / 1000 + 2,
+  ),
+);
 
 interface Show {
   /** The show runs, or it waits for the graphics device. */
@@ -64,8 +80,12 @@ interface Show {
   phase: Phase;
   /** The opacity of the black over the picture. */
   curtain: number;
-  /** Steps per second. */
+  /** Steps per second of the slime mold. */
   pace: number;
+  /** The growing net that shows or loads; undefined in a scene. The slime mold rests meanwhile. */
+  net: ReturnType<typeof netOf> | undefined;
+  /** Its canvas (ShowLayer.svelte). */
+  canvas: HTMLCanvasElement | undefined;
   /** The page loads again in a moment. */
   waiting: boolean;
 }
@@ -77,6 +97,8 @@ export const show = $state<Show>({
   phase: 'dark',
   curtain: 1,
   pace: DARK_PACE,
+  net: undefined,
+  canvas: undefined,
   waiting: false,
 });
 
@@ -86,6 +108,8 @@ const options = (from?: string): Options => ({ names: show.names, camera: show.c
 export const showAddress = () => location.origin + location.pathname + location.search + showHash(options());
 
 let clock: ShowClock | undefined;
+/** Reduced motion in the system, when the entry began. */
+let calm = false;
 let camera: Camera | undefined;
 /** Counts the entries and the ends of the show: work for an older one stops. */
 let turn = 0;
@@ -100,6 +124,17 @@ const grids = new Map<string, Pick<Settings, 'lattice' | 'resolution'>>();
 let flips = 0;
 let [raf, last] = [0, 0];
 let sleep: (() => void) | undefined;
+
+/** The code of the net. The start of the app does not load it, and the show plays without the net until it is there. */
+let code: typeof import('../../nebula/stage') | undefined;
+let stage: Stage | undefined;
+/** What the last net learned about this computer: the size that comes in time. */
+let learned: Learned | undefined;
+/** The nets of this page so far: each has other colors. */
+let nets = 0;
+/** How often the net could not start or go on in this page. After MOST_FAILS times it is left out. */
+let fails = webgpu ? 0 : Infinity;
+const MOST_FAILS = 2;
 /** What the show changed for its pictures, and what comes back at its end. */
 let before: (Pick<typeof app, 'rails'> & { view: ReturnType<typeof viewOf> }) | undefined;
 
@@ -114,17 +149,22 @@ const viewOf = ({ showScent, showTubes, showSlime, showFront, gelColor }: typeof
 /** The dark before an entry shows, with a new clock and a new camera. */
 function dim(entry: Entry) {
   [show.entry, show.phase, show.curtain, show.pace] = [entry, 'dark', 1, DARK_PACE];
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   clock = new ShowClock(entry, tiny ? 100 : calm ? SHORT_FADE_MS : FADE_MS);
-  camera = entry.camera && show.camera && !calm ? new Camera(entry) : undefined;
+  camera = entry.kind === 'scene' && entry.camera && show.camera && !calm ? new Camera(entry) : undefined;
   flips = 0;
 }
 
-/** Loads an entry into the state, and into the engine if there is one. */
+/** Loads an entry into the state, and into the engine if there is one. The net waits for raise(). */
 function take(entry: Entry) {
+  endNet();
   dim(entry);
   repeated = false;
-  app.rails = entry.rails === true;
+  app.rails = entry.kind === 'scene' && entry.rails === true;
+  if (entry.kind === 'net') {
+    show.net = netOf(nets++, Math.random());
+    return;
+  }
   const p = sceneOf(entry);
   if (!p) throw new Error(`The show has no scene ${entry.id}.`);
   // The view choices of the scene, not those of the user.
@@ -145,9 +185,9 @@ function play(entry: Entry) {
  * stream. The new run goes on from the dark. After a second time the next entry takes its turn, or one scene could start
  * again and again.
  */
-function again(entry: Entry) {
+function again(entry: SceneEntry) {
   if (repeated) {
-    play(after(program, entry.id, out()));
+    play(next(entry));
     return;
   }
   dim(entry);
@@ -173,7 +213,19 @@ function keepLosses(l: Losses): boolean {
     return false;
   }
 }
-const out = () => leftOut(losses() ?? { at: [], ran: {} });
+/** The entries that are left out: after two losses, and the net where it cannot run. */
+const out = (l = losses()) => {
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never rendered
+  const gone = new Set(leftOut(l ?? { at: [], ran: {} }));
+  if (fails >= MOST_FAILS) for (const e of program) if (e.kind === 'net') gone.add(e.id);
+  return gone;
+};
+/** The entry after `entry`. The net waits for the next round when its code is not there yet. */
+function next(entry: Entry | undefined): Entry {
+  const gone = out();
+  if (!code) for (const e of program) if (e.kind === 'net') gone.add(e.id);
+  return after(program, entry?.id, gone);
+}
 
 /** The show ran in this tab before, and the page loaded again after a loss: nobody is there to read an error. */
 export const ranBefore = () => (losses()?.at.length ?? 0) > 0;
@@ -186,7 +238,11 @@ export function showAsked(asked: Options) {
   Object.assign(show, { on: true, names: asked.names, camera: asked.camera });
   keepBefore();
   hideControls();
-  take(entryAt(program, asked.from, out()));
+  const first = entryAt(program, asked.from, out());
+  // The net leaves the slime mold alone, and the page needs a scene for the time after the show.
+  const start = presetById(START);
+  if (first.kind === 'net' && start) void loadShown(start, {});
+  take(first);
 }
 
 /** The engine runs the first entry. */
@@ -200,7 +256,9 @@ export function startShow() {
   // Back in the browser brings the scene of the user back (ADR 0125). The rounds of the show make no entries.
   leaving.keep?.();
   endFarewell();
-  grids.clear(); // the memory can be another one since
+  // The memory can be another one since.
+  grids.clear();
+  learned = undefined;
   show.on = true;
   keepBefore();
   hideControls();
@@ -229,6 +287,7 @@ export function endShow() {
   cancelAnimationFrame(raf);
   sleep?.();
   sleep = undefined;
+  endNet();
   [show.on, show.waiting, show.entry] = [false, false, undefined];
   if (before) {
     app.rails = before.rails;
@@ -257,6 +316,7 @@ export function nextEntry() {
 
 function begin() {
   sleep ??= stayAwake();
+  void loadCode();
   last = performance.now();
   cancelAnimationFrame(raf); // the key P can start the show just before showStarted()
   raf = requestAnimationFrame(tick);
@@ -272,10 +332,15 @@ const frame = () => new Promise(requestAnimationFrame);
 async function raise() {
   const [mine, e, entry, own] = [++turn, getEngine(), show.entry, clock];
   if (!e || !entry || !own) return;
+  void loadCode(); // again, if it did not come before
   const ready = async (ok: () => boolean) => {
     while (mine === turn && !ok()) await frame();
     return mine === turn;
   };
+  if (entry.kind === 'net') {
+    await raiseNet(entry, own, ready);
+    return;
+  }
   try {
     if (!(await ready(() => !e.busy && e.sim.step >= own.from && e.whole))) return;
     show.pace = entry.pace;
@@ -294,32 +359,87 @@ async function raise() {
   }
 }
 
+async function loadCode() {
+  if (code || !webgpu) return;
+  // An await in a try, as for the view Nebula: then() would miss the error of a file that comes with it.
+  try {
+    code = await import('../../nebula/stage');
+  } catch (err) {
+    console.warn('The show plays without the growing net: its code did not load.', err);
+  }
+}
+
+/** Builds the net, and brings it out of the dark. It stands still until then: nobody misses its first steps. */
+async function raiseNet(entry: NetEntry, own: ShowClock, ready: (ok: () => boolean) => Promise<boolean>) {
+  const mine = turn;
+  /** The show goes on without the net, from the dark. */
+  const fail = (err: unknown) => {
+    if (mine !== turn) return;
+    console.warn(`The show leaves the entry ${entry.id}.`, err);
+    fails = err instanceof GpuUnavailableError ? Infinity : fails + 1;
+    play(next(entry));
+  };
+  try {
+    await loadCode();
+    await rendered(); // the canvas
+    if (!(await ready(() => true))) return;
+    if (!code || !show.canvas || !show.net) throw new Error('The net has no code or no canvas.');
+    const made = (stage = new code.Stage({
+      ...show.net,
+      canvas: show.canvas,
+      fullPower: app.fullPower,
+      still: !show.camera || calm,
+      tiny,
+      learned,
+      onfail: fail,
+      // The slime mold can have lost its own one too: the page loads again, as after every loss.
+      onlost: (err) => getEngine()?.onError?.(err),
+    }));
+    await made.open();
+    if (await ready(() => made.ready)) own.rise();
+  } catch (err) {
+    fail(err);
+  }
+}
+
+/** Gives the memory of the net back. */
+function endNet() {
+  if (stage) ({ learned } = stage);
+  stage?.close();
+  [stage, show.net] = [undefined, undefined];
+}
+
 function tick(now: number) {
   raf = requestAnimationFrame(tick);
   const [e, entry] = [getEngine(), show.entry];
   const ms = app.paused ? 0 : now - last;
   last = now;
   if (!e || !entry || !clock || show.waiting) return;
-  const step = e.busy ? 0 : e.sim.step;
-  if (show.phase !== 'dark' && (e.busy || e.restarts !== run)) {
-    again(entry);
+  const scene = entry.kind === 'scene' ? entry : undefined;
+  const step = scene ? (e.busy ? 0 : e.sim.step) : (stage?.step ?? 0);
+  if (scene && show.phase !== 'dark' && (e.busy || e.restarts !== run)) {
+    again(scene);
     return;
   }
   const phase = clock.tick(ms, step);
   [show.phase, show.curtain] = [phase, clock.curtain];
   if (phase === 'over') {
-    if (clock.late) console.warn(`The show leaves the scene ${entry.id}: its picture did not come.`);
-    play(after(program, entry.id, out()));
+    if (clock.late) {
+      console.warn(`The show leaves the scene ${entry.id}: its picture did not come.`);
+      if (!scene) fails++;
+    }
+    play(next(entry));
     return;
   }
-  if (e.busy) return;
+  if (!scene) stage?.frame(ms, app.paused || phase === 'dark');
+  if (!scene || e.busy) return;
   if (camera) {
     const whole = e.fittedView();
     const zoom = camera.tick(ms, clock.share(step), whole.scale);
     e.view = { center: whole.center, scale: whole.scale / zoom };
   }
   const c = circuitNow();
-  if (c && entry.flips && phase !== 'dark' && flips < flipsAt(entry.flips, step))
+  if (c && scene.flips && phase !== 'dark' && flips < flipsAt(scene.flips, step))
     setSwitches(flipped(switches()?.row ?? '', inputOf(flips++, c.inputs.length)));
 }
 
@@ -341,15 +461,16 @@ export function showFailed(why: { ran: boolean; power: boolean }) {
 async function comeBack({ ran, power }: { ran: boolean; power: boolean }) {
   const mine = ++turn;
   cancelAnimationFrame(raf);
+  endNet();
   [show.waiting, show.phase, show.curtain] = [true, 'dark', 1];
   const known = losses();
-  const { losses: next, wait: ms } = lost(known ?? { at: [], ran: {} }, Date.now(), ran ? show.entry?.id : undefined);
-  const stored = keepLosses(power ? { ...next, power } : next) && known !== undefined;
+  const { losses: kept, wait: ms } = lost(known ?? { at: [], ran: {} }, Date.now(), ran ? show.entry?.id : undefined);
+  const stored = keepLosses(power ? { ...kept, power } : kept) && known !== undefined;
   if (!(await wait(stored ? ms : 150_000, mine))) return;
   const { href } = location;
   while (!(await answers(href))) if (!(await wait(ASK_MS, mine))) return;
   if (mine !== turn) return; // the answer took its time
-  history.replaceState(history.state, '', showHash(options(after(program, show.entry?.id, leftOut(next)).id)));
+  history.replaceState(history.state, '', showHash(options(after(program, show.entry?.id, out(kept)).id)));
   location.reload();
 }
 

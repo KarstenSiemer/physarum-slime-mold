@@ -272,6 +272,9 @@ const NEBULA_UNIT = 'src/nebula/view.test.ts';
 /** The film of a nebula, and the loop that it shares with the films of the scenes (ADR 0129). */
 const NEBULA_FILM = 'src/nebula/film.ts';
 const [NEBULA_FILM_UNIT, NEBULA_FILM_GPU] = ['src/nebula/film.test.ts', 'src/nebula/film.gpu.test.ts'];
+/** The growing net in the show without end (ADR 0130). */
+const [STAGE, STAGE_GPU] = ['src/nebula/stage.ts', 'src/nebula/stage.gpu.test.ts'];
+const [SHOW, SHOW_UNIT] = ['src/ui/show/show.ts', 'src/ui/show/show.test.ts'];
 const [FILM_LOOP, FILM_GPU] = ['src/ui/film/film.ts', 'src/ui/film/film.gpu.test.ts'];
 
 /**
@@ -10754,6 +10757,138 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'weight(clock, cells) < 0',
     '',
     NEBULA_FILM_UNIT,
+  ],
+  // The growing net in the show without end (ADR 0130).
+  ['NS1 show.ts: every net has the same colors', SHOW, 'COLORS[n % COLORS.length]', 'COLORS[0]', '', SHOW_UNIT],
+  [
+    'NS2 show.ts: a net can have the seed 0',
+    SHOW,
+    '1 + Math.floor(random * 999_999)',
+    'Math.floor(random * 999_999)',
+    '',
+    SHOW_UNIT,
+  ],
+  [
+    'NS3 show.ts: nothing says that the net is art',
+    SHOW,
+    "e.kind === 'net' ? NET.line : undefined",
+    "e.kind === 'net' ? '' : undefined",
+    '',
+    SHOW_UNIT,
+  ],
+  [
+    'NS4 stage.ts: the net grows while nobody sees it',
+    STAGE,
+    'if (!rests) this.skipped += ms;',
+    'this.skipped += ms;',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS5 stage.ts: the colony grows at full speed from the start',
+    STAGE,
+    'paceAt(before, net.cells, 1, true)',
+    'paceAt(before, net.cells, 1, false)',
+    '',
+    STAGE_GPU,
+  ],
+  ['NS6 stage.ts: the end keeps the graphics device', STAGE, '    this.device?.destroy();\n', '', '', STAGE_GPU],
+  [
+    'NS7 stage.ts: a net that closes early keeps its device',
+    STAGE,
+    '      device.destroy();\n      return;',
+    '      return;',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS8 stage.ts: the page keeps the net after its end',
+    STAGE,
+    'if (this.net && globalThis.nebula === this.net) globalThis.nebula = undefined;',
+    '',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS9 stage.ts: late pictures change nothing',
+    STAGE,
+    "if (news === 'slow') this.slow = true;",
+    "if (news === 'slow') this.slow = false;",
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS10 stage.ts: a short delay counts to the end',
+    STAGE,
+    "else if (news === 'well') this.slow = false;",
+    '',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS11 stage.ts: after a full memory the next net is as large',
+    STAGE,
+    'if (error instanceof GPUOutOfMemoryError) this.slow = true;',
+    '',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS12 stage.ts: the next net forgets the size that came in time',
+    STAGE,
+    'all.find((p) => p.agents === order.learned?.agents) ?? own',
+    'own',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS13 stage.ts: the pictures in the dark count as late ones',
+    STAGE,
+    'if (rests || document.hidden',
+    'if (document.hidden',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS14 stage.ts: the graphics card draws on while the net rests',
+    STAGE,
+    '    if (this.rested > SETTLE_PICTURES) return;\n',
+    '',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS15 stage.ts: the camera flies in without the slow camera',
+    STAGE,
+    '      if (still) nebula.holdCamera?.();\n',
+    '',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS16 stage.ts: a window that gets narrower keeps the old picture',
+    STAGE,
+    'canvas.width !== w || canvas.height !== h',
+    'canvas.width !== w && canvas.height !== h',
+    '',
+    STAGE_GPU,
+  ],
+  [
+    'NS17 stage.ts: nobody hears of a lost graphics device',
+    STAGE,
+    'if (!this.isClosed()) onlost(',
+    'if (this.isClosed()) onlost(',
+    '',
+    STAGE_GPU,
+  ],
+  ['NS18 stage.ts: the net keeps its first colors', STAGE, '      nebula.setPalette?.(palette);\n', '', '', STAGE_GPU],
+  [
+    'NS19 nebula/kinds.ts: a colony that does not fit gives way to no smaller one',
+    'src/nebula/kinds.ts',
+    'if (!(err instanceof OutOfMemoryError) || !next) throw err;',
+    'throw err;',
+    '',
+    STAGE_GPU,
   ],
 ];
 
