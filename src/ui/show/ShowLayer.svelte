@@ -29,8 +29,8 @@
     position: absolute;
     margin: 0;
     color: rgba(255, 255, 255, 0.8);
-    /* It grows with the picture: a stream is mostly watched small. */
-    font-size: max(14px, 1.9vmin);
+    /* It grows with the picture. A stream is mostly watched small: in a player 844 pixels wide this is 16 pixels. */
+    font-size: max(16px, 3.4vmin);
   }
   .scene-name {
     left: 2.6vmin;

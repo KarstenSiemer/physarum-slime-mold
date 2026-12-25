@@ -125,17 +125,27 @@
     kept = { left, top: phone ? top : top + Math.round((room[1] - height) / 2), width, height };
     return kept;
   });
-  /** The page that the layers over the picture are laid out on, in the shape of the frame, and its scale (filmPage()). */
-  const page = $derived(filmPage(frame));
-  const scale = $derived(frame.width / page[0]);
+  /**
+   * The page that the layers over the picture are laid out on, and its scale. A film and the show have a page of a fixed
+   * size, in the shape of the picture (filmPage()): the texts then have the same share of it on every screen, large enough
+   * for a phone. A window that is smaller than that page shows the show without a scale.
+   */
+  const laid = $derived.by(() => {
+    if (!framed && !show.on) return undefined;
+    const box = framed ? frame : { width: wide, height: high };
+    const page = filmPage(box);
+    const scale = framed ? box.width / page[0] : Math.max(1, box.width / page[0]);
+    return { width: box.width / scale, height: box.height / scale, scale };
+  });
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
 
   /**
    * The room in CSS pixels above a circuit for its result, and below it for its switches and the toolbar. At the sides,
-   * and wherever nothing of that shows, a small margin keeps the outer lamps off the edge.
+   * and wherever nothing of that shows, a small margin keeps the outer lamps off the edge. `name`: below it in the show,
+   * for the name of the scene.
    */
-  const CIRCUIT_ROOM = { top: 90, bottom: 130, side: 24 };
+  const CIRCUIT_ROOM = { top: 90, bottom: 130, side: 24, name: 46 };
 
   /**
    * The canvas pixels that the page covers in the slime gate and in a circuit: there the open panel hid the input y and
@@ -143,14 +153,15 @@
    * Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
    */
   function covered() {
-    const [scene, across] = [presetById(app.scene), framed ? page[0] : canvas.clientWidth];
+    const [scene, across] = [presetById(app.scene), laid?.width ?? canvas.clientWidth];
     const k = canvas.width / Math.max(1, across);
     const open = (scene?.gate ?? scene?.circuit) && !app.hideUi && !app.video && panelWrap;
     const panel = open && !matchMedia('(max-width: 720px)').matches ? across - open.offsetLeft : 0;
     if (!scene?.circuit) return { left: 0, right: panel * k, top: 0, bottom: 0 };
     const side = Math.min(CIRCUIT_ROOM.side, 0.03 * across);
     const top = noNames ? CIRCUIT_ROOM.side : CIRCUIT_ROOM.top;
-    const bottom = app.hideUi || app.video ? CIRCUIT_ROOM.side : CIRCUIT_ROOM.bottom;
+    const free = show.on && show.names ? CIRCUIT_ROOM.name : CIRCUIT_ROOM.side;
+    const bottom = app.hideUi || app.video ? free : CIRCUIT_ROOM.bottom;
     return { left: side * k, right: (panel + side) * k, top: top * k, bottom: bottom * k };
   }
 
@@ -372,16 +383,14 @@
         ready = true; // starts the frame loop, below the view Nebula later
         showStarted();
         void engine.backend.lost.then((message) => {
-          app.error = `The graphics device was lost (${message}).${powerFailed()}`;
-          showFailed();
+          failed(`The graphics device was lost (${message}).`);
         });
       } catch (err) {
         unsupported = err instanceof GpuUnavailableError;
         const message = err instanceof Error ? err.message : String(err);
-        app.error = unsupported ? message : message + powerFailed();
         // A browser that never could show anything says so. After a crash it gives no device for a while: the show waits.
         if (unsupported && !ranBefore()) endShow();
-        showFailed();
+        failed(message, !unsupported);
       }
     })();
 
@@ -480,8 +489,14 @@
   const tuner = new GridTuner();
 
   function fail(err: unknown) {
-    app.error = `The simulation stopped: ${err instanceof Error ? err.message : String(err)}.${powerFailed()}`;
-    showFailed();
+    failed(`The simulation stopped: ${err instanceof Error ? err.message : String(err)}.`);
+  }
+
+  /** Nothing runs any more: the page says why, or the show brings it back. `ran`: false without a graphics device. */
+  function failed(message: string, ran = true) {
+    const power = ran ? powerFailed() : '';
+    app.error = message + power;
+    showFailed({ ran, power: power !== '' });
   }
 
   // A reload would replay a shared link that may be too heavy for this device.
@@ -560,6 +575,15 @@
   function onfullscreenchange() {
     if (!document.fullscreenElement && app.fullScreen) backToControls();
   }
+
+  // A stroke or a tool that is held when the show starts ends there: it would go on in the scene of the show.
+  $effect(() => {
+    if (!show.on) return;
+    pointers.clear();
+    drag.end();
+    [held, tap, straightPress] = [undefined, undefined, false];
+    untrack(endLine);
+  });
 
   /** The controls come back, also out of the show. */
   function backToControls() {
@@ -894,14 +918,15 @@
     ></canvas>
 
     <!--
-      What belongs to the picture, so it stays when the UI is hidden. In the frame of a film it is laid out on a page of a
-      fixed size and scaled: a line or a text then has the same share of the film in every window.
+      What belongs to the picture, so it stays when the UI is hidden. In the frame of a film and in the show it is laid out
+      on a page of a fixed size and scaled: a line or a text then has the same share of the picture in every window.
     -->
     <div
       class="over"
-      style:width={framed ? `${page[0]}px` : null}
-      style:height={framed ? `${page[1]}px` : null}
-      style:scale={framed ? scale : null}
+      class:laid
+      style:width={laid && `${laid.width}px`}
+      style:height={laid && `${laid.height}px`}
+      style:scale={laid?.scale}
     >
       {#if !app.testing}
         <!-- The test shows other scenes. -->

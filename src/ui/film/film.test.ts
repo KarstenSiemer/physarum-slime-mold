@@ -28,6 +28,9 @@ it('fades in and out of black in 2.5 s each, without a jump, also over the start
   expect(light.lastIndexOf(1)).toBe(of - 1 - FADE_PICTURES);
   expect(light.filter((v) => v === 1)).toHaveLength(of - 2 * FADE_PICTURES);
   for (const [i, v] of light.entries()) expect(Math.abs(v - (light[(i + 1) % of] ?? 1))).toBeLessThan(0.0101);
+  // It starts and ends at rest: a linear fade would begin with 0.0067.
+  expect(light[1]).toBeLessThan(0.0005);
+  expect(1 - (light[FADE_PICTURES - 1] ?? 0)).toBeLessThan(0.0005);
   // A film shorter than two fades has shorter ones, and without the choice nothing changes.
   expect(Array.from({ length: 5 }, (_, i) => lightOf(i, 5, true))).toEqual([0, 0.5, 1, 0.5, 0]);
   expect(lightOf(0, 1, true)).toBe(1);

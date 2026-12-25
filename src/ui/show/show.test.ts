@@ -7,6 +7,7 @@ import {
   after,
   Camera,
   changesOf,
+  DARK_MS,
   entryAt,
   FADE_MS,
   flipsAt,
@@ -18,6 +19,7 @@ import {
   MOST_ZOOM_SPEED,
   NO_LOSSES,
   parseShow,
+  PATIENCE_MS,
   PROGRAM,
   readLosses,
   sceneOf,
@@ -58,6 +60,22 @@ describe('the program', () => {
     expect(minutesOf(PROGRAM, 7)).toBeLessThan(14);
   });
 
+  it('puts no two scenes side by side that look alike, the last one and the first one too', () => {
+    // What a person takes for the same picture, by eye.
+    const looks = [
+      ['closed-rim', 'silk', 'city-paris'], // a yellow net that grows from the middle
+      ['maze', 'two-of-three'], // thick yellow tubes between walls
+      ['wide-weave', 'three-networks'], // three colours
+      ['siege'],
+      ['cyclones'],
+    ];
+    const lookOf = (e: Entry) => looks.findIndex((l) => l.includes(e.id));
+    for (const e of PROGRAM) {
+      expect(lookOf(e), e.id).toBeGreaterThanOrEqual(0);
+      expect(lookOf(e), e.id).not.toBe(lookOf(after(PROGRAM, e.id)));
+    }
+  });
+
   it('gives every scene a new seed each time', () => {
     const seeds = PROGRAM.flatMap((e) => [1, 2].map(() => sceneOf(e)?.settings().seed));
     expect(new Set(seeds).size).toBe(seeds.length);
@@ -95,6 +113,34 @@ describe('the clock', () => {
     const clock = new ShowClock(entry, FADE_MS);
     expect(clock.tick(60_000, 5000)).toBe('dark');
     expect(clock.curtain).toBe(1);
+  });
+
+  it('shows an entry after 8 s in the dark whatever its step is, and leaves it after 60 s', () => {
+    const clock = new ShowClock(entry, FADE_MS);
+    const wait = (ms: number) => {
+      for (let t = 0; t < ms; t += 100) clock.tick(100, 0);
+    };
+    expect(clock.from).toBe(entry.from);
+    wait(DARK_MS - 500);
+    expect(clock.from).toBe(entry.from);
+    wait(1000);
+    expect(clock.from).toBe(1);
+    // A pause and a hidden tab take no time of it.
+    for (let i = 0; i < 1000; i++) clock.tick(0, 0);
+    clock.tick(PATIENCE_MS, 0);
+    wait(PATIENCE_MS - DARK_MS - 1500);
+    expect([clock.phase, clock.late]).toEqual(['dark', false]);
+    wait(1500);
+    expect([clock.phase, clock.late]).toEqual(['over', true]);
+    expect(clock.curtain).toBe(1);
+  });
+
+  it('comes out of the dark only from the dark', () => {
+    const clock = new ShowClock(entry, FADE_MS);
+    clock.rise();
+    clock.skip();
+    clock.rise();
+    expect(clock.phase).toBe('out');
   });
 
   it('comes out of the dark, shows its steps and goes back into the dark while the run goes on', () => {
@@ -278,5 +324,12 @@ describe('a lost graphics device', () => {
     for (const text of [null, '', '{', 'null', '7', '{"at":3}', '{"at":[],"ran":null}'])
       expect(readLosses(text)).toEqual(NO_LOSSES);
     expect(readLosses('{"at":["x",5],"ran":{"a":"b","c":2}}')).toEqual({ at: [5], ran: { c: 2 } });
+  });
+
+  it('keeps over the next loss that Full power went off, until somebody read it', () => {
+    const told = { ...lost(NO_LOSSES, 1000, 'a').losses, power: true };
+    expect(readLosses(JSON.stringify(told))).toEqual(told);
+    expect(lost(told, 2000, 'b').losses.power).toBe(true);
+    expect(readLosses('{"at":[],"ran":{},"power":"yes"}')).toEqual(NO_LOSSES);
   });
 });

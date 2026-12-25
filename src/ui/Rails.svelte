@@ -124,8 +124,9 @@
     bottom: 10px;
     right: 10px;
   }
-  /* 1.1 % of the long side of the film (filmPage()), or 21 pixels in Full HD: people also watch it on a phone. */
-  :global(.framed) .credit {
+  /* 1.1 % of the long side of a film or of the show (filmPage()), or 21 pixels in Full HD: people also watch it on a
+     phone. */
+  :global(.laid) .credit {
     font-size: 14px;
   }
 </style>

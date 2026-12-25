@@ -507,8 +507,10 @@ function startPreset(p: Preset): Promise<void> | undefined {
 
 /** Loads a scene for the show without end, with changes of its settings: without a notice and without an entry for Back. */
 export function loadShown(p: Preset, patch: Partial<Settings>): Promise<void> | undefined {
+  app.notice = ''; // it was about another scene
   setScene(p);
   Object.assign(app.settings, patch);
+  app.settings.resolution = Math.min(app.settings.resolution, app.maxResolution);
   return startPreset(p);
 }
 

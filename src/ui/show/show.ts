@@ -37,32 +37,23 @@ export type Move = 'in' | 'out';
 const wide = (): Partial<Settings> => ({ lattice: [3072, 1728], resolution: 2048 });
 
 /**
- * Never two of one kind in a row. Speeds and steps are chosen by eye from pictures at 2560 × 1440 (ADR 0126, with the
+ * Neighbours never look alike, the last one and the first one too. Speeds and steps are chosen by eye from pictures at 2560 × 1440 (ADR 0126, with the
  * scenes that were left out).
  */
 export const PROGRAM: readonly Entry[] = [
   {
     kind: 'scene',
     id: 'closed-rim',
-    pace: 60,
+    pace: 45,
     from: 200,
-    best: [400, 3400],
-    ends: 3600,
+    best: [400, 2600],
+    // The grid ends with the picture: soon after, the colony reaches the edge and comes in again on the other side.
+    ends: 2600,
     settings: wide(),
     camera: 'out',
   },
   { kind: 'scene', id: 'siege', pace: 60, from: 60, best: [150, 2000], ends: 2400, camera: 'out' },
-  { kind: 'scene', id: 'maze', pace: 120, from: 100, best: [200, 5000], ends: 5600 },
-  { kind: 'scene', id: 'wide-weave', pace: 60, from: 100, best: [150, 4000], ends: 4000, camera: 'in' },
-  {
-    kind: 'scene',
-    id: 'two-of-three',
-    pace: 60,
-    from: 60,
-    best: [800, 4600],
-    ends: 4600,
-    flips: { first: 1300, every: 400 },
-  },
+  { kind: 'scene', id: 'maze', pace: 60, from: 100, best: [200, 2900], ends: 3300 },
   { kind: 'scene', id: 'three-networks', pace: 60, from: 60, best: [400, 3600], ends: 3800 },
   {
     kind: 'scene',
@@ -86,6 +77,16 @@ export const PROGRAM: readonly Entry[] = [
     settings: { resolution: 1536, slimeLife: 0 },
   },
   { kind: 'scene', id: 'city-paris', pace: 120, from: 250, best: [800, 6000], ends: 6000, rails: true },
+  { kind: 'scene', id: 'wide-weave', pace: 60, from: 100, best: [150, 4000], ends: 4000, camera: 'in' },
+  {
+    kind: 'scene',
+    id: 'two-of-three',
+    pace: 60,
+    from: 60,
+    best: [800, 4600],
+    ends: 4600,
+    flips: { first: 1300, every: 400 },
+  },
 ];
 
 /** For the e2e tests (`?show=tiny`): small grids. The first two are over after some steps, and only the key N ends the last. */
@@ -149,6 +150,10 @@ export function entryAt(
 export const FADE_MS = 2500;
 /** With reduced motion in the system. */
 export const SHORT_FADE_MS = 500;
+/** A slow computer shows an entry after this time in the dark, also before its first step that shows, in ms. */
+export const DARK_MS = 8000;
+/** An entry whose picture is not there after this time in the dark is left for the next one, in ms. */
+export const PATIENCE_MS = 60_000;
 /** A longer time between two pictures counts as this much: a hidden tab or a computer that stood still. */
 const MOST_MS = 250;
 
@@ -166,11 +171,23 @@ export class ShowClock {
   seconds = 0;
   /** 1 in the dark, 0 with the whole picture. */
   private shade = 1;
+  /** The time in the dark, in ms. */
+  private waited = 0;
 
   constructor(
     private readonly entry: Entry,
     private readonly fade: number,
   ) {}
+
+  /** The step from which the entry can come out of the dark. */
+  get from(): number {
+    return this.waited > DARK_MS ? 1 : this.entry.from;
+  }
+
+  /** The entry waited too long for its picture. */
+  get late(): boolean {
+    return this.waited > PATIENCE_MS;
+  }
 
   /** The opacity of the black over the picture. */
   get curtain(): number {
@@ -189,8 +206,12 @@ export class ShowClock {
 
   /** `ms` later; `step` of the simulation. The caller does not call it while the show rests. */
   tick(ms: number, step: number): Phase {
-    if (this.phase === 'dark' || this.phase === 'over') return this.phase;
     const passed = Math.min(MOST_MS, Math.max(0, ms));
+    if (this.phase === 'dark') {
+      this.waited += passed;
+      if (this.late) this.phase = 'over';
+    }
+    if (this.phase === 'dark' || this.phase === 'over') return this.phase;
     this.seconds += passed / 1000;
     if (this.phase !== 'out' && (step >= this.entry.ends || this.seconds >= LONGEST * secondsOf(this.entry)))
       this.phase = 'out';
@@ -294,6 +315,8 @@ export interface Losses {
   at: number[];
   /** How often each entry ran at a loss. */
   ran: Record<string, number>;
+  /** A loss turned Full power off, and nobody read it yet. */
+  power?: boolean;
 }
 export const NO_LOSSES: Losses = { at: [], ran: {} };
 
@@ -305,24 +328,29 @@ const MOST_LOSSES = 2;
 /** Reads the losses that the page kept as JSON; nonsense counts as nothing. */
 export function readLosses(text: string | null): Losses {
   try {
-    const { at, ran } = JSON.parse(text ?? '') as Partial<Record<keyof Losses, unknown>>;
+    const { at, ran, power } = JSON.parse(text ?? '') as Partial<Record<keyof Losses, unknown>>;
     if (!Array.isArray(at) || typeof ran !== 'object' || ran === null) return NO_LOSSES;
     const counts = Object.entries(ran).filter((x): x is [string, number] => typeof x[1] === 'number');
-    return { at: at.filter((t) => typeof t === 'number'), ran: Object.fromEntries(counts) };
+    return {
+      at: at.filter((t) => typeof t === 'number'),
+      ran: Object.fromEntries(counts),
+      ...(power === true ? { power } : {}),
+    };
   } catch {
     return NO_LOSSES;
   }
 }
 
 /**
- * A loss at the time `now`, while the entry `id` ran, and how long the page waits before it loads again. Chrome gives a page
+ * A loss at the time `now`, while the entry `id` ran, and how long the page waits before it loads again. `id` undefined: no
+ * entry ran, since the browser gave no device. Chrome gives a page
  * no new device after a second crash of the graphics process within two minutes, and later crashes block it for longer:
  * fast reloads make it worse (toji.dev/webgpu-best-practices/device-loss).
  */
 export function lost(before: Losses, now: number, id: string | undefined): { losses: Losses; wait: number } {
   const at = before.at.filter((t) => now - t < WAIT.within);
   const ran = id === undefined ? before.ran : { ...before.ran, [id]: (before.ran[id] ?? 0) + 1 };
-  return { losses: { at: [...at, now], ran }, wait: at.length === 0 ? WAIT.first : WAIT.again };
+  return { losses: { ...before, at: [...at, now], ran }, wait: at.length === 0 ? WAIT.first : WAIT.again };
 }
 
 /** The entries that are left out. */

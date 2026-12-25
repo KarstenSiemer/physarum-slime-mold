@@ -69,6 +69,13 @@
     show(Math.hypot(ev.clientX - x, ev.clientY - y) <= TAP.px && ev.timeStamp - at <= TAP.ms);
   }
 
+  // The show can start while they show.
+  $effect(() => {
+    if (!quiet) return;
+    hint = false;
+    show(false);
+  });
+
   onMount(() => {
     moved();
     if (!quiet) {
