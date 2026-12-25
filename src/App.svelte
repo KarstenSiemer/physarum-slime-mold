@@ -21,11 +21,13 @@
   import Panel from './ui/Panel.svelte';
   import Rails from './ui/Rails.svelte';
   import SceneLabel from './ui/SceneLabel.svelte';
+  import Scenes from './ui/Scenes.svelte';
   import ScentLegend from './ui/ScentLegend.svelte';
   import { constrain } from './model/params';
   import {
     adopt,
     agentsCut,
+    agentsPlaced,
     app,
     autoTune,
     currentDrawing,
@@ -33,10 +35,14 @@
     deviceAdjusted,
     getEngine,
     hideControls,
+    keepScene,
     keepTool,
+    leaving,
     openLink,
     powerFailed,
+    returnTo,
     ruleUnavailable,
+    sceneChanged,
     setEngine,
     setScene,
     showControls,
@@ -44,10 +50,12 @@
     startScene,
     strokeKind,
     toolsFor,
+    type Visit,
   } from './ui/state.svelte';
   import Toolbar from './ui/Toolbar.svelte';
   import { BrushDrag, StraightLine } from './ui/drag';
   import { GridTuner } from './ui/tune';
+  import { LateLinks, Visits } from './ui/visits';
 
   let canvas: HTMLCanvasElement;
   let panelWrap = $state<HTMLElement>();
@@ -60,6 +68,17 @@
   let statsHeight = $state(20);
   /** Height of the header and the scene name alone: a notice must not move the frame of a film. */
   let headHeight = $state(72);
+  /** The line of help shows until the first stroke of a tool on the picture (ADR 0125). */
+  let helping = $state(true);
+  /** A circuit has switches, and its result stands where the line would be. */
+  const noTools = $derived.by(() => {
+    const scene = presetById(app.scene);
+    return scene?.gate !== undefined || scene?.circuit !== undefined;
+  });
+  /** A touch screen has no key H. */
+  const touch = matchMedia('(pointer: coarse)').matches;
+  /** Height of the header alone: the dialog Scenes lies below it. */
+  let barHeight = $state(38);
   let [wide, high] = $state([innerWidth, innerHeight]);
 
   /** A film or the test of this computer runs the engine: the frame loop, the size of the page and all input rest. */
@@ -68,6 +87,8 @@
   const framed = $derived(app.video && (app.filming || !app.hideUi));
   /** The names over a circuit and over the slime gate go with the controls, unless the user keeps them (ADR 0123). */
   const noNames = $derived((app.hideUi || app.video) && !app.names);
+  /** The settings are in sight: the card Video takes their place, and the dialog Scenes lies over them. */
+  const settingsShow = $derived(app.panel && !app.video && !app.scenes);
   /** While the card Video is open, a drag moves the picture in its frame, and the tools rest. */
   const tool = $derived(framed ? 'pan' : app.tool);
 
@@ -130,8 +151,69 @@
   let nebulaButton: HTMLButtonElement;
   /** The last address of a scene. */
   let sceneHash = '';
+  /** The state of an entry: the address of the scene behind the view, or the key of a scene that this page showed. */
+  const stateOf = () => history.state as { behind?: string; scene?: string } | null;
   /** The entry of the history that this page made for the view holds the address of the scene behind it. */
-  const sceneBehind = () => (history.state as { behind?: string } | null)?.behind;
+  const sceneBehind = () => stateOf()?.behind;
+
+  /** The scenes that Back and Forward bring back (ADR 0125). After a reload the links of their entries must do. */
+  const visits = new Visits<Visit>();
+  const lateLink = new LateLinks();
+  /** The key of the scene on screen. A page after a reload makes other keys. */
+  let shown = newKey();
+  /** When the scene on screen was picked, by performance.now(); the first scene and one that came back count as old. */
+  let since = -Infinity;
+  /** A scene that goes sooner than this, in ms, and unchanged was only passed on the way through the list. */
+  const PASSED_MS = 2000;
+
+  function newKey() {
+    return `${performance.timeOrigin}-${Math.random()}`;
+  }
+
+  /** Keeps the scene on screen for its entry, which another one leaves now. */
+  function keepShown() {
+    const visit = keepScene();
+    visits.keep(shown, visit);
+    // The browser writes only the address of the entry on top: a link that is not written yet waits for its entry.
+    if (linked) return;
+    const key = shown;
+    void encodeLink(visit.kept.settings, visit.drawing).then(({ hash }) => {
+      lateLink.set(key, `#${hash}`);
+    });
+  }
+
+  /** The scene on screen goes for another one: Back brings it back. */
+  function keepForBack() {
+    const passed = performance.now() - since < PASSED_MS && !sceneChanged();
+    if (!passed) keepShown();
+    shown = newKey();
+    since = performance.now();
+    forgetLink();
+    // While the code of the view loads, the entry on top is the one of the view.
+    if (passed || nebula) history.replaceState({ scene: shown }, '', sceneHash || location.pathname + location.search);
+    else history.pushState({ scene: shown }, '');
+    nebula = false;
+  }
+
+  /** Goes to the scene of the entry that the browser shows now. False: only its link can open it. */
+  function arrive(): boolean {
+    const key = stateOf()?.scene;
+    if (key === shown) return true;
+    const visit = visits.take(key);
+    if (key !== undefined && visit) {
+      keepShown();
+      [shown, since] = [key, -Infinity];
+      forgetLink();
+      void returnTo(visit);
+      return true;
+    }
+    const late = key === undefined ? undefined : lateLink.get(key);
+    if (late !== undefined) history.replaceState(history.state, '', late);
+    // An entry from before a reload can hold the scene that is on screen: the one behind the view.
+    if (location.hash !== sceneHash) return false;
+    history.replaceState({ scene: shown }, '');
+    return true;
+  }
 
   function openNebula() {
     if (nebula || resting) return; // a double click
@@ -156,33 +238,42 @@
     nebula = false;
     // Opened by the button: back to the entry of the scene. Opened by its address: no entry of a scene lies before it.
     if (sceneBehind() !== undefined) history.back();
-    else history.replaceState(null, '', location.pathname + location.search);
+    else history.replaceState({ scene: shown }, '', location.pathname + location.search);
   }
 
   /** The address changed while a film was made or the test ran. */
   let addressWaits = false;
-  /** Back and forward in the browser, or an address typed by hand, close and open the view. After a film, not during it. */
+  /**
+   * Back and forward in the browser, or an address typed by hand: they open and close the view, and they bring a scene.
+   * After a film, not during it.
+   */
   function onpopstate() {
     addressWaits = resting;
     if (addressWaits) return;
+    app.scenes = false; // the scene behind the dialog changes
     const { hash } = location;
     const open = NEBULA.test(hash);
     // The entry may hold an old scene behind the view: a reload must bring back the last one.
     if (open && !nebula) history.replaceState({ behind: sceneHash }, '', hash);
-    // A link of another scene, put into the address while the view is open: start with it, as in a new tab.
-    if (nebula && !open && hash.length > 1 && hash !== sceneHash) location.reload();
-    else nebula = open;
+    // A link put into the address, or an entry from before a reload: start with its link, as in a new tab.
+    if (open || arrive()) nebula = open;
+    else location.reload();
   }
 
   $effect(() => {
     if (!nebula) return;
     if (!untrack(() => NebulaView)) void loadNebula();
-    // The focus goes back to the button when the view closes.
+    // The view had the focus: it goes back to the button. A person who picked a scene while the view loaded keeps theirs.
     return () => {
       void rendered().then(() => {
-        nebulaButton.focus();
+        if (document.activeElement === document.body) nebulaButton.focus();
       });
     };
+  });
+
+  // The view opens over the page: a dialog that was opened while its code loaded would wait below it.
+  $effect(() => {
+    if (nebulaShows) app.scenes = app.learn = false;
   });
 
   // The frame loop of the slime mold runs only while the view is closed. After an error it stays stopped.
@@ -234,6 +325,8 @@
       if (link) openLink(link);
       else if (start) setScene(start);
       addressRead = true;
+      if (!nebula) history.replaceState({ scene: shown }, '');
+      leaving.keep = keepForBack;
       try {
         // The engine lowers the grid when the device cannot hold it, also for the first allocation. The steps of a new
         // simulation wait for the build of their passes, while the frames draw the dish (ADR 0105).
@@ -274,6 +367,7 @@
     window.addEventListener('popstate', onpopstate, { signal: life.signal });
     return () => {
       life.abort();
+      leaving.keep = undefined;
       clearInterval(stats);
       observer.disconnect();
       getEngine()?.destroy();
@@ -323,19 +417,32 @@
   // drag records many segments for one encoding. Until the address was read at startup, it is left as it is.
   let urlTimer: ReturnType<typeof setTimeout> | undefined;
   let urlRuns = 0;
+  /** The address holds the link of what the page shows. */
+  let linked = true;
+  /** The link that is being made is out of date, or it belongs to another entry of the history now. */
+  function forgetLink() {
+    clearTimeout(urlTimer);
+    urlRuns++;
+  }
   /** The last link left the drawing out: the notice comes once each time a drawing grows too large. */
   let dropped = false;
   const shared = $derived({ settings: $state.snapshot(app.settings), edits: app.envVersion });
   $effect(() => {
     const { settings } = shared;
-    clearTimeout(urlTimer);
-    if (!addressRead || nebula) return; // the address of the view stays while it is open
+    forgetLink();
+    if (!addressRead) return;
+    linked = false;
+    // The address of the view stays while it is open. During a film or the test the browser can go to another entry,
+    // and the page follows it afterwards (onpopstate()).
+    if (nebula || resting) return;
     urlTimer = setTimeout(() => {
-      const run = ++urlRuns;
+      const run = urlRuns;
       void encodeLink(settings, currentDrawing()).then(({ hash, dropped: lost }) => {
-        if (run !== urlRuns || nebula) return; // a later encoding started meanwhile, or the view opened
+        if (run !== urlRuns || nebula) return; // something changed meanwhile, or the view opened
         sceneHash = `#${hash}`;
-        history.replaceState(null, '', sceneHash);
+        history.replaceState({ scene: shown }, '', sceneHash);
+        linked = true;
+        lateLink.drop(shown);
         if (lost && !dropped) showNotice('The drawing is too large for a link.');
         dropped = lost;
       });
@@ -441,6 +548,14 @@
     if (back instanceof HTMLElement && back !== document.body) back.focus({ preventScroll: true });
   });
 
+  // Another scene while the card Video is open: the film takes the speed of that scene.
+  $effect(() => {
+    const _scene = app.scene;
+    untrack(() => {
+      if (app.video && !resting) openVideo();
+    });
+  });
+
   let videoButton: HTMLButtonElement;
   /** Closes the card Video. The focus goes to its button if it was in the card. */
   async function leaveVideo() {
@@ -492,6 +607,7 @@
       return;
     }
     if (ev.button !== 0 || tool === 'pan') return;
+    helping = false;
     drag.end();
     const kind = strokeOf();
     if (ev.shiftKey && kind) {
@@ -580,6 +696,7 @@
           const dead = deadLeft(e);
           // Paused, the hold runs steps only while a dead agent is known: else they would only move the scene.
           e.agentTool({ kind: AgentToolKind.inoculate, x, y, radius, strain: app.strain, rate, idle: dead !== true });
+          if (dead !== false) agentsPlaced(e);
           if (!toldNoDead && dead === false) {
             toldNoDead = true;
             showNotice(
@@ -600,25 +717,61 @@
   });
 
   /**
+   * The last input was a press of the mouse, a pen or a finger. A button or a list that was used in this way keeps the
+   * focus, but the keys belong to the picture (ADR 0125). A key that moves the focus or a choice ends it: somebody who
+   * uses the keyboard has the focus where it is.
+   */
+  let pressed = false;
+  const MOVES = /^(Tab|Home|End|Arrow.*|Page.*)$/;
+
+  /**
    * Whether the focused element uses the key itself: a field or a list takes every key, a button, link or switch takes
    * Space and Enter, a slider and the tabs of Learn the arrows. A modal dialog takes every key. Every other key is a
-   * shortcut, also after a click on a toolbar button.
+   * shortcut. After a press of the mouse a closed list and a button leave their keys to the picture, but for Enter.
    */
   function keyUsed(t: HTMLElement, key: string): boolean {
-    if (t.closest('dialog, select, textarea, [contenteditable]:not([contenteditable="false"])')) return true;
+    if (t.closest('dialog, textarea, [contenteditable]:not([contenteditable="false"])')) return true;
+    const list = t.closest('select');
+    if (list && (!pressed || opened(list))) return true;
     const input = t.closest('input');
     if (input && !['button', 'checkbox', 'radio', 'range', 'color', 'submit', 'reset'].includes(input.type))
       return true;
+    if (key === ' ' && pressed) return false;
     if (key === ' ' || key === 'Enter') return t.closest('button, summary, a, input, [role="button"]') !== null;
     return key.startsWith('Arrow') || key === 'Home' || key === 'End' || key.startsWith('Page');
   }
 
+  /** The choices of the list are open. A browser without the selector `:open` cannot say it. */
+  function opened(list: HTMLSelectElement): boolean {
+    try {
+      return list.matches(':open');
+    } catch {
+      return false;
+    }
+  }
+
   function onkeydown(ev: KeyboardEvent) {
-    if (nebulaShows || resting || ev.metaKey || ev.ctrlKey || ev.altKey || keyUsed(ev.target as HTMLElement, ev.key))
-      return;
+    // A modal dialog has all keys, also when the focus is on no part of it.
+    if (app.scenes || app.learn) return;
+    const focus = ev.target as HTMLElement;
+    const list = focus.closest('select');
+    const open = list !== null && opened(list);
+    const plain = !ev.metaKey && !ev.ctrlKey && !ev.altKey;
+    if (!nebulaShows && !resting && plain && !keyUsed(focus, ev.key) && shortcut(ev)) {
+      ev.preventDefault();
+      // The focus goes to the picture: Space going up would still press the button.
+      if (pressed && focus !== document.body) focus.blur();
+    } else if (open) return;
+    else if (MOVES.test(ev.key)) pressed = false;
+    // A letter without a shortcut would pick another scene in the closed list.
+    else if (pressed && list && plain && ev.key.length === 1) ev.preventDefault();
+  }
+
+  /** Runs the shortcut of a key. False: the key has none. */
+  function shortcut(ev: KeyboardEvent): boolean {
     if (nebula && ev.key === 'Escape') {
       closeNebula(); // its code still loads
-      return;
+      return true;
     }
     // Also while the card Video is open: the tool is then the one for the time without controls.
     const picked = toolsFor(app.settings).find((x) => x.key === ev.key);
@@ -636,10 +789,12 @@
     else if (ev.key === 'v' && !app.hideUi) (app.video ? () => void leaveVideo() : openVideo)();
     else if (ev.key === 's') app.settings.showScent = !app.settings.showScent;
     else if (ev.key === 'l') app.learn = true;
+    else if (ev.key === 'g' && !app.hideUi)
+      app.scenes ||= !ev.repeat; // held, it only opens or closes the dialog
     else if (ev.key === '[') app.brush = Math.max(4, app.brush - 4);
     else if (ev.key === ']') app.brush = Math.min(120, app.brush + 4);
-    else return;
-    ev.preventDefault();
+    else return false;
+    return true;
   }
 
   // Without Shift no straight line waits. The page can lose the key going up when it loses the focus.
@@ -653,6 +808,7 @@
 <svelte:window
   {onkeydown}
   {onkeyup}
+  onpointerdowncapture={() => (pressed = true)}
   onblur={endLine}
   bind:innerWidth={wide}
   bind:innerHeight={high}
@@ -670,6 +826,7 @@
   class:film={app.video}
   class:filming={resting}
   class:with-panel={app.panel || app.video}
+  class:picking={app.scenes}
   style:--top-height="{topHeight}px"
   style:--toolbar-height="{toolbarHeight}px"
   style:--stats-height="{statsHeight}px"
@@ -745,8 +902,17 @@
   <!-- One column, so the scene name never covers a notice: header, scene name, notice. -->
   <div class="top ui" bind:clientHeight={topHeight}>
     <div class="head" bind:clientHeight={headHeight}>
-      <header class="brand">
+      <header class="brand" bind:clientHeight={barHeight}>
         <h1>Physarum</h1>
+        <button
+          type="button"
+          class:open={app.scenes}
+          aria-haspopup="dialog"
+          title="G"
+          onclick={() => (app.scenes = true)}
+        >
+          Scenes
+        </button>
         <button type="button" onclick={() => (app.learn = true)}>Learn</button>
         <button type="button" bind:this={nebulaButton} onclick={openNebula}>
           {nebula && !nebulaShows ? 'Loading…' : 'Nebula'}
@@ -762,19 +928,25 @@
         </button>
         <button
           type="button"
-          aria-expanded={app.panel && !app.video}
+          aria-expanded={settingsShow}
           aria-controls="settings"
           onclick={() => {
-            // The settings and the card Video share one place.
-            app.panel = app.video || !app.panel;
+            app.panel = !settingsShow;
             app.video = false;
           }}
         >
-          {app.panel && !app.video ? 'Hide settings' : 'Settings'}
+          {settingsShow ? 'Hide settings' : 'Settings'}
         </button>
       </header>
       <SceneLabel />
     </div>
+    {#if helping && !app.video && !noTools}
+      <p class="help-line">
+        {#if app.scene === START}A slime mold grows to its food.{/if}
+        Pick a tool below and draw {app.settings.boundary === 'dish' ? 'in the dish' : 'on the picture'}.
+        {#if !touch}<span>H hides all controls.</span>{/if}
+      </p>
+    {/if}
     {#if app.notice}
       <p class="notice" role="status">{app.notice}</p>
     {/if}
@@ -820,6 +992,7 @@
   {/if}
 
   <Learn />
+  <Scenes top={barHeight} onnebula={openNebula} />
 
   {#if app.hideUi && !nebulaShows}<HiddenControls onshow={showControls} />{/if}
   {#if nebulaShows && NebulaView}<NebulaView onclose={closeNebula} />{/if}
@@ -933,7 +1106,8 @@
     border: 0;
     background: transparent;
   }
-  .brand button:hover {
+  .brand button:hover,
+  .brand button.open {
     background: rgba(255, 255, 255, 0.1);
   }
   h1 {
@@ -946,7 +1120,8 @@
     position: absolute;
     top: 12px;
     right: 12px;
-    bottom: 68px;
+    /* Above the toolbar, which can take two rows. */
+    bottom: calc(16px + var(--toolbar-height));
     width: 340px;
     display: flex;
     border-radius: 14px;
@@ -954,10 +1129,14 @@
     border: 1px solid var(--line);
     overflow: hidden;
   }
+  /* Under the dialog Scenes and beside its button Close. It stays in the page: the focus goes back to its button. */
+  .picking .panel-wrap {
+    opacity: 0;
+  }
   /* The card is as high as it needs. */
   .panel-wrap.card {
     bottom: auto;
-    max-height: calc(100% - 80px);
+    max-height: calc(100% - 28px - var(--toolbar-height));
   }
   .toolbar-wrap {
     position: absolute;
@@ -992,6 +1171,13 @@
     position: absolute;
     left: 10px;
     bottom: calc(4px + var(--toolbar-height) + var(--stats-height) + 6px);
+  }
+  .help-line {
+    margin: 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--glass);
+    pointer-events: none;
   }
   .notice {
     align-self: center;
@@ -1029,26 +1215,37 @@
       box-sizing: border-box;
       flex-wrap: wrap;
       max-width: 100%;
-      padding-left: 10px;
+      padding-left: 8px;
     }
+    .head {
+      width: 100%;
+    }
+    .brand {
+      width: 100%;
+      justify-content: space-between;
+      padding-block: 0;
+    }
+    /* The five buttons stay in one row on a phone of 375 pixels, as high as a finger needs. */
     .brand button {
-      padding: 5px 7px;
+      min-height: 44px;
+      padding: 5px 3px;
     }
     h1 {
-      margin-right: 4px;
-      font-size: 16px;
+      margin-right: 2px;
+      font-size: 15px;
+      letter-spacing: 0;
     }
     /* Below the header, the scene name and a notice, so none of them covers the panel's controls. */
     .panel-wrap {
       top: calc(12px + var(--top-height) + 8px);
       left: 8px;
       right: 8px;
-      bottom: 64px;
+      bottom: calc(12px + var(--toolbar-height));
       width: auto;
     }
     .panel-wrap.card {
       top: calc(var(--frame-end) + 8px);
-      bottom: 64px;
+      bottom: calc(12px + var(--toolbar-height));
       max-height: none;
     }
     .caption {
@@ -1056,6 +1253,10 @@
     }
     .notice {
       width: 100%;
+    }
+    /* The settings cover the picture and need the room. */
+    .with-panel .help-line {
+      display: none;
     }
     .stats {
       display: none;

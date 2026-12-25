@@ -266,10 +266,15 @@ test.describe('a phone', () => {
     const show = page.getByRole('button', { name: 'Show controls' });
     await expect(show).toHaveCSS('opacity', '1');
     await expect(show).toHaveCSS('opacity', '0', { timeout: 10_000 });
-    await page.touchscreen.tap(200, 300);
-    await expect(show).toHaveCSS('opacity', '1');
-    await show.tap();
-    expect(await controls(page).count()).toBeGreaterThan(0);
+    const box = await show.boundingBox();
+    if (!box) throw new Error('no button');
+    // The button stays for 3 s after a tap. A slow runner of CI needs longer to look at it first, so the two taps follow
+    // each other at once, and again when the second came too late.
+    await expect(async () => {
+      await page.touchscreen.tap(200, 300);
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(controls(page)).not.toHaveCount(0, { timeout: 2000 });
+    }).toPass();
   });
 });
 

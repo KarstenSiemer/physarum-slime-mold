@@ -28,6 +28,11 @@
     if (!app.learn && dialog.open) dialog.close();
   });
 
+  /** The browser says in a later task that the dialog is closed. It can be open again by then. */
+  function closed() {
+    if (!dialog.open) app.learn = false;
+  }
+
   function run(id: string) {
     loadPreset(id);
     app.paused = false;
@@ -100,7 +105,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} onclose={() => (app.learn = false)} aria-labelledby="learn-title">
+<dialog bind:this={dialog} oncancel={() => (app.learn = false)} onclose={closed} aria-labelledby="learn-title">
   <header>
     <h2 id="learn-title">Learn</h2>
     <button type="button" class="ghost" onclick={() => (app.learn = false)} aria-label="Close">Close</button>
@@ -277,8 +282,9 @@
       <p>
         The wet film on the ground is slime. A slime mold leaves slime where it was, and the extended model marks that
         ground. The film is thick where a tube stayed for a long time, so you still see where a tube ran after it is
-        gone. The film gets thinner as the slime gets older, and it is gone after the Slime life time. No rule of the
-        model reads the slime yet. The switch Show slime, in the panel under Slime, hides the film.
+        gone. The film gets thinner as the slime gets older, and it is gone after the Slime life time. While the Rules
+        of the growth front run, a colony grows away from slime: its rim takes less flux on slime than near fresh
+        ground. No other rule reads the slime. The switch Show slime, in the panel under Slime, hides the film.
       </p>
     {:else if app.learnTab === 'Controls'}
       <dl>
@@ -291,7 +297,8 @@
       </dl>
       <p>
         Keys: Space play/pause, . step, R reset, 1–9 tools, [ and ] brush size, F fit view, S scent, H hide all
-        controls, V video, L this dialog.
+        controls, G scenes, V video, L this dialog. After a click with the mouse the keys go to the picture. A field for
+        a number or a text keeps them.
       </p>
       <p>
         Food, Light, Wall, Erase, Electrode and Slime paint where you drag. The Slime tool is there in the extended
@@ -301,11 +308,12 @@
         touch screen without a keyboard has no straight lines.
       </p>
       <p>
-        The page address is a link to what you see: the settings, the scene, and the food, light, walls, electrodes and
-        slime you painted. Copy it to share the scene or to come back to it. The agents and their trails start again
-        when the link opens. If the drawing is too large for a link, a notice says so. The link then opens the scene as
-        it loads, without the drawing. If this app cannot read the drawing in a link, a notice says so, and only the
-        settings load.
+        Back in the browser returns to the scene before, with its settings and your drawing, and starts it again. Agents
+        that you placed with Inoculate do not come back. The page address is a link to what you see: the settings, the
+        scene, and the food, light, walls, electrodes and slime you painted. Copy it to share the scene or to come back
+        to it. The agents and their trails start again when the link opens. If the drawing is too large for a link, a
+        notice says so. The link then opens the scene as it loads, without the drawing. If this app cannot read the
+        drawing in a link, a notice says so, and only the settings load.
       </p>
     {:else if app.learnTab === 'Scenes'}
       <p>
@@ -315,10 +323,10 @@
         draw the real rail network over the colony. Scenes marked Jones 2010 use the settings of a figure in his paper,
         on the grid of that figure. Paper experiments are the experiments of the papers on Jones’ model, each with the
         model and the values of its paper. Under Agents share cells the rule of one agent per cell is off: Fogleman 2020
-        scenes are his saved settings, and the two weaves, Closed rim and Siege were made for this app. Most scenes have
-        a grid of their own on every screen, so a dish stays round, a corridor keeps its width and north stays up on the
-        map of Tokyo. Maze, Foraging maze and the other scenes where agents share cells, but for Closed rim and Siege,
-        use a grid shaped like your screen.
+        scenes are his saved settings, and the three weaves, Closed rim and Siege were made for this app. Most scenes
+        have a grid of their own on every screen, so a dish stays round, a corridor keeps its width and north stays up
+        on the map of Tokyo. Maze, Foraging maze and the other scenes where agents share cells, but for Wide weave,
+        Closed rim and Siege, use a grid shaped like your screen.
       </p>
       {#each GROUPS as g (g.id)}
         <h3>{g.label}</h3>

@@ -47,6 +47,7 @@ test('the Flow section turns the flow on in the extended model, and the Jones mo
   await expect(page.getByText(/Thirty steps are one minute of model time/)).toBeVisible();
   // The Maze has the flow, and its card says so. Its strength is the default again.
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('maze');
+  await card.getByText('About this scene').click();
   await expect(card.getByText('Flow in the tubes', { exact: true })).toBeVisible();
   await expect(flow).toBeChecked();
   await expect(page.getByLabel('Flow strength value')).toHaveValue('8');
@@ -84,6 +85,7 @@ for (const viewport of [
     expect(state).toEqual({ size: [512, 512], lattice: [512, 512], flux: 2.8 });
     const card = page.getByRole('region', { name: 'Scene', exact: true });
     await expect(card.getByRole('heading', { name: 'Tokyo rail network' })).toBeVisible();
+    await card.getByText('About this scene').click();
     await expect(card.getByRole('button', { name: 'Tero et al. 2010, Fig. 1' })).toBeVisible();
     for (const chip of ['One agent per cell', 'Growth and shrinkage', 'Flow in the tubes'])
       await expect(card.getByText(chip, { exact: true })).toBeVisible();
@@ -115,6 +117,7 @@ test('Rival networks starts a colony of each strain, and each strain has a flow 
   expect(state).toEqual({ size: [384, 384], strains: 2, layout: 'food' });
   const card = page.getByRole('region', { name: 'Scene', exact: true });
   await expect(card.getByRole('heading', { name: 'Rival networks' })).toBeVisible();
+  await card.getByText('About this scene').click();
   for (const chip of ['One agent per cell', 'Growth and shrinkage', 'Flow in the tubes'])
     await expect(card.getByText(chip, { exact: true })).toBeVisible();
   await expect(card.getByText('changed', { exact: true })).toHaveCount(0);

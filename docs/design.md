@@ -227,20 +227,21 @@ periodic grid over all its cells.
 
 ## 4. Interaction
 
-| Area                | Controls                                                                                                                                     |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Playback            | play/pause, single step, reset (toolbar)                                                                                                     |
-| Scene               | presets, scene card, agent count, grid, layout, boundary, the rule, model, step order; extended: scent decay and its reach in cells, K       |
-| Strains (1–4 cards) | color, SA, SO, RA, SS, deposit, decay, random turn, sensor diagram; extended: presets (ADR 0118), share, weights, shared cells (below)       |
-| Interactions        | strain × strain attraction matrix (−2 … +2) with quick presets (extended model, several strains)                                             |
-| Environment         | food strength, light strength (Jones: repellent strength), covered food, random shrinkage; extended: diffusion passes                        |
-| Growth              | growth and shrinkage (Jones 2011) with Gf, Gw, Gmin, Gmax, Sf, Sw, Smin, Smax; capacity                                                      |
-| Flow                | flow in the tubes, flow strength, draw the tubes by their flow (extended model only)                                                         |
-| Slime               | slime life time, show slime, show growth front (extended model only)                                                                         |
-| Tools               | pan/zoom, inoculate (dead agents of a strain), food, light (Jones: repellent), wall, erase, cut, electrode, slime; brush; lines (Shift)      |
-| Look                | style (glow, gel relief, paper, agents), gel color (mild, strong), exposure (auto), bloom, speed (steps per second); scent view (toolbar, S) |
-| Learn               | what Physarum is, Jones 2010 and the six sub-steps, parameter help, every scene with its source and settings                                 |
-| Share               | the page address as a link: settings, scene and the drawing (ADR 0021, ADR 0047); PNG export                                                 |
+| Area                | Controls                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Playback            | play/pause, single step, reset (toolbar)                                                                                                |
+| Top of the panel    | style (glow, gel relief, paper, agents), speed (steps per second)                                                                       |
+| Scene               | presets, scene card, agent count, grid, layout, boundary, the rule, model, step order; extended: scent decay and its reach in cells, K  |
+| Strains (1–4 cards) | color, SA, SO, RA, SS, deposit, decay, random turn, sensor diagram; extended: presets (ADR 0118), share, weights, shared cells (below)  |
+| Interactions        | strain × strain attraction matrix (−2 … +2) with quick presets (extended model, several strains)                                        |
+| Environment         | food strength, light strength (Jones: repellent strength), covered food, random shrinkage; extended: diffusion passes                   |
+| Growth              | growth and shrinkage (Jones 2011) with Gf, Gw, Gmin, Gmax, Sf, Sw, Smin, Smax; capacity                                                 |
+| Flow                | flow in the tubes, flow strength, draw the tubes by their flow (extended model only)                                                    |
+| Slime               | slime life time, show slime, show growth front (extended model only)                                                                    |
+| Tools               | pan/zoom, inoculate (dead agents of a strain), food, light (Jones: repellent), wall, erase, cut, electrode, slime; brush; lines (Shift) |
+| Look                | gel color (mild, strong), exposure (auto), bloom; scent view (toolbar, S)                                                               |
+| Learn               | what Physarum is, Jones 2010 and the six sub-steps, parameter help, every scene with its source and settings                            |
+| Share               | the page address as a link: settings, scene and the drawing (ADR 0021, ADR 0047); PNG export                                            |
 
 The rules of shared cells (ADR 0109; Extra sensor distance, Extra step, Thick trail, Look ahead, Uneven steps, Crowd
 limit) show under More settings of a strain in the extended model while One agent per cell is off. Thick trail and Look
@@ -249,6 +250,25 @@ ahead show only while one of the two extras is above 0.
 The section Look also holds the looks of ADR 0113 and ADR 0116, each shown in the styles that it changes: Balance
 strains (not in the agents style, and only with more than one strain), Gel depth, Clear thin gel and Light and shade
 (gel), and Fine traces (gel and glow).
+
+**The choice of a scene** (ADR 0125). The button Scenes, the button All scenes with pictures in the panel and the key G
+open a dialog over the page (`src/ui/Scenes.svelte`). It shows twelve pictures, one of each kind first, and below them
+every scene by its name in its group. The arrows go through all of them, Enter opens one and Escape closes the dialog. A
+click on a button of the header closes the dialog and does what the button says. The scene on screen has a light frame and
+the label On screen. The list of the pictures is `src/ui/scene-pictures.ts`. The files are WebP, 600 × 350 pixels, below 500 kB together, and the
+browser loads them only when the dialog opens. `research/look/scene-pictures.mjs` makes them again: run it after a
+change of the look. The list Preset in the panel stays.
+
+**Back** (ADR 0125). Each scene that the user picks is an entry of the browser's history (`keepForBack()` in
+`src/App.svelte`). The page keeps the settings and the drawing of the last 10 scenes that it left
+(`src/ui/visits.ts`), and Back or Forward loads them as a new run. After a reload, and for an older entry, the page starts
+again with the link of the entry, or with a newer one from `sessionStorage` when the scene went before its address was
+written (`LateLinks`). A scene that goes within 2 s and unchanged gets no entry of its own: with the arrows
+one passes many scenes in the list. When another scene takes the place of a drawing or of agents that the user placed, a
+notice says what Back brings back: the drawing, not the agents.
+
+A line of help stands under the scene name until the first stroke of a tool; a circuit has none. The chips of the
+scene card (its source and its rules) lie in About this scene.
 
 Scenes (each sets a preset, an environment, a text that says what to watch and, where a figure of its paper shows its
 result, a link to that figure, ADR 0037): the list is `PRESETS` in
@@ -284,9 +304,11 @@ next while Shift is held. A preview over the canvas shows the line until the sec
 Shift, a click without Shift or another tool ends a start that waits. The agent tools ignore Shift.
 
 Keyboard: Space pause, `.` step, R reset, 1–9 tools, `[`/`]` brush size, F fit view, S scent view, H hide controls, V
-Video, L Learn, Shift and two clicks a straight line, Escape ends it.
+Video, G Scenes, L Learn, Shift and two clicks a straight line, Escape ends it.
 A key is a shortcut unless the focused element uses it: a field takes every key, a button Space and Enter, a slider
-the arrows.
+the arrows. After a press of the mouse, a pen or a finger the picture has the keys (ADR 0125): a list that is closed
+again, a button and a checkbox then give up theirs, but for Enter. A field for a number or a text keeps every key. Tab or
+an arrow ends that. A letter without a shortcut then does nothing in the list.
 
 The button Nebula beside Learn opens the view of ADR 0120 over the whole page (`src/nebula/`, address `#nebula`, or
 `#nebula=42` for the web of seed 42). The slime mold rests until it closes. The view has the glass groups of the toolbar: Pause (Space), New nebula (N), the

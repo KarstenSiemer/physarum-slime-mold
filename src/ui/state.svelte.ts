@@ -269,6 +269,8 @@ export interface AppState {
   paused: boolean;
   panel: boolean;
   learn: boolean;
+  /** The dialog Scenes is open (ADR 0125). */
+  scenes: boolean;
   learnTab: LearnTab;
   /** All controls are hidden, for a film of the screen (ADR 0123): hideControls(), showControls(). */
   hideUi: boolean;
@@ -379,6 +381,7 @@ export const app = $state<AppState>({
   paused: false,
   panel: true,
   learn: false,
+  scenes: false,
   learnTab: 'Physarum',
   hideUi: false,
   names: false,
@@ -401,13 +404,8 @@ export const app = $state<AppState>({
   stats: { fps: 0, stepsPerSecond: 0, step: 0, alive: [], run: -1 },
 });
 
-/**
- * Makes `p` the current scene with fresh settings, capped to what this device runs (grid size, the
- * one-agent-per-cell rule). The caller hands the settings and the environment to the engine.
- */
-export function setScene(p: Preset) {
-  let s = p.settings();
-  s.resolution = Math.min(s.resolution, app.maxResolution);
+/** The choices of the view that belong to the user, not to a scene: they stay in `s`, the settings of the next scene. */
+function keepView(s: Settings) {
   // The scent view is the user's, not the scene's: it stays as it is, so two scenes compare (ADR 0009, 2026-11-11).
   s.showScent = app.settings.showScent;
   // So is the picture of the tubes (ADR 0034).
@@ -418,6 +416,16 @@ export function setScene(p: Preset) {
   s.showFront = app.settings.showFront;
   // And the colour of the gel: the style is the scene's, the colour of its gel is the user's (ADR 0009).
   s.gelColor = app.settings.gelColor;
+}
+
+/**
+ * Makes `p` the current scene with fresh settings, capped to what this device runs (grid size, the
+ * one-agent-per-cell rule). The caller hands the settings and the environment to the engine.
+ */
+export function setScene(p: Preset) {
+  let s = p.settings();
+  s.resolution = Math.min(s.resolution, app.maxResolution);
+  keepView(s);
   // Without the rule a scene of Jones runs on the extended model: the Jones model always has it (constrain()).
   if (!app.canCollide) s = withoutRule(s);
   const base = structuredClone(s);
@@ -442,20 +450,49 @@ export function setScene(p: Preset) {
 
 let ruleNoticeShown = false;
 
-/** Once per page load: this backend runs the current scene, made for the rule, without it. */
-function noteMissingRule() {
+/** Once per page load: this backend runs the current scene, made for the rule, without it. `first`: said before it. */
+function noteMissingRule(first = '') {
   const p = presetById(app.scene);
   if (app.canCollide || ruleNoticeShown || !p || !usesRule(p)) return;
   ruleNoticeShown = true;
-  showNotice(RULE_MISSING_NOTICE, 12_000);
+  showNotice(first + RULE_MISSING_NOTICE, 12_000);
 }
+
+/** The run of the engine that agents were placed in with the tool Inoculate: they belong to no scene and to no link. */
+let placedIn = -1;
+export const agentsPlaced = (e: Pick<Engine, 'restarts'>) => (placedIn = e.restarts);
+
+/** What loadPreset() says about the drawing and the agents of the scene before. It is true until the next scene. */
+let farewell = '';
+function sayFarewell(name: string) {
+  const lost = engine?.restarts === placedIn;
+  const back = leaving.keep !== undefined && app.envChanged;
+  endFarewell();
+  if (!lost && !back) return;
+  farewell = [
+    `${name} is loaded.`,
+    ...(back ? ['Back in the browser brings your drawing back.'] : []),
+    ...(lost ? ['The agents that you placed are gone.'] : []),
+  ].join(' ');
+}
+function endFarewell() {
+  // Another notice can stand behind it (noteMissingRule()).
+  if (farewell && app.notice.startsWith(farewell)) app.notice = app.notice.slice(farewell.length).trim();
+  farewell = '';
+}
+
+/** What the page does before a scene goes for another one: App.svelte keeps it for Back in the browser (ADR 0125). */
+export const leaving: { keep?: (() => void) | undefined } = {};
 
 /** Loads a preset (capped to the device's grid size) with its food, light and walls. */
 export function loadPreset(id: string) {
   const p = presetById(id);
   if (!p) return;
+  sayFarewell(p.name);
+  leaving.keep?.();
   setScene(p);
-  noteMissingRule();
+  if (farewell) showNotice(farewell);
+  noteMissingRule(farewell && `${farewell} `);
   clearedBeforeStart = false;
   linkDrawing = undefined;
   app.envChanged = false;
@@ -556,10 +593,11 @@ export function linkUnchanged(): boolean {
 }
 
 /**
- * The first load of a new engine (App.svelte): what the state holds now, because the panel works before the engine
- * exists. The simulation runs under the panel's settings, and a scene's shapes keep the scene's own arena, also when
- * a boundary was chosen meanwhile: in its canonical frame they lie where the scene puts them. One load, so a setting
- * changed while it builds the simulation reaches the engine through App.svelte's settings effect and stays.
+ * The first load of a new engine (App.svelte), and the load of a scene that comes back (returnTo()): what the state
+ * holds now, because the panel works before the engine exists. The simulation runs under the panel's settings, and a
+ * scene's shapes keep the scene's own arena, also when a boundary was chosen meanwhile: in its canonical frame they lie
+ * where the scene puts them. One load, so a setting changed while it builds the simulation reaches the engine through
+ * App.svelte's settings effect and stays.
  */
 export function startScene(e: Pick<Engine, 'load'>) {
   const { shapes, strokes } = waiting();
@@ -574,6 +612,55 @@ export function startScene(e: Pick<Engine, 'load'>) {
 export function sceneShapes() {
   const p = presetById(app.scene);
   return (p && shapesAt(p, app.sceneRevision)) ?? [];
+}
+
+/** What the app knows of a scene beside its drawing (keepScene()). */
+const KEPT = [
+  'settings',
+  'scene',
+  'sceneBase',
+  'sceneRevision',
+  'envChanged',
+  'strain',
+  'strainOrigin',
+  'strainBrought',
+  'strainRelation',
+  'layoutBefore',
+  'wants',
+  'linkBase',
+  'lostLattice',
+  'densityBeforeRule',
+] as const;
+
+/** A scene as the user left it (keepScene()). */
+export interface Visit {
+  kept: Pick<AppState, (typeof KEPT)[number]>;
+  drawing: Drawing;
+  linkEnv: string;
+  /** The largest grid of this device at that time. */
+  most: number;
+}
+
+/** The scene on screen with its settings and its drawing, for the way back to it (ADR 0125). The run is not in it. */
+export function keepScene(): Visit {
+  const all = $state.snapshot(app);
+  const kept = Object.fromEntries(KEPT.map((k) => [k, all[k]])) as Visit['kept'];
+  return { kept, drawing: currentDrawing(), linkEnv, most: app.maxResolution };
+}
+
+/** Loads a scene that keepScene() kept, as a new run. */
+export function returnTo(visit: Visit): Promise<void> | undefined {
+  const kept = structuredClone(visit.kept);
+  keepView(kept.settings);
+  // What the app learned about this device since then still holds.
+  if (app.maxResolution < visit.most) kept.settings.resolution = Math.min(kept.settings.resolution, app.maxResolution);
+  if (!app.canCollide) kept.settings = withoutRule(kept.settings);
+  Object.assign(app, kept);
+  forgetStrainNotice();
+  endFarewell();
+  [linkEnv, linkDrawing, clearedBeforeStart] = [visit.linkEnv, visit.drawing, false];
+  app.envVersion++;
+  return engine && startScene(engine);
 }
 
 /** What startScene() loads: the scene's shapes that a shared link kept, or all of them, then the link's strokes. */

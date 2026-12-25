@@ -69,16 +69,16 @@ test('the scene card shows after choosing a preset', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Scene: Shortest path/ })).toBeVisible();
   await expect(card(page)).toContainText('the network contracts into one band between them');
   await expect(card(page)).toContainText('What to watch:');
+  // About this scene is collapsed until opened (ADR 0125: it holds the chips too). Its strain line comes from the settings.
+  const about = card(page).getByText('About this scene');
+  await expect(card(page).getByText('Why these settings')).toBeHidden();
+  await about.click();
+  await expect(card(page).getByText('Why these settings')).toBeVisible();
   // The source chip explains Jones 2010.
   const chip = card(page).getByRole('button', { name: 'Jones 2010, Fig. 18' });
   await chip.click();
   await expect(chip).toHaveAttribute('aria-expanded', 'true');
   await expect(card(page)).toContainText('This scene uses the settings of Fig. 18 of the paper');
-  // About this scene is collapsed until opened; its strain line comes from the settings.
-  const about = card(page).getByText('About this scene');
-  await expect(card(page).getByText('Why these settings')).toBeHidden();
-  await about.click();
-  await expect(card(page).getByText('Why these settings')).toBeVisible();
   await expect(card(page).getByRole('list', { name: 'Strains' })).toContainText(
     'sensor angle 45°, rotation 45°, sensor distance 9',
   );
@@ -215,6 +215,9 @@ test('More in Learn opens the topic for the source of the scene', async ({ page 
   });
   await openSmallScene(page);
   const dialog = page.getByRole('dialog', { name: 'Learn' });
+  // The chips lie in About this scene. A link that names no scene has none.
+  await preset(page).selectOption('spots');
+  await card(page).getByText('About this scene').click();
   for (const [id, source, tab] of [
     ['spots', 'Jones 2010, Fig. 16 (top)', 'The model'],
     ['dunes', 'Fogleman 2020', 'About'],
@@ -611,8 +614,8 @@ test.describe('on a 375 × 812 phone', () => {
     await openSmallScene(page);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await preset(page).selectOption('shortest-path');
-    await card(page).getByRole('button', { name: 'Jones 2010, Fig. 18' }).click();
     await card(page).getByText('About this scene').click();
+    await card(page).getByRole('button', { name: 'Jones 2010, Fig. 18' }).click();
     await expect(card(page).getByText('Why these settings')).toBeVisible();
     await page.getByRole('button', { name: 'About One agent per cell' }).click();
     expect(await noSideways(page, '.panel')).toEqual({ page: true, inside: true, scroll: true });

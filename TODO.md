@@ -649,6 +649,17 @@ Also open for the owner:
 - [ ] Nebula in 4K: first find the cause of its fine lines, which look like a comb.
 - [ ] Wide weave on the graphics card of a PC, on a phone, and in Firefox and Safari.
 
+## A better UI (ADR 0125)
+
+- [x] The dialog Scenes with twelve pictures, Back to the last scene with its drawing, keys after a click, Style and Speed
+      at the top of the panel, a line of help (2026-12-25).
+- [ ] The first two seconds of the start scene are three small dots, longer on a slow computer. A close camera did not
+      help (ADR 0125). Try more agents per colony at the start: it changes the scene, so the owner decides.
+- [ ] Agents of the tool Inoculate do not come back with Back: a notice says so (ADR 0125).
+- [ ] The pictures of the dialog go stale when the look changes: run `research/look/scene-pictures.mjs` again.
+- [ ] Back returns a new run, not the old one. The state of the agents would take up to 1 GB for each scene.
+- [ ] A phone, a tablet and Safari: only emulated so far.
+
 ## From the papers read on 2026-11-15
 
 Findings of three readers of the papers in `papers/` (untracked) and of later papers of Jones and colleagues; the free links and licences are in [docs/knowledge-base/papers.md](docs/knowledge-base/papers.md). Ordered by value. Check every value on its page before it goes into code.

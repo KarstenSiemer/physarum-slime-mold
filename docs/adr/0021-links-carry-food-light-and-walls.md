@@ -8,6 +8,7 @@
 - Extended by ADR 0047 (2026-11-15): a link of version 4 holds the strokes of the Electrode tool.
 - Extended by [ADR 0121](0121-a-slime-gate-that-computes-by-growing.md) (2026-12-24): start spots as switches.
 - Extended by [ADR 0122](0122-slime-circuits-with-light-as-the-switch.md) (2026-12-24): light as switches.
+- Extended by [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (2026-12-25): Back in the browser returns a scene.
 
 ## Context
 

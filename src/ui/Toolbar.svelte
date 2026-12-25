@@ -165,6 +165,20 @@
     }
     .group {
       flex: none;
+      padding-block: 0;
+    }
+    /* As high as a finger needs. */
+    .group button {
+      min-height: 44px;
+      border-block: 5px solid transparent;
+      border-radius: 13px;
+    }
+    .group button[aria-checked='true'],
+    .group button[aria-pressed='true'] {
+      background-clip: padding-box;
+    }
+    .brush {
+      min-height: 44px;
     }
   }
   .swatch {

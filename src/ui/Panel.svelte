@@ -202,6 +202,17 @@
 </script>
 
 <aside class="panel" aria-label="Simulation settings">
+  <!-- The two settings that matter most come first (ADR 0125). -->
+  <div class="first">
+    <label class="field">
+      <span>Style</span>
+      <select bind:value={s.style}>
+        {#each STYLES as st (st)}<option value={st}>{STYLE_LABEL[st]}</option>{/each}
+      </select>
+    </label>
+    <Slider spec={globalSpec.speed} bind:value={s.speed} id="speed" />
+  </div>
+
   <Section title="Scene" bind:open={app.sceneSection}>
     <label class="field">
       <span>Preset</span>
@@ -221,6 +232,7 @@
         {/each}
       </select>
     </label>
+    <button type="button" class="all" onclick={() => (app.scenes = true)}>All scenes with pictures</button>
     <SceneCard />
     {#if hasRails}
       <div class="check">
@@ -769,12 +781,6 @@
   {/if}
 
   <Section title="Look">
-    <label class="field">
-      <span>Style</span>
-      <select bind:value={s.style}>
-        {#each STYLES as st (st)}<option value={st}>{STYLE_LABEL[st]}</option>{/each}
-      </select>
-    </label>
     {#if s.style === 'gel'}
       <!-- How pale and how clear thin gel is against thick gel (ADR 0009). -->
       <label class="field">
@@ -800,7 +806,6 @@
     {#if s.style === 'gel' || s.style === 'glow'}
       <Slider spec={globalSpec.fineTraces} bind:value={s.fineTraces} id="fine-traces" />
     {/if}
-    <Slider spec={globalSpec.speed} bind:value={s.speed} id="speed" />
   </Section>
 </aside>
 
@@ -808,6 +813,13 @@
   .panel {
     overflow-y: auto;
     padding: 4px 14px 14px;
+  }
+  .first {
+    padding: 6px 2px 8px;
+  }
+  .all {
+    width: 100%;
+    margin: 0 0 8px;
   }
   .field {
     display: grid;

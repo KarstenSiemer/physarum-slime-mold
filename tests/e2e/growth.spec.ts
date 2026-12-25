@@ -33,6 +33,7 @@ test('the Growth section offers growth with the rule, and the scene card and the
   await expect(page.getByLabel('Shrinkage maximum', { exact: true })).toHaveValue('20');
   await page.waitForFunction(() => globalThis.physarum?.settings.growth === true);
   const card = page.getByRole('region', { name: 'Scene', exact: true });
+  await card.getByText('About this scene').click();
   await expect(card.getByText('Growth and shrinkage', { exact: true })).toBeVisible();
   await expect(card.getByText('changed', { exact: true })).toBeVisible();
   await expect
@@ -137,6 +138,7 @@ test('the Foraging maze grows from a small colony on its food', async ({ page })
   expect(step).toBeGreaterThanOrEqual(30);
   expect(count).toBeGreaterThan(150); // three times the start
   const card = page.getByRole('region', { name: 'Scene', exact: true });
+  await card.getByText('About this scene').click();
   await expect(card.getByText('Growth and shrinkage', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
