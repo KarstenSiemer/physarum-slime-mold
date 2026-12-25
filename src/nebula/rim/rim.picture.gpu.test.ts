@@ -22,8 +22,11 @@ const light = (p: number[], width: number, where: (x: number, y: number) => bool
   return sum / count;
 };
 
-// The name of the backend puts these tests into a part of CI (ADR 0061).
-describe('the growing net on webgpu', () => {
+/** Half the side of TINY. Most of a step is the volume, so on SwiftShader a step takes a seventh of the time. */
+const SMALL = { ...TINY.settings, cells: 32, agents: 4400 };
+
+// The name of the backend puts these tests into a part of CI (ADR 0061). A slow runner takes twice as long as a fast one.
+describe('the growing net on webgpu', { timeout: 180_000 }, () => {
   it('the same seed gives the same agents, camera and film picture, live or not', async () => {
     const { device, errors, list, eye, screen, pixels } = await readable();
     const [w, h] = [96, 64];
@@ -33,7 +36,7 @@ describe('the growing net on webgpu', () => {
     const steps = 27;
     /** A run that comes to the same time in another way, its agents, its camera and its picture. */
     const result = async (seed: number, way: (n: RimNebula) => void | Promise<void>) => {
-      const n = await RimNebula.create(device, 'rgba8unorm', seed, TINY.settings);
+      const n = await RimNebula.create(device, 'rgba8unorm', seed, SMALL);
       await way(n);
       n.advance(steps - n.now);
       n.picture(view, w, h, 2);
@@ -50,7 +53,7 @@ describe('the growing net on webgpu', () => {
       for (let k = 0; n.now < steps - 2; k++) n.frame(at([0.01, 0.05, 0.2], k % 3), view);
     });
     expect(live).toEqual(once);
-    expect(once.agents.length).toBe(TINY.settings.agents);
+    expect(once.agents.length).toBe(SMALL.agents);
     expect(errors).toEqual([]);
     target.destroy();
     device.destroy();
@@ -160,12 +163,14 @@ describe('the growing net on webgpu', () => {
 
   it('the class runs each step by its rules: early, with the slow stream, and with the late flights', async () => {
     const { device, errors, readBuffer, cells } = await readable();
-    const { cells: n, agents } = TINY.settings;
-    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, TINY.settings);
+    // Dense, or no agent begins a flight.
+    const dense = { ...SMALL, agents: 24_000 };
+    const { cells: n, agents } = dense;
+    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, dense);
     const parts = inside(nebula);
     let left = 0;
-    // In a small volume all comes earlier: the stream from step 37 to 94, the late flights from step 120 to 234.
-    for (const s of [12, 66, 180]) {
+    // In a small volume all comes earlier: the stream from step 18 to 47, the late flights from step 60 to 117.
+    for (const s of [12, 33, 90]) {
       await nebula.run(s - 1.5 - nebula.now);
       expect(parts.halves).toBe(2 * s);
       const { held } = parts;
@@ -292,7 +297,7 @@ describe('the growing net on webgpu', () => {
     const [w, h] = [160, 104];
     const target = screen(w, h);
     const view = target.createView();
-    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, TINY.settings);
+    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, SMALL);
     nebula.resize(w, h);
     await nebula.run(70);
     const film = async () => {
@@ -346,7 +351,7 @@ describe('the growing net on webgpu', () => {
     const { device, errors, screen, pixels, cells, paint } = await readable();
     const [w, h] = [96, 64];
     const target = screen(w, h);
-    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, TINY.settings);
+    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, SMALL);
     const parts = inside(nebula);
     // Late enough for empty blocks beside full ones.
     await nebula.run(90);
