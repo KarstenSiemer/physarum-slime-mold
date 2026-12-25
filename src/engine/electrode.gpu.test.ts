@@ -620,7 +620,9 @@ describe.each(Object.entries(BACKENDS))('the picture of the electrodes on %s', (
         seed: 7,
         strains: [defaultStrain(0), defaultStrain(1)],
       };
-      const sim = await make(settings, (W * H) / 2);
+      // More agents saturate more pixels in the shadow of a pole, and those do not compare: with half as many agents as
+      // cells the skipped ones were 67 to 101 % of the compared ones, by the device; with this count 45 to 55 %.
+      const sim = await make(settings, Math.round(W * H * 0.3));
       // The wall crosses the place of the cathode, and the anode lies on a part of the light.
       sim.paint([
         dab('slime', W / 2, H / 2, W),
