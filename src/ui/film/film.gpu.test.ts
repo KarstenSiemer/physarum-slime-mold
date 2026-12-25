@@ -7,7 +7,7 @@ import { WebGl2Backend } from '../../engine/gl/backend';
 import type { Backend } from '../../engine/types';
 import { WebGpuBackend } from '../../engine/webgpu';
 import { defaultSettings } from '../../model/params';
-import { canEncode, makeFilm, SIZES, type FilmJob } from './film';
+import { canEncode, lightOf, makeFilm, SIZES, type FilmJob } from './film';
 import type { Sink } from './mp4';
 
 const BACKENDS = {
@@ -179,6 +179,37 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
     };
     await makeFilm(job({ over, pictures: 3 }).all);
     expect(times).toEqual([0, 1000 / 60, 1000 / 60]);
+  });
+
+  it('fades in and out of black: each picture is darker by its share, with what lies over the simulation', async () => {
+    const [before, after]: [ImageData[], ImageData[]] = [[], []];
+    const { Encoder: Quick } = madeUp();
+    class Encoder extends (Quick as unknown as new (init: VideoEncoderInit) => VideoEncoder) {
+      override encode(picture: VideoFrame, options?: VideoEncoderEncodeOptions) {
+        const ctx = new OffscreenCanvas(320, 180).getContext('2d');
+        ctx?.drawImage(picture, 0, 0);
+        if (ctx) after.push(ctx.getImageData(0, 0, 320, 180));
+        super.encode(picture, options);
+      }
+    }
+    const over = (ctx: OffscreenCanvasRenderingContext2D) => {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(10, 10, 20, 20);
+      before.push(ctx.getImageData(0, 0, 320, 180));
+      return Promise.resolve();
+    };
+    const { all } = job({ fade: true, pictures: 9, over, Encoder: Encoder as typeof VideoEncoder });
+    expect(await makeFilm(all)).toMatchObject({ end: 'whole', pictures: 9 });
+    expect([before.length, after.length]).toEqual([9, 9]);
+    for (const [i, { data }] of before.entries()) {
+      const share = lightOf(i, 9, true);
+      let worst = 0;
+      for (const [k, v] of data.entries())
+        if (k % 4 < 3) worst = Math.max(worst, Math.abs((after[i]?.data[k] ?? 0) - v * share));
+      expect(worst, `picture ${i}`).toBeLessThanOrEqual(1.5);
+    }
+    expect(after[0]?.data.every((v, k) => v === (k % 4 === 3 ? 255 : 0))).toBe(true);
+    expect(after[4]?.data[4 * (320 * 15 + 15)]).toBe(255);
   });
 
   it('has a key picture every half second, and waits for a slow encoder', async () => {

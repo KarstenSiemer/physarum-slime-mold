@@ -12,7 +12,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  let { onshow }: { onshow: () => void } = $props();
+  /** `quiet`: nothing shows by itself, as in the show without end (ADR 0126), whose picture goes into a stream. */
+  let { onshow, quiet = false }: { onshow: () => void; quiet?: boolean } = $props();
 
   /** The pointer hides after this time without a move, in ms. */
   const REST_MS = 2000;
@@ -68,11 +69,20 @@
     show(Math.hypot(ev.clientX - x, ev.clientY - y) <= TAP.px && ev.timeStamp - at <= TAP.ms);
   }
 
+  // The show can start while they show.
+  $effect(() => {
+    if (!quiet) return;
+    hint = false;
+    show(false);
+  });
+
   onMount(() => {
     moved();
-    hint = !told && !touch;
-    if (touch) show(true);
-    told = true;
+    if (!quiet) {
+      hint = !told && !touch;
+      if (touch) show(true);
+      told = true;
+    }
     const over = setTimeout(() => (hint = false), HINT_MS);
     return () => {
       clearTimeout(over);

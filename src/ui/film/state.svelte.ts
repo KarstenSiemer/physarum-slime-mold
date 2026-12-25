@@ -4,6 +4,7 @@ import { RESOLUTIONS, type Lattice } from '../../model/params';
 import { figureLattice, presetById } from '../../model/presets';
 import { app, getEngine, latticeValue, pickGrid, sceneChanged, sceneShapes, showControls } from '../state.svelte';
 import { creditOf } from '../rails';
+import { stayAwake } from '../awake';
 import type { Engine } from '../../engine/engine';
 import { bytesOf, bytesText, canEncode, FPS, makeFilm, SHARP, SIZES, stepsOf, type End, type SizeId } from './film';
 import { drawLayers, FilmClock, layers } from './layers';
@@ -22,6 +23,8 @@ interface Film {
   /** Steps of the simulation for each picture. */
   steps: number;
   start: 'beginning' | 'now';
+  /** The film comes out of black and goes back into it: it repeats without a hard cut. */
+  fade: boolean;
   /** The film that is being made. `left`: seconds that it still takes, once some pictures are done. */
   run: { pictures: number; of: number; bytes: number; left: number | undefined; stopping: boolean } | undefined;
   /** What the last export says: it saved a film, with its text for YouTube, or why not. */
@@ -34,6 +37,7 @@ export const film = $state<Film>({
   seconds: 30,
   steps: 2,
   start: 'beginning',
+  fade: false,
   run: undefined,
   said: undefined,
   can: undefined,
@@ -280,6 +284,7 @@ async function filmInto(handle: FileSystemFileHandle, e: Engine): Promise<NonNul
       pictures: of,
       steps: film.steps,
       fresh: film.start === 'beginning',
+      fade: film.fade,
       sink,
       over: layers.size === 0 ? undefined : draw,
       stopped: () => film.run?.stopping === true,
@@ -297,7 +302,8 @@ async function filmInto(handle: FileSystemFileHandle, e: Engine): Promise<NonNul
     if (made.error) console.warn('The film ended early:', made.error);
     const why = made.end === 'whole' || made.end === 'stopped' ? '' : made.end === 'disk' ? DISK : SAID[made.end];
     if (made.pictures > 0) {
-      const saved = `${Number((made.pictures / FPS).toFixed(1))} s, ${bytesText(made.bytes)}`;
+      const hard = film.fade && made.pictures < of ? '. It ends without the fade' : '';
+      const saved = `${Number((made.pictures / FPS).toFixed(1))} s, ${bytesText(made.bytes)}${hard}`;
       return { text: why ? `${why} The film so far is saved: ${saved}` : `Saved: ${saved}`, youTube };
     }
     await (handle as { remove?: () => Promise<void> }).remove?.().catch(() => undefined);
@@ -315,28 +321,6 @@ async function filmInto(handle: FileSystemFileHandle, e: Engine): Promise<NonNul
     clock.tick(ms);
     drawLayers(ctx);
   }
-}
-
-/**
- * The computer must not go to sleep while a film is made. Not every browser grants it. A browser takes it back when the tab
- * hides, so the page asks again when the tab shows. Gives a function that lets the computer sleep again.
- */
-function stayAwake(): () => void {
-  const { wakeLock } = navigator as Partial<Navigator>;
-  const over = new AbortController();
-  let lock: WakeLockSentinel | undefined;
-  const ask = async () => {
-    if (document.hidden || !wakeLock) return;
-    const got = await wakeLock.request('screen').catch(() => undefined);
-    if (over.signal.aborted) void got?.release();
-    else lock = got;
-  };
-  void ask();
-  document.addEventListener('visibilitychange', () => void ask(), { signal: over.signal });
-  return () => {
-    over.abort();
-    void lock?.release().catch(() => undefined);
-  };
 }
 
 /** What the card says about the film before it is made. */

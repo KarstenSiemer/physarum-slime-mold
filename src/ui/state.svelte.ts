@@ -475,7 +475,7 @@ function sayFarewell(name: string) {
     ...(lost ? ['The agents that you placed are gone.'] : []),
   ].join(' ');
 }
-function endFarewell() {
+export function endFarewell() {
   // Another notice can stand behind it (noteMissingRule()).
   if (farewell && app.notice.startsWith(farewell)) app.notice = app.notice.slice(farewell.length).trim();
   farewell = '';
@@ -493,11 +493,25 @@ export function loadPreset(id: string) {
   setScene(p);
   if (farewell) showNotice(farewell);
   noteMissingRule(farewell && `${farewell} `);
+  void startPreset(p);
+}
+
+/** Hands the scene that setScene() made current to the engine, with its food, light and walls. */
+function startPreset(p: Preset): Promise<void> | undefined {
   clearedBeforeStart = false;
   linkDrawing = undefined;
   app.envChanged = false;
   app.envVersion++;
-  void engine?.load($state.snapshot(app.settings), p.env);
+  return engine?.load($state.snapshot(app.settings), p.env);
+}
+
+/** Loads a scene for the show without end, with changes of its settings: without a notice and without an entry for Back. */
+export function loadShown(p: Preset, patch: Partial<Settings>): Promise<void> | undefined {
+  app.notice = ''; // it was about another scene
+  setScene(p);
+  Object.assign(app.settings, patch);
+  app.settings.resolution = Math.min(app.settings.resolution, app.maxResolution);
+  return startPreset(p);
 }
 
 /** Clear was pressed before the engine existed: the engine starts without the scene's shapes (startScene()). */

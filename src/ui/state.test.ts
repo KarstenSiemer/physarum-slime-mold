@@ -2150,3 +2150,15 @@ describe('a scene that comes back', () => {
     expect(app.notice).not.toContain('Back in the browser'); // nothing keeps the scene here
   });
 });
+
+it('loads a scene for the show on a grid that this device holds, without the notice of the scene before', async () => {
+  const { app, loadShown } = await fresh();
+  const cyclones = presetById('cyclones');
+  if (!cyclones) throw new Error('no scene');
+  app.notice = 'It was about another scene.';
+  void loadShown(cyclones, { resolution: 1536, slimeLife: 0 });
+  expect([app.scene, app.settings.resolution, app.settings.slimeLife, app.notice]).toEqual(['cyclones', 1536, 0, '']);
+  app.maxResolution = 1024;
+  void loadShown(cyclones, { resolution: 1536 });
+  expect(app.settings.resolution).toBe(1024);
+});

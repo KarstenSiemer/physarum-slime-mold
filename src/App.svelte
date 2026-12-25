@@ -23,6 +23,18 @@
   import SceneLabel from './ui/SceneLabel.svelte';
   import Scenes from './ui/Scenes.svelte';
   import ScentLegend from './ui/ScentLegend.svelte';
+  import { parseShow } from './ui/show/show';
+  import ShowLayer from './ui/show/ShowLayer.svelte';
+  import {
+    endShow,
+    nextEntry,
+    ranBefore,
+    show,
+    showAsked,
+    showFailed,
+    showStarted,
+    startShow,
+  } from './ui/show/state.svelte';
   import { constrain } from './model/params';
   import {
     adopt,
@@ -85,8 +97,11 @@
   const resting = $derived(app.filming || app.testing);
   /** The picture shows as in a film: a frame beside the card Video. With the controls hidden it takes the whole page. */
   const framed = $derived(app.video && (app.filming || !app.hideUi));
-  /** The names over a circuit and over the slime gate go with the controls, unless the user keeps them (ADR 0123). */
-  const noNames = $derived((app.hideUi || app.video) && !app.names);
+  /**
+   * The names over a circuit and over the slime gate go with the controls, unless the user keeps them (ADR 0123). The show
+   * has a choice of its own.
+   */
+  const noNames = $derived(show.on ? !show.names : (app.hideUi || app.video) && !app.names);
   /** The settings are in sight: the card Video takes their place, and the dialog Scenes lies over them. */
   const settingsShow = $derived(app.panel && !app.video && !app.scenes);
   /** While the card Video is open, a drag moves the picture in its frame, and the tools rest. */
@@ -110,17 +125,27 @@
     kept = { left, top: phone ? top : top + Math.round((room[1] - height) / 2), width, height };
     return kept;
   });
-  /** The page that the layers over the picture are laid out on, in the shape of the frame, and its scale (filmPage()). */
-  const page = $derived(filmPage(frame));
-  const scale = $derived(frame.width / page[0]);
+  /**
+   * The page that the layers over the picture are laid out on, and its scale. A film and the show have a page of a fixed
+   * size, in the shape of the picture (filmPage()): the texts then have the same share of it on every screen, large enough
+   * for a phone. A window that is smaller than that page shows the show without a scale.
+   */
+  const laid = $derived.by(() => {
+    if (!framed && !show.on) return undefined;
+    const box = framed ? frame : { width: wide, height: high };
+    const page = filmPage(box);
+    const scale = framed ? box.width / page[0] : Math.max(1, box.width / page[0]);
+    return { width: box.width / scale, height: box.height / scale, scale };
+  });
   /** The page address was read: from then on it follows the state. */
   let addressRead = $state(false);
 
   /**
    * The room in CSS pixels above a circuit for its result, and below it for its switches and the toolbar. At the sides,
-   * and wherever nothing of that shows, a small margin keeps the outer lamps off the edge.
+   * and wherever nothing of that shows, a small margin keeps the outer lamps off the edge. `name`: below it in the show,
+   * for the name of the scene.
    */
-  const CIRCUIT_ROOM = { top: 90, bottom: 130, side: 24 };
+  const CIRCUIT_ROOM = { top: 90, bottom: 130, side: 24, name: 46 };
 
   /**
    * The canvas pixels that the page covers in the slime gate and in a circuit: there the open panel hid the input y and
@@ -128,14 +153,15 @@
    * Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
    */
   function covered() {
-    const [scene, across] = [presetById(app.scene), framed ? page[0] : canvas.clientWidth];
+    const [scene, across] = [presetById(app.scene), laid?.width ?? canvas.clientWidth];
     const k = canvas.width / Math.max(1, across);
     const open = (scene?.gate ?? scene?.circuit) && !app.hideUi && !app.video && panelWrap;
     const panel = open && !matchMedia('(max-width: 720px)').matches ? across - open.offsetLeft : 0;
     if (!scene?.circuit) return { left: 0, right: panel * k, top: 0, bottom: 0 };
     const side = Math.min(CIRCUIT_ROOM.side, 0.03 * across);
     const top = noNames ? CIRCUIT_ROOM.side : CIRCUIT_ROOM.top;
-    const bottom = app.hideUi || app.video ? CIRCUIT_ROOM.side : CIRCUIT_ROOM.bottom;
+    const free = show.on && show.names ? CIRCUIT_ROOM.name : CIRCUIT_ROOM.side;
+    const bottom = app.hideUi || app.video ? free : CIRCUIT_ROOM.bottom;
     return { left: side * k, right: (panel + side) * k, top: top * k, bottom: bottom * k };
   }
 
@@ -250,6 +276,7 @@
   function onpopstate() {
     addressWaits = resting;
     if (addressWaits) return;
+    endShow();
     app.scenes = false; // the scene behind the dialog changes
     const { hash } = location;
     const open = NEBULA.test(hash);
@@ -310,6 +337,9 @@
 
   onMount(() => {
     const life = new AbortController();
+    // The address of the show: no control shows, not for a moment.
+    const asked = parseShow(location.hash);
+    if (asked) showAsked(asked);
     // Phones: show the simulation first; the settings open on demand.
     if (matchMedia('(max-width: 720px)').matches) app.panel = false;
     resize();
@@ -319,11 +349,11 @@
     void (async () => {
       // A shared link: its settings, and the scene with its food, light and walls, which startScene() loads.
       nebula = NEBULA.test(location.hash);
-      sceneHash = nebula ? (sceneBehind() ?? '') : location.hash;
+      sceneHash = nebula ? (sceneBehind() ?? '') : asked ? '' : location.hash;
       const link = sceneHash.length > 1 ? await decodeLink(sceneHash.slice(1)) : undefined;
       const start = presetById(START);
       if (link) openLink(link);
-      else if (start) setScene(start);
+      else if (start && !asked) setScene(start);
       addressRead = true;
       if (!nebula) history.replaceState({ scene: shown }, '');
       leaving.keep = keepForBack;
@@ -351,13 +381,16 @@
         engine.refit(); // the engine fitted its first grid before it knew the panel
         engine.paused = app.paused;
         ready = true; // starts the frame loop, below the view Nebula later
+        showStarted();
         void engine.backend.lost.then((message) => {
-          app.error = `The graphics device was lost (${message}).${powerFailed()}`;
+          failed(`The graphics device was lost (${message}).`);
         });
       } catch (err) {
         unsupported = err instanceof GpuUnavailableError;
         const message = err instanceof Error ? err.message : String(err);
-        app.error = unsupported ? message : message + powerFailed();
+        // A browser that never could show anything says so. After a crash it gives no device for a while: the show waits.
+        if (unsupported && !ranBefore()) endShow();
+        failed(message, !unsupported);
       }
     })();
 
@@ -397,9 +430,9 @@
     if (engine) engine.paused = paused;
   });
 
-  // The frame of a film runs as fast as the film will.
+  // The frame of a film runs as fast as the film will, and the show has a speed for each scene.
   $effect(() => {
-    const pace = framed && !cannotExport() ? film.steps * FPS : undefined;
+    const pace = show.on ? show.pace : framed && !cannotExport() ? film.steps * FPS : undefined;
     const engine = ready ? getEngine() : undefined;
     if (engine) engine.pace = pace;
   });
@@ -432,9 +465,9 @@
     forgetLink();
     if (!addressRead) return;
     linked = false;
-    // The address of the view stays while it is open. During a film or the test the browser can go to another entry,
-    // and the page follows it afterwards (onpopstate()).
-    if (nebula || resting) return;
+    // The address of the view stays while it is open, and that of the show while it runs: a reload brings it back. During
+    // a film or the test the browser can go to another entry, and the page follows it afterwards (onpopstate()).
+    if (nebula || resting || show.on) return;
     urlTimer = setTimeout(() => {
       const run = urlRuns;
       void encodeLink(settings, currentDrawing()).then(({ hash, dropped: lost }) => {
@@ -456,7 +489,14 @@
   const tuner = new GridTuner();
 
   function fail(err: unknown) {
-    app.error = `The simulation stopped: ${err instanceof Error ? err.message : String(err)}.${powerFailed()}`;
+    failed(`The simulation stopped: ${err instanceof Error ? err.message : String(err)}.`);
+  }
+
+  /** Nothing runs any more: the page says why, or the show brings it back. `ran`: false without a graphics device. */
+  function failed(message: string, ran = true) {
+    const power = ran ? powerFailed() : '';
+    app.error = message + power;
+    showFailed({ ran, power: power !== '' });
   }
 
   // A reload would replay a shared link that may be too heavy for this device.
@@ -533,7 +573,22 @@
 
   /** Escape leaves the full screen without a key event: the controls come back then too. */
   function onfullscreenchange() {
-    if (!document.fullscreenElement && app.fullScreen) showControls();
+    if (!document.fullscreenElement && app.fullScreen) backToControls();
+  }
+
+  // A stroke or a tool that is held when the show starts ends there: it would go on in the scene of the show.
+  $effect(() => {
+    if (!show.on) return;
+    pointers.clear();
+    drag.end();
+    [held, tap, straightPress] = [undefined, undefined, false];
+    untrack(endLine);
+  });
+
+  /** The controls come back, also out of the show. */
+  function backToControls() {
+    if (show.on) endShow();
+    else showControls();
   }
 
   // The focus goes back to where it was when the controls hid: a hidden control cannot keep it.
@@ -595,7 +650,7 @@
 
   function onpointerdown(ev: PointerEvent) {
     const e = getEngine();
-    if (!e || resting) return;
+    if (!e || resting || show.on) return;
     canvas.setPointerCapture(ev.pointerId);
     const p = pos(ev);
     pointers.set(ev.pointerId, p);
@@ -627,7 +682,7 @@
     const prev = pointers.get(ev.pointerId);
     const p = pos(ev);
     if (pointers.size <= 1) hover = p;
-    overPatch = e !== undefined && tool === 'pan' && patchUnder(e, p) !== undefined;
+    overPatch = e !== undefined && tool === 'pan' && !show.on && patchUnder(e, p) !== undefined;
     if (!e || !prev || resting) return;
     // A tap moves the picture only once it is a drag.
     const far = tap && (Math.hypot(p[0] - tap[0], p[1] - tap[1]) * canvas.clientWidth) / canvas.width;
@@ -675,7 +730,7 @@
 
   function onwheel(ev: WheelEvent) {
     ev.preventDefault();
-    if (!resting) getEngine()?.zoomAt(...pos(ev), Math.exp(-ev.deltaY * 0.0015));
+    if (!resting && !show.on) getEngine()?.zoomAt(...pos(ev), Math.exp(-ev.deltaY * 0.0015));
   }
 
   // While a tool is held, the engine applies it in every frame, by the time the frame stands for (Engine.frame). Only
@@ -773,6 +828,14 @@
       closeNebula(); // its code still loads
       return true;
     }
+    // The show takes only its own keys: a tool or a new scale would lie in the stream.
+    if (show.on) {
+      if (ev.key === 'n') nextEntry();
+      else if (ev.key === ' ') app.paused = !app.paused;
+      else if (ev.key === 'h' || ev.key === 'Escape') endShow();
+      else return false;
+      return true;
+    }
     // Also while the card Video is open: the tool is then the one for the time without controls.
     const picked = toolsFor(app.settings).find((x) => x.key === ev.key);
     if (picked) app.tool = picked.id;
@@ -787,6 +850,7 @@
     else if (ev.key === 'Escape' && app.hideUi) showControls();
     else if (ev.key === 'Escape' && app.video) void leaveVideo();
     else if (ev.key === 'v' && !app.hideUi) (app.video ? () => void leaveVideo() : openVideo)();
+    else if (ev.key === 'p') startShow();
     else if (ev.key === 's') app.settings.showScent = !app.settings.showScent;
     else if (ev.key === 'l') app.learn = true;
     else if (ev.key === 'g' && !app.hideUi)
@@ -854,14 +918,15 @@
     ></canvas>
 
     <!--
-      What belongs to the picture, so it stays when the UI is hidden. In the frame of a film it is laid out on a page of a
-      fixed size and scaled: a line or a text then has the same share of the film in every window.
+      What belongs to the picture, so it stays when the UI is hidden. In the frame of a film and in the show it is laid out
+      on a page of a fixed size and scaled: a line or a text then has the same share of the picture in every window.
     -->
     <div
       class="over"
-      style:width={framed ? `${page[0]}px` : null}
-      style:height={framed ? `${page[1]}px` : null}
-      style:scale={framed ? scale : null}
+      class:laid
+      style:width={laid && `${laid.width}px`}
+      style:height={laid && `${laid.height}px`}
+      style:scale={laid?.scale}
     >
       {#if !app.testing}
         <!-- The test shows other scenes. -->
@@ -976,7 +1041,8 @@
     <div class="legend-wrap ui"><ScentLegend /></div>
   {/if}
 
-  {#if app.error}
+  {#if show.on}<ShowLayer />{/if}
+  {#if app.error && !show.on}
     <div class="error" role="alert">
       <p>{app.error}</p>
       {#if unsupported}
@@ -994,7 +1060,7 @@
   <Learn />
   <Scenes top={barHeight} onnebula={openNebula} />
 
-  {#if app.hideUi && !nebulaShows}<HiddenControls onshow={showControls} />{/if}
+  {#if app.hideUi && !nebulaShows}<HiddenControls quiet={show.on} onshow={backToControls} />{/if}
   {#if nebulaShows && NebulaView}<NebulaView onclose={closeNebula} />{/if}
 </main>
 

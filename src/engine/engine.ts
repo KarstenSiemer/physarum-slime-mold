@@ -749,17 +749,23 @@ export class Engine {
     // The sweeps that wait judge the grid on screen until now: they finish before it changes.
     if ((this.viewGrid?.[0] !== width || this.viewGrid[1] !== height) && this.sweepFor()) this.onEdits?.();
     this.viewGrid = [width, height];
+    this.view = this.fittedView();
+    this.fitted = { center: [...this.view.center], scale: this.view.scale };
+  }
+
+  /** The view that shows the whole grid in the free part of the canvas (`covered`). */
+  fittedView(): View {
+    const { width, height } = this.sim;
     const { left, right, top, bottom } = this.covered?.() ?? { left: 0, right: 0, top: 0, bottom: 0 };
     const free = [
       Math.max(1, this.canvas.width - left - right),
       Math.max(1, this.canvas.height - top - bottom),
     ] as const;
     const scale = Math.max(width / free[0], height / free[1]);
-    this.view = {
+    return {
       center: [width / 2 + ((right - left) / 2) * scale, height / 2 + ((bottom - top) / 2) * scale],
       scale,
     };
-    this.fitted = { center: [...this.view.center], scale };
   }
 
   /** Whether the view is the one that fitView() set: the user has not moved it since. */

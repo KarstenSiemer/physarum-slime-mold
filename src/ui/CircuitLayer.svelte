@@ -30,10 +30,10 @@
 
   /** CSS pixels of the layer per cell of the plan: the names of the patches need room. */
   let zoom = $state(0);
-  /** A name fits on its patch: whole, whole in small letters, as the name of its switch only, or not at all. */
+  /** A name fits on its patch: whole and large, whole, whole in small letters, as the name of its switch, or not at all. */
   const names = $derived.by(() => {
     const wide = zoom * SIZE.patch;
-    return wide >= 104 ? 'whole' : wide >= 88 ? 'small' : wide >= 24 ? 'short' : 'none';
+    return wide >= 140 ? 'large' : wide >= 104 ? 'whole' : wide >= 88 ? 'small' : wide >= 24 ? 'short' : 'none';
   });
 
   /** Places the layer: the canvas over the grid, and every part with a place on its point. */
@@ -156,7 +156,13 @@
           {#each plan.patches as patch, i (i)}
             {@const { lit, text, differs } = patchNow(i)}
             <div class="spot" data-at={patch.at.join(' ')}>
-              <span class="name names" class:lit class:differs class:small={names !== 'whole'}>
+              <span
+                class="name names"
+                class:lit
+                class:differs
+                class:large={names === 'large'}
+                class:small={names === 'small' || names === 'short'}
+              >
                 {names === 'short' ? circuit.inputs[patch.input]?.id : text}
               </span>
             </div>
@@ -264,6 +270,15 @@
     padding: 0 5px;
     font-size: 11px;
     line-height: 15px;
+  }
+  /* In a film and in the show, 1.25 % of the long side of the picture: people also watch it on a phone. */
+  :global(.laid) .name.large {
+    padding: 2px 10px;
+    font-size: 16px;
+    line-height: 22px;
+  }
+  :global(.laid) .phase {
+    font-size: 16px;
   }
   /* The light of the patch is not that of its switch: the user changed it. */
   .name.differs {

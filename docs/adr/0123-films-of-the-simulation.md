@@ -10,6 +10,7 @@
 - Extended by [ADR 0124](0124-full-power-the-wide-weave-and-a-test-of-the-computer.md) (2026-12-24): with Full
   power, the button for a sharp grid offers 3,840 × 2,160.
 - Extended by [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (2026-12-25): another scene sets the steps per picture again.
+- Extended by [ADR 0126](0126-the-show-without-end.md) (2026-12-25): the show without end, and a fade for the export.
 
 ## Context
 

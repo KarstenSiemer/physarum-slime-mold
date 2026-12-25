@@ -5,7 +5,8 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import { latticeText, presetById } from '../../model/presets';
-  import { copyText } from '../copy';
+  import { COPIED, copyText } from '../copy';
+  import { roundMinutes, show, showAddress, startShow } from '../show/state.svelte';
   import { app, hideControls, leaveFullScreen, toolsFor, undoLowering } from '../state.svelte';
   import { bytesText, FPS, SIZES, sizeText, timeText } from './film';
   import {
@@ -41,6 +42,8 @@
   const named = $derived(scene?.gate === true || scene?.circuit !== undefined);
 
   let fullScreen = $state(true);
+  /** Nothing goes there but the visit: the text waits in the clipboard. */
+  const STUDIO = 'https://studio.youtube.com';
   /** Seconds until the controls hide: time to start the recorder. */
   let left = $state(0);
   let copied = $state('');
@@ -104,6 +107,19 @@
     copied = await copyText(text);
   }
 
+  /** The text first: the new tab takes the focus, and a page without the focus cannot copy. */
+  async function openYouTube(text: string) {
+    await copy(text);
+    if (copied === COPIED) window.open(STUDIO, '_blank', 'noopener,noreferrer');
+  }
+
+  const GUIDE = 'https://github.com/KarstenSiemer/physarum-slime-mold/blob/main/docs/live-stream.md';
+  let obs = $state('');
+  async function copyAddress() {
+    const said = await copyText(showAddress());
+    obs = said === COPIED ? 'Copied. The guide says where it goes.' : said;
+  }
+
   const commit = (ev: Event & { currentTarget: HTMLInputElement }, { min, max }: { min: number; max: number }) => {
     const v = ev.currentTarget.valueAsNumber;
     const whole = Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : min;
@@ -157,6 +173,28 @@
   </div>
 {/snippet}
 
+{#snippet endless()}
+  <div class="record">
+    <h3>Show without end</h3>
+    <p class="help">
+      The app plays its best scenes one after another, each time with a new start. Good for a live stream or a screen on
+      the wall. One round takes about {roundMinutes} minutes.
+    </p>
+    <label class="check">
+      <input type="checkbox" bind:checked={show.names} /> Names of the scenes and in a circuit
+    </label>
+    <label class="check"><input type="checkbox" bind:checked={show.camera} /> Slow camera</label>
+    <button type="button" class="wide" onclick={startShow} disabled={nebula} title="P">Start the show</button>
+    <p class="help stream">
+      For YouTube, the free program OBS Studio opens the show by its address and sends the picture.
+      <a href={GUIDE} target="_blank" rel="noopener noreferrer">How to stream with OBS</a>
+    </p>
+    <button type="button" class="action" onclick={() => void copyAddress()}>Copy address for OBS</button>
+    <p class="help" role="status">{obs}</p>
+    <p class="help keys">Escape ends the show. N goes on to the next scene.</p>
+  </div>
+{/snippet}
+
 {#snippet namesBox()}
   {#if named}
     <label class="check"><input type="checkbox" bind:checked={app.names} /> Show names in the picture</label>
@@ -182,6 +220,7 @@
       {@render exporting()}
       {@render record()}
     {/if}
+    {@render endless()}
   </section>
 {/if}
 
@@ -226,6 +265,8 @@
     </label>
     <label><input type="radio" name="film-start" value="now" bind:group={film.start} /> From now</label>
   </fieldset>
+  <label class="check"><input type="checkbox" bind:checked={film.fade} /> Fade in and out of black</label>
+  <p class="help">The first and the last 2.5 seconds. The film then repeats without a hard cut.</p>
   {@render namesBox()}
   {#if named}
     <p class="help">An export cannot press the switches. For that, use Record the screen.</p>
@@ -287,9 +328,10 @@
     {@const { text, youTube } = film.said}
     <p class="said" class:saved={youTube} role="status" tabindex="-1" bind:this={said}>{text}</p>
     {#if youTube}
-      <button type="button" class="action" bind:this={copyButton} onclick={() => void copy(youTube)}>
-        Copy text for YouTube
+      <button type="button" class="action" bind:this={copyButton} onclick={() => void openYouTube(youTube)}>
+        Copy text and open YouTube
       </button>
+      <button type="button" class="action" onclick={() => void copy(youTube)}>Copy text only</button>
       <span class="help" role="status">{copied}</span>
     {/if}
   {/if}
@@ -412,6 +454,9 @@
   .action {
     margin-bottom: 8px;
     color: var(--accent);
+  }
+  .stream {
+    margin-top: 12px;
   }
   .why {
     margin: 8px 0;
