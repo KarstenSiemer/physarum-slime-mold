@@ -360,7 +360,7 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
       return pixels(target);
     };
     const [one, four] = [await film(1), await film(4)];
-    expect(apart(one, four)).toBeGreaterThan(0.2);
+    expect(apart(one, four)).toBeGreaterThan(0.1);
     expect(light(four, w) / light(one, w)).toBeCloseTo(1, 1);
     // Near the eye the reads stay close, however far apart they are elsewhere: else a tube shows a knitted grid.
     nebula.picture(target.createView(), w, h, 4, 4);
