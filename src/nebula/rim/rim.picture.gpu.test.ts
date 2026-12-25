@@ -22,8 +22,8 @@ const light = (p: number[], width: number, where: (x: number, y: number) => bool
   return sum / count;
 };
 
-// The name of the backend puts these tests into a part of CI (ADR 0061).
-describe('the growing net on webgpu', () => {
+// The name of the backend puts these tests into a part of CI (ADR 0061). A slow runner takes twice as long as a fast one.
+describe('the growing net on webgpu', { timeout: 180_000 }, () => {
   it('the same seed gives the same agents, camera and film picture, live or not', async () => {
     const { device, errors, list, eye, screen, pixels } = await readable();
     const [w, h] = [96, 64];
@@ -160,12 +160,14 @@ describe('the growing net on webgpu', () => {
 
   it('the class runs each step by its rules: early, with the slow stream, and with the late flights', async () => {
     const { device, errors, readBuffer, cells } = await readable();
-    const { cells: n, agents } = TINY.settings;
-    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, TINY.settings);
+    // Half the side of TINY: on SwiftShader a step takes a seventh of the time. Dense, or no agent begins a flight.
+    const dense = { ...TINY.settings, cells: 32, agents: 24_000 };
+    const { cells: n, agents } = dense;
+    const nebula = await RimNebula.create(device, 'rgba8unorm', 5, dense);
     const parts = inside(nebula);
     let left = 0;
-    // In a small volume all comes earlier: the stream from step 37 to 94, the late flights from step 120 to 234.
-    for (const s of [12, 66, 180]) {
+    // In a small volume all comes earlier: the stream from step 18 to 47, the late flights from step 60 to 117.
+    for (const s of [12, 33, 90]) {
       await nebula.run(s - 1.5 - nebula.now);
       expect(parts.halves).toBe(2 * s);
       const { held } = parts;

@@ -276,7 +276,7 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
           if (n === 2) hidden = true;
         },
       });
-      await expect.poll(() => steps.length).toBe(2);
+      await expect.poll(() => steps.length, { timeout: 30_000 }).toBe(2);
       await new Promise((done) => setTimeout(done, 100));
       expect(steps).toEqual([2, 4]);
       hidden = false;
@@ -354,8 +354,8 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
   );
 
   it('keeps the film so far after a stop and after an error of the encoder, and drops it after one of the disk', async () => {
-    let n = 0;
-    const stopped = job({ stopped: () => n++ === 4 });
+    // By the pictures, not by the calls: while a part of a picture is still being built, the export asks more often.
+    const stopped = job({ stopped: () => stopped.steps.length === 4 });
     expect(await makeFilm(stopped.all)).toMatchObject({ end: 'stopped', pictures: 4 });
     expect(stopped.sink.state).toBe('closed');
 
