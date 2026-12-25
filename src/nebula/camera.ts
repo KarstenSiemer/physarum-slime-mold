@@ -26,6 +26,9 @@ export class OrbitCamera {
   private toYaw = this.yaw;
   private toPitch = this.pitch;
   private toDistance = this.distance;
+  /** Where the middle of the box shows: shares of the picture to the right and up, seen from its middle. */
+  private middle: [number, number] = [0, 0];
+  private toMiddle: [number, number] = [0, 0];
   /** 0 while a hand holds the picture, back to 1 a while later. */
   private free = 1;
   private readonly fingers = new Map<number, { x: number; y: number }>();
@@ -41,6 +44,18 @@ export class OrbitCamera {
   open(near: number, seconds: number): void {
     this.near = near;
     this.opening = seconds;
+  }
+
+  /** Moves the middle of the box to another place of the picture, softly or at once: a text covers a part of it. */
+  aim(right: number, up: number, atOnce = false): void {
+    this.toMiddle = [right, up];
+    if (atOnce) this.middle = [right, up];
+  }
+
+  /** How far the eye goes to the right and up for that, in the unit of `distance`, which is the way to the middle. */
+  aside(width: number, height: number, focal: number, distance: number): [number, number] {
+    const [right, up] = this.middle;
+    return [(-right * width * distance) / focal, (-up * height * distance) / focal];
   }
 
   /** Turns the target by these angles. */
@@ -77,11 +92,15 @@ export class OrbitCamera {
     this.yaw += (this.toYaw - this.yaw) * k;
     this.pitch += (this.toPitch - this.pitch) * k;
     this.distance += (this.toDistance - this.distance) * (1 - Math.exp(-dt * 5));
+    const [[x, y], [toX, toY]] = [this.middle, this.toMiddle];
+    this.middle = [x + (toX - x) * (1 - Math.exp(-dt * 4)), y + (toY - y) * (1 - Math.exp(-dt * 4))];
   }
 
   /** Whether the camera is still on its way to its target, or a hand holds it. */
   get moving(): boolean {
-    const way = Math.abs(this.toYaw - this.yaw) + Math.abs(this.toPitch - this.pitch);
+    const [[x, y], [toX, toY]] = [this.middle, this.toMiddle];
+    const way =
+      Math.abs(this.toYaw - this.yaw) + Math.abs(this.toPitch - this.pitch) + Math.abs(toX - x) + Math.abs(toY - y);
     return this.fingers.size > 0 || way + Math.abs(this.toDistance - this.distance) + Math.abs(1 - this.near) > 1e-4;
   }
 

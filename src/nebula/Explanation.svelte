@@ -47,7 +47,7 @@
 <p>
   Monte Carlo is a method, not one equation: let chance decide very often, and add up the results. One draw says little.
   Many draws give a clear picture. Here one agent shows nothing. {agents.toLocaleString('en')} agents, each with up to 60
-  choices per second, draw the threads. The name comes from the casino of Monte Carlo.
+  choices per second at normal speed, draw the threads. The name comes from the casino of Monte Carlo.
 </p>
 
 <h3>How both come together</h3>
@@ -77,32 +77,3 @@
   <a href="https://arxiv.org/abs/2003.04393" target="_blank" rel="noreferrer">Burchett and others 2020</a>). The code
   for the browser and the points are ours. No data from the sky is in this picture.
 </p>
-
-<style>
-  h3 {
-    margin: 16px 0 6px;
-    font-size: 14px;
-  }
-  h3:first-child {
-    margin-top: 0;
-  }
-  p {
-    margin: 0 0 8px;
-  }
-  .formula {
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--control);
-    text-align: center;
-    line-height: 1.9;
-  }
-  sub,
-  sup {
-    font-size: 0.75em;
-    line-height: 0;
-  }
-  a {
-    color: var(--accent);
-  }
-</style>

@@ -7,6 +7,7 @@
 - Extends [ADR 0013](0013-security.md) (the memory budget), [ADR 0026](0026-scenes-of-jones-on-their-lattices.md) (a grid
   that does not fit), [ADR 0112](0112-the-scene-siege.md) (the silent cut of the agents) and
   [ADR 0123](0123-films-of-the-simulation.md) (the button for a sharp grid).
+- Extended by [ADR 0127](0127-the-growing-net-in-the-view-nebula.md) (2026-12-25): Full power also holds in the Nebula.
 
 ## Context
 

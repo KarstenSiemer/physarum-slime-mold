@@ -151,6 +151,8 @@ export class Nebula {
   readonly camera = new OrbitCamera();
   /** Seconds since the seed. */
   time = 0;
+  /** How fast it runs; 1 is normal. A slow machine does not go above what it can do. */
+  speed = 1;
   web!: Web;
 
   private pipelines!: Pipelines;
@@ -488,7 +490,7 @@ export class Nebula {
     const { device, pipelines: P, groups: G, settings } = this;
     const S = this.needScreen();
     this.camera.update(Math.min(dt, 0.1), !paused);
-    if (!paused) this.late = Math.min(this.late + dt / STEP, MOST_STEPS + 0.5);
+    if (!paused) this.late = Math.min(this.late + (dt * this.speed) / STEP, MOST_STEPS + 0.5);
     const steps = paused ? 0 : Math.floor(this.late + 1e-6);
     this.late -= steps;
     for (let k = 0; k < steps; k++) this.step();

@@ -17,7 +17,7 @@ export const SCENE_PICTURES: readonly ScenePicture[] = [
   { id: 'two-of-three', line: 'Light switches the slime.' },
   { id: 'maze', line: 'It joins two foods.' },
   { id: 'siege', line: 'Red tubes cut the others.' },
-  { id: NEBULA_ID, line: 'Fly through a glowing web.' },
+  { id: NEBULA_ID, line: 'Fly into a glowing net.' },
   { id: 'wide-weave', line: 'Three nets that never merge.' },
   { id: 'city-paris', line: 'Slime against the real rails.' },
   { id: 'rival-networks', line: 'Two colonies fight for food.' },

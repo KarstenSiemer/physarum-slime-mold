@@ -252,10 +252,12 @@ test('the lines and the texts have the same share of the film in every window', 
   await expect(page.locator('.credit')).toHaveText('Map: © OpenStreetMap contributors (ODbL 1.0)');
   await page.keyboard.press('v');
   await card(page).getByLabel('Size').selectOption('shorts');
-  const share = async () => {
-    const [credit, stage] = [await page.locator('.credit').boundingBox(), await page.locator('.stage').boundingBox()];
-    return credit && stage ? credit.width / stage.width : NaN;
-  };
+  /** In one moment: the height of the window, and the widths of the page of the texts and of the credit in the frame. */
+  const widths = () =>
+    page.evaluate(() => {
+      const width = (what: string) => document.querySelector(what)?.getBoundingClientRect().width ?? NaN;
+      return [innerHeight, width('.laid') / width('.stage'), width('.credit') / width('.stage')] as const;
+    });
   const at = [];
   for (const size of [
     { width: 1280, height: 800 },
@@ -264,7 +266,15 @@ test('the lines and the texts have the same share of the film in every window', 
     await page.setViewportSize(size);
     await expect.poll(() => page.locator('.stage').evaluate((s) => s.clientHeight)).toBeLessThan(size.height - 100);
     await expect.poll(async () => (await view(page)).height).toBeGreaterThan(size.height / 2);
-    at.push(await share());
+    // The frame has its new size a moment before the page of the texts, which then covers it again.
+    let credit = NaN;
+    await expect(async () => {
+      const now = await widths();
+      expect(now[0]).toBe(size.height);
+      expect(now[1]).toBeCloseTo(1, 2);
+      credit = now[2];
+    }).toPass(LONG);
+    at.push(credit);
   }
   expect(at[0]).toBeGreaterThan(0.3);
   expect(at[0]).toBeLessThan(0.6);

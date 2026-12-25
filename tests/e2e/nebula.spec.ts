@@ -1,8 +1,9 @@
-// The view Nebula (ADR 0120). `?nebula=tiny` makes it small enough for SwiftShader in CI (src/nebula/sizes.ts), and
-// each wait is for steps of a simulation, not for a time.
+// The view Nebula with its two kinds (ADR 0120, ADR 0127). `?nebula=tiny` makes both small enough for SwiftShader in CI
+// (src/nebula/kinds.ts), and each wait is for steps of a simulation, not for a time.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { decodeLink } from '../../src/model/url';
+import type { RimNebula } from '../../src/nebula/rim/rim';
 import { smallScene, watchErrors } from './helpers';
 
 const LONG = { timeout: 120_000 };
@@ -15,27 +16,38 @@ const slime = (page: Page) =>
   });
 const slimeReaches = (page: Page, step: number) =>
   page.waitForFunction((s) => (globalThis.physarum?.sim.step ?? 0) > s, step, LONG);
+const NOTHING = 'Art, no simulation of a nebula or of a slime mold';
 /** The nebula has run for so many seconds of its own time. */
 const nebulaReaches = (page: Page, seconds: number) =>
   page.waitForFunction((s) => (globalThis.nebula?.time ?? 0) > s, seconds, LONG);
 
 test('Nebula opens and explains itself, while the slime mold rests and then goes on', async ({ page }) => {
   const errors = watchErrors(page);
+  // For the part about a slow graphics card: the news that a picture is ready comes later.
+  await page.addInitScript(() => {
+    const done = Reflect.get(GPUQueue.prototype, 'onSubmittedWorkDone');
+    GPUQueue.prototype.onSubmittedWorkDone = async function () {
+      await done.call(this);
+      if ('slowCard' in globalThis) await new Promise((resolve) => setTimeout(resolve, 70));
+    };
+  });
   const scene = await smallScene();
   await page.goto(scene.replace('/#', '/?nebula=tiny#'));
   await slimeReaches(page, 5);
   const button = page.getByRole('button', { name: 'Nebula', exact: true });
   await button.click();
   const view = page.getByRole('dialog', { name: 'Nebula' });
-  await expect(view.getByText('Art, no simulation of a real nebula', { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => location.hash)).toBe('#nebula');
+  await expect(view.getByText(NOTHING, { exact: true })).toBeVisible();
+  // The address names what shows, so a reload and a copied link bring the same.
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#nebula=growing,9');
   await nebulaReaches(page, 0.1);
   const before = await slime(page);
 
   // On a large screen the explanation is open; the button closes and opens it.
   const text = view.getByRole('region', { name: 'What is this?' });
-  await expect(text).toContainText(/chance to turn = d1s \/ \(d0s \+\s+d1s\)/);
-  await expect(text).toContainText('32 of 33 cases (97 %)');
+  await expect(text).toContainText('35,000 agents start as a small ball');
+  await text.getByText('More exactly').click();
+  await expect(text).toContainText('4 cells away on thin trail, and up to 34 on thick trail');
   const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   await view.getByRole('button', { name: 'What is this?' }).click();
@@ -43,18 +55,43 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
 
   // H hides every control for a film of the screen, and Escape brings them back before it closes the view (ADR 0123).
   await page.keyboard.press('h');
-  await expect(view.getByText('Art, no simulation of a real nebula', { exact: true })).toBeHidden();
+  await expect(view.getByText(NOTHING, { exact: true })).toBeHidden();
   await expect(view.getByRole('button', { name: 'New nebula' })).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(view.getByRole('button', { name: 'New nebula' })).toBeVisible();
 
-  // Another seed makes another web, and Space pauses it.
-  const knot = () => page.evaluate(() => JSON.stringify(globalThis.nebula?.web.knots[0]?.p));
-  const first = await knot();
+  // Another seed makes another nebula, and the address keeps it. After a click on a control the keys still reach the
+  // view: Space pauses it.
+  const runs = () => page.evaluate(() => (globalThis.nebula?.core as { runs?: number }).runs);
+  const first = (await runs()) ?? 0;
   await page.keyboard.press('n');
-  await expect.poll(knot).not.toBe(first);
+  await expect.poll(runs, LONG).toBe(first + 1);
+  expect(await page.evaluate(() => location.hash)).toMatch(/^#nebula=growing,[1-9]\d*$/);
   await nebulaReaches(page, 0.1);
-  await page.getByLabel(/^Nebula\. Glowing threads/).focus();
+  await view.getByRole('button', { name: 'Ember' }).click();
+  await expect(view.getByRole('button', { name: 'Ember' })).toHaveAttribute('aria-pressed', 'true');
+  await view.getByRole('combobox', { name: 'Speed' }).selectOption('2');
+  const settings3d = () =>
+    page.evaluate(() => {
+      const { settings } = globalThis.nebula?.core as RimNebula;
+      return [settings.pace, settings.look.colors[0]];
+    });
+  expect(await settings3d()).toEqual([60, [0.2, 0.015, 0.1]]);
+
+  // The picture gets softer when pictures come late, and a person can take that back.
+  const width = () => view.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.width);
+  await page.evaluate(() => Object.assign(globalThis, { slowCard: true }));
+  await view.getByRole('button', { name: 'Sharp again' }).waitFor(LONG);
+  const small = await width();
+  await page.evaluate(() => Reflect.deleteProperty(globalThis, 'slowCard'));
+  await view.getByRole('button', { name: 'Sharp again' }).click();
+  await expect.poll(width, LONG).toBeGreaterThan(1.2 * small);
+  const saved = page.waitForEvent('download', LONG);
+  await view.getByRole('button', { name: 'Save PNG' }).click();
+  expect((await saved).suggestedFilename()).toBe(
+    `nebula-${(await page.evaluate(() => location.hash)).slice(8).replace(',', '-')}.png`,
+  );
+  await expect(view.getByRole('button', { name: 'Save PNG' })).toBeEnabled(LONG);
   await page.keyboard.press(' ');
   await expect(view.getByRole('button', { name: 'Play' })).toBeVisible();
 
@@ -77,22 +114,49 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
   await page.goForward();
   await nebulaReaches(page, 0.05);
   await page.evaluate(() => {
-    (globalThis.nebula as unknown as { device: GPUDevice }).device.destroy();
+    (globalThis.nebula?.core as unknown as { device: GPUDevice }).device.destroy();
   });
-  await expect(view.getByRole('alert')).toContainText('lost the graphics device');
+  await expect(view.getByRole('alert')).toContainText('lost the graphics device', LONG);
   const { step } = await slime(page);
   await view.getByRole('button', { name: 'Close' }).click();
   await slimeReaches(page, step + 3);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('an address opens Nebula, and back closes it', async ({ page }) => {
+test('an address opens its kind of Nebula, a click the other one, and back closes it', async ({ page }) => {
   // A small device memory keeps the start scene small on SwiftShader in CI.
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 0.25 });
+    // A driver that refuses one shader of the growing net.
+    const make = Reflect.get(GPUDevice.prototype, 'createShaderModule');
+    GPUDevice.prototype.createShaderModule = function (d) {
+      return make.call(this, 'refuses' in globalThis && d.label === 'rim rays' ? { ...d, code: 'no' } : d);
+    };
   });
-  await page.goto('/?nebula=tiny#nebula');
+  // An address from before the second kind: the star web of its seed.
+  await page.goto('/?nebula=tiny#nebula=42');
   const view = page.getByRole('dialog', { name: 'Nebula' });
+  await nebulaReaches(page, 0.05);
+  const now = () => page.evaluate(() => [globalThis.nebula?.kind, location.hash]);
+  expect(await now()).toEqual(['stars', '#nebula=42']);
+  await expect(view.getByText('Art, no simulation of a real nebula', { exact: true })).toBeVisible();
+  const text = view.getByRole('region', { name: 'What is this?' });
+  await expect(text).toContainText(/chance to turn = d1s \/ \(d0s \+\s+d1s\)/);
+  await expect(text).toContainText('32 of 33 cases (97 %)');
+
+  // When one kind fails, a click tries again or opens the other one.
+  await page.evaluate(() => Object.assign(globalThis, { refuses: true }));
+  await view.getByRole('button', { name: 'Growing net' }).click();
+  await expect(view.getByRole('alert')).toContainText('Choose a kind of nebula to try again', LONG);
+  await page.evaluate(() => Reflect.deleteProperty(globalThis, 'refuses'));
+
+  // The other kind takes the seed, and an address put in while the view is open brings its own.
+  await view.getByRole('button', { name: 'Growing net' }).click();
+  await expect.poll(now, LONG).toEqual(['growing', '#nebula=growing,42']);
+  await page.evaluate(() => (location.hash = '#nebula=stars,7'));
+  await expect.poll(now, LONG).toEqual(['stars', '#nebula=stars,7']);
+  await page.goBack();
+  await expect.poll(now, LONG).toEqual(['growing', '#nebula=growing,42']);
   await nebulaReaches(page, 0.05);
   await view.getByRole('button', { name: 'Close' }).click();
   await expect(view).toBeHidden();
@@ -100,8 +164,13 @@ test('an address opens Nebula, and back closes it', async ({ page }) => {
   // The address is the link of the scene again.
   await expect.poll(() => page.evaluate(() => location.hash)).toMatch(/^#s=/);
 
+  // The kind of an address counts as the last one.
+  await page.goto('/?nebula=tiny#nebula=stars,7');
+  await nebulaReaches(page, 0.05);
+  await view.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Nebula', exact: true }).click();
   await nebulaReaches(page, 0.05);
+  expect(await now()).toEqual(['stars', '#nebula=stars,21']);
   await page.goBack();
   await expect(view).toBeHidden();
   await slimeReaches(page, (await slime(page)).step + 2);
@@ -182,7 +251,7 @@ test('quick choices and an early close leave nothing of Nebula behind', async ({
       Object.assign(GPUDevice.prototype, {
         [name](this: GPUDevice, d: { label?: string }) {
           const made = create.call(this, d);
-          if (!d.label?.startsWith('nebula')) return made;
+          if (!/^(nebula|rim) /.test(d.label ?? '')) return made;
           live.add(made);
           const destroy = made.destroy.bind(made);
           made.destroy = () => {
@@ -220,20 +289,22 @@ test('quick choices and an early close leave nothing of Nebula behind', async ({
   await nebulaReaches(page, 0.05);
   const one = await live();
   expect(one).toBeGreaterThan(20);
-  await view.getByRole('combobox').evaluate((select: HTMLSelectElement) => {
-    for (const value of ['350000', '20000', '350000', '20000']) {
+  for (const name of ['Star web', 'Growing net', 'Star web', 'Growing net'])
+    await view.getByRole('button', { name }).click();
+  await view.getByRole('combobox', { name: 'Agents' }).evaluate((select: HTMLSelectElement) => {
+    for (const value of ['280000', '35000', '280000', '35000']) {
       select.value = value;
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }
   });
   await nebulaReaches(page, 0.05);
   expect(await live()).toBe(one);
-  expect(await page.evaluate(() => globalThis.nebula?.settings.agents)).toBe(20_000);
+  expect(await page.evaluate(() => globalThis.nebula?.agents)).toBe(35_000);
   await page.keyboard.press('Escape');
   await expect(view).toBeHidden();
   expect(await live()).toBe(0);
 
-  // With reduced motion the finished web comes first. Closed before it is there, the view starts no frame loop.
+  // With reduced motion the grown nebula comes first. Closed before it is there, the view starts no frame loop.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (let i = 0; i < 2; i++) {
     await button.click();
@@ -241,12 +312,13 @@ test('quick choices and an early close leave nothing of Nebula behind', async ({
     await page.keyboard.press('Escape');
     await expect(view).toBeHidden();
   }
-  await expect.poll(live).toBe(0);
+  await expect.poll(live, LONG).toBe(0);
   expect(await loops()).toBe(before);
 
-  // Finished, it stands still until Play.
+  // Finished, it stands still until Play, and also then the camera does not move by itself.
   await button.click();
   await view.getByRole('button', { name: 'Play' }).click(LONG);
+  expect(await page.evaluate(() => (globalThis.nebula?.camera as { speed?: number }).speed)).toBe(0);
   const time = await page.evaluate(() => globalThis.nebula?.time ?? 0);
   await nebulaReaches(page, time + 0.05);
   expect(errors).toEqual([]);

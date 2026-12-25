@@ -104,9 +104,12 @@ export function choicesFor(own: Plan, budget: number): Plan[] {
 /** Pixels of one side at most: the limit of a texture that every WebGPU device has. */
 const WIDEST = 8192;
 
-/** Size of the picture for a window of this size in CSS pixels: sharp up to `most` pixels. */
-export function pictureSize(width: number, height: number, ratio: number, most: number): [number, number] {
+/**
+ * Size of the picture for a window of this size in CSS pixels: sharp up to `most` pixels. `part` makes both sides
+ * smaller by this factor, for a graphics card that is too slow.
+ */
+export function pictureSize(width: number, height: number, ratio: number, most: number, part = 1): [number, number] {
   const [w, h] = [Math.max(1, width), Math.max(1, height)];
-  const scale = Math.min(ratio, Math.sqrt(most / (w * h)), WIDEST / Math.max(w, h));
+  const scale = part * Math.min(ratio, Math.sqrt(most / (w * h)), WIDEST / Math.max(w, h));
   return [Math.max(16, Math.round(w * scale)), Math.max(16, Math.round(h * scale))];
 }

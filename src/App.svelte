@@ -8,6 +8,7 @@
   import { presetById, START } from './model/presets';
   import { letter } from './model/scene';
   import { decodeLink, encodeLink } from './model/url';
+  import { parseNebula } from './nebula/address';
   import BenchRun from './ui/bench/BenchRun.svelte';
   import CircuitLayer from './ui/CircuitLayer.svelte';
   import { flip, patchUnder } from './ui/circuit.svelte';
@@ -165,12 +166,14 @@
     return { left: side * k, right: (panel + side) * k, top: top * k, bottom: bottom * k };
   }
 
-  /** The page address of the view Nebula, with or without a seed (ADR 0120). It is no link of a scene. */
-  const NEBULA = /^#nebula(=\d+)?$/;
+  /** The page address of the view Nebula, with or without a kind and a seed (ADR 0127). It is no link of a scene. */
+  const isNebula = (hash: string) => parseNebula(hash) !== undefined;
   /** The view is asked for. */
   let nebula = $state(false);
   /** The view, once its code is loaded. The start of the app does not load it. */
-  let NebulaView = $state.raw<Component<{ onclose: () => void }> | undefined>();
+  let NebulaView = $state.raw<
+    Component<{ fullPower: boolean; onclose: () => void; onlost: () => string }> | undefined
+  >();
   /** The view shows: the slime mold rests, without steps and pictures. Until the code is there, it goes on. The view waits
    * for the end of a film. */
   const nebulaShows = $derived(nebula && NebulaView !== undefined && !resting);
@@ -279,7 +282,7 @@
     endShow();
     app.scenes = false; // the scene behind the dialog changes
     const { hash } = location;
-    const open = NEBULA.test(hash);
+    const open = isNebula(hash);
     // The entry may hold an old scene behind the view: a reload must bring back the last one.
     if (open && !nebula) history.replaceState({ behind: sceneHash }, '', hash);
     // A link put into the address, or an entry from before a reload: start with its link, as in a new tab.
@@ -348,7 +351,7 @@
 
     void (async () => {
       // A shared link: its settings, and the scene with its food, light and walls, which startScene() loads.
-      nebula = NEBULA.test(location.hash);
+      nebula = isNebula(location.hash);
       sceneHash = nebula ? (sceneBehind() ?? '') : asked ? '' : location.hash;
       const link = sceneHash.length > 1 ? await decodeLink(sceneHash.slice(1)) : undefined;
       const start = presetById(START);
@@ -1061,7 +1064,11 @@
   <Scenes top={barHeight} onnebula={openNebula} />
 
   {#if app.hideUi && !nebulaShows}<HiddenControls quiet={show.on} onshow={backToControls} />{/if}
-  {#if nebulaShows && NebulaView}<NebulaView onclose={closeNebula} />{/if}
+  {#if nebulaShows && NebulaView}<NebulaView
+      fullPower={app.fullPower}
+      onclose={closeNebula}
+      onlost={powerFailed}
+    />{/if}
 </main>
 
 <style>
