@@ -25,6 +25,9 @@ export interface Inside {
   volume: [GPUTexture, GPUTexture];
   wide: [GPUTexture, GPUTexture];
   part: number;
+  viewData: ArrayBuffer;
+  fresh: boolean;
+  before: number[] | undefined;
 }
 export const inside = (n: RimNebula) => n as unknown as Inside;
 

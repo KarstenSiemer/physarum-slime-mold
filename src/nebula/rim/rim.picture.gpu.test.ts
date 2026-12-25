@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { at } from '../../engine/at';
+import { OutOfMemoryError } from '../../engine/gpu';
 import type { Vec3 } from '../agent-reference';
+import { KINDS } from '../kinds';
 import { RimCamera } from './camera';
-import { DEFAULTS, RULES, TINY } from './plans';
+import { DEFAULTS, PALETTES, RULES, TINY } from './plans';
 import { dot, lay, move, unpackHeading } from './reference';
 import { RimNebula } from './rim';
 import { half, inside, number, readable } from './test-device';
@@ -88,6 +90,53 @@ describe('the growing net on webgpu', () => {
     look.glow = 1;
     nebula.picture(view, w, h, 1);
     expect(light(await pixels(target), w)).toBeGreaterThan(light(plain, w) + 1);
+
+    // Every part of the light changes the picture: the colours, that of young parts, the shades, the rim and the wet shine.
+    const bare = { ...DEFAULTS.look, glow: 0, stars: 0, clouds: 0 };
+    const film = async (change: Partial<typeof look> = {}) => {
+      Object.assign(look, bare, change);
+      nebula.picture(view, w, h, 1);
+      return pixels(target);
+    };
+    const young = [...bare.colors.slice(0, 6), [1, 0, 0]] as unknown as typeof bare.colors;
+    const net = await film();
+    for (const part of [
+      { colors: PALETTES.ember },
+      { colors: young },
+      { shade: 0 },
+      { dark: 0 },
+      { rim: 0 },
+      { wet: 0 },
+    ])
+      expect(apart(await film(part), net), Object.keys(part)[0]).toBeGreaterThan(0.1);
+
+    // The live picture of the colony goes to the left, beside an open text. A film does not.
+    const middle = (p: number[]) => {
+      let [sum, all] = [0, 0];
+      for (let i = 0; i < w * h; i++) {
+        const v = at(p, 4 * i) + at(p, 4 * i + 1) + at(p, 4 * i + 2);
+        [sum, all] = [sum + v * (i % w), all + v];
+      }
+      return sum / all;
+    };
+    const settled = async () => {
+      for (let i = 0; i < 8; i++) nebula.frame(0, view, true);
+      return middle(await pixels(target));
+    };
+    await film();
+    const straight = await settled();
+    nebula.camera.hand.aim(-0.2, 0, true);
+    expect(straight - (await settled())).toBeGreaterThan(8);
+    expect(await film()).toEqual(net);
+    // Nothing of the film goes into the next live picture.
+    expect([inside(nebula).fresh, inside(nebula).before]).toEqual([true, undefined]);
+
+    // A tall picture sees a wider angle, from farther away: the whole colony fits.
+    const seen = () => new Float32Array(inside(nebula).viewData);
+    const wideOne = seen()[29] ?? 0;
+    nebula.picture(view, 32, 96, 1);
+    expect(seen()[3]).toBeCloseTo((48 / Math.tan(Math.PI / 6)) * 0.5, 3);
+    expect(seen()[29]).toBeGreaterThan(1.2 * wideOne);
 
     nebula.seed(6);
     nebula.resize(0, 0);
@@ -254,6 +303,10 @@ describe('the growing net on webgpu', () => {
     const first = await pixels(target);
     for (let i = 0; i < 24; i++) nebula.frame(1 / 60, view, true);
     const still = await pixels(target);
+    nebula.frame(1 / 60, view, true);
+    const again = await pixels(target);
+    // The pictures before go in at their place: so the next one is almost the same.
+    expect(apart(still, again)).toBeLessThan(0.2);
     const wanted = await film();
     // The first live picture has a ray for four pixels. The next ones fill the rest.
     expect(light(wanted, w)).toBeGreaterThan(20);
@@ -261,14 +314,22 @@ describe('the growing net on webgpu', () => {
     expect(apart(still, wanted)).toBeLessThan(2.9);
     nebula.frame(0, view, true);
     for (let i = 0; i < 24; i++) {
-      nebula.camera.hand.rotate(0.02, 0.004);
+      nebula.camera.hand.rotate(0.004, 0.001);
       nebula.camera.hand.zoom(0.98);
       nebula.frame(1 / 25, view);
     }
     const moving = await pixels(target);
     const there = await film();
     expect(apart(there, wanted)).toBeGreaterThan(8);
-    expect(apart(moving, there)).toBeLessThan(8.5);
+    expect(apart(moving, there)).toBeLessThan(5.7);
+    nebula.frame(0, view, true);
+    for (let i = 0; i < 12; i++) {
+      nebula.camera.hand.rotate(0.12, 0.01);
+      nebula.frame(1 / 60, view);
+    }
+    // After a quick turn the last picture counts little: it is soft for a moment, not torn.
+    const quick = await pixels(target);
+    expect(apart(quick, await film())).toBeLessThan(4);
     nebula.destroy();
     device.destroy();
     expect(errors).toEqual([]);
@@ -289,6 +350,9 @@ describe('the growing net on webgpu', () => {
     const [one, four] = [await film(1), await film(4)];
     expect(apart(one, four)).toBeGreaterThan(0.2);
     expect(light(four, w) / light(one, w)).toBeCloseTo(1, 1);
+    // Near the eye the reads stay close, however far apart they are elsewhere: else a tube shows a knitted grid.
+    nebula.picture(target.createView(), w, h, 4, 4);
+    expect(apart(await pixels(target), four)).toBeLessThan(7.3);
     parts.part = 10 * w;
     expect(await film(4)).toEqual(four);
     // Without the marks of the empty blocks a ray reads everywhere.
@@ -407,8 +471,37 @@ describe('the growing net on webgpu', () => {
     nebula.seed(7);
     expect(nebula.camera.moving).toBe(false);
     await expect(RimNebula.create(device, 'rgba8unorm', 5, { ...settings, cells: 200 })).rejects.toThrow('200 cells');
+    // Too little memory is an error of its own: the view then takes a smaller plan.
+    device.popErrorScope = () => Promise.resolve(new GPUOutOfMemoryError('full'));
+    await expect(RimNebula.create(device, 'rgba8unorm', 5, settings)).rejects.toThrow(OutOfMemoryError);
     nebula.destroy();
     device.destroy();
     expect(errors).toEqual([]);
+  });
+
+  it('both kinds take the palette, the speed and the wish for little motion from the view', async () => {
+    const { device, errors, live } = await readable();
+    const card = { budget: 2 ** 30, touch: false, fullPower: false, tiny: true };
+    for (const kind of Object.values(KINDS)) {
+      const nebula = await kind.plans(card).own.create(device, 'rgba8unorm', 4);
+      const { core } = nebula;
+      nebula.resize(32, 24);
+      nebula.setSpeed(2);
+      if (core instanceof RimNebula) {
+        expect(core.settings.pace).toBe(2 * TINY.settings.pace);
+        nebula.setPalette?.('ice');
+        expect(core.settings.look.colors).toBe(PALETTES.ice);
+        // The other nebulas keep their colours.
+        expect(TINY.settings.look.colors).toBe(PALETTES.nebula);
+        expect(nebula.heavy).toBe(true);
+      } else expect(core.speed).toBe(2);
+      await nebula.finish(() => false);
+      const turn = core instanceof RimNebula ? core.camera.speed : core.camera.turn;
+      expect(turn, `${kind.id} stands still`).toBe(0);
+      nebula.destroy();
+    }
+    expect(errors).toEqual([]);
+    expect(live.size).toBe(0);
+    device.destroy();
   });
 });

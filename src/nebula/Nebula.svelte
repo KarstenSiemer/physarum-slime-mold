@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { GpuUnavailableError, initGpu, OutOfMemoryError } from '../engine/gpu';
   import { memoryBudget } from '../engine/sizing';
   import HiddenControls from '../ui/HiddenControls.svelte';
@@ -23,7 +23,7 @@
     type PaletteId,
     type Running,
   } from './kinds';
-  import { Lateness } from './late';
+  import { Softness } from './late';
   import NetExplanation from './rim/Explanation.svelte';
   import { pictureSize } from './sizes';
 
@@ -40,26 +40,24 @@
   const MOST_IN_FLIGHT = 2;
   /** Pictures after the last change while paused: the light settles, then the graphics card rests. */
   const SETTLE_PICTURES = 90;
-  /**
-   * Both sides of the picture when pictures come late: it gets softer, once or twice, and never finer again by itself.
-   * Fewer pixels help more than fewer rays per pixel, and leave no combs at the edges of tubes (ADR 0127).
-   */
-  const PARTS = [1, 0.8, 0.65];
+  /** Save PNG: the longer side has at least so many pixels, and the picture at most so many: those of 4K. */
+  const PHOTO_SIDE = 1920;
+  const PHOTO_PIXELS = 3840 * 2160;
+  /** Bytes per pixel of a still, for the kind that needs more. */
+  const PHOTO_BYTES = 40;
   const SPEEDS = [0.25, 0.5, 1, 2];
 
   const query = new URLSearchParams(location.search);
   const tiny = query.get('nebula') === 'tiny';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const card: Device = {
-    // The switch counts when the view opens: a change of the plan would begin a new nebula.
-    budget: memoryBudget(
-      (navigator as { deviceMemory?: number }).deviceMemory,
-      untrack(() => fullPower),
-    ),
+  // The switch counts when the view opens, and when it starts again after a failure, which can turn the switch off.
+  const thisDevice = (): Device => ({
+    budget: memoryBudget((navigator as { deviceMemory?: number }).deviceMemory, fullPower),
     touch: matchMedia('(pointer: coarse)').matches,
-    fullPower: untrack(() => fullPower),
+    fullPower,
     tiny,
-  };
+  });
+  let card = $state.raw(untrack(thisDevice));
 
   const asked = parseNebula(location.hash);
   let kind = $state.raw(KINDS[asked?.kind ?? lastKind]);
@@ -72,11 +70,21 @@
   let speed = $state(1);
   /** The pictures come late, and only fewer agents would help. */
   let slow = $state(false);
+  /** The picture has fewer pixels than the window, because pictures came late. */
+  let softer = $state(false);
+  /** Save PNG draws. */
+  let saving = $state(false);
+  /** On a small screen: the controls that are used less show too. */
+  let moreControls = $state(false);
   let paused = $state(false);
   let explain = $state(chosen ?? matchMedia('(min-width: 721px) and (pointer: fine)').matches);
   /** A sentence over the picture: what the view waits for, or why there is none. */
   let message = $state('Starting…');
   let failed = $state(false);
+  /** Another try cannot help: the browser has no WebGPU. */
+  let final = $state(false);
+  /** With reduced motion: the net grows and no picture shows yet. */
+  let growing = $state(false);
   /** Only the nebula shows, for a film of the screen (ADR 0123). */
   let hidden = $state(false);
   /** The graphics device is there: from then on a person can choose the agents. */
@@ -97,9 +105,8 @@
   let last: number | undefined;
   let inFlight = 0;
   let still = 0;
-  const late = new Lateness();
-  /** The place in PARTS. */
-  let soft = 0;
+  /** With full power a person asked for the best picture (ADR 0124). */
+  let soft = new Softness(untrack(() => card).fullPower);
   /** The next picture gets a new size: between two pictures, so that no empty canvas shows. */
   let refit = false;
   /** Counts the beginnings of a nebula: one that still grows without a picture stops for the next. */
@@ -119,6 +126,9 @@
     dialog.focus();
     const observer = new ResizeObserver(fit);
     observer.observe(canvas);
+    lastKind = kind.id;
+    // A reload, a copied link, and Back from an address typed later then bring the same nebula.
+    if (!asked?.kind || !asked.seed) keepAddress();
     void open();
     return () => {
       observer.disconnect();
@@ -137,28 +147,37 @@
     context?.unconfigure();
     device?.destroy();
     device = context = undefined;
+    ready = growing = saving = false;
+    inFlight = 0;
   }
 
   function clear() {
     release?.();
     nebula?.destroy();
     release = nebula = globalThis.nebula = undefined;
+    saving = false;
   }
 
-  function fail(text: string) {
+  function fail(text: string, forever = false) {
     end();
     failed = true;
-    hidden = false;
-    message = `${text} The slime mold goes on when you close this view.`;
+    final = forever;
+    hidden = slow = softer = false;
+    message = `${text} ${forever ? '' : 'Choose a kind of nebula to try again. '}The slime mold goes on when you close this view.`;
     closeButton.focus();
   }
+  const outOfMemory = () => {
+    // Full power would ask for the same memory at the next start.
+    fail(`The graphics memory is too small for the nebula.${onlost()}`);
+  };
 
-  const reason = (err: unknown) => (err instanceof Error ? err.message : String(err)).replace(/\.?$/, '.');
+  const reason = (err: unknown) =>
+    (err instanceof Error ? err.message : String(err)).replace(/\n[^]*/, '').replace(/\.?$/, '.');
 
   async function open() {
     const mine = run;
     if (query.get('backend') === 'webgl2') {
-      fail('The nebula needs WebGPU, and the address of this page asks for WebGL2.');
+      fail('The nebula needs WebGPU, and the address of this page asks for WebGL2.', true);
       return;
     }
     try {
@@ -173,7 +192,7 @@
       });
       device.addEventListener('uncapturederror', ({ error }) => {
         if (mine !== run) return;
-        if (error instanceof GPUOutOfMemoryError) fail('The graphics memory is too small for the nebula.');
+        if (error instanceof GPUOutOfMemoryError) outOfMemory();
         else fail(`The nebula stopped: ${reason(error.message)}`);
       });
       context = canvas.getContext('webgpu') ?? undefined;
@@ -186,10 +205,13 @@
     } catch (err) {
       if (mine !== run) return;
       if (err instanceof GpuUnavailableError)
-        fail(`The nebula needs WebGPU. ${reason(err)} A current Chrome, Edge or Safari has it.`);
-      else if (err instanceof OutOfMemoryError) fail('The graphics memory is too small for the nebula.');
-      else fail(`The nebula stopped: ${reason(err)}`);
+        fail(`The nebula needs WebGPU. ${reason(err)} A current Chrome, Edge or Safari has it.`, true);
+      else stopped(err);
     }
+  }
+  function stopped(err: unknown) {
+    if (err instanceof OutOfMemoryError) outOfMemory();
+    else fail(`The nebula stopped: ${reason(err)}`);
   }
 
   /** Makes the nebula of a plan in place of the last one. A later call or the end makes this one stop. */
@@ -198,8 +220,6 @@
     clear();
     plan = wanted;
     message = 'Starting…';
-    slow = false;
-    soft = 0;
     const { all } = plans;
     const made = building.then(() => (mine === making ? create(wanted, all) : undefined));
     building = made.catch(() => undefined);
@@ -215,6 +235,7 @@
       nebula.setPalette?.(palette);
       release = nebula.camera.attach(canvas);
       fit();
+      aim(true);
       // Another one can have been asked for while this one was built.
       if (running === seed) await begin();
       else show();
@@ -228,12 +249,32 @@
     if (!device) return undefined;
     try {
       running = seed;
-      return { plan: wanted, nebula: await wanted.create(device, navigator.gpu.getPreferredCanvasFormat(), running) };
+      const made = await wanted.create(device, navigator.gpu.getPreferredCanvasFormat(), running);
+      // The pictures take memory too.
+      const errors = await scoped(device, () => {
+        made.resize(...size(wanted));
+      });
+      if (errors.length > 0) {
+        made.destroy();
+        throw errors.some((e) => e instanceof GPUOutOfMemoryError)
+          ? new OutOfMemoryError('No memory for the pictures.')
+          : new Error(errors[0]?.message);
+      }
+      return { plan: wanted, nebula: made };
     } catch (err) {
       const next = smaller(wanted, all);
       if (!(err instanceof OutOfMemoryError) || !next) throw err;
       return create(next, all);
     }
+  }
+
+  /** Does work whose errors this view handles itself: too little memory, and what follows from that. */
+  async function scoped(on: GPUDevice, work: () => void): Promise<GPUError[]> {
+    on.pushErrorScope('out-of-memory');
+    on.pushErrorScope('validation');
+    work();
+    const errors = await Promise.all([on.popErrorScope(), on.popErrorScope()]);
+    return errors.filter((e) => e !== null);
   }
 
   /** With reduced motion the grown nebula comes first; the pictures wait for it. It stands still until Play. */
@@ -254,21 +295,43 @@
     message = '';
     last = undefined;
     still = 0;
-    late.reset();
+    slow = false;
+    soft.begin();
   }
-  let growing = false;
+
+  const size = (of: KindPlan) =>
+    pictureSize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, of.pixels, soft.part);
 
   function fit() {
     if (!nebula) return;
-    const [w, h] = pictureSize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, plan.pixels, PARTS[soft]);
+    softer = soft.part < 1;
+    const [w, h] = size(plan);
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
     nebula.resize(w, h);
+    aim();
     still = 0;
   }
 
+  /** The open text covers a part of the picture: the nebula shows in the middle of the rest. */
+  function aim(atOnce = calm) {
+    const box = cover?.getBoundingClientRect();
+    if (!nebula) return;
+    const [w, h] = [Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight)];
+    // The text lies at the right, or on a tall screen below.
+    if (!box?.width) nebula.aim?.(0, 0, atOnce);
+    else if (box.left > 0.3 * w) nebula.aim?.((box.left / w - 1) / 2, 0, atOnce);
+    else nebula.aim?.(0, (1 - box.top / h) / 2, atOnce);
+    still = 0;
+  }
+  let panel = $state<HTMLElement>();
+  const cover = $derived(explain && !hidden ? panel : undefined);
+  $effect(() => {
+    aim();
+  });
+
   function loop(now: number) {
     raf = requestAnimationFrame(loop);
-    if (!nebula || growing || inFlight >= MOST_IN_FLIGHT) return;
+    if (!nebula || growing || saving || inFlight >= MOST_IN_FLIGHT) return;
     const dt = last === undefined ? 0 : Math.max(0, now - last) / 1000;
     last = now;
     still = paused && !nebula.camera.moving ? still + 1 : 0;
@@ -291,12 +354,12 @@
     const [current, from] = [nebula, performance.now()];
     const done = () => {
       inFlight = Math.max(0, inFlight - 1);
-      if (current !== nebula || paused || document.hidden) return;
+      if (current !== nebula || paused || saving || document.hidden) return;
       const now = performance.now();
-      if (!late.picture(now, now - from)) return;
-      // With full power a person asked for the best picture (ADR 0124).
-      if (soft < PARTS.length - 1 && !card.fullPower) [soft, refit] = [soft + 1, true];
-      else slow = plans.choices[0] !== plan;
+      const news = soft.picture(now, now - from, current.heavy);
+      if (news === 'size') refit = true;
+      else if (news === 'slow') slow = plans.choices[0] !== plan;
+      else if (news === 'well') slow = false;
     };
     device.queue.onSubmittedWorkDone().then(done, done);
   }
@@ -326,21 +389,25 @@
   /** Another kind or another seed put into the address while the view is open. */
   function onpopstate() {
     const next = parseNebula(location.hash);
-    if (!next || failed) return;
+    if (!next || final) return;
     const [other, before] = [KINDS[next.kind ?? kind.id], seed];
     if (next.seed) [seed, seedPicked] = [next.seed, true];
-    if (other !== kind) use(other);
+    if (other !== kind || failed) use(other);
     else if (seed !== before) show();
+    if (!next.kind || !next.seed) keepAddress();
   }
 
+  /** After a failure also the kind that failed: it gets a new device. */
   function pickKind(id: KindId) {
-    if (id === kind.id || failed) return;
+    if (failed ? final : id === kind.id) return;
     use(KINDS[id]);
     keepAddress();
   }
 
   function use(next: typeof kind) {
+    if (failed) card = thisDevice();
     kind = next;
+    text?.scrollTo(0, 0);
     lastKind = next.id;
     if (!seedPicked) ({ seed } = next);
     void start(plans.own);
@@ -348,13 +415,32 @@
 
   function pickAgents(agents: number) {
     const wanted = plans.choices.find((p) => p.agents === agents);
-    if (wanted) void start(wanted);
+    if (!wanted) return;
+    // Other work for the graphics card: sharp again. Another kind or seed keeps the size, or a slow card would be late anew.
+    soft = new Softness(card.fullPower);
+    void start(wanted);
+  }
+
+  function sharpen() {
+    soft.keepSharp();
+    refit = true;
+    // The button goes away with its line.
+    dialog.focus();
   }
 
   async function start(wanted: KindPlan) {
     const mine = run;
     paused = false;
     growing = false;
+    if (failed) {
+      failed = false;
+      plan = wanted;
+      message = 'Starting…';
+      soft = new Softness(card.fullPower);
+      await tick(); // the canvas has a size again
+      if (mine === run && !gone) void open();
+      return;
+    }
     if (!ready) {
       plan = wanted; // open() makes it when the device is there
       return;
@@ -362,8 +448,12 @@
     try {
       await make(wanted);
     } catch (err) {
-      if (mine === run) fail(`The nebula stopped: ${reason(err)}`);
+      if (mine === run) stopped(err);
     }
+  }
+
+  function pause() {
+    if (!growing) paused = !paused;
   }
 
   function pickPalette(id: PaletteId) {
@@ -375,25 +465,62 @@
   function pickSpeed(value: number) {
     speed = value;
     nebula?.setSpeed(value);
-    late.reset();
+    soft.reset();
     slow = false;
   }
 
-  function save() {
-    if (!nebula) return;
-    // The canvas keeps its picture only until the end of this task.
-    draw(0);
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `nebula-${kind.id}-${seed}.png`;
-      a.click();
-      // Revoking at once can cancel the download in some browsers.
-      setTimeout(() => {
-        URL.revokeObjectURL(a.href);
-      }, 10_000);
+  /** A canvas keeps its picture only until the end of the task that drew it: call this in the same one. */
+  const png = (from: HTMLCanvasElement) =>
+    new Promise<Blob | null>((resolve) => {
+      from.toBlob(resolve);
     });
+
+  /** Saves this moment as a still in the size of the window, also when the live picture is smaller. */
+  async function save() {
+    if (!nebula || !device || saving || growing) return;
+    const [current, on, name] = [nebula, device, `nebula-${kind.id}-${running}.png`];
+    saving = true;
+    try {
+      const { clientWidth: w, clientHeight: h } = canvas;
+      const most = tiny ? plan.pixels : Math.min(PHOTO_PIXELS, card.budget / 4 / PHOTO_BYTES);
+      const photo = document.createElement('canvas');
+      [photo.width, photo.height] = pictureSize(w, h, Math.max(devicePixelRatio, PHOTO_SIDE / Math.max(w, h)), most);
+      let taken: Promise<Blob | null> | undefined;
+      const errors = await scoped(on, () => {
+        const from = photo.getContext('webgpu');
+        from?.configure({ device: on, format: navigator.gpu.getPreferredCanvasFormat(), alphaMode: 'opaque' });
+        if (from) current.photo(from.getCurrentTexture().createView(), photo.width, photo.height);
+        taken = png(photo);
+      });
+      let blob = await taken;
+      if (current !== nebula) return;
+      fit();
+      // Too little memory for the large one: then the live picture.
+      if (errors.length > 0 || !blob) {
+        draw(0);
+        blob = (await png(canvas)) ?? undefined;
+      }
+      if (blob) download(blob, name);
+    } catch (err) {
+      if (current === nebula) fail(`The nebula stopped: ${reason(err)}`);
+    } finally {
+      if (current === nebula) {
+        saving = false;
+        last = undefined;
+        soft.reset();
+      }
+    }
+  }
+
+  function download(blob: Blob, name: string) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    // Revoking at once can cancel the download in some browsers.
+    setTimeout(() => {
+      URL.revokeObjectURL(a.href);
+    }, 10_000);
   }
 
   function hide(on: boolean) {
@@ -402,14 +529,19 @@
     dialog.focus();
   }
 
+  /** Height of the bar of buttons: the text ends above it. */
+  let bar = $state(60);
   let text = $state<HTMLElement>();
+  let words = $state<HTMLElement>();
   /** More of the explanation follows below: its lower edge fades out. */
   let more = $state(false);
   const look = () => (more = !!text && text.scrollHeight - text.scrollTop - text.clientHeight > 8);
   $effect(() => {
-    if (!text) return;
+    if (!text || !words) return;
     const observer = new ResizeObserver(look);
+    // The words too: another kind has other ones in a box of the same size.
     observer.observe(text);
+    observer.observe(words);
     return () => {
       observer.disconnect();
     };
@@ -417,23 +549,29 @@
 
   function toggleExplanation() {
     explain = chosen = !explain;
+    moreControls = false;
+  }
+  /** Only a small screen has this button. There is no room for all controls and the text. */
+  function toggleMore() {
+    moreControls = !moreControls;
+    if (moreControls) explain = chosen = false;
   }
 
   /** The last press came from the mouse, a pen or a finger: then the nebula has the keys (ADR 0125). */
   let pressed = false;
   function giveKeys(ev: Event) {
     const { target } = ev;
-    if (pressed && target instanceof Element && target.closest('.toolbar, .kinds')) dialog.focus();
+    if (pressed && target instanceof Element && target.closest('.toolbar, .kinds, .slow')) dialog.focus();
   }
 
   function onkeydown(ev: KeyboardEvent) {
     pressed = false;
     const target = ev.target as HTMLElement;
     if (ev.metaKey || ev.ctrlKey || ev.altKey || target.closest('select')) return;
-    // A button and a link use Space themselves, and the open text scrolls with the arrows.
-    if (ev.key === ' ' && target.closest('button, a')) return;
+    // A button, a link and the title of a fold use Space themselves, and the open text scrolls with the arrows.
+    if (ev.key === ' ' && target.closest('button, a, summary')) return;
     if (ev.key.startsWith('Arrow') && target.closest('.explanation')) return;
-    if (ev.key === ' ') paused = !paused;
+    if (ev.key === ' ') pause();
     else if (ev.key.toLowerCase() === 'n') another();
     else if (ev.key.toLowerCase() === 'h') hide(!hidden);
     else if (!nebula?.camera.key(ev.key)) return;
@@ -449,6 +587,7 @@
   tabindex="-1"
   class:explain
   class:hidden
+  style:--bar="{bar}px"
   aria-labelledby="nebula-title"
   {onkeydown}
   onpointerdown={() => (pressed = true)}
@@ -484,7 +623,7 @@
           type="button"
           aria-pressed={kind.id === id}
           title={line}
-          disabled={failed}
+          disabled={final}
           onclick={() => {
             pickKind(id);
           }}
@@ -494,13 +633,20 @@
       {/each}
     </div>
     <p class="chip">{kind.art}</p>
-    <p class="chip slow" role="status" class:shown={slow}>
-      {slow ? 'Slow here? Fewer agents give more pictures.' : ''}
-    </p>
+    <div class="chip slow" class:shown={slow || softer}>
+      <span role="status">
+        {#if slow}
+          Slow here? Fewer agents give more pictures.
+        {:else if softer}
+          Softer picture: the graphics card is busy.
+        {/if}
+      </span>
+      {#if softer}<button type="button" onclick={sharpen}>Sharp again</button>{/if}
+    </div>
   </div>
 
   {#if explain}
-    <div class="explanation" id="nebula-explanation">
+    <div class="explanation" id="nebula-explanation" bind:this={panel}>
       <!-- The text scrolls, so the keyboard must reach it. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
@@ -512,26 +658,28 @@
         bind:this={text}
         onscroll={look}
       >
-        {#if kind.id === 'growing'}
-          <NetExplanation agents={plan.agents} {palette} />
-        {:else}
-          <Explanation agents={plan.agents} />
-        {/if}
+        <div bind:this={words}>
+          {#if kind.id === 'growing'}
+            <NetExplanation agents={plan.agents} cells={plan.cells} {palette} />
+          {:else}
+            <Explanation agents={plan.agents} />
+          {/if}
+        </div>
       </div>
     </div>
   {/if}
 
   <p class="message" class:shown={message} class:failed role={failed ? 'alert' : 'status'}>{message}</p>
 
-  <div class="toolbar" role="toolbar" aria-label="Nebula controls">
+  <div class="toolbar" class:all={moreControls} role="toolbar" aria-label="Nebula controls" bind:clientHeight={bar}>
     {#if !failed}
       <div class="group">
-        <button type="button" class="play" aria-pressed={!paused} onclick={() => (paused = !paused)} title="Space">
+        <button type="button" class="play" aria-pressed={!paused} disabled={growing} onclick={pause} title="Space">
           {paused ? 'Play' : 'Pause'}
         </button>
         <button type="button" onclick={another} title="N">New nebula</button>
       </div>
-      <label class="group list">
+      <label class="group list rare">
         <span>Speed</span>
         <select
           value={speed}
@@ -544,7 +692,7 @@
           {/each}
         </select>
       </label>
-      <label class="group list">
+      <label class="group list rare">
         <span>Agents</span>
         <select
           value={plan.agents}
@@ -577,7 +725,9 @@
         </div>
       {/if}
       <div class="group">
-        <button type="button" onclick={save}>Save PNG</button>
+        <button type="button" class="rare" disabled={!ready || growing || saving} onclick={save}>
+          {saving ? 'Saving…' : 'Save PNG'}
+        </button>
         <button
           type="button"
           onclick={() => {
@@ -587,6 +737,7 @@
         >
           Hide controls
         </button>
+        <button type="button" class="more" aria-expanded={moreControls} onclick={toggleMore}> More </button>
       </div>
     {/if}
     <div class="group">
@@ -687,8 +838,18 @@
     color: var(--muted);
     font-size: 12px;
   }
+  .slow {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
   .slow:not(.shown) {
     display: none;
+  }
+  .slow button {
+    padding: 0 6px;
+    font-size: 12px;
+    pointer-events: auto;
   }
   .swatch {
     padding: 5px 6px;
@@ -707,7 +868,7 @@
     position: absolute;
     top: 12px;
     right: 12px;
-    bottom: 68px;
+    bottom: calc(var(--bar) + 8px); /* above the buttons, however many rows they need */
     width: min(360px, 40vw);
     box-sizing: border-box;
     border-radius: 14px;
@@ -754,6 +915,13 @@
   }
   .text :global(li) {
     margin-bottom: 4px;
+  }
+  .text :global(details) {
+    margin-bottom: 8px;
+  }
+  .text :global(summary) {
+    margin-bottom: 4px;
+    cursor: pointer;
   }
   .text:focus-visible {
     outline-offset: -2px;
@@ -822,27 +990,28 @@
       min-height: 38px;
     }
   }
-  @media (max-width: 1000px) {
-    .explanation {
-      bottom: 120px; /* above two rows of buttons */
-    }
-  }
   @media (max-width: 720px) {
     /* The text lies in the lower part, so the nebula stays in sight above it. */
     .explanation {
       top: 42%;
       left: 8px;
       right: 8px;
-      bottom: 144px; /* above three rows of buttons */
       width: auto;
     }
     .explain .message.failed {
       top: 26%;
     }
   }
-  @media (max-width: 720px) and (pointer: coarse) {
-    .explanation {
-      bottom: 172px; /* above three taller rows of buttons */
+  .toolbar .more {
+    display: none;
+  }
+  /* A phone on its side, or a very narrow one: the buttons would cover the nebula. */
+  @media (pointer: coarse) and (max-height: 500px), (max-width: 359px) {
+    .toolbar .more {
+      display: block;
+    }
+    .toolbar:not(.all) .rare {
+      display: none;
     }
   }
   @media (min-width: 721px) {

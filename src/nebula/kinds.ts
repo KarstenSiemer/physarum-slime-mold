@@ -15,10 +15,16 @@ export interface Running {
   /** The nebula itself. */
   readonly core: Nebula | RimNebula;
   readonly camera: { attach(element: HTMLElement): () => void; key(name: string): boolean; readonly moving: boolean };
+  /** A part that is heavier than all after it: it is over in a few seconds. */
+  readonly heavy: boolean;
   /** Seconds since its start, at normal speed. */
   readonly time: number;
   resize(width: number, height: number): void;
   frame(dt: number, target: GPUTextureView, paused: boolean): void;
+  /** Where the middle shows, in shares of the picture to the right and up of its middle. The star web fills it all. */
+  aim?(right: number, up: number, atOnce: boolean): void;
+  /** Draws this moment as a still of any size. The next live picture needs resize() before it. */
+  photo(target: GPUTextureView, width: number, height: number): void;
   seed(seed: number): void;
   /** For reduced motion: runs until the nebula is grown, without a picture. The camera then stands still. */
   finish(stop: () => boolean): Promise<void>;
@@ -32,6 +38,8 @@ export interface Running {
 /** What a person chooses by the number of agents. */
 export interface KindPlan {
   agents: number;
+  /** Cells per side of the volume. */
+  cells: number;
   /** Pixels of a picture, at most. */
   pixels: number;
   create(device: GPUDevice, format: GPUTextureFormat, seed: number): Promise<Running>;
@@ -64,11 +72,16 @@ export interface Kind {
 
 /** Steps of a finished web, and of a net in a volume of 224 cells, before the first picture with reduced motion. */
 const GROWN = { stars: 900, growing: 600 } as const;
+/** Pictures of the star web that make one still: each has other points of light, and the mean of them is smooth. */
+const STILLS = 48;
+/** Until this step the camera is on its way through the thick middle of a net of 224 cells. */
+const WAY_IN = 330;
 /** The own turn of the camera of the star web, radians per second. */
 const TURN = 0.035;
 
 const starPlan = (plan: Plan): KindPlan => ({
   agents: plan.settings.agents,
+  cells: plan.settings.cells,
   pixels: plan.pixels,
   async create(device, format, seed) {
     const core = await Nebula.create(device, format, seed, plan.settings);
@@ -78,8 +91,13 @@ const starPlan = (plan: Plan): KindPlan => ({
       agents: plan.settings.agents,
       core,
       camera: core.camera,
+      heavy: false,
       get time() {
         return core.time;
+      },
+      photo(target, width, height) {
+        core.resize(width, height);
+        for (let k = 0; k < STILLS; k++) core.frame(0, target, true);
       },
       resize: core.resize.bind(core),
       frame: core.frame.bind(core),
@@ -100,6 +118,7 @@ const starPlan = (plan: Plan): KindPlan => ({
 
 const rimPlan = (plan: RimPlan): KindPlan => ({
   agents: plan.settings.agents,
+  cells: plan.settings.cells,
   pixels: plan.pixels,
   async create(device, format, seed) {
     // A copy: the speed and the colours change while it runs.
@@ -110,6 +129,14 @@ const rimPlan = (plan: RimPlan): KindPlan => ({
       agents: settings.agents,
       core,
       camera: core.camera,
+      get heavy() {
+        return core.now < (WAY_IN * settings.cells) / 224;
+      },
+      aim: core.camera.hand.aim.bind(core.camera.hand),
+      photo(target, width, height) {
+        core.picture(target, width, height);
+        core.endFilm();
+      },
       get time() {
         return (core.now - FIRST) / plan.settings.pace;
       },

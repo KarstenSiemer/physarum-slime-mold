@@ -47,7 +47,7 @@
 <p>
   Monte Carlo is a method, not one equation: let chance decide very often, and add up the results. One draw says little.
   Many draws give a clear picture. Here one agent shows nothing. {agents.toLocaleString('en')} agents, each with up to 60
-  choices per second, draw the threads. The name comes from the casino of Monte Carlo.
+  choices per second at normal speed, draw the threads. The name comes from the casino of Monte Carlo.
 </p>
 
 <h3>How both come together</h3>
