@@ -64,9 +64,8 @@ Option 3.
    grid. It rests with reduced motion too.
 6. **The switches of the circuit** turn in the order of the Gray code: one at a time, through all eight positions.
 7. **Start:** the button on the card Video, the key P, or the address `#show`. N goes on, also while the show rests,
-   Space rests, Escape and H end it.
-   All other keys, the pointer and the tools rest. `names=off`, `camera=off` and `from=<entry>` are choices in the address,
-   since the source in OBS keeps nothing else.
+   Space rests, Escape and H end it. All other keys, the pointer and the tools rest. `names=off`, `camera=off` and
+   `from=<entry>` are choices in the address, since the source in OBS keeps nothing else.
 8. **The address stays `#show`**, and a round makes no entry in the history. Back returns the scene of the user.
 9. **No text of the controls shows on the stream**: no notice, hint, help line or error. Three texts belong to the picture: the
    name of the scene, the credit of a map, and in Two votes of three the result and the names of the bars of light.
@@ -89,14 +88,19 @@ Option 3.
 ## Consequences
 
 - The scenes and the passes of the engine did not change.
-- Measured on an M3 Pro in headless Chromium with WebGPU, while other programs used the processor:
+- Two reviews found faults in the first version. Measured after their repair, on an M3 Pro in headless Chromium with WebGPU,
+  while other programs used the processor:
+  - The show ran for 21 minutes at 2560 × 1440, two full rounds: 60 pictures per second on average, and no picture took longer
+    than 50 ms.
+  - The black between two scenes lasted 0.5 to 4.9 s, and 8.1 s before Cyclones. Three strains ended by its time near step
+    2,240 and Paris near 4,200, since this computer is too slow for all their steps.
+  - One change, filmed picture by picture at 30 pictures per second: no step of the mean brightness above 1.5 of 255 levels.
+- Measured in the same way before the repair, and not again:
   - The real show ran for 32 minutes at 2560 × 1440: 60 pictures per second in every minute, 27 changes, no error, no text of
     the app on the picture. The JavaScript memory stood at 9.1 to 9.7 MB from minute 9 on.
   - 36 changes in a row made 2,254 buffers and 521 textures. From the second round on, each scene held the same number of
     bytes as in the round before.
   - Nine changes, filmed picture by picture: no picture changed its mean brightness by more than 1.7 of 255 levels.
-  - The black between two scenes lasted 0.6 to 6 s for six of the nine. Three strains, Cyclones and Paris took 4 to 15 s on
-    this computer. Since then Three strains comes after 2 s, and no scene waits for its first step longer than 8 s.
   - `device.destroy()` led to the next scene, after 3 s, and after 150 s at the second time.
 - [A guide for OBS](../live-stream.md) says how to stream. Nobody has tested that chain.
 - Not tested: a real loss of the graphics device (only `device.destroy()`), a run of many hours, a Windows PC with an NVIDIA
