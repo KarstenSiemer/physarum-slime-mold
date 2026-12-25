@@ -6,6 +6,7 @@
 - Extends [ADR 0123](0123-films-of-the-simulation.md) (the card Video, the hidden controls, the export) and
   [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (Back and the address of the page).
 - Extended by [ADR 0129](0129-films-of-the-nebula.md) (2026-12-25): the fade of an export can also come at the end only.
+- Extended by [ADR 0130](0130-the-growing-net-in-the-show.md) (2026-12-25): the growing net is a tenth entry.
 
 ## Context
 

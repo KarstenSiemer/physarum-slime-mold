@@ -9,8 +9,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { GpuUnavailableError, initGpu, OutOfMemoryError } from '../engine/gpu';
-  import { memoryBudget } from '../engine/sizing';
-  import { askEncoder, cannotExport, exportTo, stopFilm, type Said } from '../ui/film/state.svelte';
+  import { askEncoder, exportTo, stopFilm, type Said } from '../ui/film/state.svelte';
   import { SIZES } from '../ui/film/film';
   import HiddenControls from '../ui/HiddenControls.svelte';
   import { app, showNotice } from '../ui/state.svelte';
@@ -22,16 +21,16 @@
     KINDS,
     PALETTE_NAMES,
     paletteStripes,
+    makeNebula,
     SPEEDS,
-    smaller,
-    type Device,
+    thisDevice,
     type KindPlan,
     type PaletteId,
     type Running,
   } from './kinds';
   import { Softness } from './late';
   import NetExplanation from './rim/Explanation.svelte';
-  import { errorOf, scoped } from './scoped';
+  import { scoped } from './scoped';
   import { pictureSize } from './sizes';
 
   interface Props {
@@ -59,16 +58,9 @@
   const tiny = query.get('nebula') === 'tiny';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // The switch counts when the view opens, and when it starts again after a failure, which can turn the switch off.
-  const hint = (navigator as { deviceMemory?: number }).deviceMemory;
-  const thisDevice = (): Device => ({
-    budget: memoryBudget(hint, fullPower),
-    touch: matchMedia('(pointer: coarse)').matches,
-    fullPower,
-    tiny,
-  });
-  let card = $state.raw(untrack(thisDevice));
+  let card = $state.raw(untrack(() => thisDevice(fullPower, tiny)));
   /** A film may take half of what Full power may, also without that switch: a click asked for it, not a link (ADR 0129). */
-  const filmBudget = memoryBudget(hint, true) / 2;
+  const filmBudget = thisDevice(true, tiny).budget / 2;
 
   const asked = parseNebula(location.hash);
   let kind = $state.raw(KINDS[asked?.kind ?? lastKind]);
@@ -245,7 +237,11 @@
     plan = wanted;
     message = 'Starting…';
     const { all } = plans;
-    const made = building.then(() => (mine === making ? create(wanted, all) : undefined));
+    const made = building.then(() => {
+      if (mine !== making || !device) return undefined;
+      running = seed;
+      return makeNebula(device, wanted, all, running, size);
+    });
     building = made.catch(() => undefined);
     try {
       const next = await made;
@@ -265,30 +261,6 @@
       else show();
     } catch (err) {
       if (mine === making) throw err;
-    }
-  }
-
-  /** A plan that does not fit into the memory gives way to the next smaller one. */
-  async function create(wanted: KindPlan, all: KindPlan[]): Promise<{ plan: KindPlan; nebula: Running } | undefined> {
-    if (!device) return undefined;
-    try {
-      running = seed;
-      const made = await wanted.create(device, navigator.gpu.getPreferredCanvasFormat(), running);
-      // The pictures take memory too.
-      const error = errorOf(
-        await scoped(device, () => {
-          made.resize(...size(wanted));
-        }),
-      );
-      if (error) {
-        made.destroy();
-        throw error;
-      }
-      return { plan: wanted, nebula: made };
-    } catch (err) {
-      const next = smaller(wanted, all);
-      if (!(err instanceof OutOfMemoryError) || !next) throw err;
-      return create(next, all);
     }
   }
 
@@ -422,7 +394,7 @@
   }
 
   function use(next: typeof kind) {
-    if (failed) card = thisDevice();
+    if (failed) card = thisDevice(fullPower, tiny);
     kind = next;
     text?.scrollTo(0, 0);
     lastKind = next.id;
@@ -533,8 +505,8 @@
   const runs = $derived(message === '' && !growing && !saving);
 
   function toggleFilm() {
-    // It always closes: the graphics card can stop, or the browser say late that it has no encoder.
-    if (!filmCard && (failed || cannotExport())) return;
+    // It always closes: the graphics card can stop.
+    if (!filmCard && failed) return;
     filmCard = !filmCard;
     said = undefined;
     moreControls = false;
@@ -870,18 +842,16 @@
         <button type="button" class="rare" disabled={!ready || growing || saving} onclick={save}>
           {saving ? 'Saving…' : 'Save PNG'}
         </button>
-        {#if !cannotExport()}
-          <button
-            type="button"
-            class="rare"
-            aria-expanded={filmCard}
-            aria-controls="nebula-video"
-            onclick={toggleFilm}
-            title="V"
-          >
-            Video
-          </button>
-        {/if}
+        <button
+          type="button"
+          class="rare"
+          aria-expanded={filmCard}
+          aria-controls="nebula-video"
+          onclick={toggleFilm}
+          title="V"
+        >
+          Video
+        </button>
         <button
           type="button"
           onclick={() => {

@@ -59,9 +59,10 @@ test('Full power holds a grid that the smaller memory did not, and gives it back
   await power(page).check();
   await expect.poll(grid, LONG).toEqual([768, 512]);
   await power(page).uncheck();
+  // The notice comes at once and goes after 7 s. On a slow runner of CI the new grid needs longer than that.
+  await expect(page.getByRole('status').first()).toContainText('The scene runs on 512');
   // Not the shape of the screen, but the next smaller grid in its own shape.
   await expect.poll(grid, LONG).toEqual([512, 341]);
-  await expect(page.getByRole('status').first()).toContainText('The scene runs on 512');
   expect(errors).toEqual([]);
 });
 

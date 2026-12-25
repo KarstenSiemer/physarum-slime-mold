@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CIRCUITS, flipped } from '../../model/circuits';
 import { constrain } from '../../model/params';
 import { presetOf } from '../../model/strain-presets';
+import { nebulaHash, parseNebula } from '../../nebula/address';
+import { KINDS, PALETTE_NAMES } from '../../nebula/kinds';
 import { SHARP } from '../film/film';
 import {
   after,
@@ -9,6 +11,7 @@ import {
   changesOf,
   DARK_MS,
   entryAt,
+  Faults,
   FADE_MS,
   flipsAt,
   inputOf,
@@ -28,16 +31,22 @@ import {
   showHash,
   TINY,
   titleOf,
+  lineOf,
+  netOf,
+  COLORS,
+  TINY_NET,
   WAIT,
   type Entry,
+  type SceneEntry,
 } from './show';
 
 const FRAME = 1000 / 60;
-const entry: Entry = { kind: 'scene', id: 'maze', pace: 60, from: 30, best: [100, 500], ends: 630, camera: 'in' };
+const entry: SceneEntry = { kind: 'scene', id: 'maze', pace: 60, from: 30, best: [100, 500], ends: 630, camera: 'in' };
+const scenes = (program: readonly Entry[]) => program.filter((e) => e.kind === 'scene');
 const list = ['a', 'b', 'c'].map((id): Entry => ({ ...entry, id }));
 
 describe('the program', () => {
-  it.each([...PROGRAM, ...TINY])('$id is a scene that shows its best steps', (e) => {
+  it.each(scenes([...PROGRAM, ...TINY]))('$id is a scene that shows its best steps', (e) => {
     const p = sceneOf(e);
     if (!p) throw new Error('no scene');
     expect(e.from).toBeLessThanOrEqual(e.best[0]);
@@ -68,6 +77,7 @@ describe('the program', () => {
       ['wide-weave', 'three-networks'], // three colours
       ['siege'],
       ['cyclones'],
+      ['growing-net'], // the only one in space
     ];
     const lookOf = (e: Entry) => looks.findIndex((l) => l.includes(e.id));
     for (const e of PROGRAM) {
@@ -77,8 +87,44 @@ describe('the program', () => {
   });
 
   it('gives every scene a new seed each time', () => {
-    const seeds = PROGRAM.flatMap((e) => [1, 2].map(() => sceneOf(e)?.settings().seed));
+    const seeds = scenes(PROGRAM).flatMap((e) => [1, 2].map(() => sceneOf(e)?.settings().seed));
     expect(new Set(seeds).size).toBe(seeds.length);
+  });
+
+  it('has the growing net with the words of the view Nebula, and each time with other colors and another seed', () => {
+    const nets = PROGRAM.filter((e) => e.kind === 'net');
+    expect(nets.map((e) => e.id)).toEqual(['growing-net']);
+    for (const e of [...nets, ...TINY_NET.filter((e) => e.kind === 'net')]) {
+      expect(titleOf(e)).toBe(KINDS.growing.name);
+      expect(lineOf(e)).toBe(KINDS.growing.art);
+    }
+    for (const e of scenes(PROGRAM)) expect(lineOf(e)).toBeUndefined();
+    expect([...COLORS].sort()).toEqual(Object.keys(PALETTE_NAMES).sort());
+    expect([0, 1, 2, 3, 4].map((n) => netOf(n, 0, true).palette)).toEqual([...COLORS, COLORS[0]]);
+    // Every seed is one that the address of the view can name.
+    for (const random of [0, 0.5, 1 - Number.EPSILON]) {
+      const { seed } = netOf(0, random, true);
+      expect(parseNebula(nebulaHash('growing', seed))).toEqual({ kind: 'growing', seed });
+    }
+    expect(netOf(0, 0.2, true).seed).not.toBe(netOf(0, 0.7, true).seed);
+    // The camera flies in only when it may move.
+    expect([true, false].map((moves) => netOf(0, 0, moves).still)).toEqual([false, true]);
+  });
+
+  it('gives the net another try after a fault, and a rest that doubles after more of them in a row', () => {
+    const [faults, hour] = [new Faults(), 3_600_000];
+    expect(faults.rests(0)).toBe(false);
+    faults.add(0);
+    expect(faults.rests(0)).toBe(false);
+    faults.add(10);
+    expect([10, hour + 9, hour + 10].map((now) => faults.rests(now))).toEqual([true, true, false]);
+    faults.add(2 * hour);
+    expect([4 * hour - 1, 4 * hour].map((now) => faults.rests(now))).toEqual([true, false]);
+    // Its turn came: two faults days apart are not two in a row.
+    faults.clear();
+    expect(faults.rests(2 * hour)).toBe(false);
+    faults.add(3 * hour);
+    expect(faults.rests(3 * hour)).toBe(false);
   });
 
   it('goes round in its order, and leaves out what failed', () => {
@@ -205,15 +251,15 @@ describe('the clock', () => {
 describe('the camera', () => {
   /** 3,072 cells on 2,560 pixels. */
   const scale = 1.2;
-  function path(e: Entry, share: (seconds: number) => number, cells = scale) {
+  function path(e: SceneEntry, share: (seconds: number) => number, cells = scale) {
     const camera = new Camera(e);
     const zooms = [camera.tick(0, 0, cells)];
     for (let t = FRAME; t <= secondsOf(e) * 1000 * LONGEST; t += FRAME)
       zooms.push(camera.tick(FRAME, Math.min(1, share(t / 1000)), cells));
     return zooms;
   }
-  const steady = (e: Entry) => (t: number) => t / secondsOf(e);
-  const long: Entry = { ...entry, ends: 30 + 60 * 80 };
+  const steady = (e: SceneEntry) => (t: number) => t / secondsOf(e);
+  const long: SceneEntry = { ...entry, ends: 30 + 60 * 80 };
   const speeds = (zooms: number[]) => zooms.slice(1).map((z, i) => (Math.log(z / (zooms[i] ?? 1)) / FRAME) * 1000);
 
   it.each(['in', 'out'] as const)('moves %s, starts and ends at rest, and stays sharp', (move) => {
@@ -266,7 +312,7 @@ describe('the switches of a circuit', () => {
   });
 
   it('every circuit of the program shows all its positions', () => {
-    for (const e of PROGRAM) {
+    for (const e of scenes(PROGRAM)) {
       const id = sceneOf(e)?.circuit;
       if (!id || !e.flips) continue;
       expect(flipsAt(e.flips, e.ends)).toBeGreaterThanOrEqual(2 ** CIRCUITS[id].inputs.length - 1);

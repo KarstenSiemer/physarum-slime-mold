@@ -177,6 +177,8 @@
   /** The view shows: the slime mold rests, without steps and pictures. Until the code is there, it goes on. The view waits
    * for the end of a film. */
   const nebulaShows = $derived(nebula && NebulaView !== undefined && !resting);
+  /** The slime mold rests under a nebula: that of the view, or the growing net in the show (ADR 0130). */
+  const covering = $derived(nebulaShows || (show.on && show.net !== undefined));
   let nebulaButton: HTMLButtonElement;
   /** The last address of a scene. */
   let sceneHash = '';
@@ -306,11 +308,11 @@
     if (nebulaShows) app.scenes = app.learn = false;
   });
 
-  // The frame loop of the slime mold runs only while the view is closed. After an error it stays stopped.
+  // The frame loop of the slime mold runs only while no nebula lies over it. After an error it stays stopped.
   $effect(() => {
     const engine = ready ? getEngine() : undefined;
     // A film and the test run their steps themselves (makeFilm(), runBench()).
-    if (!engine || nebulaShows || resting || untrack(() => app.error)) return;
+    if (!engine || covering || resting || untrack(() => app.error)) return;
     engine.invalidate();
     engine.start();
     return () => {
@@ -502,6 +504,8 @@
 
   /** Nothing runs any more: the page says why, or the show brings it back. `ran`: false without a graphics device. */
   function failed(message: string, ran = true) {
+    // The first reason stands. A lost device can bring more than one, and the later ones know nothing of Full power.
+    if (app.error) return;
     const power = ran ? powerFailed() : '';
     app.error = message + power;
     showFailed({ ran, power: power !== '' });
@@ -519,8 +523,8 @@
     const e = getEngine();
     if (!e) return;
     // Also while rebuilding: that time must not count.
-    if (tuner.running) autoTune(tuner, e, performance.now(), document.visibilityState === 'visible' && !nebulaShows);
-    if (nebulaShows || resting) {
+    if (tuner.running) autoTune(tuner, e, performance.now(), document.visibilityState === 'visible' && !covering);
+    if (covering || resting) {
       last = { t: performance.now(), frames: e.frames, step: e.sim.step };
       return;
     }
@@ -936,8 +940,8 @@
       style:height={laid && `${laid.height}px`}
       style:scale={laid?.scale}
     >
-      {#if !app.testing}
-        <!-- The test shows other scenes. -->
+      {#if !app.testing && !show.net}
+        <!-- The test shows other scenes, and the growing net of the show lies over this one. -->
         <Rails />
         <CircuitLayer />
         <GateLabels />

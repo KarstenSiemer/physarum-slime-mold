@@ -78,9 +78,9 @@ the Gel style, Show slime, and the tubes drawn by their flow._
     ([ADR 0129](docs/adr/0129-films-of-the-nebula.md)): from the first step with up to 7.5 million agents, or from now.
   - **Record the screen**, for a film in which you play: press **H**. All controls go away. Then start the recorder of
     your computer. The keys 1 to 9 choose a tool. H brings the controls back.
-  - **Show without end** ([ADR 0126](docs/adr/0126-the-show-without-end.md)): press **P**. Nine scenes play one after
-    another, each time with a new start, for a live stream or a screen on the wall. N goes on, Escape ends it.
-    [A live stream with OBS](docs/live-stream.md) says how to send it to YouTube.
+  - **Show without end** ([ADR 0126](docs/adr/0126-the-show-without-end.md)): press **P**. Nine scenes and the growing
+    net of the Nebula play one after another, each time with a new start, for a live stream or a screen on the wall. N goes
+    on, Escape ends it. [A live stream with OBS](docs/live-stream.md) says how to send it to YouTube.
 - Use a strong graphics card ([ADR 0124](docs/adr/0124-full-power-the-wide-weave-and-a-test-of-the-computer.md)): the
   switch **Full power**, under Scene, lets the grid use up to 4 GB of memory in place of 1 GB. **Test this computer** then
   measures how fast it is. The scene **Wide weave** has the shape of a film and 8 million agents.

@@ -1,7 +1,8 @@
 # A live stream with OBS
 
 The app can play its scenes one after another without a person: the show without end
-([ADR 0126](adr/0126-the-show-without-end.md)). OBS Studio opens the app itself and sends the picture to YouTube. No
+([ADR 0126](adr/0126-the-show-without-end.md)). The growing net of the view Nebula has its turn among them
+([ADR 0130](adr/0130-the-growing-net-in-the-show.md)). OBS Studio opens the app itself and sends the picture to YouTube. No
 window, no pointer and no monitor of that size is needed.
 
 **Nobody has tested this whole chain yet.** The show ran in Chromium on a Mac. OBS, a Windows PC and YouTube did not run.
@@ -72,10 +73,14 @@ line must carry 24 Mbit/s all the time, about 260 GB in a day. With less, stream
 - **The browser itself can fail.** Then nothing in the page helps. Whether OBS loads the source again is not known.
 - **Money.** The rules of YouTube for income are stricter than those for a stream:
   [repetitive content](https://support.google.com/youtube/answer/1311392?hl=en) does not earn. A silent show can count as that.
+- **The growing net** says below its name that it is art and no simulation. Each time it has another start and the next of
+  four palettes. It needs WebGPU. Where it cannot run, the show plays the other scenes and says nothing. Its size finds itself: it gets
+  smaller when the graphics card is late, and an hour later it tries the larger one again. With **Full power** it starts
+  as without it, and gets larger from round to round while the card has room.
 - **Full power** in the app goes off when the graphics card fails. The app says so when somebody ends the show.
 - **Options of the address.** `#show&names=off` shows no names and no texts of the circuit. `#show&camera=off` keeps the whole
-  picture. `#show&from=siege` starts with the scene Siege. The names for `from` are, in the order of the show: `closed-rim`,
-  `siege`, `maze`, `three-networks`, `silk`, `cyclones`, `city-paris`, `wide-weave` and `two-of-three`. With another word the
+  picture, and does not fly into the growing net. `#show&from=siege` starts with the scene Siege. The names for `from` are, in the order of the show: `closed-rim`,
+  `siege`, `maze`, `three-networks`, `growing-net`, `silk`, `cyclones`, `city-paris`, `wide-weave` and `two-of-three`. With another word the
   show starts with the first one. The credit of a map always shows, since its license asks for it.
 
 ## If the Browser source is black or slow

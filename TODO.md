@@ -653,7 +653,11 @@ Also open for the owner:
 - [x] Scenes one after another with `#show`, the slow camera, the address for OBS, and a fade for the export (2026-12-25).
 - [ ] One stream by the owner with [the guide for OBS](docs/live-stream.md): 30 minutes, then a night, both Unlisted. Does the
       Browser source run WebGPU? How many Mbit/s do the fine threads need? Does the memory stay level?
-- [ ] The Nebula as an entry: one turn of its camera takes 180 s. It needs a start without its controls and its history entry.
+- [x] The growing net of the Nebula as an entry, one turn of 65 s in each round (ADR 0130, 2026-12-25).
+- [ ] The growing net in the show with Full power, on the owner's PC: it starts with 1.5 million agents and may go up to 7.5
+      million, one size each round (ADR 0130). Does it get there, and does it keep 60 pictures per second?
+- [ ] The fades of Three strains stutter on a shared graphics card (ADR 0130). Do they on a free one? If so, let the scene
+      make fewer steps per second while it fades.
 - [ ] A film that repeats with a crossfade, for scenes that look the same all the time. The first 2.5 s must wait on the disk.
 - [ ] A real loss of the graphics device, by hand with `about:gpucrash`.
 - [ ] The speeds and the steps of the program again on the owner's PC. Three strains can then run longer.

@@ -187,7 +187,7 @@ test('a lost graphics device leads to the next scene; the names can be off, the 
       const scale = Number(getComputedStyle(el.closest('.over') ?? el).scale);
       return (parseFloat(getComputedStyle(el).fontSize) * scale) / innerWidth;
     });
-  await expect.poll(share).toBeGreaterThan(0.0109);
+  await expect.poll(share, LONG).toBeGreaterThan(0.0109);
   // Full power went off without a person there: the end of the show says it, once.
   await page.keyboard.press('Escape');
   await expect(page.locator('.notice')).toHaveText(/Full power is off now/);

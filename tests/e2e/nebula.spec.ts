@@ -321,6 +321,13 @@ test('quick choices and an early close leave nothing of Nebula behind', async ({
   expect(await page.evaluate(() => (globalThis.nebula?.camera as { speed?: number }).speed)).toBe(0);
   const time = await page.evaluate(() => globalThis.nebula?.time ?? 0);
   await nebulaReaches(page, time + 0.05);
+
+  // A browser that cannot save a film says why, and offers no export.
+  await page.evaluate(() => Reflect.deleteProperty(globalThis, 'showSaveFilePicker'));
+  await page.keyboard.press('v');
+  const card = view.getByRole('region', { name: 'Video' });
+  await expect(card.getByText('This browser cannot save a film.')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Export video' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

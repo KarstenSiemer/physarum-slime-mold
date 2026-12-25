@@ -29,6 +29,10 @@ export class Lateness {
   private late = 0;
   private well = 0;
   private quick = 0;
+  /** The mean time of a picture in the last span, ms. */
+  mean = Infinity;
+  /** The graphics card counted as quick, and no span since then was slower. */
+  room = false;
 
   /** A picture is finished at `now` and took `took` ms. Returns a verdict once for each two spans, or five for `quick`. */
   picture(now: number, took: number, heavy = false): Verdict | undefined {
@@ -47,6 +51,8 @@ export class Lateness {
     this.late = late ? this.late + 1 : 0;
     this.well = late ? 0 : this.well + 1;
     this.quick = mean < SHORT ? this.quick + 1 : 0;
+    this.mean = mean;
+    if (mean >= SHORT) this.room = false;
     this.from = now;
     this.count = this.took = 0;
     if (this.late === 2) {
@@ -55,6 +61,7 @@ export class Lateness {
     }
     if (this.quick === QUICK_SPANS) {
       this.quick = this.well = 0;
+      this.room = true;
       return 'quick';
     }
     if (this.well < 2) return undefined;
@@ -66,6 +73,8 @@ export class Lateness {
   reset(): void {
     this.from = undefined;
     this.count = this.took = this.late = this.well = this.quick = 0;
+    this.mean = Infinity;
+    this.room = false;
   }
 }
 
@@ -92,6 +101,11 @@ export class Softness {
     return PARTS[this.place] ?? 1;
   }
 
+  /** The mean time of a sharp picture, ms, when it leaves room for more work. Undefined: it is soft, or it leaves none. */
+  get room(): number | undefined {
+    return this.place === 0 && this.late.room ? this.late.mean : undefined;
+  }
+
   /**
    * After each picture. Returns `size` when the next one gets another size, `slow` when only less work would help, and
    * `well` when that is over.
@@ -107,6 +121,7 @@ export class Softness {
     if (verdict === 'quick' && this.place > 0 && !this.stays) {
       this.place--;
       this.tried = true;
+      this.late.room = false; // nobody measured the larger picture yet
       return 'size';
     }
     return verdict && 'well';
@@ -129,4 +144,41 @@ export class Softness {
     this.sharp = true;
     this.late.reset();
   }
+}
+
+/** Turns of the net in the show until it tries a larger colony again, after one that came late: about an hour. */
+export const REST = 5;
+
+/** What a turn of the net in the show learned about this computer, for the next one (ADR 0130). */
+export interface Learned {
+  /** The colony: each turn makes the plans anew, so its number of agents names it. */
+  agents: number;
+  soft: Softness;
+  /** Turns before it may try a larger colony. */
+  rest: number;
+  /** The rest after the next colony that is too large. */
+  again: number;
+}
+export const firstTurn = (agents: number): Learned => ({ agents, soft: new Softness(false), rest: 0, again: REST });
+
+/**
+ * The colony of the next turn. `sizes`: all that this computer may have, from the largest. `usual`: the one that the first
+ * turn has. `slow`: this turn came late to its end with the softest picture, or the memory was full.
+ *
+ * A smaller colony is no end: another program can have had the graphics card for a while. So a sharp turn brings the larger
+ * one back after a rest, and at worst that turn is soft. The rest doubles each time that this fails. A colony above the usual
+ * one needs Full power. The pictures before it must promise that it comes in time, and it must stay sharp.
+ */
+export function nextTurn(turn: Learned, slow: boolean, sizes: number[], usual: number): Learned {
+  const { agents, soft, rest } = turn;
+  const at = sizes.indexOf(agents);
+  const [larger, smaller] = [sizes[at - 1], at < 0 ? undefined : sizes[at + 1]];
+  const again = agents >= usual && !slow ? REST : turn.again;
+  // Another colony is another load: it begins sharp.
+  if (smaller !== undefined && (slow || (agents > usual && soft.part < 1)))
+    return { ...firstTurn(smaller), rest: again, again: 2 * again };
+  if (rest === 0 && larger !== undefined && soft.part === 1 && !slow)
+    if (larger <= usual || (soft.room !== undefined && (soft.room * larger) / agents < LONG))
+      return { ...firstTurn(larger), again };
+  return { agents, soft, rest: Math.max(0, rest - 1), again };
 }

@@ -1,3 +1,5 @@
+import { OutOfMemoryError } from '../engine/gpu';
+import { memoryBudget } from '../engine/sizing';
 import type { KindId } from './address';
 import { Nebula } from './nebula';
 import {
@@ -11,6 +13,7 @@ import {
   type RimPlan,
 } from './rim/plans';
 import { FIRST, RimNebula } from './rim/rim';
+import { errorOf, scoped } from './scoped';
 import { choicesFor, nebulaBytes, planFor, PLANS, TINY, type Plan } from './sizes';
 
 /** The speeds that a person chooses, on the page and for a film. */
@@ -34,7 +37,7 @@ export interface Running {
   /** Seconds since its start, at normal speed. */
   readonly time: number;
   resize(width: number, height: number): void;
-  frame(dt: number, target: GPUTextureView, paused: boolean): void;
+  frame(dt: number, target: GPUTextureView, paused?: boolean): void;
   /** Where the middle shows, in shares of the picture to the right and up of its middle. The star web fills it all. */
   aim?(right: number, up: number, atOnce: boolean): void;
   /** Draws this moment as a still of any size. The next live picture needs resize() before it. */
@@ -55,6 +58,8 @@ export interface Running {
   finish(stop: () => boolean): Promise<void>;
   /** 1 is normal. */
   setSpeed(speed: number): void;
+  /** The camera stays where it is, while the net goes on to grow. Only the growing net. */
+  holdCamera?(): void;
   /** Only a kind that has palettes. */
   setPalette?(palette: PaletteId): void;
   destroy(): void;
@@ -83,6 +88,14 @@ export interface Device {
   /** For the tests: sizes that also a processor without a graphics card draws. */
   tiny: boolean;
 }
+
+/** This computer. `fullPower`: the switch of the app (ADR 0124). */
+export const thisDevice = (fullPower: boolean, tiny: boolean): Device => ({
+  budget: memoryBudget((navigator as { deviceMemory?: number }).deviceMemory, fullPower),
+  touch: matchMedia('(pointer: coarse)').matches,
+  fullPower,
+  tiny,
+});
 
 export interface Kind {
   id: KindId;
@@ -172,6 +185,9 @@ const rimPlan = (plan: RimPlan): KindPlan => ({
     // A copy: the speed and the colours change while it runs.
     const settings = { ...plan.settings, look: { ...plan.settings.look } };
     const core = await RimNebula.create(device, format, seed, settings);
+    const hold = () => {
+      core.camera.setSpeed(0, core.now);
+    };
     return {
       kind: 'growing',
       agents: settings.agents,
@@ -210,8 +226,9 @@ const rimPlan = (plan: RimPlan): KindPlan => ({
         core.camera.setSpeed(1, core.now);
         // A larger volume takes longer to fill.
         await core.run(plan === RIM_TINY ? 30 : (GROWN.growing * settings.cells) / 224, stop);
-        core.camera.setSpeed(0, core.now);
+        hold();
       },
+      holdCamera: hold,
       setSpeed(speed) {
         settings.pace = plan.settings.pace * speed;
       },
@@ -238,6 +255,37 @@ function share<P>(make: (plan: P) => KindPlan, own: P, choices: P[], all: readon
 export function smaller(plan: KindPlan, all: KindPlan[]): KindPlan | undefined {
   const i = all.indexOf(plan);
   return i < 0 ? undefined : all[i + 1];
+}
+
+/**
+ * Makes the nebula of a plan with the pictures of `size`. A plan that does not fit into the memory gives way to the next
+ * smaller one of `all`.
+ */
+export async function makeNebula(
+  device: GPUDevice,
+  plan: KindPlan,
+  all: KindPlan[],
+  seed: number,
+  size: (plan: KindPlan) => [number, number],
+): Promise<{ plan: KindPlan; nebula: Running }> {
+  try {
+    const nebula = await plan.create(device, navigator.gpu.getPreferredCanvasFormat(), seed);
+    // The pictures take memory too.
+    const error = errorOf(
+      await scoped(device, () => {
+        nebula.resize(...size(plan));
+      }),
+    );
+    if (error) {
+      nebula.destroy();
+      throw error;
+    }
+    return { plan, nebula };
+  } catch (err) {
+    const next = smaller(plan, all);
+    if (!(err instanceof OutOfMemoryError) || !next) throw err;
+    return makeNebula(device, next, all, seed, size);
+  }
 }
 
 export const KINDS: Readonly<Record<KindId, Kind>> = {

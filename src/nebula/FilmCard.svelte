@@ -27,7 +27,7 @@
   import FilmFields from '../ui/film/FilmFields.svelte';
   import FilmProgress from '../ui/film/FilmProgress.svelte';
   import FilmSaved from '../ui/film/FilmSaved.svelte';
-  import { film, noExport, sizes, TINY_PICTURES, type Said } from '../ui/film/state.svelte';
+  import { cannotExport, film, noExport, sizes, TINY_PICTURES, type Said } from '../ui/film/state.svelte';
   import { filmColonies, insideAt, orderOf, sizesOf, type FilmOrder, type Measured } from './film';
   import { PALETTE_NAMES, SPEEDS, type KindPlan, type PaletteId } from './kinds';
 
@@ -79,7 +79,7 @@
   /** Measures for every nebula and every size, once it runs. Other work only slows a measurement: the fastest counts. */
   $effect(() => {
     const mine = { page, size };
-    if (!runs || filming || busy || (asked?.page === page && asked.size === size)) return;
+    if (!runs || filming || busy || cannotExport() || (asked?.page === page && asked.size === size)) return;
     if (known !== page) measured = undefined;
     known = page;
     asked = mine;
@@ -134,90 +134,98 @@
     </header>
     <!-- First: below the choices it would lie out of sight. -->
     {#if said}<FilmSaved {said} bind:first />{/if}
-    <h3>Export a file</h3>
-    <p class="help">
-      Draws the film picture by picture. It takes much longer than the film lasts, and the film stays even.
-    </p>
-    <FilmFields
-      bind:size={() => size, (id: SizeId) => (choice.size = id)}
-      bind:seconds={choice.seconds}
-      bind:fade={choice.fade}
-      sizes={offered}
-    >
-      <fieldset>
-        <legend>Start</legend>
-        <label>
-          <input type="radio" name="nebula-film-start" value="beginning" bind:group={choice.start} /> From the beginning
-        </label>
-        <label><input type="radio" name="nebula-film-start" value="now" bind:group={choice.start} /> From now</label>
-      </fieldset>
-      {#if now}
-        <p class="help">
-          Films this nebula as you turned it, with its own agents and its speed. You cannot turn it during the film.
-        </p>
-      {:else}
-        {#if colonies.length > 1}
+    {#if cannotExport()}
+      <p class="why">This browser cannot save a film. Use Chrome or Edge on a computer.</p>
+      <p class="help">
+        Or record the screen: the button Hide controls (key H) leaves only the picture. Then start the screen recorder
+        of your computer or phone.
+      </p>
+    {:else}
+      <h3>Export a file</h3>
+      <p class="help">
+        Draws the film picture by picture. It takes much longer than the film lasts, and the film stays even.
+      </p>
+      <FilmFields
+        bind:size={() => size, (id: SizeId) => (choice.size = id)}
+        bind:seconds={choice.seconds}
+        bind:fade={choice.fade}
+        sizes={offered}
+      >
+        <fieldset>
+          <legend>Start</legend>
+          <label>
+            <input type="radio" name="nebula-film-start" value="beginning" bind:group={choice.start} /> From the beginning
+          </label>
+          <label><input type="radio" name="nebula-film-start" value="now" bind:group={choice.start} /> From now</label>
+        </fieldset>
+        {#if now}
+          <p class="help">
+            Films this nebula as you turned it, with its own agents and its speed. You cannot turn it during the film.
+          </p>
+        {:else}
+          {#if colonies.length > 1}
+            <label class="field">
+              <span>Colony</span>
+              <select bind:value={() => colony.cells, (cells: number) => (choice.cells = cells)}>
+                {#each colonies as p (p)}<option value={p.cells}>{agents(p)}</option>{/each}
+              </select>
+            </label>
+            {#if colony !== page}
+              <p class="help">
+                This is not the {net ? 'net' : 'web'} on the page: a larger colony {net ? 'grows' : 'makes'} another one.
+                For the same {net ? 'net' : 'web'} take {page.agents.toLocaleString('en-US')} agents.
+              </p>
+            {/if}
+          {/if}
           <label class="field">
-            <span>Colony</span>
-            <select bind:value={() => colony.cells, (cells: number) => (choice.cells = cells)}>
-              {#each colonies as p (p)}<option value={p.cells}>{agents(p)}</option>{/each}
+            <span>Speed</span>
+            <select bind:value={choice.speed}>
+              {#each SPEEDS as value (value)}<option {value}>{value} ×</option>{/each}
             </select>
           </label>
-          {#if colony !== page}
+          {#if net}
+            <label class="check"><input type="checkbox" bind:checked={choice.slow} /> Slow start</label>
             <p class="help">
-              This is not the {net ? 'net' : 'web'} on the page: a larger colony {net ? 'grows' : 'makes'} another one. For
-              the same {net ? 'net' : 'web'} take {page.agents.toLocaleString('en-US')} agents.
+              The colony grows at half the speed until the camera flies in.
+              {#if inside !== undefined}The camera is inside after about {Math.round(inside)} seconds.{/if}
             </p>
+            {#if inside === undefined}
+              <p class="why">
+                This film ends before the camera is inside. Take a longer film, a higher speed or no slow start.
+              </p>
+            {/if}
+          {:else}
+            <p class="help">The web needs a few seconds to appear. For a finished web take From now.</p>
           {/if}
         {/if}
-        <label class="field">
-          <span>Speed</span>
-          <select bind:value={choice.speed}>
-            {#each SPEEDS as value (value)}<option {value}>{value} ×</option>{/each}
-          </select>
-        </label>
-        {#if net}
-          <label class="check"><input type="checkbox" bind:checked={choice.slow} /> Slow start</label>
-          <p class="help">
-            The colony grows at half the speed until the camera flies in.
-            {#if inside !== undefined}The camera is inside after about {Math.round(inside)} seconds.{/if}
-          </p>
-          {#if inside === undefined}
-            <p class="why">
-              This film ends before the camera is inside. Take a longer film, a higher speed or no slow start.
-            </p>
-          {/if}
-        {:else}
-          <p class="help">The web needs a few seconds to appear. For a finished web take From now.</p>
+      </FilmFields>
+      <dl>
+        <dt>Film</dt>
+        <dd>{FPS} pictures per second, seed {seed}{palette ? `, colors ${PALETTE_NAMES[palette]}` : ''}</dd>
+        {#if now || colonies.length === 1}
+          <dt>Agents</dt>
+          <dd>{colony.agents.toLocaleString('en-US')}, as on this page</dd>
         {/if}
+      </dl>
+      {#if !net}<p class="help">In 4K the threads would look like sand, so 1440p is the largest size here.</p>{/if}
+      {#if why}<p class="why">{why}</p>{/if}
+      <p class="help">Leave more room on the disk than the file needs. A full disk loses the film.</p>
+      {#if !now}
+        <p class="help">The nebula on this page makes room for the film and starts again after it.</p>
       {/if}
-    </FilmFields>
-    <dl>
-      <dt>Film</dt>
-      <dd>{FPS} pictures per second, seed {seed}{palette ? `, colors ${PALETTE_NAMES[palette]}` : ''}</dd>
-      {#if now || colonies.length === 1}
-        <dt>Agents</dt>
-        <dd>{colony.agents.toLocaleString('en-US')}, as on this page</dd>
-      {/if}
-    </dl>
-    {#if !net}<p class="help">In 4K the threads would look like sand, so 1440p is the largest size here.</p>{/if}
-    {#if why}<p class="why">{why}</p>{/if}
-    <p class="help">Leave more room on the disk than the file needs. A full disk loses the film.</p>
-    {#if !now}
-      <p class="help">The nebula on this page makes room for the film and starts again after it.</p>
+      <div class="export">
+        <p class="cost">{time} An MP4 of at most about {bytesText(bytesOf(pictures, SIZES[size]))}.</p>
+        <button
+          type="button"
+          class="wide primary"
+          bind:this={exportButton}
+          onclick={() => void start()}
+          disabled={why !== undefined || !film.can || !runs}
+        >
+          Export video
+        </button>
+      </div>
     {/if}
-    <div class="export">
-      <p class="cost">{time} An MP4 of at most about {bytesText(bytesOf(pictures, SIZES[size]))}.</p>
-      <button
-        type="button"
-        class="wide primary"
-        bind:this={exportButton}
-        onclick={() => void start()}
-        disabled={why !== undefined || !film.can || !runs}
-      >
-        Export video
-      </button>
-    </div>
   </section>
 {/if}
 

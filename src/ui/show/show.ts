@@ -3,14 +3,13 @@
 import type { Settings } from '../../model/params';
 import { presetById } from '../../model/presets';
 import { LEVEL, STRAIN_PRESETS, takePreset } from '../../model/strain-presets';
+import type { PaletteId } from '../../nebula/kinds';
 import { SHARP } from '../film/film';
 
-/** A scene of the program. Later entries of another kind can stand beside it, such as a view with a clock of its own. */
-export interface SceneEntry {
-  readonly kind: 'scene';
-  /** Its name in the address: the id of the scene (presets.ts), unless `scene` names another one. */
+/** What every entry of the program has. */
+interface Timed {
+  /** Its name in the address. */
   readonly id: string;
-  readonly scene?: string;
   /** Steps per second. */
   readonly pace: number;
   /** The step at which the scene comes out of the dark: before it, the picture is empty or restless. */
@@ -19,6 +18,14 @@ export interface SceneEntry {
   readonly best: readonly [number, number];
   /** The step at which the scene begins to go into the dark. */
   readonly ends: number;
+  /** A slow computer leaves the entry after so many seconds. Without it, after LONGEST times the seconds of its steps. */
+  readonly most?: number;
+}
+/** A scene of the slime mold. */
+export interface SceneEntry extends Timed {
+  readonly kind: 'scene';
+  /** The scene (presets.ts), if it is not the one with the id of the entry. */
+  readonly scene?: string;
   /** What the show changes in the settings of the scene. */
   readonly settings?: Partial<Settings>;
   /** The preset (strain-presets.ts) that strain A takes, with its number of agents. The entry then has its name. */
@@ -29,10 +36,15 @@ export interface SceneEntry {
   readonly camera?: Move;
   /** A circuit turns one switch at a time: at the step `first`, and then again after `every` steps. */
   readonly flips?: { readonly first: number; readonly every: number };
-  /** A slow computer leaves the scene after so many seconds. Without it, after LONGEST times the seconds of its steps. */
-  readonly most?: number;
 }
-export type Entry = SceneEntry;
+/**
+ * The growing net of the view Nebula (ADR 0127, ADR 0130), on a canvas and a graphics device of its own. It counts its time
+ * in steps of a thirtieth of a second, on a graphics card that keeps up.
+ */
+export interface NetEntry extends Timed {
+  readonly kind: 'net';
+}
+export type Entry = SceneEntry | NetEntry;
 export type Move = 'in' | 'out';
 
 /** The shape of a film: for the scenes that run on any grid. It is sharp up to 4K. */
@@ -57,6 +69,8 @@ export const PROGRAM: readonly Entry[] = [
   { kind: 'scene', id: 'siege', pace: 60, from: 60, best: [150, 2000], ends: 2400, camera: 'out' },
   { kind: 'scene', id: 'maze', pace: 60, from: 100, best: [200, 2900], ends: 3300 },
   { kind: 'scene', id: 'three-networks', pace: 60, from: 60, best: [400, 3600], ends: 3800 },
+  // The ball grows for 12 s, then the camera flies in.
+  { kind: 'net', id: 'growing-net', pace: 30, from: 0, best: [60, 1950], ends: 1950 },
   {
     kind: 'scene',
     id: 'silk',
@@ -116,14 +130,75 @@ export const TINY: readonly Entry[] = [
   },
   { kind: 'scene', id: 'tokyo', pace: 60, from: 5, best: [5, 60], ends: 1e6 },
 ];
+/** `?show=net`: the growing net between two scenes with the same passes. Only the key N ends the last one. */
+export const TINY_NET: readonly Entry[] = [
+  ...TINY.slice(0, 1),
+  { kind: 'net', id: 'growing-net', pace: 30, from: 0, best: [0, 45], ends: 45, most: 200 },
+  {
+    kind: 'scene',
+    id: 'silk',
+    scene: 'closed-rim',
+    strain: 'silk',
+    pace: 60,
+    from: 5,
+    best: [5, 60],
+    ends: 1e6,
+    settings: { lattice: [320, 180] },
+  },
+];
 
-export const sceneOf = (e: Entry) => presetById(e.scene ?? e.id);
-const strainOf = (e: Entry) => STRAIN_PRESETS.find((p) => p.id === e.strain && p.world === 'shared');
+export const sceneOf = (e: SceneEntry) => presetById(e.scene ?? e.id);
+const strainOf = (e: SceneEntry) => STRAIN_PRESETS.find((p) => p.id === e.strain && p.world === 'shared');
+/** The words of the view Nebula, here again: the start of the app does not load its code. */
+const NET = { name: 'Growing net', line: 'Art, no simulation of a nebula or of a slime mold' } as const;
 /** What the name over the picture says. */
-export const titleOf = (e: Entry) => strainOf(e)?.name ?? sceneOf(e)?.name ?? '';
+export const titleOf = (e: Entry) => (e.kind === 'net' ? NET.name : (strainOf(e)?.name ?? sceneOf(e)?.name ?? ''));
+/** The line below the name: a picture that is no simulation says so. */
+export const lineOf = (e: Entry) => (e.kind === 'net' ? NET.line : undefined);
+
+/** The colors of the net, one after the other. */
+export const COLORS: readonly PaletteId[] = ['nebula', 'ember', 'ice', 'moss'];
+/**
+ * The net that comes as number `n` (from 0). `random`: from 0 to 1, without 1. `moves`: the show has its slow camera, and the
+ * system wants no reduced motion. Without it, the camera stays outside, and the colony grows before it.
+ */
+export const netOf = (n: number, random: number, moves: boolean) => ({
+  seed: 1 + Math.floor(random * 999_999),
+  palette: COLORS[n % COLORS.length] ?? 'nebula',
+  still: !moves,
+});
+
+/** After so many faults one after the other the net rests, for this long the first time, in ms. */
+const MOST_FAULTS = 2;
+const REST_MS = 3_600_000;
+
+/**
+ * The faults of the net: it could not start or go on, or its picture did not come. A stream runs for days, so no fault ends
+ * it for good: after the second one in a row it rests for an hour, and after each more for twice as long.
+ */
+export class Faults {
+  private count = 0;
+  private until = -Infinity;
+
+  /** `now`: any clock, in ms. */
+  add(now: number) {
+    this.count++;
+    if (this.count >= MOST_FAULTS) this.until = now + REST_MS * 2 ** (this.count - MOST_FAULTS);
+  }
+
+  /** The net had its turn. */
+  clear() {
+    this.count = 0;
+    this.until = -Infinity;
+  }
+
+  rests(now: number): boolean {
+    return now < this.until;
+  }
+}
 
 /** What the show changes in `s`, the settings of the scene of the entry. */
-export function changesOf(e: Entry, s: Settings): Partial<Settings> {
+export function changesOf(e: SceneEntry, s: Settings): Partial<Settings> {
   const p = strainOf(e);
   if (!p) return { ...e.settings };
   return { ...e.settings, density: p.agents, strains: takePreset(s, 0, p, LEVEL) };
@@ -260,7 +335,7 @@ export class Camera {
   /** The part of its way that the camera has gone. */
   private at = 0;
 
-  constructor(private readonly entry: Entry) {}
+  constructor(private readonly entry: SceneEntry) {}
 
   /** The zoom `ms` later. `share` of the entry is done; `scale`: as in sharpZoom(). 1: no camera. */
   tick(ms: number, share: number, scale: number): number {
@@ -279,7 +354,7 @@ export class Camera {
 // ---- The switches of a circuit ----
 
 /** How many turns of a switch are due at `step`. */
-export const flipsAt = ({ first, every }: NonNullable<Entry['flips']>, step: number) =>
+export const flipsAt = ({ first, every }: NonNullable<SceneEntry['flips']>, step: number) =>
   step < first ? 0 : 1 + Math.floor((step - first) / every);
 
 /**
