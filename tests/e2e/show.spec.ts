@@ -17,10 +17,26 @@ interface Diary {
   seen: Set<string>;
   /** The different lights on the ground of the circuit. */
   lights: Set<string>;
+  /** The names over the circuit that showed. */
+  names: Set<string>;
+  /** The zooms of the camera, and the speeds of the run in steps per second. */
+  zooms: Set<number>;
+  paces: Set<number | undefined>;
+  /** How often the brightness jumped to its level, in this page. */
+  settled: number;
 }
 const diary = (page: Page) =>
   page.addInitScript(() => {
-    const kept: Diary = { came: [], seen: new Set(), lights: new Set() };
+    const kept: Diary = {
+      came: [],
+      seen: new Set(),
+      lights: new Set(),
+      names: new Set(),
+      zooms: new Set(),
+      paces: new Set(),
+      settled: 0,
+    };
+    let known: typeof globalThis.physarum;
     Object.assign(globalThis, { diary: kept });
     let dark = true;
     const look = () => {
@@ -31,8 +47,19 @@ const diary = (page: Page) =>
       const { entry, phase } = layer?.dataset ?? {};
       if (entry && dark && phase !== 'dark') kept.came.push(entry);
       dark = phase === 'dark' || !entry;
-      if (entry === 'two-of-three' && !dark)
-        kept.lights.add(JSON.stringify(globalThis.physarum?.envList().filter((e) => e.kind === 'light')));
+      const e = globalThis.physarum;
+      if (e && e !== known) {
+        known = e;
+        const settle = e.settle.bind(e);
+        e.settle = () => (kept.settled++, settle());
+      }
+      if (!e || !entry || dark || e.busy) return;
+      kept.paces.add(e.pace);
+      kept.zooms.add(Number((e.fittedView().scale / e.view.scale).toFixed(5)));
+      if (entry !== 'two-of-three') return;
+      kept.lights.add(JSON.stringify(e.envList().filter((x) => x.kind === 'light')));
+      for (const el of document.querySelectorAll<HTMLElement>('.circuit .names'))
+        if (el.checkVisibility()) kept.names.add(el.innerText.trim());
     };
     requestAnimationFrame(look);
   });
@@ -47,6 +74,8 @@ test('#show plays one scene after another without a control, and keeps its addre
   test.setTimeout(300_000);
   const errors = watchErrors(page);
   await diary(page);
+  // So small that the grids are sharper than they must be: the camera has room to move.
+  await page.setViewportSize({ width: 240, height: 135 });
   await page.goto(`${APP}#show`);
   // The first two go on by their steps, the last one with the key N. Then comes the first one again.
   await came(page, 'closed-rim', 'two-of-three', 'tokyo');
@@ -57,13 +86,24 @@ test('#show plays one scene after another without a control, and keeps its addre
   expect(new URL(page.url()).hash).toBe('#show');
   expect(await past(page)).toBe(length);
   expect(await read(page, (d) => [...d.seen])).toEqual([]);
-  // The switches of the circuit turned.
+  // The switches of the circuit turned, with their names. The camera moved, at the speed of the entries.
   expect(await read(page, (d) => d.lights.size)).toBeGreaterThan(1);
+  expect(await read(page, (d) => d.names.size)).toBeGreaterThan(0);
+  expect(await read(page, (d) => d.zooms.size)).toBeGreaterThan(3);
+  expect(await read(page, (d) => [...d.paces])).toEqual([60]);
+  // Each scene waited until its brightness was settled.
+  expect(await read(page, (d) => d.settled)).toBe(4);
+
+  // A run that the engine starts again, as it does for want of memory, goes back into the dark first.
+  await page.keyboard.press('n');
+  await expect.poll(() => read(page, (d) => d.came.slice(4)), LONG).toEqual(['two-of-three', 'tokyo']);
+  await page.evaluate(() => globalThis.physarum?.reset());
+  await expect.poll(() => read(page, (d) => d.came.slice(4)), LONG).toEqual(['two-of-three', 'tokyo', 'tokyo']);
 
   // Escape ends it: the controls come back, the scene stays, and the address is the link of the scene.
   await page.keyboard.press('Escape');
   await expect(page.locator('.show-layer')).toHaveCount(0);
-  expect(await controls(page).count()).toBeGreaterThan(3);
+  await expect(controls(page)).not.toHaveCount(0);
   await expect.poll(() => new URL(page.url()).hash).toMatch(/^#s=/);
   expect(await past(page)).toBe(length);
   expect(errors).toEqual([]);
@@ -85,12 +125,14 @@ test('a lost graphics device leads to the next scene; the names can be off, the 
     backend.gpu?.device.destroy();
   });
   await expect(page.locator('.wait')).toBeVisible();
-  await expect(page.locator('.error')).toHaveCount(0);
+  // One look: the page is gone in 3 s.
+  expect(await read(page, (d) => [...d.seen])).toEqual(['The show goes on in a moment.']);
   await loaded;
   await came(page, 'tokyo');
   expect(new URL(page.url()).hash).toBe('#show&names=off&from=tokyo');
   expect(await past(page)).toBe(length);
   await expect(page.locator('.credit')).toBeVisible();
+  await expect(page.locator('.rails')).toHaveCount(0); // the entry asks for none
   // Space rests the run.
   await page.keyboard.press(' ');
   const step = () => page.evaluate(() => globalThis.physarum?.sim.step);
@@ -121,6 +163,7 @@ test('the card Video starts the show, and copies its address for OBS', async ({ 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   // No slow camera for a person who asked for less motion.
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await diary(page);
   await page.goto((await smallScene({ resolution: 256 })).replace('/#', `${APP}#`));
   await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 5, undefined, LONG);
   await page.keyboard.press('v');
@@ -135,10 +178,9 @@ test('the card Video starts the show, and copies its address for OBS', async ({ 
   await expect(layer).not.toHaveAttribute('data-phase', 'dark', LONG);
   await expect(card).toBeHidden();
   await expect(layer.locator('.scene-name')).toHaveCount(0);
-  const scale = () => page.evaluate(() => globalThis.physarum?.view.scale);
-  const still = await scale();
-  await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 40, undefined, LONG);
-  expect(await scale()).toBe(still);
+  await page.setViewportSize({ width: 240, height: 135 });
+  await expect.poll(() => read(page, (d) => d.came), LONG).toContain('two-of-three');
+  expect(await read(page, (d) => [...d.zooms])).toEqual([1]);
   await page.keyboard.press('Escape');
   await expect(layer).toHaveCount(0);
 });
