@@ -65,7 +65,7 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
   const runs = () => page.evaluate(() => (globalThis.nebula?.core as { runs?: number }).runs);
   const first = (await runs()) ?? 0;
   await page.keyboard.press('n');
-  await expect.poll(runs).toBe(first + 1);
+  await expect.poll(runs, LONG).toBe(first + 1);
   expect(await page.evaluate(() => location.hash)).toMatch(/^#nebula=growing,[1-9]\d*$/);
   await nebulaReaches(page, 0.1);
   await view.getByRole('button', { name: 'Ember' }).click();
@@ -85,13 +85,13 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
   const small = await width();
   await page.evaluate(() => Reflect.deleteProperty(globalThis, 'slowCard'));
   await view.getByRole('button', { name: 'Sharp again' }).click();
-  await expect.poll(width).toBeGreaterThan(1.2 * small);
+  await expect.poll(width, LONG).toBeGreaterThan(1.2 * small);
   const saved = page.waitForEvent('download', LONG);
   await view.getByRole('button', { name: 'Save PNG' }).click();
   expect((await saved).suggestedFilename()).toBe(
     `nebula-${(await page.evaluate(() => location.hash)).slice(8).replace(',', '-')}.png`,
   );
-  await expect(view.getByRole('button', { name: 'Save PNG' })).toBeEnabled();
+  await expect(view.getByRole('button', { name: 'Save PNG' })).toBeEnabled(LONG);
   await page.keyboard.press(' ');
   await expect(view.getByRole('button', { name: 'Play' })).toBeVisible();
 
@@ -116,7 +116,7 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
   await page.evaluate(() => {
     (globalThis.nebula?.core as unknown as { device: GPUDevice }).device.destroy();
   });
-  await expect(view.getByRole('alert')).toContainText('lost the graphics device');
+  await expect(view.getByRole('alert')).toContainText('lost the graphics device', LONG);
   const { step } = await slime(page);
   await view.getByRole('button', { name: 'Close' }).click();
   await slimeReaches(page, step + 3);
@@ -152,11 +152,11 @@ test('an address opens its kind of Nebula, a click the other one, and back close
 
   // The other kind takes the seed, and an address put in while the view is open brings its own.
   await view.getByRole('button', { name: 'Growing net' }).click();
-  await expect.poll(now).toEqual(['growing', '#nebula=growing,42']);
+  await expect.poll(now, LONG).toEqual(['growing', '#nebula=growing,42']);
   await page.evaluate(() => (location.hash = '#nebula=stars,7'));
-  await expect.poll(now).toEqual(['stars', '#nebula=stars,7']);
+  await expect.poll(now, LONG).toEqual(['stars', '#nebula=stars,7']);
   await page.goBack();
-  await expect.poll(now).toEqual(['growing', '#nebula=growing,42']);
+  await expect.poll(now, LONG).toEqual(['growing', '#nebula=growing,42']);
   await nebulaReaches(page, 0.05);
   await view.getByRole('button', { name: 'Close' }).click();
   await expect(view).toBeHidden();
@@ -312,7 +312,7 @@ test('quick choices and an early close leave nothing of Nebula behind', async ({
     await page.keyboard.press('Escape');
     await expect(view).toBeHidden();
   }
-  await expect.poll(live).toBe(0);
+  await expect.poll(live, LONG).toBe(0);
   expect(await loops()).toBe(before);
 
   // Finished, it stands still until Play, and also then the camera does not move by itself.

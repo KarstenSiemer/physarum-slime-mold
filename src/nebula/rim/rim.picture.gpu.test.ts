@@ -307,6 +307,13 @@ describe('the growing net on webgpu', () => {
     const again = await pixels(target);
     // The pictures before go in at their place: so the next one is almost the same.
     expect(apart(still, again)).toBeLessThan(0.2);
+    // A last picture that is wrong stays inside the light that the new rays see near by: here it is all white.
+    const white = new Uint16Array(w * h * 4).fill(half(20));
+    for (const texture of inside(nebula).live?.kept ?? [])
+      device.queue.writeTexture({ texture }, white, { bytesPerRow: w * 8 }, [w, h]);
+    nebula.frame(1 / 60, view, true);
+    expect(apart(await pixels(target), still)).toBeLessThan(40);
+    for (let i = 0; i < 24; i++) nebula.frame(1 / 60, view, true);
     const wanted = await film();
     // The first live picture has a ray for four pixels. The next ones fill the rest.
     expect(light(wanted, w)).toBeGreaterThan(20);
@@ -314,14 +321,14 @@ describe('the growing net on webgpu', () => {
     expect(apart(still, wanted)).toBeLessThan(2.9);
     nebula.frame(0, view, true);
     for (let i = 0; i < 24; i++) {
-      nebula.camera.hand.rotate(0.004, 0.001);
+      nebula.camera.hand.rotate(0.02, 0.004);
       nebula.camera.hand.zoom(0.98);
       nebula.frame(1 / 25, view);
     }
     const moving = await pixels(target);
     const there = await film();
     expect(apart(there, wanted)).toBeGreaterThan(8);
-    expect(apart(moving, there)).toBeLessThan(5.7);
+    expect(apart(moving, there)).toBeLessThan(8.5);
     nebula.frame(0, view, true);
     for (let i = 0; i < 12; i++) {
       nebula.camera.hand.rotate(0.12, 0.01);

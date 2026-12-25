@@ -67,7 +67,7 @@ Option 3.
 - **Near the eye** (up to 22 cells) a ray reads every 0.32 cells, and every 0.7 cells from 40 on. With 0.7 everywhere a near tube
   showed a knitted grid and teeth at its edge during the flight. It costs about 12 % of a picture (13.1 against 11.8 ms, in
   turns). After a quick turn by hand, new rays count more than the last picture: it is soft for a moment and does not tear.
-- **Speed** on an M3 Pro with 1.5 million agents, seed 9, with nothing else on the graphics card
+- **Speed** on an M3 Pro with 1.5 million agents, seed 9, with no other GPU job beside it
   (`research/nebula-rim/gpu/turns.mjs`). The last column counts pictures that took over 20 ms at the pace of the screen:
 
   | Picture                                   | Median without a limit | Over 20 ms |
@@ -87,6 +87,6 @@ Option 3.
 - Around step 210 to 240 the picture is full for a moment.
 - The part of the page for the Nebula grew from 25 to 49 kB (gzip). It loads only when the view opens.
 - 104 wrong rules (RN1 to RN104 in `research/flow/engine/mutate.ts`) each fail at least one test.
-- CI runs 15 more GPU tests, 68 s with SwiftShader on this Mac, in the part of the tests with "webgpu" in their names. That
+- CI runs 15 more GPU tests, 68 to 76 s with SwiftShader on this Mac, in the part of the tests with "webgpu" in their names. That
   part had more room (12.6 of its 30 minutes, the other one 16.5).
 - Not tested: a real phone, Windows, the RTX 4080 Super of the owner, Safari and Firefox.
