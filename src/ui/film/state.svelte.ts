@@ -4,6 +4,7 @@ import { RESOLUTIONS, type Lattice } from '../../model/params';
 import { figureLattice, presetById } from '../../model/presets';
 import { app, getEngine, latticeValue, pickGrid, sceneChanged, sceneShapes, showControls } from '../state.svelte';
 import { creditOf } from '../rails';
+import { stayAwake } from '../awake';
 import type { Engine } from '../../engine/engine';
 import { bytesOf, bytesText, canEncode, FPS, makeFilm, SHARP, SIZES, stepsOf, type End, type SizeId } from './film';
 import { drawLayers, FilmClock, layers } from './layers';
@@ -315,28 +316,6 @@ async function filmInto(handle: FileSystemFileHandle, e: Engine): Promise<NonNul
     clock.tick(ms);
     drawLayers(ctx);
   }
-}
-
-/**
- * The computer must not go to sleep while a film is made. Not every browser grants it. A browser takes it back when the tab
- * hides, so the page asks again when the tab shows. Gives a function that lets the computer sleep again.
- */
-function stayAwake(): () => void {
-  const { wakeLock } = navigator as Partial<Navigator>;
-  const over = new AbortController();
-  let lock: WakeLockSentinel | undefined;
-  const ask = async () => {
-    if (document.hidden || !wakeLock) return;
-    const got = await wakeLock.request('screen').catch(() => undefined);
-    if (over.signal.aborted) void got?.release();
-    else lock = got;
-  };
-  void ask();
-  document.addEventListener('visibilitychange', () => void ask(), { signal: over.signal });
-  return () => {
-    over.abort();
-    void lock?.release().catch(() => undefined);
-  };
 }
 
 /** What the card says about the film before it is made. */

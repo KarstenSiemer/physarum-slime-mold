@@ -1,0 +1,273 @@
+import { describe, expect, it } from 'vitest';
+import { CIRCUITS, flipped } from '../../model/circuits';
+import { constrain } from '../../model/params';
+import { presetOf } from '../../model/strain-presets';
+import { SHARP } from '../film/film';
+import {
+  after,
+  Camera,
+  changesOf,
+  entryAt,
+  FADE_MS,
+  flipsAt,
+  inputOf,
+  leftOut,
+  LONGEST,
+  lost,
+  minutesOf,
+  MOST_ZOOM_SPEED,
+  NO_LOSSES,
+  parseShow,
+  PROGRAM,
+  readLosses,
+  sceneOf,
+  secondsOf,
+  sharpZoom,
+  ShowClock,
+  showHash,
+  TINY,
+  titleOf,
+  WAIT,
+  type Entry,
+} from './show';
+
+const FRAME = 1000 / 60;
+const entry: Entry = { kind: 'scene', id: 'maze', pace: 60, from: 30, best: [100, 500], ends: 630, camera: 'in' };
+const list = ['a', 'b', 'c'].map((id): Entry => ({ ...entry, id }));
+
+describe('the program', () => {
+  it.each([...PROGRAM, ...TINY])('$id is a scene that shows its best steps', (e) => {
+    const p = sceneOf(e);
+    if (!p) throw new Error('no scene');
+    expect(e.from).toBeLessThanOrEqual(e.best[0]);
+    expect(e.best[0]).toBeLessThan(e.best[1]);
+    expect(e.ends).toBeGreaterThanOrEqual(e.best[1]);
+    expect(e.flips !== undefined).toBe(p.circuit !== undefined);
+    // The settings that the show changes are such as the app runs.
+    const own = p.settings();
+    const s = { ...own, ...changesOf(e, own) };
+    expect(constrain(s)).toEqual(s);
+    expect(titleOf(e)).not.toBe('');
+    if (e.strain) expect(presetOf(s, 0)?.id).toBe(e.strain);
+    if (e.rails) expect(p.rails).toBeDefined();
+  });
+
+  it('has each scene once, and a round of about ten minutes', () => {
+    expect(new Set(PROGRAM.map((e) => e.id)).size).toBe(PROGRAM.length);
+    expect(PROGRAM.length).toBeGreaterThanOrEqual(8);
+    expect(minutesOf(PROGRAM, 7)).toBeGreaterThan(7);
+    expect(minutesOf(PROGRAM, 7)).toBeLessThan(14);
+  });
+
+  it('gives every scene a new seed each time', () => {
+    const seeds = PROGRAM.flatMap((e) => [1, 2].map(() => sceneOf(e)?.settings().seed));
+    expect(new Set(seeds).size).toBe(seeds.length);
+  });
+
+  it('goes round in its order, and leaves out what failed', () => {
+    expect(after(list, 'a').id).toBe('b');
+    expect(after(list, 'c').id).toBe('a');
+    expect(after(list, undefined).id).toBe('a');
+    expect(after(list, 'a', new Set(['b'])).id).toBe('c');
+    expect(after(list, 'b', new Set(['c', 'a'])).id).toBe('b');
+    // With all of them out it goes on: a stream must not end.
+    expect(after(list, 'b', new Set(['a', 'b', 'c'])).id).toBe('c');
+    expect(entryAt(list, 'b').id).toBe('b');
+    expect(entryAt(list, 'b', new Set(['b'])).id).toBe('c');
+    expect(entryAt(list, 'nonsense').id).toBe('a');
+  });
+});
+
+describe('the clock', () => {
+  /** Runs the clock until it is over; the step follows `pace`. */
+  function play(pace: number, clock = new ShowClock(entry, FADE_MS)) {
+    const seen: { t: number; step: number; phase: string; curtain: number }[] = [];
+    let step = entry.from;
+    clock.rise();
+    for (let t = 0; clock.phase !== 'over' && t < 1e6; t += FRAME) {
+      step += (pace * FRAME) / 1000;
+      const phase = clock.tick(FRAME, Math.floor(step));
+      seen.push({ t, step, phase, curtain: clock.curtain });
+    }
+    return seen;
+  }
+
+  it('waits in the dark until the picture is ready', () => {
+    const clock = new ShowClock(entry, FADE_MS);
+    expect(clock.tick(60_000, 5000)).toBe('dark');
+    expect(clock.curtain).toBe(1);
+  });
+
+  it('comes out of the dark, shows its steps and goes back into the dark while the run goes on', () => {
+    const seen = play(entry.pace);
+    const out = seen.find((s) => s.phase === 'out');
+    expect(out?.step).toBeCloseTo(entry.ends, -1);
+    const end = seen.at(-1);
+    expect(end?.phase).toBe('over');
+    expect(end?.curtain).toBe(1);
+    expect((end?.t ?? 0) / 1000).toBeCloseTo(secondsOf(entry) + FADE_MS / 1000, 0);
+    // No jump in the brightness: no picture changes by more than 2 %.
+    const curtains = [1, ...seen.map((s) => s.curtain)];
+    for (const [i, c] of curtains.slice(1).entries()) expect(Math.abs(c - (curtains[i] ?? 0))).toBeLessThan(0.02);
+    expect(seen.filter((s) => s.phase === 'run').every((s) => s.curtain === 0)).toBe(true);
+    expect(seen.filter((s) => s.phase === 'in').length * FRAME).toBeCloseTo(FADE_MS, -2);
+  });
+
+  it('leaves a scene after its longest time on a slow computer', () => {
+    const out = play(1).find((s) => s.phase === 'out');
+    expect((out?.t ?? 0) / 1000).toBeCloseTo(LONGEST * secondsOf(entry), 0);
+  });
+
+  it('rests while no time passes, and a hidden tab counts as one picture', () => {
+    const clock = new ShowClock(entry, FADE_MS);
+    clock.rise();
+    for (let i = 0; i < 1000; i++) clock.tick(0, 100);
+    expect(clock.seconds).toBe(0);
+    expect(clock.curtain).toBe(1);
+    clock.tick(3_600_000, 100);
+    expect(clock.seconds).toBe(0.25);
+    expect(clock.phase).toBe('in');
+  });
+
+  it('goes on to the next scene when asked, from the brightness of that moment', () => {
+    const clock = new ShowClock(entry, FADE_MS);
+    clock.rise();
+    for (let i = 0; i < 30; i++) clock.tick(FRAME, 40);
+    const before = clock.curtain;
+    clock.skip();
+    clock.tick(FRAME, 40);
+    expect(clock.phase).toBe('out');
+    expect(Math.abs(clock.curtain - before)).toBeLessThan(0.02);
+    // A second press changes nothing, and in the dark the turn goes on at once.
+    clock.skip();
+    expect(clock.phase).toBe('out');
+    const dark = new ShowClock(entry, FADE_MS);
+    dark.skip();
+    expect(dark.tick(FRAME, 0)).toBe('over');
+  });
+});
+
+describe('the camera', () => {
+  /** 3,072 cells on 2,560 pixels. */
+  const scale = 1.2;
+  function path(e: Entry, share: (seconds: number) => number, cells = scale) {
+    const camera = new Camera(e);
+    const zooms = [camera.tick(0, 0, cells)];
+    for (let t = FRAME; t <= secondsOf(e) * 1000 * LONGEST; t += FRAME)
+      zooms.push(camera.tick(FRAME, Math.min(1, share(t / 1000)), cells));
+    return zooms;
+  }
+  const steady = (e: Entry) => (t: number) => t / secondsOf(e);
+  const long: Entry = { ...entry, ends: 30 + 60 * 80 };
+  const speeds = (zooms: number[]) => zooms.slice(1).map((z, i) => (Math.log(z / (zooms[i] ?? 1)) / FRAME) * 1000);
+
+  it.each(['in', 'out'] as const)('moves %s, starts and ends at rest, and stays sharp', (move) => {
+    const e = { ...long, camera: move };
+    const zooms = path(e, steady(e));
+    const [first, last] = [zooms[0] ?? 0, zooms.at(-1) ?? 0];
+    const [small, large] = move === 'in' ? [first, last] : [last, first];
+    expect(small).toBeCloseTo(1, 3);
+    expect(large).toBeCloseTo(sharpZoom(scale), 3);
+    for (const z of zooms) {
+      expect(z).toBeGreaterThanOrEqual(1);
+      expect(scale / z).toBeGreaterThanOrEqual(SHARP - 1e-9);
+    }
+    const v = speeds(zooms).map(Math.abs);
+    expect(Math.max(...v)).toBeLessThanOrEqual(MOST_ZOOM_SPEED * 1.001);
+    expect(Math.max(...v.slice(0, 30))).toBeLessThan(0.0005);
+    expect(Math.max(...v.slice(-30))).toBeLessThan(0.0005);
+  });
+
+  it('keeps its speed when the steps come all at once', () => {
+    const v = speeds(path(long, (t) => (t < 20 ? 0 : 1))).map(Math.abs);
+    expect(Math.max(...v)).toBeLessThanOrEqual(MOST_ZOOM_SPEED * 1.001);
+  });
+
+  it('goes a shorter way in a short scene', () => {
+    const zooms = path(entry, steady(entry));
+    expect(Math.max(...speeds(zooms))).toBeLessThanOrEqual(MOST_ZOOM_SPEED * 1.001);
+    expect(Math.max(...zooms)).toBeLessThan(1.1);
+  });
+
+  it('rests where the whole picture is not sharper than it must be, and in an entry without a move', () => {
+    expect(new Set(path(long, steady(long), 0.79))).toEqual(new Set([1]));
+    const { camera: _camera, ...still } = long;
+    expect(new Set(path(still, steady(still)))).toEqual(new Set([1]));
+  });
+});
+
+describe('the switches of a circuit', () => {
+  it.each([2, 3, 4])('walk through all positions of %i switches, one at a time, and come back', (inputs) => {
+    let row = '0'.repeat(inputs);
+    const rows = [row];
+    for (let n = 0; n < 2 ** inputs; n++) rows.push((row = flipped(row, inputOf(n, inputs))));
+    expect(rows.at(-1)).toBe(rows[0]);
+    expect(new Set(rows).size).toBe(2 ** inputs);
+  });
+
+  it('turns at its steps', () => {
+    const flips = { first: 1500, every: 400 };
+    expect([0, 1499, 1500, 1899, 1900, 4300].map((step) => flipsAt(flips, step))).toEqual([0, 0, 1, 1, 2, 8]);
+  });
+
+  it('every circuit of the program shows all its positions', () => {
+    for (const e of PROGRAM) {
+      const id = sceneOf(e)?.circuit;
+      if (!id || !e.flips) continue;
+      expect(flipsAt(e.flips, e.ends)).toBeGreaterThanOrEqual(2 ** CIRCUITS[id].inputs.length - 1);
+    }
+  });
+});
+
+describe('the address', () => {
+  it.each([
+    ['#show', { names: true, camera: true }],
+    ['#show&names=off&camera=off', { names: false, camera: false }],
+    ['#show&from=siege', { names: true, camera: true, from: 'siege' }],
+  ])('%s there and back', (hash, options) => {
+    expect(parseShow(hash)).toEqual(options);
+    expect(showHash(options)).toBe(hash);
+  });
+
+  it('reads nonsense as nothing', () => {
+    expect(parseShow('')).toBeUndefined();
+    expect(parseShow('#showing')).toBeUndefined();
+    expect(parseShow('#s=show')).toBeUndefined();
+    const plain = { names: true, camera: true };
+    expect(parseShow('#show&names=maybe&&=&camera&nebula=off')).toEqual(plain);
+    expect(parseShow('#show&from=%3Cscript%3E')).toEqual(plain);
+    expect(parseShow('#show&from=')).toEqual(plain);
+  });
+});
+
+describe('a lost graphics device', () => {
+  it('waits 3 s after the first loss, and longer after another one within ten minutes', () => {
+    const waits: number[] = [];
+    let losses = NO_LOSSES;
+    for (const minute of [0, 1, 2, 5, 9]) {
+      const next = lost(losses, minute * 60_000, 'a');
+      waits.push(next.wait);
+      ({ losses } = next);
+    }
+    expect(waits).toEqual([WAIT.first, WAIT.again, WAIT.again, WAIT.again, WAIT.again]);
+    // An hour later it is a first one again.
+    expect(lost(losses, 3_600_000, 'a').wait).toBe(WAIT.first);
+  });
+
+  it('leaves out an entry that ran at two losses, also hours apart', () => {
+    const one = lost(NO_LOSSES, 0, 'a').losses;
+    expect(leftOut(one)).toEqual(new Set());
+    const other = lost(one, 1000, 'b').losses;
+    expect(leftOut(other)).toEqual(new Set());
+    expect(leftOut(lost(other, 9e6, 'a').losses)).toEqual(new Set(['a']));
+    expect(leftOut(lost(one, 0, undefined).losses)).toEqual(new Set());
+  });
+
+  it('comes back over a reload, and nonsense counts as nothing', () => {
+    const { losses } = lost(NO_LOSSES, 1000, 'a');
+    expect(readLosses(JSON.stringify(losses))).toEqual(losses);
+    for (const text of [null, '', '{', 'null', '7', '{"at":3}', '{"at":[],"ran":null}'])
+      expect(readLosses(text)).toEqual(NO_LOSSES);
+    expect(readLosses('{"at":["x",5],"ran":{"a":"b","c":2}}')).toEqual({ at: [5], ran: { c: 2 } });
+  });
+});

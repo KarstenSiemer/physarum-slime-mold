@@ -6,6 +6,7 @@
   import { onDestroy, tick } from 'svelte';
   import { latticeText, presetById } from '../../model/presets';
   import { copyText } from '../copy';
+  import { roundMinutes, show, startShow } from '../show/state.svelte';
   import { app, hideControls, leaveFullScreen, toolsFor, undoLowering } from '../state.svelte';
   import { bytesText, FPS, SIZES, sizeText, timeText } from './film';
   import {
@@ -157,6 +158,20 @@
   </div>
 {/snippet}
 
+{#snippet endless()}
+  <div class="record">
+    <h3>Show without end</h3>
+    <p class="help">
+      The app plays its best scenes one after another, each time with a new start. Good for a live stream or a screen on
+      the wall. One round takes about {roundMinutes} minutes.
+    </p>
+    <label class="check"><input type="checkbox" bind:checked={show.names} /> Names of the scenes</label>
+    <label class="check"><input type="checkbox" bind:checked={show.camera} /> Slow camera</label>
+    <button type="button" class="wide" onclick={startShow} disabled={nebula} title="P">Start the show</button>
+    <p class="help keys">Escape ends the show. N goes on to the next scene.</p>
+  </div>
+{/snippet}
+
 {#snippet namesBox()}
   {#if named}
     <label class="check"><input type="checkbox" bind:checked={app.names} /> Show names in the picture</label>
@@ -182,6 +197,7 @@
       {@render exporting()}
       {@render record()}
     {/if}
+    {@render endless()}
   </section>
 {/if}
 
