@@ -46,9 +46,9 @@ jobs:
   # 2026-11-18: four parts of each, ADR 0061).
   # The GPU tests split by the backend in their names: one half runs every test whose full name holds
   # "webgpu", the other every other test. Each half splits by the file again: src/engine/sim.gpu.test.ts,
-  # which takes a third of the time, and the other files (ADR 0061). So each test runs exactly once. With two
-  # parts each took 20.5 to 28.7 min of its 30 on main. In CI the files of the GPU project run one after
-  # the other (vitest.config.ts).
+  # which takes a third of the time, and the other files (ADR 0061). Vitest shares the other files out to two shards
+  # (ADR 0128). So each test runs exactly once. In CI the files of the GPU project run one after the other
+  # (vitest.config.ts). Lint, types and unit tests run in the shortest part.
   verify-gpu:
     name: verify-gpu (${{ matrix.part }})
     runs-on: ubuntu-26.04
@@ -60,15 +60,25 @@ jobs:
           - part: webgpu-sim
             tests: webgpu
             only: src/engine/sim.gpu.test.ts
-          - part: webgpu-rest
+          - part: webgpu-rest-1
             tests: webgpu
             exclude: src/engine/sim.gpu.test.ts
+            shard: 1/2
+          - part: webgpu-rest-2
+            tests: webgpu
+            exclude: src/engine/sim.gpu.test.ts
+            shard: 2/2
           - part: rest-sim
             tests: ^(?!.*webgpu)
             only: src/engine/sim.gpu.test.ts
-          - part: rest
+          - part: rest-1
             tests: ^(?!.*webgpu)
             exclude: src/engine/sim.gpu.test.ts
+            shard: 1/2
+          - part: rest-2
+            tests: ^(?!.*webgpu)
+            exclude: src/engine/sim.gpu.test.ts
+            shard: 2/2
     # Chromium and its system packages come with the image, so a run needs no Ubuntu mirror (2026-11-11:
     # the runners could not resolve archive.ubuntu.com for 45 min). The image's Playwright version must
     # equal @playwright/test in package.json; Renovate updates both in one pull request (ADR 0014).
@@ -86,17 +96,18 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: npm ci
-      - if: matrix.part == 'rest'
+      - if: matrix.part == 'rest-sim'
         run: npm run lint
-      - if: matrix.part == 'rest'
+      - if: matrix.part == 'rest-sim'
         run: npm run check
-      - if: matrix.part == 'rest'
+      - if: matrix.part == 'rest-sim'
         run: npm test
-      - run: npm run test:gpu -- --testNamePattern "$TESTS" ${ONLY:+"$ONLY"} ${EXCLUDE:+--exclude "$EXCLUDE"}
+      - run: npm run test:gpu -- --testNamePattern "$TESTS" ${ONLY:+"$ONLY"} ${EXCLUDE:+--exclude "$EXCLUDE"} ${SHARD:+--shard "$SHARD"}
         env:
           TESTS: ${{ matrix.tests }}
           ONLY: ${{ matrix.only }}
           EXCLUDE: ${{ matrix.exclude }}
+          SHARD: ${{ matrix.shard }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -104,8 +115,8 @@ jobs:
           path: .vitest/attachments/
           retention-days: 7
 
-  # Playwright shares the e2e tests out by test (fullyParallel in playwright.config.ts). Six shards: with four, the
-  # third took 19.5 to more than 30 min of its 30 on main (ADR 0102). The list of the matrix is the one place that
+  # Playwright shares the e2e tests out by test (fullyParallel in playwright.config.ts). Nine shards: with six, the
+  # fourth took up to more than 30 min of its 30 (ADR 0102, ADR 0128). The list of the matrix is the one place that
   # holds the number of shards.
   verify-e2e:
     name: verify-e2e (${{ matrix.shard }}/${{ strategy.job-total }})
@@ -115,7 +126,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     # Chromium and its system packages come with the image, so a run needs no Ubuntu mirror (2026-11-11:
     # the runners could not resolve archive.ubuntu.com for 45 min). The image's Playwright version must
     # equal @playwright/test in package.json; Renovate updates both in one pull request (ADR 0014).
