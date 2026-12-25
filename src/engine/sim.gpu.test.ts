@@ -5644,16 +5644,21 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       /**
        * One step of `sim`, held against the CPU copy: each placed agent lands where the copy says, with its heading, and
        * no other agent of the cut or the wall is placed. With one agent per cell an agent can lose the claim of its cell:
-       * then it stays, and another agent took the cell. `wallAge`: the steps since the last wall was painted. Gives the
-       * counts of the agents by what the copy says.
+       * then it stays, and another agent took the cell. `painted`: the wall over the agents. Gives the counts of the agents
+       * by what the copy says.
        */
-      async function step(sim: Sim, s: Settings, held?: { x: number; y: number; radius: number }, wallAge = 0) {
+      async function step(
+        sim: Sim,
+        s: Settings,
+        held?: { x: number; y: number; radius: number },
+        painted?: Ground['painted'],
+      ) {
         const env = await sim.readEnv();
         const before = await census(sim, env);
         const taken = new Set(before.alive.map(cellOf));
         const wall = (c: number) => (env[c * 4] ?? 0) >= 128;
         const g: Ground = {
-          ...{ w, h, boundary: s.boundary, seed: s.seed, step: sim.step, wallAge, wall },
+          ...{ w, h, boundary: s.boundary, seed: s.seed, step: sim.step, painted, wall },
           trail: await sim.readTrail(),
           low: plasmLevels(s),
           open: (c) => !wall(c) && !(s.collisions && taken.has(c)),
@@ -5699,43 +5704,56 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       };
 
       // A colony of each strain, one above the other. The cut lies in the first one, across an edge of the grid, and moves
-      // between the steps: the second wound covers a part that the first one cleared.
-      it.each([
-        [false, 'wrap'],
-        [false, 'box'],
-        [false, 'dish'],
-        [true, 'wrap'],
-        [true, 'box'],
-      ] as const)('land where the CPU copy says (collisions %s, %s)', async (collisions, boundary) => {
-        if (collisions && !backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
-        const s = settingsOf({ collisions, boundary });
+      // between the steps: the second wound covers a part that the first one cleared. The last cut is narrow: its squares are
+      // those of a radius of 8 cells. With four strains each has its own low level of the trail.
+      const four = [0.1, 0.05, 0.15, 0.08].map((decay, i) => ({ ...defaultStrain(i), decay, deposit: 3 + i }));
+      it.each<[string, Partial<Settings>]>([
+        ['on a torus', { boundary: 'wrap' }],
+        ['in a box', { boundary: 'box' }],
+        ['in a dish', { boundary: 'dish' }],
+        ['with one agent per cell on a torus', { collisions: true, boundary: 'wrap' }],
+        ['with one agent per cell in a box', { collisions: true, boundary: 'box' }],
+        ['when the agents move first', { stepOrder: 'move-first' }],
+        ['with four strains', { layout: 'mixed', strains: four }],
+      ])('land where the CPU copy says %s', async (_, patch) => {
+        if (patch.collisions && !backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
+        const s = settingsOf(patch);
         const sim = await start(s);
         const n = await step(sim, s, { x: 45.3, y: 8.2, radius: 11 });
         expect(n.placed).toBeGreaterThan(20);
         expect(n.unsure).toBeLessThan(n.reached / 10);
         for (const x of [51.3, 57.3, 45.3]) await step(sim, s, { x, y: 14.2, radius: 11 });
+        const narrow = await step(sim, s, { x: 48.3, y: 28.2, radius: 3 });
+        expect(narrow.placed).toBeGreaterThan(patch.collisions ? 1 : 10);
       });
 
-      // A wall 60 cells wide over a grid full of plasm. An agent in its middle is farther than 16 cells from every open
-      // cell: it finds plasm after the square has grown. In the third step a cut is held beside the wall.
+      // A wall over nearly the whole torus, which is full of plasm: open ground is left above and below it. An agent in its
+      // middle lies more than 32 cells from every open cell, so it comes out only with the third square, 16 steps after
+      // the wall was painted. A narrow wall some steps before it counts no more. A cut is held beside the wall in one step:
+      // its square is wider than the first one under the wall.
       it.each([false, true])('come out from deep under a wide wall (collisions %s)', async (collisions) => {
         if (collisions && !backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
-        const s = settingsOf({ collisions, layout: 'mixed' });
+        const s = settingsOf({ collisions, layout: 'mixed', density: collisions ? 0.04 : 1 });
         const sim = await start(s);
-        sim.paint([{ kind: 'wall', from: [48, 40], to: [48, 40], radius: 30 }]);
+        sim.paint([{ kind: 'wall', from: [5, 40], to: [5, 40], radius: 3 }]);
+        sim.run(20);
+        const radius = 36;
+        sim.paint([{ kind: 'wall', from: [30, 40], to: [66, 40], radius }]);
         const env = await sim.readEnv();
         const under = async () => (await census(sim, env)).walled;
         const all = await under();
-        expect(all).toBeGreaterThan(collisions ? 150 : 1500);
-        const first = await step(sim, s, undefined, 0);
-        expect(first.none).toBeGreaterThan(all / 5);
-        const left = await under();
-        await step(sim, s, undefined, 1);
-        const held = await step(sim, s, { x: 12.3, y: 40.2, radius: 14 }, 2);
-        expect(held.reached).toBeGreaterThan(collisions ? 5 : 50);
-        for (let age = 3; age < 8; age++) await step(sim, s, undefined, age);
-        expect(left).toBeGreaterThan(all / 5);
-        expect(await under()).toBe(0);
+        expect(all).toBeGreaterThan(collisions ? 150 : 4000);
+        const first = await step(sim, s, undefined, { radius, age: 0 });
+        expect(first.none).toBeGreaterThan(all / 3);
+        await step(sim, s, { x: 12.3, y: 6.2, radius: 14 }, { radius, age: 1 });
+        sim.run(5);
+        await step(sim, s, undefined, { radius, age: 7 });
+        await step(sim, s, undefined, { radius, age: 8 });
+        sim.run(7);
+        const deep = await step(sim, s, undefined, { radius, age: 16 });
+        expect(deep.placed).toBeGreaterThan(collisions ? 2 : 20);
+        sim.run(15);
+        expect(await under()).toBeLessThan(all / 20);
       });
 
       // A stroke of the cut through both colonies, a step at a time, with one agent per cell.
@@ -5783,6 +5801,37 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         expect(agents.filter((a) => a.x < 80).length).toBe(800);
         expect(agents.filter((a) => a.bits & 4).length).toBe(1200);
         expect(agents.filter(wounded).length).toBeLessThan(inside / 4);
+      });
+
+      // A wall over one of two colonies of one strain. The square under it reaches 4 radii, and the other colony lies
+      // farther away: so the agents wait. After the search a hole in the wall takes in the agents beside it alone. With the
+      // wide square of before, the whole colony would go through the hole.
+      it('wait under a wall, away from another colony and from a hole far away', async () => {
+        const s = settingsOf({ boundary: 'box', layout: 'empty', strains: [defaultStrain(0)] });
+        const sim = await make(s, 240, 60, 1200);
+        const draw = stream(78);
+        for (let i = 0; i < 1200; i++) {
+          const near = i % 3 !== 0;
+          const [r, phi] = [(near ? 20 : 8) * Math.sqrt(draw()), 2 * Math.PI * draw()];
+          const [x, y] = [(near ? 30 : 210) + r * Math.cos(phi), 30 + r * Math.sin(phi)];
+          sim.writeAgent(i, { x, y, heading: 2 * Math.PI * draw(), bits: 4 });
+        }
+        sim.run(4);
+        sim.paint([{ kind: 'wall', from: [30, 30], to: [30, 30], radius: 29 }]);
+        const left = async () => (await sim.readAgents()).flatMap(({ x, y }) => (x < 75 ? [[x, y] as const] : []));
+        const before = await left();
+        expect(before.length).toBe(800);
+        sim.run(48);
+        expect(await left()).toEqual(before);
+        sim.paint([{ kind: 'erase', from: [14, 30], to: [14, 30], radius: 3 }]);
+        sim.run(60);
+        const after = await left();
+        expect(after.length).toBe(800);
+        // The hole ends at x = 17, and the square reaches 16 cells: from x = 33 on nobody can reach it.
+        const deep = (list: Awaited<ReturnType<typeof left>>) => list.filter(([x]) => x >= 34.5);
+        expect(deep(before).length).toBeGreaterThan(200);
+        expect(deep(after)).toEqual(deep(before));
+        expect(after.filter(([x, y]) => Math.hypot(x - 14, y - 30) < 4.5).length).toBeGreaterThan(100);
       });
 
       // A wall over the whole colony: no plasm is left outside, so every agent stays where it is, alive. When the wall is

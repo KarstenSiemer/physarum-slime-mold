@@ -108,7 +108,7 @@ Spot respawn(vec4 a, uint i) {
 #endif
 
 // An alive agent whose cell is a wall: a wall was painted onto it (underWall in agents.wgsl, ADR 0038). Only while a
-// wall may lie over an alive agent (P.extra.w above 0, decision 8; gl/sim.ts wallStep).
+// wall may lie over an alive agent (P.extra.w above 0, decision 8; gl/sim.ts painted).
 bool underWall(vec4 a) {
   if (P.extra.w == 0u || (bitsOf(a) & ALIVE) == 0u) return false;
   ivec2 q = cellXY(ivec2(floor(a.xy)));
@@ -149,7 +149,7 @@ Spot placement(vec4 a, uint i) {
   } else if (walled || (cut && alive && toolDistance(a.xy, P.tool.xy) < P.tool.z)) {
     if (P.model.z == 0.0) {
       float reach = 2.0 * (cut ? max(8.0, P.tool.z) : 8.0);
-      if (walled) reach = min(reach * float(1u << (P.extra.w - 1u)), float(max(W(), H())));
+      if (walled) reach = max(reach, float(P.extra.w));
       float last = walled ? reach : 2.0 * reach;
       for (; reach <= last; reach *= 2.0) {
         for (int k = 0; k < 8; k++) {

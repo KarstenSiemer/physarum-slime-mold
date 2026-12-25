@@ -495,14 +495,17 @@ no move and no deposit in its step.
   of the tool goes back into its colony. It draws 8 uniform points of the square that reaches 2 · max(R, 8) cells from
   the agent to each side, then 8 of the square that reaches twice as far. It takes the first point that lies outside the
   radius and whose cell is open and holds plasm of s: T_s at the start of the step is at least the low level of s
-  (6.9). It keeps its heading. If none fits, it moves as usual. So a cut over a whole colony leaves the agents where they
-  are.
+  (6.9). It keeps its heading. If none fits, it moves as usual. So under a cut over a whole colony the agents stay in the wound and
+  walk on. The squares end at 4 · max(R, 8) cells, so at least at 32: an agent can also reach another colony of its
+  strain that is so near.
 - **Under a wall, extended model** (without growth): an alive agent whose cell is a wall at the start of its step (a wall
   was painted onto it) draws 8 points in the same way, with or without a tool, but from one square. The square reaches
-  16 cells to each side in the first step after the wall was painted, and 2 · max(R, 8) while the cut is held. It
-  doubles in every step, until it reaches as far as the longer side of the grid. Each wall that is painted starts it
-  again. If no point fits, the agent moves as usual (7.5) and draws again in the next step. Under a wall over a whole
-  colony the agents stay, alive.
+  16 cells to each side for the first 8 steps after the wall was painted. It doubles every 8 steps, up to
+  4 · max(R_w, 8) cells, where R_w is the radius of the stroke. After 8 steps with this widest square it reaches 16 cells
+  again. Each stroke of a wall starts the search again; if the search of a wider stroke still runs, that radius stays
+  (`paintedWall()` in `pack.ts`). While the cut is held, the square reaches at least 2 · max(R, 8) cells. If no point
+  fits, the agent moves as usual (7.5) and draws again in the next step. So under a wall over a whole colony the
+  agents stay, alive, and a hole in the wall takes in only the agents near it.
 - **Cut and under a wall, Jones model** (without growth): the agent takes the first of 8 uniform random points of the grid
   whose cell is open, and while the cut is held one that also lies outside its radius (Jones 2010, Sec. 4.3). It keeps
   its heading. If none fits, it moves as usual.

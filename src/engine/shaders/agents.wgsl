@@ -399,8 +399,8 @@ fn hasPlasm(c: i32, s: u32) -> bool { return textureLoad(trail, cellCoord(u32(c)
 // under a wall goes the cut's way, with or without a tool, and outside the wound while the cut is held (ADR 0038).
 // - In the extended model it goes back into its colony (ADR 0131): the cell must also hold plasm of its strain,
 //   and the points come from a square around the agent. Of the cut: 8 of a square of two radii to each side, then 8 of
-//   one twice as large. Under a wall: 8 of one square, which doubles in each step after the wall was painted (P.extra.w),
-//   until it covers the grid.
+//   one twice as large. Under a wall: 8 of one square that reaches P.extra.w cells to each side, and at least as far as
+//   the first square of a held cut. It grows with the time since the wall was painted (pack.ts searchReach()).
 // - In the Jones model it goes to the first of 8 random points of the grid (Jones 2010, Sec. 4.3).
 // While growth runs, such an agent is dead here already (removed(), ADR 0039), and the loops place none.
 // After shrinkage, so a pure function of the agent as `claim` leaves it, the parameters, `env`, `occ` and the trail of the
@@ -423,7 +423,7 @@ fn placement(a: Agent, id: u32) -> Spot {
   } else if (walled || (cut && alive && toolDistance(a.pos, P.tool.xy) < P.tool.z)) {
     if (P.model.z == 0.0) {
       var reach = 2.0 * select(8.0, max(8.0, P.tool.z), cut);
-      if (walled) { reach = min(reach * f32(1u << (P.extra.w - 1u)), f32(max(W(), H()))); }
+      if (walled) { reach = max(reach, f32(P.extra.w)); }
       let last = select(2.0 * reach, reach, walled);
       for (; reach <= last; reach *= 2.0) {
         for (var k = 0u; k < 8u; k++) {

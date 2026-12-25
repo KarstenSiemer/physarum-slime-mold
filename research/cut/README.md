@@ -107,7 +107,7 @@ A wall has no radius that the shader knows. The square starts at 16 cells to eac
 the wall was painted, until it covers the grid. So an agent looks near first, and one step costs 8 draws, as today. A
 version that searched all sizes in one step made the run of the buried colony take 136 s in place of about 28 s. With one
 size per step it took 73 s. The card was shared, so these times are rough. The case is rare: a wall over every agent of
-a colony.
+a colony. The app has another search now, see below.
 
 ## Conditions, checked
 
@@ -124,8 +124,11 @@ a colony.
 The study ended with a plan for the build. The app follows it, but for these points:
 
 - **No new value says which model runs.** The plan wanted `P.tool2.w`. `P.model.z` is 1 in the Jones model already.
-- **One value in place of two.** The simulations keep `wallStep`, the step of the last painted wall, or none. The plan kept
-  the flag `wallOverAgents` beside it.
+- **The search under a wall has an end.** The square doubles every 8 steps in place of every step. It reaches 4 radii of the
+  wall at most, and then 16 cells again. The CPU knows the radius of the stroke and packs the reach. With the search of
+  the study a wall sent agents to a colony at any distance, and one hole in a wall took in the whole colony (ADR 0131).
+- **One value in place of two.** The simulations keep the last painted wall, its step and its radius, or none. The plan
+  kept the flag `wallOverAgents` beside a step.
 - **The words.** The shaders and `docs/model.md` say that a cell "holds plasm". The study says "living slime" for the same.
 
 ## Run it again

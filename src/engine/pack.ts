@@ -79,10 +79,38 @@ export function startRounds(s: Pick<Settings, 'layout' | 'boundary'>, walls: boo
 export const CLEAR_TILE = 8;
 
 /**
- * How often the square in which an agent under a painted wall looks for its colony doubles, a step after the other (ADR
- * 0131): from 16 cells to each side to 65,536, more than any grid has.
+ * A wall painted over the placed agents (ADR 0038, ADR 0131): the step before which its last stroke was painted, and the
+ * radius of the stroke in cells.
  */
-export const CUT_REACH_DOUBLINGS = 12;
+export interface PaintedWall {
+  step: number;
+  radius: number;
+}
+
+/** The first square in which an agent under a painted wall looks for its colony, in cells to each side (ADR 0131). */
+const NEAR_REACH = 16;
+/** Steps with one size of that square, before it doubles. */
+const STEPS_PER_REACH = 8;
+
+/**
+ * How far to each side an agent under a wall of the given radius looks for its colony, `age` steps after the wall was
+ * painted (ADR 0131): first near, then twice as far every 8 steps, up to 4 radii of the wall and at least 32 cells, as
+ * the cut does. Undefined after the 8 steps with the widest square: the search is over.
+ */
+function searchReach(age: number, radius: number): number | undefined {
+  const widest = Math.ceil(4 * Math.max(NEAR_REACH / 2, radius));
+  const reach = NEAR_REACH * 2 ** Math.floor(age / STEPS_PER_REACH);
+  return reach < 2 * widest ? Math.min(reach, widest) : undefined;
+}
+
+/**
+ * The wall over the agents after a stroke of `radius` cells before `step`. While the agents under the strokes before
+ * still look for their colony, the wider stroke counts.
+ */
+export function paintedWall(before: PaintedWall | undefined, step: number, radius: number): PaintedWall {
+  const busy = before && searchReach(step - before.step, before.radius) !== undefined;
+  return { step, radius: busy ? Math.max(before.radius, radius) : radius };
+}
 
 /** Agent-pass tools (`Params.tool.w`). */
 export const AgentToolKind = { inoculate: 1, cut: 2 } as const;
@@ -134,11 +162,11 @@ export interface Runtime {
   /** The environment may hold walls: moves and sensors then check every cell they cross (agents.wgsl `clearPath`). */
   walls?: boolean;
   /**
-   * The steps since the last wall was painted over the placed agents, or undefined while no alive agent can stand on a
-   * wall cell (ADR 0038, decision 8). Only with a number does the agent pass read the wall byte of each agent's cell
-   * (agents.wgsl `underWall`), and the number says how far an agent under the wall looks for its colony (ADR 0131).
+   * The wall that was painted over the placed agents, or undefined while no alive agent can stand on a wall cell (ADR
+   * 0038, decision 8). Only with a wall does the agent pass read the wall byte of each agent's cell (agents.wgsl
+   * `underWall`), and its age and radius say how far an agent under it looks for its colony (ADR 0131).
    */
-  wallAge?: number | undefined;
+  painted?: PaintedWall | undefined;
   /** The claim round of the start placement with one agent per cell (init.wgsl). */
   round?: number;
   /**
@@ -268,8 +296,9 @@ export function packParams(s: Settings, rt: Runtime, buf = new ArrayBuffer(PARAM
   u.set(strainEnds(strains, rt.agents), slot('strainEnd'));
   // The start layout 'food' starts every agent dead, as 'empty' does; the engine then places the colony (ADR 0025).
   const layout = LAYOUTS.indexOf(s.layout === 'food' ? 'empty' : s.layout);
-  const wallAge = rt.wallAge === undefined ? 0 : 1 + Math.min(rt.wallAge, CUT_REACH_DOUBLINGS);
-  u.set([layout, rt.walls ? 1 : 0, rt.round ?? 0, wallAge], slot('extra'));
+  // Without a wall over agents 0. After the search an agent under the wall looks near itself only (ADR 0131).
+  const reach = rt.painted ? (searchReach(rt.step - rt.painted.step, rt.painted.radius) ?? NEAR_REACH) : 0;
+  u.set([layout, rt.walls ? 1 : 0, rt.round ?? 0, reach], slot('extra'));
   // model.z: 1 in the Jones model. There walls diffuse as part of Jones' lattice, and in the extended model they are
   // sinks; and there a cut scatters its agents over the grid, and in the extended model they go back into their colony
   // (ADR 0131). model.w: 1 if a step senses first, in either model (ADR 0027).

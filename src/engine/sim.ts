@@ -10,11 +10,13 @@ import {
   growthOn,
   growthTests,
   packParams,
+  paintedWall,
   PARAMS_BYTES,
   pyramidLevels,
   startRounds,
   trailSaturation,
   type AgentTool,
+  type PaintedWall,
 } from './pack';
 import { readBuffer, readPixels, readTexture } from './readback';
 import { NO_SITES, SITE_BLOCK, type FlowSites } from './sites';
@@ -311,12 +313,12 @@ export class Simulation implements Sim {
    */
   private clearanceDue = false;
   /**
-   * The step before which a wall was last painted, or bytes or an agent were written, since the agents were last placed
-   * on open cells (reset()) or the environment was cleared. Only then may an alive agent stand on a wall cell, and the
-   * agent pass reads the wall byte of each agent's cell (agents.wgsl underWall, ADR 0038, decision 8). An agent under a
-   * wall looks for its colony farther away with each step after it (ADR 0131).
+   * The wall that was painted since the agents were last placed on open cells (reset()) or the environment was cleared.
+   * Bytes or an agent that a test writes count as one. Only then may an alive agent stand on a wall cell, and the agent
+   * pass reads the wall byte of each agent's cell (agents.wgsl underWall, ADR 0038, decision 8). Its age and its radius say
+   * how far an agent under it looks for its colony (ADR 0131).
    */
-  private wallStep: number | undefined;
+  private painted: PaintedWall | undefined;
   /**
    * A food or a light may lie in `env`: a stroke painted one, or bytes written held one, since the last clear.
    */
@@ -884,7 +886,7 @@ export class Simulation implements Sim {
     this.changed();
     this.revision++;
     // init.wgsl starts every alive agent on an open cell, after the walls (ADR 0038, decision 8).
-    this.wallStep = undefined;
+    this.painted = undefined;
     // The scent textures are cleared below, and without a food or a light no step adds scent.
     this.scentless = !this.sources;
     this.step = 0;
@@ -1367,7 +1369,10 @@ export class Simulation implements Sim {
     for (const stroke of strokes) {
       const boundary = stroke.boundary ?? this.settings.boundary;
       const wrap = boundary === 'wrap';
-      if (stroke.kind === 'wall') [this.walls, this.wallStep] = [true, this.step];
+      if (stroke.kind === 'wall') {
+        this.walls = true;
+        this.painted = paintedWall(this.painted, this.step, stroke.radius);
+      }
       if (stroke.kind !== 'erase') this.hasEnvironment = true;
       if (isPole(stroke.kind)) this.hasElectrodes = true;
       if (releases(stroke.kind)) [this.sources, this.scentless] = [true, false];
@@ -1549,7 +1554,7 @@ export class Simulation implements Sim {
     if (this.front) enc.clearBuffer(this.front);
     this.stamped = false;
     this.device.queue.submit([enc.finish()]);
-    [this.walls, this.wallStep] = [false, undefined];
+    [this.walls, this.painted] = [false, undefined];
     this.hasEnvironment = false;
     this.hasElectrodes = false;
     // No pole is left: the simulation holds their outlines again from the next pole on.
@@ -1637,7 +1642,7 @@ export class Simulation implements Sim {
     v.setFloat32(8, a.heading, true);
     v.setUint32(12, ((a.bits & 7) | (index << 3)) >>> 0, true);
     // A test can put an agent anywhere, also on a wall.
-    if (this.walls) this.wallStep = this.step;
+    if (this.walls) this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
     this.trace?.forget();
     this.device.queue.writeBuffer(this.replacement, 0, b);
     const k = this.kernels;
@@ -1680,7 +1685,7 @@ export class Simulation implements Sim {
     this.revision++;
     this.device.queue.writeBuffer(this.env, 0, data);
     this.walls = data.some((v, i) => i % 4 === 0 && v > 0);
-    this.wallStep = this.walls ? this.step : undefined;
+    this.painted = this.walls ? { step: this.step, radius: Math.max(this.width, this.height) } : undefined;
     this.hasEnvironment = data.some((v) => v > 0);
     this.hasElectrodes = data.some((v, i) => i % 4 === 3 && v > 0);
     if (!this.hasElectrodes) this.dropPoles();
@@ -1728,7 +1733,7 @@ export class Simulation implements Sim {
       step: this.step,
       tool,
       walls: this.walls,
-      wallAge: this.wallStep === undefined ? undefined : this.step - this.wallStep,
+      painted: this.painted,
       round,
       start: this.start,
     };
