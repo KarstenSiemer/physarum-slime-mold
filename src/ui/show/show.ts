@@ -302,7 +302,7 @@ export const WAIT = { first: 3000, again: 150_000, within: 600_000 } as const;
 /** An entry that ran at so many losses is left out until the browser closes. */
 const MOST_LOSSES = 2;
 
-/** Reads what losesText() wrote; nonsense counts as nothing. */
+/** Reads the losses that the page kept as JSON; nonsense counts as nothing. */
 export function readLosses(text: string | null): Losses {
   try {
     const { at, ran } = JSON.parse(text ?? '') as Partial<Record<keyof Losses, unknown>>;

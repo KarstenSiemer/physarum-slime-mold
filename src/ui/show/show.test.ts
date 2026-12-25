@@ -22,7 +22,6 @@ import {
   readLosses,
   sceneOf,
   secondsOf,
-  sharpZoom,
   ShowClock,
   showHash,
   TINY,
@@ -118,6 +117,16 @@ describe('the clock', () => {
     expect((out?.t ?? 0) / 1000).toBeCloseTo(LONGEST * secondsOf(entry), 0);
   });
 
+  it('says how far the entry is, by its steps or on a slow computer by its time', () => {
+    const clock = new ShowClock(entry, FADE_MS);
+    clock.rise();
+    expect(clock.share(entry.from)).toBe(0);
+    expect(clock.share((entry.from + entry.ends) / 2)).toBeCloseTo(0.5, 2);
+    for (let t = 0; t < (LONGEST * secondsOf(entry) * 1000) / 2; t += FRAME) clock.tick(FRAME, entry.from);
+    expect(clock.share(entry.from)).toBeCloseTo(0.5, 2);
+    expect(clock.share(entry.ends)).toBe(1);
+  });
+
   it('rests while no time passes, and a hidden tab counts as one picture', () => {
     const clock = new ShowClock(entry, FADE_MS);
     clock.rise();
@@ -167,7 +176,7 @@ describe('the camera', () => {
     const [first, last] = [zooms[0] ?? 0, zooms.at(-1) ?? 0];
     const [small, large] = move === 'in' ? [first, last] : [last, first];
     expect(small).toBeCloseTo(1, 3);
-    expect(large).toBeCloseTo(sharpZoom(scale), 3);
+    expect(scale / large).toBeCloseTo(SHARP, 3); // as close as the picture stays sharp
     for (const z of zooms) {
       expect(z).toBeGreaterThanOrEqual(1);
       expect(scale / z).toBeGreaterThanOrEqual(SHARP - 1e-9);

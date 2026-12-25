@@ -456,8 +456,8 @@
     forgetLink();
     if (!addressRead) return;
     linked = false;
-    // The address of the view stays while it is open, and that of the show while it runs: a reload brings it back. During a film or the test the browser can go to another entry,
-    // and the page follows it afterwards (onpopstate()).
+    // The address of the view stays while it is open, and that of the show while it runs: a reload brings it back. During
+    // a film or the test the browser can go to another entry, and the page follows it afterwards (onpopstate()).
     if (nebula || resting || show.on) return;
     urlTimer = setTimeout(() => {
       const run = urlRuns;
