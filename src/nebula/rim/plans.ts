@@ -197,13 +197,16 @@ export interface RimPlan {
   pixels: number;
 }
 
-/** From the largest to the smallest. The last one also runs on phones and tablets. */
+/**
+ * From the largest to the smallest. The last one also runs on phones and tablets. A small volume fills in fewer steps, so
+ * it makes fewer of them per second: the colony then grows as fast as in a large one.
+ */
 export const PLANS: readonly RimPlan[] = [
   { settings: { ...DEFAULTS, agents: 7_500_000, cells: 384 }, pixels: 3.7e6 },
   { settings: { ...DEFAULTS, agents: 2_000_000, cells: 256 }, pixels: 2.6e6 },
   { settings: DEFAULTS, pixels: 2.6e6 },
-  { settings: { ...DEFAULTS, agents: 550_000, cells: 160 }, pixels: 1.6e6 },
-  { settings: { ...DEFAULTS, agents: 280_000, cells: 128 }, pixels: 1.0e6 },
+  { settings: { ...DEFAULTS, agents: 550_000, cells: 160, pace: 22 }, pixels: 1.6e6 },
+  { settings: { ...DEFAULTS, agents: 280_000, cells: 128, pace: 18 }, pixels: 1.0e6 },
 ];
 
 /** A small one that also a processor without a graphics card runs, for the tests. */

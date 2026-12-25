@@ -18,14 +18,14 @@ const APP = process.env.APP ?? 'http://localhost:4261/';
 const OUT = process.env.OUT ?? 'src/ui/scene-pictures';
 const [WIDTH, HEIGHT, QUALITY] = [600, 350, 0.82];
 
-/** @type {{ id: string, steps?: number, seconds?: number, zoom?: number, rails?: boolean, round?: boolean }[]} */
+/** @type {{ id: string, steps?: number, zoom?: number, rails?: boolean, round?: boolean }[]} */
 const PICTURES = [
   { id: 'three-networks', steps: 1300, zoom: 1.3 },
   { id: 'closed-rim', steps: 1100, zoom: 1.75 },
   { id: 'two-of-three', steps: 2400 },
   { id: 'maze', steps: 5000 },
   { id: 'siege', steps: 600, zoom: 1.6 },
-  { id: 'nebula', seconds: 25 },
+  { id: 'nebula', steps: 146 },
   { id: 'wide-weave', steps: 600, zoom: 2 },
   { id: 'city-paris', steps: 2400, zoom: 1.3, rails: true },
   { id: 'rival-networks', steps: 1500, zoom: 1.1 },
@@ -41,12 +41,14 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'],
 });
 let sum = 0;
-for (const { id, steps = 0, seconds = 0, zoom = 1, rails, round } of PICTURES) {
+for (const { id, steps = 0, zoom = 1, rails, round } of PICTURES) {
   if (only.length > 0 && !only.includes(id)) continue;
   const page = await browser.newPage({ viewport: { width: 2 * WIDTH, height: 2 * HEIGHT } });
-  await page.goto(id === 'nebula' ? `${APP}#nebula=1` : APP);
+  await page.goto(id === 'nebula' ? `${APP}#nebula=growing,9` : APP);
   if (id === 'nebula') {
-    await page.waitForFunction((s) => globalThis.nebula?.time > s, seconds, { timeout: 300_000 });
+    // The view counts its steps from the first ball on. It stands still for the picture.
+    await page.waitForFunction((s) => globalThis.nebula?.core.now > s, steps, { timeout: 300_000 });
+    await page.keyboard.press(' ');
     await page.keyboard.press('h');
   } else {
     await page.waitForFunction(() => globalThis.physarum?.sim);

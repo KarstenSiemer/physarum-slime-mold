@@ -30,7 +30,7 @@ const STARS = 2600;
 /** Cells between two reads along a ray of a film picture: less than live, so that every edge is smooth. */
 const FILM_STRIDE = 0.25;
 /** Steps that a colony is old when it first shows. Before, there is no trail, and then a ball that changes its colour. */
-const FIRST = 6;
+export const FIRST = 6;
 /** Steps in which the net comes out of the dark. */
 const DAWN = 24;
 /** Pixels of a part of a film picture that the graphics card draws at once: a long job could stop the whole screen. */

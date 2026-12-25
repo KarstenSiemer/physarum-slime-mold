@@ -179,6 +179,8 @@ describe('the size', () => {
     const [w, h] = pictureSize(3000, 2000, 2, 2.6e6);
     expect(w * h).toBeLessThan(2.61e6);
     expect(w / h).toBeCloseTo(1.5, 2);
+    // A part of it, also in a window that is small enough: for a slow graphics card.
+    expect(pictureSize(800, 600, 2, 2.6e6, 0.8)).toEqual([1280, 960]);
     expect(pictureSize(0, 0, 2, 2.6e6)).toEqual([16, 16]);
     // No side is longer than a texture may be.
     expect(pictureSize(8000, 120, 2, 2.6e6)).toEqual([8192, 123]);

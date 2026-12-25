@@ -1,34 +1,77 @@
 <script module lang="ts">
   /** Whether the explanation is open; it starts so on a large screen. A choice holds until the page loads again. */
   let chosen: boolean | undefined;
+  /** The last choices of this page: they hold when the view opens again. */
+  let lastKind: KindId = 'growing';
+  let lastPalette: PaletteId = 'nebula';
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { GpuUnavailableError, initGpu, OutOfMemoryError } from '../engine/gpu';
   import { memoryBudget } from '../engine/sizing';
   import HiddenControls from '../ui/HiddenControls.svelte';
+  import { nebulaHash, parseNebula, type KindId } from './address';
   import Explanation from './Explanation.svelte';
-  import { Nebula } from './nebula';
-  import { choicesFor, pictureSize, planFor, PLANS, TINY, type Plan } from './sizes';
+  import {
+    KINDS,
+    PALETTE_NAMES,
+    paletteStripes,
+    smaller,
+    type Device,
+    type KindPlan,
+    type PaletteId,
+    type Running,
+  } from './kinds';
+  import { Lateness } from './late';
+  import NetExplanation from './rim/Explanation.svelte';
+  import { pictureSize } from './sizes';
 
-  let { onclose }: { onclose: () => void } = $props();
+  interface Props {
+    /** The switch Full power of the app is on (ADR 0124). */
+    fullPower: boolean;
+    onclose: () => void;
+    /** The graphics card was lost: turns Full power off and says so in a sentence, or gives an empty text. */
+    onlost: () => string;
+  }
+  let { fullPower, onclose, onlost }: Props = $props();
 
   /** Pictures that are not finished yet, at most: a slow graphics card then shows fewer pictures and stays quick. */
   const MOST_IN_FLIGHT = 2;
   /** Pictures after the last change while paused: the light settles, then the graphics card rests. */
   const SETTLE_PICTURES = 90;
-  /** Steps of a finished web before its first picture, with reduced motion. */
-  const FINISH_STEPS = 900;
+  /**
+   * Both sides of the picture when pictures come late: it gets softer, once or twice, and never finer again by itself.
+   * Fewer pixels help more than fewer rays per pixel, and leave no combs at the edges of tubes (ADR 0127).
+   */
+  const PARTS = [1, 0.8, 0.65];
+  const SPEEDS = [0.25, 0.5, 1, 2];
 
   const query = new URLSearchParams(location.search);
   const tiny = query.get('nebula') === 'tiny';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const budget = memoryBudget((navigator as { deviceMemory?: number }).deviceMemory);
+  const card: Device = {
+    // The switch counts when the view opens: a change of the plan would begin a new nebula.
+    budget: memoryBudget(
+      (navigator as { deviceMemory?: number }).deviceMemory,
+      untrack(() => fullPower),
+    ),
+    touch: matchMedia('(pointer: coarse)').matches,
+    fullPower: untrack(() => fullPower),
+    tiny,
+  };
 
-  const own = tiny ? TINY : planFor(budget, matchMedia('(pointer: coarse)').matches);
-  const choices = choicesFor(own, budget);
-  let plan = $state.raw<Plan>(own);
+  const asked = parseNebula(location.hash);
+  let kind = $state.raw(KINDS[asked?.kind ?? lastKind]);
+  const plans = $derived(kind.plans(card));
+  /** A person picked the seed, or the address names it: then the other kind takes the same one. */
+  let seedPicked = asked?.seed !== undefined;
+  let seed = asked?.seed ?? untrack(() => kind).seed;
+  let plan = $state.raw<KindPlan>(untrack(() => plans).own);
+  let palette = $state(lastPalette);
+  let speed = $state(1);
+  /** The pictures come late, and only fewer agents would help. */
+  let slow = $state(false);
   let paused = $state(false);
   let explain = $state(chosen ?? matchMedia('(min-width: 721px) and (pointer: fine)').matches);
   /** A sentence over the picture: what the view waits for, or why there is none. */
@@ -45,16 +88,22 @@
   let canvas: HTMLCanvasElement;
   let closeButton: HTMLButtonElement;
 
-  /** The seed in the address (`#nebula=42`). */
-  const asked = () => Number(/^#nebula=(\d{1,9})$/.exec(location.hash)?.[1] ?? 0);
-  let seed = asked() || 21;
   let device: GPUDevice | undefined;
   let context: GPUCanvasContext | undefined;
-  let nebula: Nebula | undefined;
+  let nebula: Running | undefined;
+  /** The seed that `nebula` runs. */
+  let running = 0;
   let raf = 0;
   let last: number | undefined;
   let inFlight = 0;
   let still = 0;
+  const late = new Lateness();
+  /** The place in PARTS. */
+  let soft = 0;
+  /** The next picture gets a new size: between two pictures, so that no empty canvas shows. */
+  let refit = false;
+  /** Counts the beginnings of a nebula: one that still grows without a picture stops for the next. */
+  let begun = 0;
   /** Counts the ends: work of an older run stops. */
   let run = 0;
   /** Counts the choices of agents and the ends: only the last choice becomes a nebula. */
@@ -120,7 +169,7 @@
       }
       device = gpu.device;
       void device.lost.then((info) => {
-        if (mine === run) fail(`The nebula lost the graphics device (${info.message || info.reason}).`);
+        if (mine === run) fail(`The nebula lost the graphics device (${info.message || info.reason}).${onlost()}`);
       });
       device.addEventListener('uncapturederror', ({ error }) => {
         if (mine !== run) return;
@@ -144,12 +193,15 @@
   }
 
   /** Makes the nebula of a plan in place of the last one. A later call or the end makes this one stop. */
-  async function make(wanted: Plan) {
+  async function make(wanted: KindPlan) {
     const mine = ++making;
     clear();
     plan = wanted;
     message = 'Starting…';
-    const made = building.then(() => (mine === making ? create(wanted) : undefined));
+    slow = false;
+    soft = 0;
+    const { all } = plans;
+    const made = building.then(() => (mine === making ? create(wanted, all) : undefined));
     building = made.catch(() => undefined);
     try {
       const next = await made;
@@ -160,50 +212,55 @@
       }
       ({ plan } = next);
       nebula = globalThis.nebula = next.nebula;
-      if (calm) nebula.camera.turn = 0;
+      nebula.setPalette?.(palette);
       release = nebula.camera.attach(canvas);
       fit();
-      await begin();
+      // Another one can have been asked for while this one was built.
+      if (running === seed) await begin();
+      else show();
     } catch (err) {
       if (mine === making) throw err;
     }
   }
 
   /** A plan that does not fit into the memory gives way to the next smaller one. */
-  async function create(wanted: Plan): Promise<{ plan: Plan; nebula: Nebula } | undefined> {
+  async function create(wanted: KindPlan, all: KindPlan[]): Promise<{ plan: KindPlan; nebula: Running } | undefined> {
     if (!device) return undefined;
     try {
-      const format = navigator.gpu.getPreferredCanvasFormat();
-      return { plan: wanted, nebula: await Nebula.create(device, format, seed, wanted.settings) };
+      running = seed;
+      return { plan: wanted, nebula: await wanted.create(device, navigator.gpu.getPreferredCanvasFormat(), running) };
     } catch (err) {
-      const smaller = PLANS[PLANS.indexOf(wanted) + 1];
-      if (!(err instanceof OutOfMemoryError) || !smaller) throw err;
-      return create(smaller);
+      const next = smaller(wanted, all);
+      if (!(err instanceof OutOfMemoryError) || !next) throw err;
+      return create(next, all);
     }
   }
 
-  /** With reduced motion the finished web comes first; the pictures wait for it. It stands still until Play. */
+  /** With reduced motion the grown nebula comes first; the pictures wait for it. It stands still until Play. */
   async function begin() {
     const current = nebula;
     if (!current) return;
+    const mine = ++begun;
+    const old = () => nebula !== current || mine !== begun;
+    current.setSpeed(speed);
     if (calm) {
-      const { web } = current;
-      message = 'The web grows. This takes a few seconds.';
+      message = 'The nebula grows. This takes a few seconds.';
       growing = true;
-      await current.finish(tiny ? 30 : FINISH_STEPS, () => nebula !== current || current.web !== web);
-      if (nebula !== current || current.web !== web) return;
+      await current.finish(old);
+      if (old()) return;
       growing = false;
       paused = true;
     }
     message = '';
     last = undefined;
     still = 0;
+    late.reset();
   }
   let growing = false;
 
   function fit() {
     if (!nebula) return;
-    const [w, h] = pictureSize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, plan.pixels);
+    const [w, h] = pictureSize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, plan.pixels, PARTS[soft]);
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
     nebula.resize(w, h);
     still = 0;
@@ -215,6 +272,10 @@
     const dt = last === undefined ? 0 : Math.max(0, now - last) / 1000;
     last = now;
     still = paused && !nebula.camera.moving ? still + 1 : 0;
+    if (refit) {
+      refit = false;
+      fit();
+    }
     if (still <= SETTLE_PICTURES) draw(dt);
   }
 
@@ -227,42 +288,95 @@
       return;
     }
     inFlight++;
-    const done = () => (inFlight = Math.max(0, inFlight - 1));
+    const [current, from] = [nebula, performance.now()];
+    const done = () => {
+      inFlight = Math.max(0, inFlight - 1);
+      if (current !== nebula || paused || document.hidden) return;
+      const now = performance.now();
+      if (!late.picture(now, now - from)) return;
+      // With full power a person asked for the best picture (ADR 0124).
+      if (soft < PARTS.length - 1 && !card.fullPower) [soft, refit] = [soft + 1, true];
+      else slow = plans.choices[0] !== plan;
+    };
     device.queue.onSubmittedWorkDone().then(done, done);
   }
 
   function another() {
-    if (!nebula) return;
-    // Any other seed. The address keeps it, so a link brings the same web again, and it names the picture of Save PNG.
-    const next = 1 + Math.floor(Math.random() * 999_999);
-    history.replaceState(history.state, '', `#nebula=${next}`);
-    show(next);
+    if (failed) return;
+    // Any other seed. The address keeps it, so a link brings the same nebula again, and it names the picture of Save PNG.
+    seed = 1 + Math.floor(Math.random() * 999_999);
+    seedPicked = true;
+    keepAddress();
+    show();
   }
 
-  function show(next: number) {
-    if (!nebula) return;
-    seed = next;
-    nebula.seed(seed);
+  const keepAddress = () => {
+    history.replaceState(history.state, '', nebulaHash(kind.id, seed));
+  };
+
+  /** Runs the seed. While a nebula is built, that one takes the seed when it is ready. */
+  function show() {
     paused = false;
+    if (!nebula) return;
+    running = seed;
+    nebula.seed(seed);
     void begin();
   }
 
-  /** Another seed put into the address while the view is open. */
+  /** Another kind or another seed put into the address while the view is open. */
   function onpopstate() {
-    const next = asked();
-    if (next && next !== seed) show(next);
+    const next = parseNebula(location.hash);
+    if (!next || failed) return;
+    const [other, before] = [KINDS[next.kind ?? kind.id], seed];
+    if (next.seed) [seed, seedPicked] = [next.seed, true];
+    if (other !== kind) use(other);
+    else if (seed !== before) show();
   }
 
-  async function pick(agents: number) {
+  function pickKind(id: KindId) {
+    if (id === kind.id || failed) return;
+    use(KINDS[id]);
+    keepAddress();
+  }
+
+  function use(next: typeof kind) {
+    kind = next;
+    lastKind = next.id;
+    if (!seedPicked) ({ seed } = next);
+    void start(plans.own);
+  }
+
+  function pickAgents(agents: number) {
+    const wanted = plans.choices.find((p) => p.agents === agents);
+    if (wanted) void start(wanted);
+  }
+
+  async function start(wanted: KindPlan) {
     const mine = run;
-    const wanted = choices.find((p) => p.settings.agents === agents);
-    if (!wanted) return;
     paused = false;
+    growing = false;
+    if (!ready) {
+      plan = wanted; // open() makes it when the device is there
+      return;
+    }
     try {
       await make(wanted);
     } catch (err) {
       if (mine === run) fail(`The nebula stopped: ${reason(err)}`);
     }
+  }
+
+  function pickPalette(id: PaletteId) {
+    palette = lastPalette = id;
+    nebula?.setPalette?.(id);
+    still = 0;
+  }
+
+  function pickSpeed(value: number) {
+    speed = value;
+    nebula?.setSpeed(value);
+    late.reset();
+    slow = false;
   }
 
   function save() {
@@ -273,7 +387,7 @@
       if (!blob) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `nebula-${seed}.png`;
+      a.download = `nebula-${kind.id}-${seed}.png`;
       a.click();
       // Revoking at once can cancel the download in some browsers.
       setTimeout(() => {
@@ -305,7 +419,15 @@
     explain = chosen = !explain;
   }
 
+  /** The last press came from the mouse, a pen or a finger: then the nebula has the keys (ADR 0125). */
+  let pressed = false;
+  function giveKeys(ev: Event) {
+    const { target } = ev;
+    if (pressed && target instanceof Element && target.closest('.toolbar, .kinds')) dialog.focus();
+  }
+
   function onkeydown(ev: KeyboardEvent) {
+    pressed = false;
     const target = ev.target as HTMLElement;
     if (ev.metaKey || ev.ctrlKey || ev.altKey || target.closest('select')) return;
     // A button and a link use Space themselves, and the open text scrolls with the arrows.
@@ -329,6 +451,11 @@
   class:hidden
   aria-labelledby="nebula-title"
   {onkeydown}
+  onpointerdown={() => (pressed = true)}
+  onclick={(ev) => {
+    if (!(ev.target as Element).closest('select')) giveKeys(ev);
+  }}
+  onchange={giveKeys}
   oncancel={(ev) => {
     ev.preventDefault();
     if (hidden) hide(false);
@@ -342,7 +469,7 @@
   <canvas
     bind:this={canvas}
     tabindex="0"
-    aria-label="Nebula. Glowing threads and clouds in space. Drag or use the arrow keys to turn it, plus and minus to zoom, Space to pause, N for another one."
+    aria-label="Nebula. {kind.label} Drag or use the arrow keys to turn it, plus and minus to zoom, Space to pause, N for another one."
     hidden={failed}
   ></canvas>
 
@@ -351,7 +478,25 @@
       <h2 id="nebula-title">Nebula</h2>
       <button bind:this={closeButton} type="button" onclick={onclose} title="Escape">Close</button>
     </header>
-    <p class="chip">Art, no simulation of a real nebula</p>
+    <div class="group kinds" role="group" aria-label="Kind of nebula">
+      {#each Object.values(KINDS) as { id, name, line } (id)}
+        <button
+          type="button"
+          aria-pressed={kind.id === id}
+          title={line}
+          disabled={failed}
+          onclick={() => {
+            pickKind(id);
+          }}
+        >
+          {name}
+        </button>
+      {/each}
+    </div>
+    <p class="chip">{kind.art}</p>
+    <p class="chip slow" role="status" class:shown={slow}>
+      {slow ? 'Slow here? Fewer agents give more pictures.' : ''}
+    </p>
   </div>
 
   {#if explain}
@@ -367,7 +512,11 @@
         bind:this={text}
         onscroll={look}
       >
-        <Explanation agents={plan.settings.agents} />
+        {#if kind.id === 'growing'}
+          <NetExplanation agents={plan.agents} {palette} />
+        {:else}
+          <Explanation agents={plan.agents} />
+        {/if}
       </div>
     </div>
   {/if}
@@ -377,23 +526,56 @@
   <div class="toolbar" role="toolbar" aria-label="Nebula controls">
     {#if !failed}
       <div class="group">
-        <button type="button" aria-pressed={!paused} onclick={() => (paused = !paused)} title="Space">
+        <button type="button" class="play" aria-pressed={!paused} onclick={() => (paused = !paused)} title="Space">
           {paused ? 'Play' : 'Pause'}
         </button>
         <button type="button" onclick={another} title="N">New nebula</button>
       </div>
-      <label class="group agents">
-        <span>Agents</span>
+      <label class="group list">
+        <span>Speed</span>
         <select
-          value={plan.settings.agents}
-          disabled={!ready}
-          onchange={(ev) => void pick(Number(ev.currentTarget.value))}
+          value={speed}
+          onchange={(ev) => {
+            pickSpeed(Number(ev.currentTarget.value));
+          }}
         >
-          {#each choices as { settings } (settings.agents)}
-            <option value={settings.agents}>{settings.agents.toLocaleString('en')}</option>
+          {#each SPEEDS as value (value)}
+            <option {value}>{value} ×</option>
           {/each}
         </select>
       </label>
+      <label class="group list">
+        <span>Agents</span>
+        <select
+          value={plan.agents}
+          disabled={!ready}
+          onchange={(ev) => {
+            pickAgents(Number(ev.currentTarget.value));
+          }}
+        >
+          {#each plans.choices as { agents } (agents)}
+            <option value={agents}>{agents.toLocaleString('en')}</option>
+          {/each}
+        </select>
+      </label>
+      {#if kind.palettes}
+        <div class="group" role="group" aria-label="Colors">
+          {#each Object.entries(PALETTE_NAMES) as [id, name] (id)}
+            <button
+              type="button"
+              class="swatch"
+              aria-pressed={palette === id}
+              aria-label={name}
+              title={name}
+              onclick={() => {
+                pickPalette(id as PaletteId);
+              }}
+            >
+              <span style:background={paletteStripes(id as PaletteId)}></span>
+            </button>
+          {/each}
+        </div>
+      {/if}
       <div class="group">
         <button type="button" onclick={save}>Save PNG</button>
         <button
@@ -505,6 +687,22 @@
     color: var(--muted);
     font-size: 12px;
   }
+  .slow:not(.shown) {
+    display: none;
+  }
+  .swatch {
+    padding: 5px 6px;
+  }
+  .swatch span {
+    display: block;
+    width: 24px;
+    height: 18px;
+    border-radius: 5px;
+  }
+  .swatch[aria-pressed='true'] span {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
   .explanation {
     position: absolute;
     top: 12px;
@@ -522,6 +720,40 @@
     border-radius: 13px;
     line-height: 1.55;
     overflow-y: auto;
+  }
+  /* The words of both explanations. */
+  .text :global(h3) {
+    margin: 16px 0 6px;
+    font-size: 14px;
+  }
+  .text :global(h3:first-child) {
+    margin-top: 0;
+  }
+  .text :global(p) {
+    margin: 0 0 8px;
+  }
+  .text :global(.formula) {
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--control);
+    text-align: center;
+    line-height: 1.9;
+  }
+  .text :global(sub),
+  .text :global(sup) {
+    font-size: 0.75em;
+    line-height: 0;
+  }
+  .text :global(a) {
+    color: var(--accent);
+  }
+  .text :global(ul) {
+    margin: 0 0 8px;
+    padding-left: 18px;
+  }
+  .text :global(li) {
+    margin-bottom: 4px;
   }
   .text:focus-visible {
     outline-offset: -2px;
@@ -570,23 +802,29 @@
     padding: 3px;
     pointer-events: auto;
   }
-  .group button[aria-expanded='true'] {
+  .group button[aria-expanded='true'],
+  .group button[aria-pressed='true']:not(.play) {
     background: rgba(255, 255, 255, 0.12);
   }
-  .agents {
+  .list {
     gap: 8px;
     padding-left: 12px;
     color: var(--muted);
   }
-  .agents select {
+  .list select {
     color: var(--fg);
   }
   @media (pointer: coarse) {
     /* Large enough for a thumb. */
     .group button,
     header button,
-    .agents select {
+    .list select {
       min-height: 38px;
+    }
+  }
+  @media (max-width: 1000px) {
+    .explanation {
+      bottom: 120px; /* above two rows of buttons */
     }
   }
   @media (max-width: 720px) {
@@ -595,7 +833,7 @@
       top: 42%;
       left: 8px;
       right: 8px;
-      bottom: 104px;
+      bottom: 144px; /* above three rows of buttons */
       width: auto;
     }
     .explain .message.failed {
@@ -604,7 +842,7 @@
   }
   @media (max-width: 720px) and (pointer: coarse) {
     .explanation {
-      bottom: 124px; /* above the two taller rows of buttons */
+      bottom: 172px; /* above three taller rows of buttons */
     }
   }
   @media (min-width: 721px) {

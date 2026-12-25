@@ -1,5 +1,5 @@
-// The view Nebula (ADR 0120). `?nebula=tiny` makes it small enough for SwiftShader in CI (src/nebula/sizes.ts), and
-// each wait is for steps of a simulation, not for a time.
+// The view Nebula with its two kinds (ADR 0120, ADR 0127). `?nebula=tiny` makes both small enough for SwiftShader in CI
+// (src/nebula/kinds.ts), and each wait is for steps of a simulation, not for a time.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { decodeLink } from '../../src/model/url';
@@ -15,6 +15,7 @@ const slime = (page: Page) =>
   });
 const slimeReaches = (page: Page, step: number) =>
   page.waitForFunction((s) => (globalThis.physarum?.sim.step ?? 0) > s, step, LONG);
+const NOTHING = 'Art, no simulation of a nebula or of a slime mold';
 /** The nebula has run for so many seconds of its own time. */
 const nebulaReaches = (page: Page, seconds: number) =>
   page.waitForFunction((s) => (globalThis.nebula?.time ?? 0) > s, seconds, LONG);
@@ -27,15 +28,15 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
   const button = page.getByRole('button', { name: 'Nebula', exact: true });
   await button.click();
   const view = page.getByRole('dialog', { name: 'Nebula' });
-  await expect(view.getByText('Art, no simulation of a real nebula', { exact: true })).toBeVisible();
+  await expect(view.getByText(NOTHING, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => location.hash)).toBe('#nebula');
   await nebulaReaches(page, 0.1);
   const before = await slime(page);
 
   // On a large screen the explanation is open; the button closes and opens it.
   const text = view.getByRole('region', { name: 'What is this?' });
-  await expect(text).toContainText(/chance to turn = d1s \/ \(d0s \+\s+d1s\)/);
-  await expect(text).toContainText('32 of 33 cases (97 %)');
+  await expect(text).toContainText('35,000 agents start as a small ball');
+  await expect(text).toContainText('up to 34 cells ahead in place of 4');
   const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   await view.getByRole('button', { name: 'What is this?' }).click();
@@ -43,18 +44,21 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
 
   // H hides every control for a film of the screen, and Escape brings them back before it closes the view (ADR 0123).
   await page.keyboard.press('h');
-  await expect(view.getByText('Art, no simulation of a real nebula', { exact: true })).toBeHidden();
+  await expect(view.getByText(NOTHING, { exact: true })).toBeHidden();
   await expect(view.getByRole('button', { name: 'New nebula' })).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(view.getByRole('button', { name: 'New nebula' })).toBeVisible();
 
-  // Another seed makes another web, and Space pauses it.
-  const knot = () => page.evaluate(() => JSON.stringify(globalThis.nebula?.web.knots[0]?.p));
-  const first = await knot();
+  // Another seed makes another nebula, and the address keeps it. After a click on a control the keys still reach the
+  // view: Space pauses it.
+  const runs = () => page.evaluate(() => (globalThis.nebula?.core as { runs?: number }).runs);
+  const first = (await runs()) ?? 0;
   await page.keyboard.press('n');
-  await expect.poll(knot).not.toBe(first);
+  await expect.poll(runs).toBe(first + 1);
+  expect(await page.evaluate(() => location.hash)).toMatch(/^#nebula=growing,[1-9]\d*$/);
   await nebulaReaches(page, 0.1);
-  await page.getByLabel(/^Nebula\. Glowing threads/).focus();
+  await view.getByRole('button', { name: 'Ember' }).click();
+  await expect(view.getByRole('button', { name: 'Ember' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press(' ');
   await expect(view.getByRole('button', { name: 'Play' })).toBeVisible();
 
@@ -77,7 +81,7 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
   await page.goForward();
   await nebulaReaches(page, 0.05);
   await page.evaluate(() => {
-    (globalThis.nebula as unknown as { device: GPUDevice }).device.destroy();
+    (globalThis.nebula?.core as unknown as { device: GPUDevice }).device.destroy();
   });
   await expect(view.getByRole('alert')).toContainText('lost the graphics device');
   const { step } = await slime(page);
@@ -86,13 +90,29 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('an address opens Nebula, and back closes it', async ({ page }) => {
+test('an address opens its kind of Nebula, a click the other one, and back closes it', async ({ page }) => {
   // A small device memory keeps the start scene small on SwiftShader in CI.
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 0.25 });
   });
-  await page.goto('/?nebula=tiny#nebula');
+  // An address from before the second kind: the star web of its seed.
+  await page.goto('/?nebula=tiny#nebula=42');
   const view = page.getByRole('dialog', { name: 'Nebula' });
+  await nebulaReaches(page, 0.05);
+  const now = () => page.evaluate(() => [globalThis.nebula?.kind, location.hash]);
+  expect(await now()).toEqual(['stars', '#nebula=42']);
+  await expect(view.getByText('Art, no simulation of a real nebula', { exact: true })).toBeVisible();
+  const text = view.getByRole('region', { name: 'What is this?' });
+  await expect(text).toContainText(/chance to turn = d1s \/ \(d0s \+\s+d1s\)/);
+  await expect(text).toContainText('32 of 33 cases (97 %)');
+
+  // The other kind takes the seed, and an address put in while the view is open brings its own.
+  await view.getByRole('button', { name: 'Growing net' }).click();
+  await expect.poll(now).toEqual(['growing', '#nebula=growing,42']);
+  await page.evaluate(() => (location.hash = '#nebula=stars,7'));
+  await expect.poll(now).toEqual(['stars', '#nebula=stars,7']);
+  await page.goBack();
+  await expect.poll(now).toEqual(['growing', '#nebula=growing,42']);
   await nebulaReaches(page, 0.05);
   await view.getByRole('button', { name: 'Close' }).click();
   await expect(view).toBeHidden();
@@ -182,7 +202,7 @@ test('quick choices and an early close leave nothing of Nebula behind', async ({
       Object.assign(GPUDevice.prototype, {
         [name](this: GPUDevice, d: { label?: string }) {
           const made = create.call(this, d);
-          if (!d.label?.startsWith('nebula')) return made;
+          if (!/^(nebula|rim) /.test(d.label ?? '')) return made;
           live.add(made);
           const destroy = made.destroy.bind(made);
           made.destroy = () => {
@@ -220,20 +240,22 @@ test('quick choices and an early close leave nothing of Nebula behind', async ({
   await nebulaReaches(page, 0.05);
   const one = await live();
   expect(one).toBeGreaterThan(20);
-  await view.getByRole('combobox').evaluate((select: HTMLSelectElement) => {
-    for (const value of ['350000', '20000', '350000', '20000']) {
+  for (const name of ['Star web', 'Growing net', 'Star web', 'Growing net'])
+    await view.getByRole('button', { name }).click();
+  await view.getByRole('combobox', { name: 'Agents' }).evaluate((select: HTMLSelectElement) => {
+    for (const value of ['280000', '35000', '280000', '35000']) {
       select.value = value;
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }
   });
   await nebulaReaches(page, 0.05);
   expect(await live()).toBe(one);
-  expect(await page.evaluate(() => globalThis.nebula?.settings.agents)).toBe(20_000);
+  expect(await page.evaluate(() => globalThis.nebula?.agents)).toBe(35_000);
   await page.keyboard.press('Escape');
   await expect(view).toBeHidden();
   expect(await live()).toBe(0);
 
-  // With reduced motion the finished web comes first. Closed before it is there, the view starts no frame loop.
+  // With reduced motion the grown nebula comes first. Closed before it is there, the view starts no frame loop.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (let i = 0; i < 2; i++) {
     await button.click();
