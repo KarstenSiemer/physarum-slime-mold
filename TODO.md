@@ -640,6 +640,16 @@ Also open for the owner:
 - [ ] Firefox and Safari: write to the private files of the page, then offer a download. It needs twice the room on the disk.
 - [ ] A full disk loses the film, since the browser drops the file. The same way over private files could keep it.
 
+## The show without end (ADR 0126)
+
+- [x] Scenes one after another with `#show`, the slow camera, the address for OBS, and a fade for the export (2026-12-25).
+- [ ] One stream by the owner with [the guide for OBS](docs/live-stream.md): 30 minutes, then a night, both Unlisted. Does the
+      Browser source run WebGPU? How many Mbit/s do the fine threads need? Does the memory stay level?
+- [ ] The Nebula as an entry: one turn of its camera takes 180 s. It needs a start without its controls and its history entry.
+- [ ] A film that repeats with a crossfade, for scenes that look the same all the time. The first 2.5 s must wait on the disk.
+- [ ] A real loss of the graphics device, by hand with `about:gpucrash`.
+- [ ] The speeds and the steps of the program again on the owner's PC. Three strains can then run longer.
+
 ## Full power (ADR 0124)
 
 - [x] The switch Full power, 3,840 cells in the list of grids, the scene Wide weave and Test this computer (2026-12-24).

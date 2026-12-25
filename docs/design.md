@@ -304,7 +304,7 @@ next while Shift is held. A preview over the canvas shows the line until the sec
 Shift, a click without Shift or another tool ends a start that waits. The agent tools ignore Shift.
 
 Keyboard: Space pause, `.` step, R reset, 1–9 tools, `[`/`]` brush size, F fit view, S scent view, H hide controls, V
-Video, G Scenes, L Learn, Shift and two clicks a straight line, Escape ends it.
+Video, P the show without end, G Scenes, L Learn, Shift and two clicks a straight line, Escape ends it.
 A key is a shortcut unless the focused element uses it: a field takes every key, a button Space and Enter, a slider
 the arrows. After a press of the mouse, a pen or a finger the picture has the keys (ADR 0125): a list that is closed
 again, a button and a checkbox then give up theirs, but for Enter. A field for a number or a text keeps every key. Tab or
@@ -329,6 +329,13 @@ canvas the size of the film, runs the same number of steps between all pictures,
 encoder of the browser; `src/ui/film/mp4.ts` writes the file while it runs. Every layer over the canvas registers itself
 in `src/ui/film/layers.ts`: Save PNG and a film draw them from there, and in a film they advance by its time, not by the
 clock. `?film=tiny` makes a film of 12 small pictures for the tests.
+
+**The show without end** (ADR 0126) is the last part of the card Video, the key P and the address `#show`.
+`src/ui/show/show.ts` holds the program and the pure rules: order, clock, camera, switches, address and waiting times.
+`src/ui/show/state.svelte.ts` loads the entries, and `src/ui/show/ShowLayer.svelte` lays the name and the black over the
+picture. Its attributes `data-entry` and `data-phase` say what shows. While `show.on` is true, the page writes no link of
+a scene into the address, takes no keys but those of the show, and hides every error. `showFailed()` loads the page again
+after a loss. `?show=tiny` gives the tests small grids and short scenes.
 
 **Test this computer** (ADR 0124), shown with Full power on. `runBench()` in `src/ui/bench/bench.ts` runs four fixed
 scenes and gives a text to copy. A package of steps takes at most about 100 ms. One step or one picture cannot be split:

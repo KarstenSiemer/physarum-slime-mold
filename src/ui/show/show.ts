@@ -63,7 +63,7 @@ export const PROGRAM: readonly Entry[] = [
     ends: 4600,
     flips: { first: 1300, every: 400 },
   },
-  { kind: 'scene', id: 'three-networks', pace: 60, from: 200, best: [400, 3600], ends: 3800 },
+  { kind: 'scene', id: 'three-networks', pace: 60, from: 60, best: [400, 3600], ends: 3800 },
   {
     kind: 'scene',
     id: 'silk',

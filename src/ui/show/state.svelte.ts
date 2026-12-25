@@ -45,7 +45,7 @@ const program = tiny ? TINY : PROGRAM;
 /** Steps per second in the dark, up to the first step of an entry that shows. */
 const DARK_PACE = 480;
 /** A slow computer shows an entry after this time in the dark, also before its first step that shows, in ms. */
-const DARK_MS = 15_000;
+const DARK_MS = 8000;
 /** An entry whose picture is not there after this time in the dark is left for the next one, in ms. */
 const PATIENCE = 60_000;
 /** The time between two questions whether the site answers again, in ms. */
