@@ -86,6 +86,20 @@ describe('an agent', () => {
 });
 
 describe('the camera', () => {
+  it('shows the middle of the box beside a text, softly', () => {
+    const camera = new OrbitCamera();
+    camera.aim(-0.25, 0.1);
+    expect(Math.hypot(...camera.aside(1000, 500, 400, 2))).toBe(0);
+    expect(camera.moving).toBe(true);
+    for (let i = 0; i < 300; i++) camera.update(1 / 60, false);
+    // The eye goes the other way: the middle lies 250 pixels to the left and 50 up, two units away.
+    const [right, up] = camera.aside(1000, 500, 400, 2);
+    expect(right).toBeCloseTo((250 * 2) / 400, 3);
+    expect(up).toBeCloseTo((-50 * 2) / 400, 3);
+    camera.aim(0, 0, true);
+    expect(Math.hypot(...camera.aside(1000, 500, 400, 2))).toBe(0);
+  });
+
   const run = (camera: OrbitCamera, seconds: number, own = true) => {
     for (let i = 0; i < seconds * 60; i++) camera.update(1 / 60, own);
   };

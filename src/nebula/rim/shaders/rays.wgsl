@@ -57,9 +57,11 @@ fn smoothly(p: vec3f, slow: f32) -> Trail {
   return Trail(sum / 8.0, slow, slope / (8.0 * REACH));
 }
 
+/** Near the eye, a tube fades in and a cell is many pixels wide: with fewer reads there the noise shows as a knitted grid. */
+const STRIDE_NEAR = 0.32;
 /** Cells between two reads. The noise must cover all of it: else some depths have no read, and a tube shows ribs. */
 fn stride_at(t: f32) -> f32 {
-  return V.stride * min(1.4, 1.0 + t * 0.004);
+  return mix(min(V.stride, STRIDE_NEAR), V.stride * min(1.4, 1.0 + t * 0.004), smoothstep(22.0, 40.0, t));
 }
 
 @fragment

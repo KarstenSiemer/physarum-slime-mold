@@ -87,6 +87,10 @@ fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let wide = 1.5 * sqrt(max(square / around - mean * mean, vec4f(0.0))) + 0.004;
   let old = clamp(tame(max(sharp(was), vec4f(0.0))), mean - wide, mean + wide);
   // A ray through this pixel counts much, a ray far from its middle little.
-  let share = (1.0 - V.keep) * mix(0.25, 1.0, best);
+  let usual = (1.0 - V.keep) * mix(0.25, 1.0, best);
+  // After a fast turn by hand the old place is only a guess, for near and far tubes have one depth: the new rays count
+  // more there. So the picture gets soft for a moment, and does not tear.
+  let quick = smoothstep(0.01, 0.03, length(was - pos.xy) / size.y);
+  let share = mix(usual, max(usual, 0.7), quick);
   return max(untame(mix(old, fresh, share)), vec4f(0.0));
 }

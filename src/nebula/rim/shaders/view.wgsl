@@ -5,7 +5,8 @@
 
 @compute @workgroup_size(1)
 fn look() {
-  let eye = mix(C.pivot_before, C.pivot, V.blend) - V.distance * V.now.forward;
+  let behind = mix(C.pivot_before, C.pivot, V.blend) - V.distance * V.now.forward;
+  let eye = behind + V.aside.x * V.now.right + V.aside.y * V.now.up;
   C.eye_before = select(C.eye, eye, V.fresh > 0.0);
   C.eye = eye;
 }

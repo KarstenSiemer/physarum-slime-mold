@@ -87,7 +87,7 @@ export class RimCamera {
     return {
       yaw: a + 0.075 * t + inside * (0.55 * wave(47, 0) + 0.3 * wave(29, 1.3)),
       pitch: mix(0.3, 0, inside) + inside * (0.24 * wave(37, 2.1) + 0.14 * wave(61, 4)),
-      distance: Math.exp(mix(Math.log(1.02), Math.log(0.14), smooth(80, 400, s))),
+      distance: Math.exp(mix(Math.log(START), Math.log(0.14), smooth(80, 400, s))),
       ball: s > 330 ? 0 : 0.5 + 1.7 * smooth(170, 330, s),
       far: mix(2.6, Math.min(0.85, SIGHT / this.cells), inside),
       fog: mix(1.6, 1.5, inside),
@@ -133,6 +133,8 @@ export class RimCamera {
     };
   }
 }
+/** From the eye to the middle of the colony at the start, in sides of the box: the round window just fits in. */
+export const START = 1.02;
 /** The distance of the hand that changes nothing: it can go to about half and to twice as far. */
 const REST = 0.55;
 /** How far one sees inside of the net, cells. Farther threads would only be a blue veil. */

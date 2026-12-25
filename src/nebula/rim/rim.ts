@@ -1,6 +1,6 @@
 import { at } from '../../engine/at';
 import { OutOfMemoryError } from '../../engine/gpu';
-import { RimCamera, type Pose } from './camera';
+import { RimCamera, START, type Pose } from './camera';
 import { DEFAULTS, type RimSettings } from './plans';
 import agentsWgsl from './shaders/agents.wgsl?raw';
 import cameraWgsl from './shaders/camera.wgsl?raw';
@@ -17,7 +17,7 @@ import wideWgsl from './shaders/wide.wgsl?raw';
 
 const HDR: GPUTextureFormat = 'rgba16float';
 const STEP_BYTES = 176;
-const VIEW_BYTES = 336;
+const VIEW_BYTES = 352;
 const CAMERA_BYTES = 80;
 const AGENT_BYTES = 16;
 /** Widths of the glow. */
@@ -567,12 +567,17 @@ export class RimNebula {
     // A tall picture sees a wider angle across, else it shows a narrow slice of the net.
     const focal = ((0.5 * height) / Math.tan((L.fov * Math.PI) / 360)) * Math.min(1, (1.5 * width) / height);
     const now = [...right, focal, ...up, width, ...forward, height];
+    // In a tall picture the eye begins farther away, so that the whole colony fits between the edges.
+    const outside = 1 - pose.inside;
+    const back = Math.max(1, (0.5 * Math.hypot(1, (2 * focal) / width)) / START) ** outside;
+    // A film shows the colony in its middle, whatever covers the live picture.
+    const aside = S.live ? this.camera.hand.aside(width, height, focal, pose.distance * back * n * outside) : [0, 0];
     const begin = Math.min(1, (this.now - FIRST) / DAWN);
     const f = new Float32Array(this.viewData);
     f.set(now, 0);
     f.set(this.before ?? now, 12);
-    f.set([S.rays.width, S.rays.height, ...shift, this.now - Math.floor(this.now), pose.distance * n, n], 24);
-    f.set([lead, L.near, L.open, pose.far * n, pose.fog, pose.ball * n, stride, L.dens], 31);
+    f.set([S.rays.width, S.rays.height, ...shift, this.now - Math.floor(this.now), pose.distance * back * n, n], 24);
+    f.set([lead, L.near, L.open, pose.far * back * n, pose.fog, pose.ball * n, stride, L.dens], 31);
     f.set([L.least, L.warm, L.shade, L.dark, L.gain, keep, L.glow, L.stars, L.clouds * (1 - 0.8 * pose.inside)], 39);
     f.set(
       [this.seedNow % 1000, begin * begin * (3 - 2 * begin), this.fresh ? 1 : 0, L.edge, L.rim, L.wet, L.firm, L.skin],
@@ -581,6 +586,7 @@ export class RimNebula {
     L.colors.forEach((color, i) => {
       f.set(color, 56 + 4 * i);
     });
+    f.set(aside, 84);
     this.before = now;
     // The last uniform is of the last pass. The glow may change from picture to picture.
     this.device.queue.writeBuffer(at(S.uniforms, S.uniforms.length - 1), 8, new Float32Array([L.glow / 2.5]));

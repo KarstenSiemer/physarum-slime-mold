@@ -51,5 +51,6 @@ struct View {
   firm: f32,
   skin: f32, // the slope against the trail where a tube ends
   colors: array<vec4f, 7>, // from thin trail to the thickest, and at last the colour of young parts
+  aside: vec2f, // cells that the eye goes to the right and up, so that the colony shows beside an open text
 }
 const TAU = 6.2831853;
