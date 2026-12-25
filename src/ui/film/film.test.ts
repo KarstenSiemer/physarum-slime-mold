@@ -1,9 +1,11 @@
 // The sums of the card Video (ADR 0123).
 import { expect, it } from 'vitest';
+import type { Engine } from '../../engine/engine';
 import {
   bytesOf,
   bytesText,
   encoderConfig,
+  engineSource,
   FADE_PICTURES,
   filmPage,
   fitBox,
@@ -78,4 +80,19 @@ it('offers sizes that H.264 can hold: even sides, and no more than level 5.2 all
     expect(encoderConfig(size)).toMatchObject({ codec: 'avc1.640034', framerate: 60, avc: { format: 'avc' } });
   }
   expect(sizeText(SIZES.square)).toBe('Square, 2160 × 2160');
+});
+
+it('waits for the levels of a picture before the next one: else a slow graphics card changes the film', async () => {
+  let measured = (): void => undefined;
+  const measurement = new Promise<void>((done) => (measured = done));
+  const engine = { sim: { finish: () => Promise.resolve() }, backend: { measurement } } as unknown as Engine;
+  const order: string[] = [];
+  const done = engineSource(engine, 1, false)
+    .done()
+    .then(() => order.push('done'));
+  await new Promise((later) => setTimeout(later, 5));
+  order.push('measured');
+  measured();
+  await done;
+  expect(order).toEqual(['measured', 'done']);
 });

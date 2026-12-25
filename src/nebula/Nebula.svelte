@@ -10,9 +10,14 @@
   import { onMount, tick, untrack } from 'svelte';
   import { GpuUnavailableError, initGpu, OutOfMemoryError } from '../engine/gpu';
   import { memoryBudget } from '../engine/sizing';
+  import { askEncoder, cannotExport, exportTo, stopFilm, type Said } from '../ui/film/state.svelte';
+  import { SIZES } from '../ui/film/film';
   import HiddenControls from '../ui/HiddenControls.svelte';
+  import { app } from '../ui/state.svelte';
   import { nebulaHash, parseNebula, type KindId } from './address';
   import Explanation from './Explanation.svelte';
+  import { nebulaFilmName, nebulaSource, nebulaYouTube, probe, type FilmOrder } from './film';
+  import FilmCard from './FilmCard.svelte';
   import {
     KINDS,
     PALETTE_NAMES,
@@ -25,6 +30,7 @@
   } from './kinds';
   import { Softness } from './late';
   import NetExplanation from './rim/Explanation.svelte';
+  import { errorOf, scoped } from './scoped';
   import { pictureSize } from './sizes';
 
   interface Props {
@@ -51,20 +57,23 @@
   const tiny = query.get('nebula') === 'tiny';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // The switch counts when the view opens, and when it starts again after a failure, which can turn the switch off.
+  const hint = (navigator as { deviceMemory?: number }).deviceMemory;
   const thisDevice = (): Device => ({
-    budget: memoryBudget((navigator as { deviceMemory?: number }).deviceMemory, fullPower),
+    budget: memoryBudget(hint, fullPower),
     touch: matchMedia('(pointer: coarse)').matches,
     fullPower,
     tiny,
   });
   let card = $state.raw(untrack(thisDevice));
+  /** A film may take half of what Full power may, also without that switch: a click asked for it, not a link (ADR 0129). */
+  const filmBudget = memoryBudget(hint, true) / 2;
 
   const asked = parseNebula(location.hash);
   let kind = $state.raw(KINDS[asked?.kind ?? lastKind]);
   const plans = $derived(kind.plans(card));
   /** A person picked the seed, or the address names it: then the other kind takes the same one. */
   let seedPicked = asked?.seed !== undefined;
-  let seed = asked?.seed ?? untrack(() => kind).seed;
+  let seed = $state(asked?.seed ?? untrack(() => kind).seed);
   let plan = $state.raw<KindPlan>(untrack(() => plans).own);
   let palette = $state(lastPalette);
   let speed = $state(1);
@@ -87,6 +96,14 @@
   let growing = $state(false);
   /** Only the nebula shows, for a film of the screen (ADR 0123). */
   let hidden = $state(false);
+  /** The card Video is open, in place of the explanation. */
+  let filmCard = $state(false);
+  /** A film is being made, from the click on: the picture and all input rest. */
+  let filming = $state(false);
+  /** What the last film says. */
+  let said = $state<Said>();
+  /** The address changed while a film was made. */
+  let addressWaits = false;
   /** The graphics device is there: from then on a person can choose the agents. */
   let ready = $state(false);
 
@@ -130,8 +147,10 @@
     // A reload, a copied link, and Back from an address typed later then bring the same nebula.
     if (!asked?.kind || !asked.seed) keepAddress();
     void open();
+    void askEncoder();
     return () => {
       observer.disconnect();
+      if (filming) stopFilm();
       end();
       gone = true;
       dialog.close();
@@ -191,7 +210,8 @@
         if (mine === run) fail(`The nebula lost the graphics device (${info.message || info.reason}).${onlost()}`);
       });
       device.addEventListener('uncapturederror', ({ error }) => {
-        if (mine !== run) return;
+        // An error during a film ends the film (nebulaSource()).
+        if (mine !== run || filming) return;
         if (error instanceof GPUOutOfMemoryError) outOfMemory();
         else fail(`The nebula stopped: ${reason(error.message)}`);
       });
@@ -251,14 +271,14 @@
       running = seed;
       const made = await wanted.create(device, navigator.gpu.getPreferredCanvasFormat(), running);
       // The pictures take memory too.
-      const errors = await scoped(device, () => {
-        made.resize(...size(wanted));
-      });
-      if (errors.length > 0) {
+      const error = errorOf(
+        await scoped(device, () => {
+          made.resize(...size(wanted));
+        }),
+      );
+      if (error) {
         made.destroy();
-        throw errors.some((e) => e instanceof GPUOutOfMemoryError)
-          ? new OutOfMemoryError('No memory for the pictures.')
-          : new Error(errors[0]?.message);
+        throw error;
       }
       return { plan: wanted, nebula: made };
     } catch (err) {
@@ -266,15 +286,6 @@
       if (!(err instanceof OutOfMemoryError) || !next) throw err;
       return create(next, all);
     }
-  }
-
-  /** Does work whose errors this view handles itself: too little memory, and what follows from that. */
-  async function scoped(on: GPUDevice, work: () => void): Promise<GPUError[]> {
-    on.pushErrorScope('out-of-memory');
-    on.pushErrorScope('validation');
-    work();
-    const errors = await Promise.all([on.popErrorScope(), on.popErrorScope()]);
-    return errors.filter((e) => e !== null);
   }
 
   /** With reduced motion the grown nebula comes first; the pictures wait for it. It stands still until Play. */
@@ -303,7 +314,7 @@
     pictureSize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, of.pixels, soft.part);
 
   function fit() {
-    if (!nebula) return;
+    if (!nebula || filming) return;
     softer = soft.part < 1;
     const [w, h] = size(plan);
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
@@ -324,14 +335,14 @@
     still = 0;
   }
   let panel = $state<HTMLElement>();
-  const cover = $derived(explain && !hidden ? panel : undefined);
+  const cover = $derived((explain || filmCard) && !hidden ? panel : undefined);
   $effect(() => {
     aim();
   });
 
   function loop(now: number) {
     raf = requestAnimationFrame(loop);
-    if (!nebula || growing || saving || inFlight >= MOST_IN_FLIGHT) return;
+    if (!nebula || growing || saving || filming || inFlight >= MOST_IN_FLIGHT) return;
     const dt = last === undefined ? 0 : Math.max(0, now - last) / 1000;
     last = now;
     still = paused && !nebula.camera.moving ? still + 1 : 0;
@@ -388,6 +399,8 @@
 
   /** Another kind or another seed put into the address while the view is open. */
   function onpopstate() {
+    addressWaits = filming;
+    if (addressWaits) return;
     const next = parseNebula(location.hash);
     if (!next || final) return;
     const [other, before] = [KINDS[next.kind ?? kind.id], seed];
@@ -512,6 +525,85 @@
     }
   }
 
+  /** The nebula runs and shows. */
+  const runs = $derived(message === '' && !growing && !saving);
+
+  function toggleFilm() {
+    if (failed || cannotExport()) return;
+    filmCard = !filmCard;
+    said = undefined;
+    moreControls = false;
+    text?.scrollTo(0, 0);
+    if (!filmCard) dialog.focus();
+  }
+
+  /** How long this computer draws, for the time that the card says. The picture rests for a moment. */
+  async function measure(): Promise<number | undefined> {
+    const [current, on] = [nebula, device];
+    if (!current || !on || !runs) return undefined;
+    saving = true;
+    try {
+      return await probe(on, current, tiny ? SIZES.tiny : SIZES.hd);
+    } catch {
+      return undefined; // the time is only a help
+    } finally {
+      if (current === nebula) {
+        saving = false;
+        last = undefined;
+        fit();
+      }
+    }
+  }
+
+  /**
+   * Makes a film. From the beginning the nebula of the page gives its memory to the colony of the film, and starts again
+   * after it: no browser says how much memory is free. From now it is the nebula of the page itself.
+   */
+  async function record({ choice, colony, plan: { times, work } }: FilmOrder) {
+    if (filming || !runs || !nebula || !device || !context) return;
+    const [live, on, screen, { size, start, fade }] = [nebula, device, context, choice];
+    const named = { kind: kind.id, seed: running, palette, agents: colony.agents, cells: colony.cells };
+    const fresh = start === 'beginning';
+    said = undefined;
+    filming = app.nebulaFilm = true;
+    try {
+      said = await exportTo({
+        name: nebulaFilmName(named, SIZES[size]),
+        youTube: nebulaYouTube(named, location.origin + location.pathname),
+        size,
+        pictures: times.length,
+        fade,
+        work: (n) => work[n] ?? 0,
+        said: { memory: 'The memory of the graphics card is too small. Take a smaller colony or Full HD.' },
+        source() {
+          if (fresh) clear();
+          return nebulaSource({
+            device: on,
+            canvas,
+            context: screen,
+            plan: colony,
+            seed: named.seed,
+            palette,
+            speed: choice.speed,
+            times,
+            running: fresh ? undefined : live,
+          });
+        },
+      });
+    } finally {
+      filming = app.nebulaFilm = false;
+      last = undefined;
+      soft.reset();
+      if (!gone && !failed) goOn();
+      if (addressWaits && !gone) onpopstate();
+    }
+  }
+  /** After a film: the nebula that was filmed, or a new one in place of the one that made room. */
+  function goOn() {
+    if (nebula) fit();
+    else void start(plan);
+  }
+
   function download(blob: Blob, name: string) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -548,13 +640,14 @@
   });
 
   function toggleExplanation() {
-    explain = chosen = !explain;
+    explain = chosen = filmCard || !explain;
+    filmCard = false;
     moreControls = false;
   }
   /** Only a small screen has this button. There is no room for all controls and the text. */
   function toggleMore() {
     moreControls = !moreControls;
-    if (moreControls) explain = chosen = false;
+    if (moreControls) explain = chosen = filmCard = false;
   }
 
   /** The last press came from the mouse, a pen or a finger: then the nebula has the keys (ADR 0125). */
@@ -567,13 +660,20 @@
   function onkeydown(ev: KeyboardEvent) {
     pressed = false;
     const target = ev.target as HTMLElement;
+    if (filming) {
+      // A second Escape closes a dialog also when `cancel` was prevented, and that would end the film.
+      if (ev.key === 'Escape') ev.preventDefault();
+      return;
+    }
     if (ev.metaKey || ev.ctrlKey || ev.altKey || target.closest('select')) return;
     // A button, a link and the title of a fold use Space themselves, and the open text scrolls with the arrows.
-    if (ev.key === ' ' && target.closest('button, a, summary')) return;
+    if (target.closest('input[type="number"]')) return;
+    if (ev.key === ' ' && target.closest('button, a, summary, input')) return;
     if (ev.key.startsWith('Arrow') && target.closest('.explanation')) return;
     if (ev.key === ' ') pause();
     else if (ev.key.toLowerCase() === 'n') another();
     else if (ev.key.toLowerCase() === 'h') hide(!hidden);
+    else if (ev.key.toLowerCase() === 'v' && !hidden) toggleFilm();
     else if (!nebula?.camera.key(ev.key)) return;
     ev.preventDefault();
   }
@@ -585,8 +685,9 @@
 <dialog
   bind:this={dialog}
   tabindex="-1"
-  class:explain
+  class:explain={explain || filmCard}
   class:hidden
+  class:filming
   style:--bar="{bar}px"
   aria-labelledby="nebula-title"
   {onkeydown}
@@ -597,7 +698,9 @@
   onchange={giveKeys}
   oncancel={(ev) => {
     ev.preventDefault();
+    if (filming) return;
     if (hidden) hide(false);
+    else if (filmCard) toggleFilm();
     else onclose();
   }}
   onclose={() => {
@@ -645,7 +748,24 @@
     </div>
   </div>
 
-  {#if explain}
+  {#if filmCard}
+    <div class="explanation video" id="nebula-video" bind:this={panel}>
+      <FilmCard
+        page={plan}
+        all={tiny ? [] : plans.all}
+        {seed}
+        palette={kind.palettes ? palette : undefined}
+        budget={filmBudget}
+        {runs}
+        {filming}
+        {said}
+        clock={() => ({ at: nebula?.clock ?? 0, pace: nebula?.pace ?? 1 })}
+        probe={measure}
+        onfilm={record}
+        onclose={toggleFilm}
+      />
+    </div>
+  {:else if explain}
     <div class="explanation" id="nebula-explanation" bind:this={panel}>
       <!-- The text scrolls, so the keyboard must reach it. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -728,6 +848,18 @@
         <button type="button" class="rare" disabled={!ready || growing || saving} onclick={save}>
           {saving ? 'Saving…' : 'Save PNG'}
         </button>
+        {#if !cannotExport()}
+          <button
+            type="button"
+            class="rare"
+            aria-expanded={filmCard}
+            aria-controls="nebula-video"
+            onclick={toggleFilm}
+            title="V"
+          >
+            Video
+          </button>
+        {/if}
         <button
           type="button"
           onclick={() => {
@@ -741,7 +873,12 @@
       </div>
     {/if}
     <div class="group">
-      <button type="button" aria-expanded={explain} aria-controls="nebula-explanation" onclick={toggleExplanation}>
+      <button
+        type="button"
+        aria-expanded={explain && !filmCard}
+        aria-controls="nebula-explanation"
+        onclick={toggleExplanation}
+      >
         What is this?
       </button>
     </div>
@@ -788,8 +925,15 @@
   canvas:focus-visible {
     outline-offset: -3px;
   }
-  .hidden :is(.top, .explanation, .toolbar) {
+  .hidden :is(.top, .explanation, .toolbar),
+  .filming :is(.top, .toolbar, .message) {
     display: none;
+  }
+  /* The whole film shows beside the card. */
+  .filming canvas {
+    width: calc(100% - min(360px, 40vw) - 12px);
+    object-fit: contain;
+    pointer-events: none;
   }
   .top {
     position: absolute;
@@ -873,6 +1017,9 @@
     box-sizing: border-box;
     border-radius: 14px;
     overflow: hidden;
+  }
+  .explanation.video {
+    display: flex;
   }
   .text {
     height: 100%;
@@ -997,6 +1144,10 @@
       left: 8px;
       right: 8px;
       width: auto;
+    }
+    .filming canvas {
+      width: 100%;
+      height: 42%;
     }
     .explain .message.failed {
       top: 26%;

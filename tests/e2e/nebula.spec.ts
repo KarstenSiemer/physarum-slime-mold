@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { decodeLink } from '../../src/model/url';
 import type { RimNebula } from '../../src/nebula/rim/rim';
-import { smallScene, watchErrors } from './helpers';
+import { saved, smallScene, standIns, watchErrors } from './helpers';
 
 const LONG = { timeout: 120_000 };
 
@@ -322,4 +322,98 @@ test('quick choices and an early close leave nothing of Nebula behind', async ({
   const time = await page.evaluate(() => globalThis.nebula?.time ?? 0);
   await nebulaReaches(page, time + 0.05);
   expect(errors).toEqual([]);
+});
+
+test('Video exports a film of the nebula, and the page and its address wait for the end', async ({ page, context }) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  await standIns(page, true);
+  // The dialog of the browser stays open until the test answers it.
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 0.25 });
+    const g = globalThis as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+    const pick = g.showSaveFilePicker;
+    g.showSaveFilePicker = async (options) => {
+      await new Promise((done) => {
+        document.addEventListener('answer', done, { once: true });
+      });
+      return pick?.(options);
+    };
+  });
+  const answer = () => page.evaluate(() => document.dispatchEvent(new Event('answer')));
+  await page.goto('/?nebula=tiny&film=tiny#nebula=growing,9');
+  await nebulaReaches(page, 0.05);
+  const view = page.getByRole('dialog', { name: 'Nebula' });
+  const card = view.getByRole('region', { name: 'Video' });
+
+  // The key and Escape open and close the card, not the view.
+  await page.keyboard.press('v');
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await view.getByRole('button', { name: 'Video' }).click();
+  await expect(card).toContainText('60 pictures per second, seed 9, colors Nebula');
+  await expect(card).toContainText('on this computer, if it does nothing else', LONG);
+  const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze();
+  expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+
+  // From the beginning. Escape, a key and another address change nothing before the end.
+  await card.getByRole('button', { name: 'Export video' }).click();
+  await expect(card).toContainText('Choose a place for the file.');
+  await expect(view.getByRole('button', { name: 'Close' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('n');
+  await page.evaluate(() => (location.hash = '#nebula=growing,7'));
+  await answer();
+  const said = card.getByText(/^Saved: 0\.2 s, /);
+  await expect(said).toBeVisible(LONG);
+  const file = await saved(page);
+  expect([file.name, file.head]).toEqual(['nebula-growing-seed9-nebula-35k-tiny.mp4', 'ftyp']);
+  expect(await page.evaluate(() => (globalThis as unknown as { filmLight: number[] }).filmLight)).toHaveLength(12);
+  const youTube = card.getByRole('button', { name: 'Copy text and open YouTube' });
+  await expect(youTube).toBeFocused();
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await card.getByRole('button', { name: 'Copy text only' }).click();
+  await expect(card.getByText('Copied', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /^Growing net, a nebula of 35,000 agents\nArt, [^]*\nSeed 9, [^]*#nebula=growing,9$/,
+  );
+  // The nebula starts again, now with the seed of the address.
+  await expect(card).toContainText('seed 7', LONG);
+  await nebulaReaches(page, 0.05);
+
+  // From now: the nebula of the page goes on after the film, in the size of the page.
+  const now = () =>
+    page.evaluate(() => {
+      const { core } = globalThis.nebula ?? {};
+      return [(core as { runs?: number }).runs, (core as { gone?: boolean }).gone];
+    });
+  const width = () => view.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.width);
+  const [before, wide] = [await now(), await width()];
+  await card.getByLabel('From now').check();
+  await card.getByRole('button', { name: 'Export video' }).click();
+  const clock = await page.evaluate(() => globalThis.nebula?.clock ?? 0);
+  await answer();
+  await expect(said).toBeVisible(LONG);
+  expect((await saved(page)).name).toBe('nebula-growing-seed7-nebula-35k-tiny.mp4');
+  expect([await now(), await width()]).toEqual([before, wide]);
+  // 11 times the way between two pictures, half a step.
+  expect(await page.evaluate(() => globalThis.nebula?.clock ?? 0)).toBeGreaterThanOrEqual(clock + 5.4);
+  expect(errors).toEqual([]);
+
+  // A lost graphics card ends the film, and a click on a kind starts the view again.
+  await card.getByRole('button', { name: 'Export video' }).click();
+  await page.evaluate(() => {
+    (globalThis.nebula?.core as unknown as { device: GPUDevice }).device.destroy();
+  });
+  await answer();
+  await expect(card).toContainText('The graphics card stopped.', LONG);
+  await expect(view.getByRole('alert')).toContainText('lost the graphics device');
+  await expect(card.getByRole('button', { name: 'Export video' })).toBeDisabled();
+  await view.getByRole('button', { name: 'Star web' }).click();
+  await nebulaReaches(page, 0.05);
+  await expect(card.getByRole('button', { name: 'Export video' })).toBeEnabled();
+  await page.keyboard.press('v');
+  await expect(card).toBeHidden();
 });

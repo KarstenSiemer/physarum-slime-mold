@@ -3,7 +3,7 @@
 // here: the page gets a stand-in that writes to the private files of the page.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { smallScene, watchErrors } from './helpers';
+import { saved, smallScene, standIns, watchErrors } from './helpers';
 
 const LONG = { timeout: 120_000 };
 
@@ -69,56 +69,7 @@ test('H hides every control, and nothing but the picture shows; the view stays',
   expect(errors).toEqual([]);
 });
 
-/** A place on the disk for the film, without the dialog; and with `madeUp` an encoder that gives four bytes per picture. */
-const standIns = (page: Page, madeUp: boolean) =>
-  page.addInitScript((madeUp) => {
-    const g = globalThis as unknown as Record<string, unknown>;
-    g.showSaveFilePicker = async ({ suggestedName }: { suggestedName: string }) => {
-      const handle = await (await navigator.storage.getDirectory()).getFileHandle('film.mp4', { create: true });
-      Object.assign(g, { filmName: suggestedName, filmHandle: handle });
-      return handle;
-    };
-    if (!madeUp) return;
-    const small = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true });
-    const brightest: number[] = [];
-    g.filmLight = brightest;
-    g.VideoEncoder = class extends EventTarget {
-      static isConfigSupported = () => Promise.resolve({ supported: true });
-      state = 'unconfigured';
-      encodeQueueSize = 0;
-      constructor(private readonly init: VideoEncoderInit) {
-        super();
-      }
-      configure() {
-        this.state = 'configured';
-      }
-      encode(picture: VideoFrame, options?: VideoEncoderEncodeOptions) {
-        const { timestamp } = picture;
-        small?.drawImage(picture, 0, 0, 8, 8);
-        brightest.push(Math.max(...(small?.getImageData(0, 0, 8, 8).data.filter((_, i) => i % 4 < 3) ?? [])));
-        const chunk = { type: options?.keyFrame ? 'key' : 'delta', timestamp, byteLength: 4, copyTo: () => undefined };
-        const description = Uint8Array.of(1, 100, 0, 52).buffer;
-        this.init.output(chunk as unknown as EncodedVideoChunk, {
-          decoderConfig: { codec: 'avc1.640034', description },
-        });
-      }
-      flush() {
-        return Promise.resolve();
-      }
-      close() {
-        this.state = 'closed';
-      }
-    };
-  }, madeUp);
-
 const card = (page: Page) => page.getByRole('region', { name: 'Video' });
-const saved = (page: Page) =>
-  page.evaluate(async () => {
-    const g = globalThis as unknown as { filmName: string; filmHandle: FileSystemFileHandle };
-    const file = await g.filmHandle.getFile();
-    const head = String.fromCharCode(...new Uint8Array(await file.slice(4, 8).arrayBuffer()));
-    return { name: g.filmName, size: file.size, head };
-  });
 
 test('the card Video frames the film and exports it with the same steps between all pictures', async ({
   page,

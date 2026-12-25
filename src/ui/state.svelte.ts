@@ -280,6 +280,8 @@ export interface AppState {
   video: boolean;
   /** A film is being made, from the click on: settings, keys and tools rest, also while the dialog for its file is open. */
   filming: boolean;
+  /** The view Nebula makes a film (ADR 0129). It stays open, unlike with `filming`, and the address waits for the end. */
+  nebulaFilm: boolean;
   /** The page went to full screen for a film, not by the browser's own key: it leaves it with the controls. */
   fullScreen: boolean;
   /**
@@ -387,6 +389,7 @@ export const app = $state<AppState>({
   names: false,
   video: false,
   filming: false,
+  nebulaFilm: false,
   fullScreen: false,
   rails: false,
   railsOpacity: 0.6,

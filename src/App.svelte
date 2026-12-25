@@ -277,7 +277,7 @@
    * After a film, not during it.
    */
   function onpopstate() {
-    addressWaits = resting;
+    addressWaits = resting || app.nebulaFilm;
     if (addressWaits) return;
     endShow();
     app.scenes = false; // the scene behind the dialog changes
@@ -334,6 +334,11 @@
     if (resting) return;
     untrack(() => {
       resize();
+    });
+  });
+  $effect(() => {
+    if (resting || app.nebulaFilm) return;
+    untrack(() => {
       if (addressWaits) onpopstate();
     });
   });
@@ -881,7 +886,7 @@
   bind:innerHeight={high}
   onbeforeunload={(ev: BeforeUnloadEvent) => {
     // The browser asks: a film that is being made would be lost.
-    if (app.filming) ev.preventDefault();
+    if (app.filming || app.nebulaFilm) ev.preventDefault();
   }}
 />
 <svelte:document {onfullscreenchange} />
