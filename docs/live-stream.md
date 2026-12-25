@@ -74,7 +74,9 @@ line must carry 24 Mbit/s all the time, about 260 GB in a day. With less, stream
 - **Money.** The rules of YouTube for income are stricter than those for a stream:
   [repetitive content](https://support.google.com/youtube/answer/1311392?hl=en) does not earn. A silent show can count as that.
 - **The growing net** says below its name that it is art and no simulation. Each time it has another start and the next of
-  four palettes. It needs WebGPU. Where it cannot run, the show plays the other scenes and says nothing.
+  four palettes. It needs WebGPU. Where it cannot run, the show plays the other scenes and says nothing. Its size finds itself: it gets
+  smaller when the graphics card is late, and an hour later it tries the larger one again. With **Full power** it starts
+  as without it, and gets larger from round to round while the card has room.
 - **Full power** in the app goes off when the graphics card fails. The app says so when somebody ends the show.
 - **Options of the address.** `#show&names=off` shows no names and no texts of the circuit. `#show&camera=off` keeps the whole
   picture, and does not fly into the growing net. `#show&from=siege` starts with the scene Siege. The names for `from` are, in the order of the show: `closed-rim`,

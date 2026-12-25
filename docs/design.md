@@ -352,8 +352,9 @@ after a loss. `?show=tiny` gives the tests small grids and short scenes.
 **The growing net in the show** (ADR 0130). An entry of the program is a scene or the net. For the net `ShowLayer.svelte`
 lays a canvas over the slime mold, which rests, and `src/nebula/stage.ts` draws on it: the net without the view, with a
 graphics device of its own. `close()` gives all its memory back. Its code loads in the background when the show starts.
-`thisDevice()` and `makeNebula()` in `src/nebula/kinds.ts` choose the size for the view and for the show. `?show=net` puts a
-small net between two small scenes.
+`thisDevice()` and `makeNebula()` in `src/nebula/kinds.ts` choose the size for the view and for the show, and
+`nextTurn()` in `src/nebula/late.ts` finds the one of the next turn. `Faults` in `src/ui/show/show.ts` lets the net rest
+after two faults in a row. `?show=net` puts a small net between two small scenes.
 
 **Test this computer** (ADR 0124), shown with Full power on. `runBench()` in `src/ui/bench/bench.ts` runs four fixed
 scenes and gives a text to copy. A package of steps takes at most about 100 ms. One step or one picture cannot be split:
