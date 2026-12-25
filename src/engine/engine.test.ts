@@ -856,3 +856,41 @@ describe('the sort in a turn of its own', () => {
     expect(plain.sim.step).toBe(6);
   });
 });
+
+// A new window size keeps what the user looks at (ADR 0123). Before, it fitted the view again and lost the zoom.
+describe('a canvas that gets another size', () => {
+  async function start() {
+    const canvas = { width: 1600, height: 1000 } as HTMLCanvasElement;
+    const engine = await Engine.create(canvas, { ...defaultSettings(), resolution: 256 }, undefined, new CpuBackend());
+    const resize = (w: number, h: number) => {
+      const [oldW, oldH] = [canvas.width, canvas.height];
+      [canvas.width, canvas.height] = [w, h];
+      engine.resized(oldW, oldH);
+    };
+    return { engine, resize };
+  }
+
+  it('fits a view again that the user never moved', async () => {
+    const { engine, resize } = await start();
+    const { scale } = engine.view;
+    resize(800, 500);
+    expect(engine.untouched).toBe(true);
+    expect(engine.view.scale).toBeCloseTo(2 * scale, 5);
+    resize(1600, 1000);
+    expect(engine.view.scale).toBeCloseTo(scale, 5);
+  });
+
+  it('keeps the middle and the cells along the short side of a view that the user moved', async () => {
+    const { engine, resize } = await start();
+    engine.zoomAt(300, 200, 3);
+    const { center, scale } = engine.view;
+    expect(engine.untouched).toBe(false);
+    resize(3840, 2160);
+    expect(engine.view.center).toEqual(center);
+    expect(engine.view.scale * 2160).toBeCloseTo(scale * 1000, 5);
+    engine.refit(); // no way back to the fit: the user moved it
+    expect(engine.view.center).toEqual(center);
+    resize(1600, 1000);
+    expect(engine.view.scale).toBeCloseTo(scale, 8);
+  });
+});

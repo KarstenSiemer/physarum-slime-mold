@@ -262,7 +262,7 @@ shapes, the switches and the tables. `src/model/wire.ts` holds the flood fill, t
 the table with ticks. The layer over the picture (`src/ui/CircuitLayer.svelte`, `src/ui/tube-light.ts`) draws the joined
 tube, the pulse to a lamp, the lamps, the battery, the names of the patches and, while the panel is closed, the switches.
 Its state counts only for the scene and the row that were read (`shown()`). Save PNG draws it over the picture
-(`src/ui/layer-png.ts`). With the tool Move, a tap on a patch turns its switch.
+(`src/ui/film/layers.ts`). With the tool Move, a tap on a patch turns its switch.
 
 While the pointer is held, inoculate and cut act on every step. Inoculate uses only dead agents. It
 places an amount per second of holding at any frame rate. With none left, a notice says so. A
@@ -280,8 +280,8 @@ and the next click paints the line from it as one stroke, as wide as the brush. 
 next while Shift is held. A preview over the canvas shows the line until the second click. Escape, letting go of
 Shift, a click without Shift or another tool ends a start that waits. The agent tools ignore Shift.
 
-Keyboard: Space pause, `.` step, R reset, 1–9 tools, `[`/`]` brush size, F fit view, S scent view, H hide UI, L Learn,
-Shift and two clicks a straight line, Escape ends it.
+Keyboard: Space pause, `.` step, R reset, 1–9 tools, `[`/`]` brush size, F fit view, S scent view, H hide controls, V
+Video, L Learn, Shift and two clicks a straight line, Escape ends it.
 A key is a shortcut unless the focused element uses it: a field takes every key, a button Space and Enter, a slider
 the arrows.
 
@@ -290,6 +290,23 @@ The button Nebula beside Learn opens the view of ADR 0120 over the whole page (`
 number of agents, Save PNG and What is this?, which opens the explanation. The explanation lies at the right on a large
 screen and in the lower part on a phone. Drag, wheel, pinch, the arrow keys, `+` and `-` move the camera; Escape or Back
 closes the view. `?nebula=tiny` makes it small for the tests.
+
+**Films** (ADR 0123). H or the button Hide controls hides all controls, here and in the Nebula. The class of an element
+says what goes: `ui` is a control and goes, `names` are names and results over the picture and go unless the user keeps
+them, and everything else is the picture. The pointer hides while it rests. `src/ui/HiddenControls.svelte` brings the
+controls back.
+
+The button Video (key V) opens a card in place of the settings (`src/ui/film/VideoCard.svelte`). The canvas and its
+layers lie in one box, the stage. While the card is open, the stage is the frame of the film, and the run has the speed
+of the film (`Engine.pace`). The layers then lie on a page with a long side of 1,280 pixels, scaled to the frame
+(`filmPage()`): a line has the same share of the film in every window. `makeFilm()` in `src/ui/film/film.ts` gives the
+canvas the size of the film, runs the same number of steps between all pictures, and hands each picture to the H.264
+encoder of the browser; `src/ui/film/mp4.ts` writes the file while it runs. Every layer over the canvas registers itself
+in `src/ui/film/layers.ts`: Save PNG and a film draw them from there, and in a film they advance by its time, not by the
+clock. `?film=tiny` makes a film of 12 small pictures for the tests.
+
+A scene whose coast or lakes come from OpenStreetMap has `osmMap` in `src/model/presets.ts`. `creditOf()` in
+`src/ui/rails.ts` gives the credit for the picture and for the text for YouTube.
 
 ## 5. Look
 

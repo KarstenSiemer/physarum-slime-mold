@@ -1841,3 +1841,45 @@ function sceneOf(id: string): Settings {
 function constrainedJones(s: Settings): Settings {
   return constrain(structuredClone(s));
 }
+
+// The view without controls, for a film of the screen (ADR 0123).
+describe('hidden controls', () => {
+  it('keep the grid: the check at the start never lowers it then', async () => {
+    const { app, hideControls, showControls } = await fresh();
+    expect(app.gridPicked).toBe(false);
+    hideControls();
+    expect([app.hideUi, app.gridPicked]).toEqual([true, true]);
+    showControls();
+    expect([app.hideUi, app.gridPicked]).toEqual([false, true]);
+  });
+
+  it('let a notice wait until it can be read', async () => {
+    const { app, hideControls, showControls, showNotice } = await fresh();
+    showNotice('before', 5000);
+    hideControls();
+    vi.advanceTimersByTime(60_000);
+    expect(app.notice).toBe('before');
+    showNotice('meanwhile', 5000);
+    vi.advanceTimersByTime(60_000);
+    showControls();
+    vi.advanceTimersByTime(4900);
+    expect(app.notice).toBe('meanwhile');
+    vi.advanceTimersByTime(200);
+    expect(app.notice).toBe('');
+  });
+
+  it('go back to the grid from before the check, whose largest grid counts again', async () => {
+    const { app, undoLowering } = await fresh();
+    const before = [app.settings.resolution, app.maxResolution];
+    undoLowering(); // nothing was lowered
+    expect([app.settings.resolution, app.maxResolution]).toEqual(before);
+    app.lowered = { from: 3072, to: 1536, max: 4096 };
+    [app.settings.resolution, app.maxResolution] = [1536, 1536];
+    undoLowering();
+    expect([app.settings.resolution, app.settings.lattice, app.maxResolution]).toEqual([3072, null, 4096]);
+    expect([app.gridPicked, app.lowered]).toEqual([true, undefined]);
+    app.lowered = { from: [2048, 2048], to: 2048, max: 4096 };
+    undoLowering();
+    expect(app.settings.lattice).toEqual([2048, 2048]);
+  });
+});

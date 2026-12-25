@@ -1,6 +1,7 @@
 import type { Engine } from '../engine/engine';
 import { fromFrame } from '../engine/environment';
 import type { Boundary } from '../model/params';
+import type { Preset } from '../model/presets';
 
 /**
  * The real rail network of a scene (`src/model/rails/<id>.json`, research/maps/SPEC.md): polylines in the frame of the
@@ -14,10 +15,18 @@ export interface Rails {
   lines: readonly (readonly number[])[];
 }
 
-/** The attribution that the UI shows before the file has loaded: every file of rails comes from OpenStreetMap. */
-export const RAILS_ATTRIBUTION = 'Rails: © OpenStreetMap contributors (ODbL 1.0)';
+const OSM = '© OpenStreetMap contributors (ODbL 1.0)';
+/** The credit of the rails: every file of rails comes from OpenStreetMap. */
+export const RAILS_ATTRIBUTION = `Rails: ${OSM}`;
 
-/** Line width of the rails and of their dark rim, in CSS pixels. */
+/** The credit that belongs to the picture of a scene, with its rails over it or without them; undefined without one. */
+export function creditOf(scene: Pick<Preset, 'rails' | 'osmMap'> | undefined, rails: boolean): string | undefined {
+  const shown = rails && scene?.rails !== undefined;
+  if (scene?.osmMap) return `${shown ? 'Map and rails' : 'Map'}: ${OSM}`;
+  return shown ? RAILS_ATTRIBUTION : undefined;
+}
+
+/** Line width of the rails and of their dark rim, in CSS pixels of their layer. */
 export const RAIL_WIDTH = 1.5;
 export const RAIL_RIM = 1.5;
 
@@ -70,7 +79,7 @@ export function railsKey(engine: Pick<Engine, 'view' | 'gridOnScreen' | 'canvas'
 
 /**
  * Draws the rails on `ctx`, whose canvas has the pixels of the simulation canvas: a warm line over a thin dark rim,
- * so it shows over the dark styles and over the white paper style. `k` is canvas pixels per CSS pixel.
+ * so it shows over the dark styles and over the white paper style. `k` is canvas pixels per CSS pixel of the layer.
  */
 export function drawRails(
   ctx: CanvasRenderingContext2D,

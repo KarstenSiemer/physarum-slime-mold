@@ -115,6 +115,11 @@ export interface Preset {
    */
   rails?: string;
   /**
+   * The coast or the lakes that the picture shows come from OpenStreetMap: the licence asks for a credit with every
+   * picture and film of the scene (ui/rails.ts creditOf(), ADR 0123).
+   */
+  osmMap?: true;
+  /**
    * The scene is the slime gate OR and AND (gate.ts, ADR 0121): its card has the switches of the inputs, the outputs and
    * the truth table (ui/GateCard.svelte), and the picture has the names of its places (ui/GateLabels.svelte).
    */
@@ -1140,6 +1145,7 @@ SCENES.push(
     // The start layout 'food' places the colony on the first food: the station of Tokyo.
     env: tokyoShapes(),
     rails: 'tokyo',
+    osmMap: true,
   },
   {
     id: 'tokyo-light',
@@ -1162,6 +1168,7 @@ SCENES.push(
     // The light comes after the food and the walls: the start layout 'food' places the colony on the first food.
     env: [...tokyoShapes(), ...tokyoLight()],
     rails: 'tokyo',
+    osmMap: true,
   },
   {
     id: 'food-ring',
@@ -1222,6 +1229,7 @@ SCENES.push(
     // The start layout 'food' places strain A on the first food and strain B on the second.
     env: tokyoShapes(['Tokyo', 'Utsunomiya']),
     rails: 'tokyo',
+    osmMap: true,
   },
   {
     id: 'y-maze',
@@ -1698,6 +1706,8 @@ interface MapText {
   rails: string;
   /** The sources of the places, for the text Why. */
   sources: string;
+  /** The coast or the lakes come from OpenStreetMap (Preset.osmMap). */
+  osmMap?: true;
 }
 
 /** A number of km for a text: whole km from 10 km up, one decimal from 1 km, else two. */
@@ -1729,6 +1739,7 @@ function mapScene(group: 'cities' | 'countries', t: MapText): Preset {
     // The start layout 'food' places the colony on the first food: the hub.
     env: mapShapes(map),
     rails: map.id,
+    ...(t.osmMap ? { osmMap: true } : {}),
   };
 }
 
@@ -1743,6 +1754,7 @@ SCENES.push(
     hub: 'Charing Cross, from which the roads of London are measured, is seven foods, as Tokyo in the model of the paper. The estuaries of the Thames and the Medway are walls.',
     rails: 'the railways, the Underground and the light rail',
     sources: CITY_SOURCES,
+    osmMap: true,
   }),
   mapScene('cities', {
     map: PARIS,
@@ -1752,6 +1764,7 @@ SCENES.push(
     hub: 'Point zéro in front of Notre-Dame, from which the roads of France are measured, is seven foods, as Tokyo in the model of the paper.',
     rails: 'the railways, the RER, the Métro and the light rail',
     sources: CITY_SOURCES,
+    osmMap: true,
   }),
   mapScene('cities', {
     map: BERLIN,
@@ -1761,6 +1774,7 @@ SCENES.push(
     hub: 'The Rotes Rathaus, the town hall, is seven foods, as Tokyo in the model of the paper: Berlin has no zero point of its roads in use.',
     rails: 'the railways, the S-Bahn, the U-Bahn and the light rail',
     sources: CITY_SOURCES,
+    osmMap: true,
   }),
   mapScene('cities', {
     map: MADRID,
@@ -1770,6 +1784,7 @@ SCENES.push(
     hub: 'Kilómetro cero at the Puerta del Sol, from which the roads of Spain are measured, is seven foods, as Tokyo in the model of the paper. Two large reservoirs are walls.',
     rails: 'the railways, the Cercanías, the Metro and the light rail',
     sources: CITY_SOURCES,
+    osmMap: true,
   }),
   mapScene('cities', {
     map: ROME,
@@ -1779,6 +1794,7 @@ SCENES.push(
     hub: 'Piazza Venezia is seven foods, as Tokyo in the model of the paper. The coast of the Tyrrhenian Sea and Lake Bracciano are walls.',
     rails: 'the railways, the Metro and the light rail',
     sources: CITY_SOURCES,
+    osmMap: true,
   }),
   mapScene('cities', {
     map: MOSCOW,
@@ -1788,6 +1804,7 @@ SCENES.push(
     hub: 'Kilometre zero at the entrance of Red Square, from which the roads of Russia are measured, is seven foods, as Tokyo in the model of the paper. Three large reservoirs are walls.',
     rails: 'the railways, the Metro and the light rail',
     sources: CITY_SOURCES,
+    osmMap: true,
   }),
   mapScene('cities', {
     map: SEOUL,
@@ -1798,6 +1815,7 @@ SCENES.push(
     rails: 'the railways, the subway and the light rail',
     sources:
       'Places: Wikidata and the census of 2025 of Statistics Korea. Coast, lakes and rails: © OpenStreetMap contributors.',
+    osmMap: true,
   }),
   mapScene('cities', {
     map: BEIJING,

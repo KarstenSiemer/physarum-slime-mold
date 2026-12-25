@@ -972,7 +972,7 @@ test('the inoculate tool brings dead agents to life in the empty start layout', 
 });
 
 // The real rail network over a scene (Preset.rails, ui/Rails.svelte): a view option of the scenes that have one, with
-// the credit that the licence of OpenStreetMap asks for while it shows.
+// the credit that the licence of OpenStreetMap asks for.
 test('the real rail network shows over the Tokyo scene with its credit and goes again', async ({ page }) => {
   const errors = watchErrors(page);
   const show = page.getByRole('checkbox', { name: 'Show the real rail network' });
@@ -988,11 +988,12 @@ test('the real rail network shows over the Tokyo scene with its credit and goes 
       return n;
     });
   await expect.poll(drawn, { timeout: 30_000 }).toBeGreaterThan(100);
-  await expect(page.locator('p.credit')).toHaveText('Rails: © OpenStreetMap contributors (ODbL 1.0)');
+  await expect(page.locator('p.credit')).toHaveText('Map and rails: © OpenStreetMap contributors (ODbL 1.0)');
   // A view option: the settings of the scene, and so its link, do not hold it.
   expect(await page.evaluate(() => JSON.stringify(globalThis.physarum?.settings))).not.toContain('rails');
   await show.uncheck();
   await expect(overlay).toHaveCount(0);
-  await expect(page.locator('p.credit')).toHaveCount(0);
+  // The coast of the scene comes from OpenStreetMap too (ADR 0123).
+  await expect(page.locator('p.credit')).toHaveText('Map: © OpenStreetMap contributors (ODbL 1.0)');
   expect(errors).toEqual([]);
 });

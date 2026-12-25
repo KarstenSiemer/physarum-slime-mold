@@ -5,12 +5,13 @@
   it was steady: until then a pulse runs to a lamp that goes on, and a lamp that goes off shines at half strength.
 -->
 <script lang="ts">
+  import { flushSync } from 'svelte';
   import type { Engine } from '../engine/engine';
   import { circuitOf, planOf, SIZE, toShape, type Circuit } from '../model/circuits';
   import { presetById } from '../model/presets';
   import { field, flip, patchNow, shown, watchCircuit, wire } from './circuit.svelte';
   import Lamp from './Lamp.svelte';
-  import { layer as onPage } from './layer-png';
+  import { layers, type Layer } from './film/layers';
   import { frameToCanvas, railsKey } from './rails';
   import { app, getEngine, switches } from './state.svelte';
   import { TubeLight } from './tube-light';
@@ -22,12 +23,12 @@
   const now = $derived(shown());
   /** What to do, until the user has turned a switch: the picture alone does not say it. */
   const hint = $derived.by(() => {
-    if (wire.touched || app.hideUi) return '';
+    if (wire.touched || app.hideUi || app.video) return '';
     if (now.phase === 'growing') return `The slime grows to the lamp${circuit?.lamps.length === 1 ? '' : 's'}`;
     return app.tool === 'pan' ? 'Flip a switch, or tap a bar of light' : 'Flip a switch';
   });
 
-  /** CSS pixels per cell of the plan: the names of the patches need room. */
+  /** CSS pixels of the layer per cell of the plan: the names of the patches need room. */
   let zoom = $state(0);
   /** A name fits on its patch: whole, whole in small letters, as the name of its switch only, or not at all. */
   const names = $derived.by(() => {
@@ -41,7 +42,7 @@
     const toCanvas = frameToCanvas(engine, arena);
     const grid = engine.gridOnScreen;
     if (!toCanvas || !grid) return;
-    const k = engine.canvas.clientWidth / Math.max(1, engine.canvas.width);
+    const k = layer.clientWidth / Math.max(1, engine.canvas.width);
     const [x0, y0] = engine.toCanvas(0, 0);
     const wide = (grid[0] / engine.view.scale) * k;
     zoom = wide / p.lattice[0];
@@ -60,17 +61,18 @@
     }
   }
 
-  /** Once per animation frame: reads the circuit when a reading is due, fades its light, and follows the view. */
+  /**
+   * Once per animation frame: reads the circuit when a reading is due, fades its light, and follows the view. While a film
+   * is made, each of its pictures does that instead, by the time of the film.
+   */
   function follow(layer: HTMLElement) {
     let [key, raf, last, count] = ['', 0, 0, -1];
     let light: TubeLight | undefined;
     let ground = field.ground;
-    onPage.now = layer;
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      const engine = getEngine();
-      if (!engine) return;
-      watchCircuit(engine);
+    let run = -1;
+    const move = (engine: Engine, ms: number) => {
+      // The light of an older run must not fade into the first pictures of a new one.
+      if (run !== engine.restarts) [run, light, count] = [engine.restarts, undefined, -1];
       const canvas = layer.querySelector('canvas');
       const ctx = canvas?.getContext('2d');
       if (!plan || !canvas || !ctx) return;
@@ -89,22 +91,44 @@
           light.pulse(i, raw && !on ? Math.min(1, (engine.sim.step - since) / field.wait) : undefined);
         if (canvas.width !== light.width || canvas.height !== light.height)
           [canvas.width, canvas.height] = [light.width, light.height];
-        if (light.tick(Math.min(100, now - last))) ctx.putImageData(new ImageData(light.pixels, light.width), 0, 0);
+        if (light.tick(ms)) ctx.putImageData(new ImageData(light.pixels, light.width), 0, 0);
       }
-      last = now;
       // Parts that just came, such as the names of the patches or the switches, need their places too.
       const span = light?.span ?? [1, 1];
-      const parts = `${app.scene}|${app.panel}|${app.hideUi}|${hint}|${names}|${span.join(' ')}`;
-      const next = `${railsKey(engine, app.sceneBase?.boundary ?? 'box')}|${parts}`;
+      const parts = `${app.scene}|${app.panel}|${app.hideUi}|${app.video}|${app.names}|${hint}|${names}|${span.join(' ')}`;
+      const next = `${railsKey(engine, app.sceneBase?.boundary ?? 'box')}|${layer.clientWidth}|${parts}`;
       if (next === key) return;
       key = next;
       place(layer, engine, plan, span);
     };
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const engine = getEngine();
+      if (!engine || app.filming) return;
+      void watchCircuit(engine);
+      move(engine, Math.min(100, now - last));
+      last = now;
+    };
+    const own: Layer = {
+      root: layer,
+      advance: async (ms) => {
+        const engine = getEngine();
+        if (!engine) return;
+        // The reading that runs is one of an older step.
+        await watchCircuit(engine);
+        await watchCircuit(engine);
+        // The lamps and the names of the reading come onto the page before they are drawn.
+        flushSync();
+        move(engine, ms);
+        flushSync();
+      },
+    };
+    layers.add(own);
     // Not at once: the first turn would tie this attachment to the state that it reads and writes.
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
-      if (onPage.now === layer) onPage.now = undefined;
+      layers.delete(own);
     };
   }
 </script>
@@ -132,7 +156,7 @@
           {#each plan.patches as patch, i (i)}
             {@const { lit, text, differs } = patchNow(i)}
             <div class="spot" data-at={patch.at.join(' ')}>
-              <span class="name" class:lit class:differs class:small={names !== 'whole'}>
+              <span class="name names" class:lit class:differs class:small={names !== 'whole'}>
                 {names === 'short' ? circuit.inputs[patch.input]?.id : text}
               </span>
             </div>
@@ -140,13 +164,13 @@
         {/if}
       </div>
       <div class="spot" data-at="{plan.lattice[0] / 2} 0">
-        <p class="result" role="status">
+        <p class="result names" role="status">
           <strong class:warm={now.lamps.some(Boolean)}>{circuit.says(row, now.answer)}</strong>
           <span class="phase {now.phase}">{now.word}</span>
         </p>
         <p class="hint">{hint}</p>
       </div>
-      {#if !app.panel && !app.hideUi}
+      {#if !app.panel && !app.hideUi && !app.video}
         <div class="spot" data-at="{plan.lattice[0] / 2} {plan.lattice[1]}">
           <div class="switches" role="group" aria-label="Switches">
             {#each circuit.inputs as input, i (input.id)}

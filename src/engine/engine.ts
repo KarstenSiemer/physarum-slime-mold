@@ -150,6 +150,8 @@ export class Engine {
   sim!: Sim;
   view: View = { center: [0, 0], scale: 1 };
   paused = false;
+  /** Steps per second in place of the setting Speed: the frame of a film runs as fast as the film will (ADR 0123). */
+  pace: number | undefined;
   /**
    * Frames since start whose picture was current: drawn, or with nothing new to show (frame()). The UI derives frames
    * per second from it, and the startup check reads it (ui/tune.ts). A frame that the loop did not start because the
@@ -687,6 +689,11 @@ export class Engine {
     this.stale = true;
   }
 
+  /** Whether the last frame drew its whole picture: a part of it can still be being built (Drawn). */
+  get whole(): boolean {
+    return !this.stale;
+  }
+
   fitView() {
     // The page calls this after it set the size of the canvas, which clears the canvas.
     this.stale = true;
@@ -707,12 +714,30 @@ export class Engine {
     this.fitted = { center: [...this.view.center], scale };
   }
 
-  /** Fits the view again after `covered` changed, unless the user moved it. A rebuild fits it by itself. */
-  refit() {
+  /** Whether the view is the one that fitView() set: the user has not moved it since. */
+  get untouched(): boolean {
     const { center, scale } = this.view;
     const { fitted } = this;
-    if (this.rebuilding || scale !== fitted?.scale) return;
-    if (center[0] === fitted.center[0] && center[1] === fitted.center[1]) this.fitView();
+    return scale === fitted?.scale && center[0] === fitted.center[0] && center[1] === fitted.center[1];
+  }
+
+  /** Fits the view again after `covered` changed, unless the user moved it. A rebuild fits it by itself. */
+  refit() {
+    if (!this.rebuilding && this.untouched) this.fitView();
+  }
+
+  /**
+   * The canvas has another size now; `oldW` × `oldH` is the size before. A view that the user moved keeps its middle and
+   * the cells along the short side of the canvas, so that a new window size loses no zoom. A fitted view fits again.
+   */
+  resized(oldW: number, oldH: number) {
+    this.stale = true;
+    if (this.untouched) {
+      this.fitView();
+      return;
+    }
+    const short = Math.min(this.canvas.width, this.canvas.height);
+    this.view.scale *= Math.min(oldW, oldH) / Math.max(1, short);
   }
 
   /** Grid position (cells) under a canvas pixel. */
@@ -955,7 +980,10 @@ export class Engine {
       if (this.sweepFor(Infinity, performance.now() + FRAME_MS)) this.onEdits?.();
       this.flushEnv();
     }
-    const planned = this.budget.next(now, this.paused || forceSteps !== undefined || waits ? 0 : this.settings.speed);
+    const planned = this.budget.next(
+      now,
+      this.paused || forceSteps !== undefined || waits ? 0 : (this.pace ?? this.settings.speed),
+    );
     const pausedHold = this.paused && forceSteps === undefined;
     const held = this.pendingTool && !(pausedHold && this.pendingTool.idle) ? this.pendingTool : undefined;
     this.pendingTool = undefined;

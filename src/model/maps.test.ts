@@ -3,6 +3,7 @@ import { dishRadius } from '../engine/brush';
 import { fromShape, strokeOn } from '../engine/environment';
 import { paintReference } from '../engine/paint-reference';
 import { MAP_DABS, MAP_FOOD_RADIUS, MAP_WALL_RADIUS, type MapData, mapShapes } from './maps';
+import { PRESETS } from './presets';
 import { TOKYO_DABS, TOKYO_FOOD_RADIUS, TOKYO_SCALE, TOKYO_WALL_RADIUS } from './tokyo';
 
 // The rules of research/maps/SPEC.md, over every map that research/maps/build.ts wrote. With no map the tests of the
@@ -171,6 +172,13 @@ describe.each(maps)('the map %s', (_, map) => {
       expect(env[(cy * w + cx) * 4 + 1], name).toBe(255);
     }
   });
+});
+
+it('asks for the credit of OpenStreetMap where the coast or the lakes come from it', () => {
+  const from = PRESETS.filter((p) => /[Cc]oast[^.:]*: © OpenStreetMap/.test(p.why)).map((p) => p.id);
+  expect(from).toContain('city-london');
+  expect(from).toContain('tokyo');
+  expect(PRESETS.filter((p) => p.osmMap).map((p) => p.id)).toEqual(from);
 });
 
 describe.each(rails)('the rails %s', (_, file) => {

@@ -392,6 +392,8 @@ export interface Backend<S extends Sim = Sim> {
   measured(sim: S, settings?: Settings): Promise<Levels>;
   /** The levels frames use now. */
   levels(): Levels;
+  /** The measurement of the levels that is still on its way, if any: every picture of a film waits for it (ADR 0123). */
+  readonly measurement?: Promise<void> | undefined;
   /**
    * Frees the memory of the look that is display only and can go without it, the light of the agents (ADR 0117), and
    * says whether it held any. The engine calls it before it gives up cells of the grid. The next frame makes it again,

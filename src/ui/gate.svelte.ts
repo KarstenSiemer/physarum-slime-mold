@@ -62,30 +62,31 @@ export function disturbed() {
   gate.changed = true;
 }
 
-let reading = false;
+/** The reading that has not ended yet. */
+let reading: Promise<void> | undefined;
 
 /**
  * Reads the outputs every EVERY steps, at once from step READY on, and at each step of a paused run. The simulation does
- * not wait for a reading, so on a fast run the first one from step READY on is some steps later.
+ * not wait for a reading, so on a fast run the first one from step READY on is some steps later. Gives the reading that
+ * runs, if any: a film waits for it (ADR 0123).
  */
-export function watchGate(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'settings'>) {
+export function watchGate(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'settings'>): Promise<void> | undefined {
   const kept = gateDrawing()?.shapes;
-  if (!kept || e.busy) return;
+  if (!kept || e.busy) return undefined;
   const run = e.restarts;
   if (gate.run !== run) Object.assign(gate, fresh(run));
   if (!gate.changed && !asMeasured()) gate.changed = true;
   if (!foodsLeft(kept)) {
     gate.onFood = undefined;
-    return;
+    return undefined;
   }
   const { sim } = e;
   const step = sim.step;
   const due =
     !gate.onFood || step - gate.step >= EVERY || (step >= READY && !gate.verdict) || (app.paused && step !== gate.step);
-  if (reading || !due) return;
-  reading = true;
+  if (reading || !due) return reading;
   const [inputs, seed] = [inputsOf(kept), e.settings.seed];
-  sim
+  reading = sim
     .agentsOn(foodDiscs([sim.width, sim.height], app.sceneBase?.boundary ?? 'box'))
     .then((onFood) => {
       // A restart or a change of the inputs during the reading makes it one of an older run.
@@ -98,5 +99,6 @@ export function watchGate(e: Pick<Engine, 'busy' | 'restarts' | 'sim' | 'setting
     })
     // The simulation of the reading is gone, or the device was lost, which the app reports.
     .catch(() => undefined)
-    .finally(() => (reading = false));
+    .finally(() => (reading = undefined));
+  return reading;
 }

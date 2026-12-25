@@ -41,6 +41,13 @@ test('Nebula opens and explains itself, while the slime mold rests and then goes
   await view.getByRole('button', { name: 'What is this?' }).click();
   await expect(text).toBeHidden();
 
+  // H hides every control for a film of the screen, and Escape brings them back before it closes the view (ADR 0123).
+  await page.keyboard.press('h');
+  await expect(view.getByText('Art, no simulation of a real nebula', { exact: true })).toBeHidden();
+  await expect(view.getByRole('button', { name: 'New nebula' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(view.getByRole('button', { name: 'New nebula' })).toBeVisible();
+
   // Another seed makes another web, and Space pauses it.
   const knot = () => page.evaluate(() => JSON.stringify(globalThis.nebula?.web.knots[0]?.p));
   const first = await knot();

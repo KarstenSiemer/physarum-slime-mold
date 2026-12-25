@@ -149,6 +149,10 @@ export class WebGpuBackend implements Backend<Simulation> {
     return { gain, black, strand, ...(whites ? { whites } : {}) };
   }
 
+  get measurement() {
+    return this.auto.pending;
+  }
+
   async measured(sim: Simulation, settings?: Settings): Promise<Levels> {
     if (settings) this.auto.perStrain = balanced(settings);
     return (await this.auto.read(this.trailsOf(sim))) ?? this.levels();
