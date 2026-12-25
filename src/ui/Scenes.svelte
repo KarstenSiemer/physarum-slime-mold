@@ -16,9 +16,18 @@
   let { top, onnebula }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined;
-  /** The browser gives the focus back to where it was, and then says that the dialog is closed. */
+  /**
+   * The browser gives the focus back to where it was. It says only in a later task that the dialog is closed. A person can
+   * open the dialog again before that, so the state changes here, and `closed` hears only of a dialog that still counts.
+   */
   const close = () => {
     dialog?.close();
+    dialog = undefined;
+    app.scenes = false;
+  };
+  /** The browser closed the dialog by itself, without asking first. */
+  const closed = (ev: Event) => {
+    if (ev.currentTarget === dialog) close();
   };
 
   function pick(id: string) {
@@ -99,7 +108,8 @@
     aria-label="Scenes"
     style:--top="{top}px"
     {onkeydown}
-    onclose={() => (app.scenes = false)}
+    oncancel={close}
+    onclose={closed}
     {onclick}
   >
     <div class="bar">
