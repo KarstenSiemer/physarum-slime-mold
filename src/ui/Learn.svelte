@@ -28,6 +28,11 @@
     if (!app.learn && dialog.open) dialog.close();
   });
 
+  /** The browser says in a later task that the dialog is closed. It can be open again by then. */
+  function closed() {
+    if (!dialog.open) app.learn = false;
+  }
+
   function run(id: string) {
     loadPreset(id);
     app.paused = false;
@@ -100,7 +105,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} onclose={() => (app.learn = false)} aria-labelledby="learn-title">
+<dialog bind:this={dialog} oncancel={() => (app.learn = false)} onclose={closed} aria-labelledby="learn-title">
   <header>
     <h2 id="learn-title">Learn</h2>
     <button type="button" class="ghost" onclick={() => (app.learn = false)} aria-label="Close">Close</button>

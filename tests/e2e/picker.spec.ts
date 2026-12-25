@@ -202,6 +202,37 @@ test('Scenes shows twelve pictures and every scene by its name, and opens one by
   expect(errors).toEqual([]);
 });
 
+test('Scenes and Learn open again at once after they closed', async ({ page }) => {
+  await openSmallScene(page);
+  // The browser says in a later task that a dialog is closed. This opens it again before that task.
+  const again = (name: string) =>
+    page.evaluate(async (label) => {
+      const open = [...document.querySelectorAll<HTMLElement>('header button')].find(
+        (b) => b.innerText.trim() === label,
+      );
+      const shut = [...document.querySelectorAll<HTMLElement>('dialog[open] button')].find(
+        (b) => b.innerText === 'Close',
+      );
+      if (!open || !shut) throw new Error('no button');
+      shut.click();
+      await Promise.resolve();
+      open.click();
+      await new Promise((done) => setTimeout(done, 100));
+    }, name);
+  for (const name of ['Scenes', 'Learn']) {
+    const open = page.getByRole('dialog', { name });
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(open).toBeVisible();
+    await again(name);
+    await expect(open).toBeVisible();
+    // The key Escape asks first, and the state changes with the question.
+    await page.evaluate(() => {
+      document.querySelector('dialog[open]')?.dispatchEvent(new Event('cancel', { cancelable: true }));
+    });
+    await expect(open).toBeHidden();
+  }
+});
+
 test('a picture opens its scene, the one of the Nebula its view, and a click beside the dialog closes it', async ({
   page,
 }) => {
