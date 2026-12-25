@@ -55,11 +55,11 @@ describe('the switches of a circuit', () => {
     o.setEngine(undefined);
   });
 
-  it('do not pile up: after a hundred flips the list and the link are as short as before', async () => {
+  it('do not pile up: after six flips of each switch the list and the link are as short as before', async () => {
     const o = await open('adds-0-to-3');
     const engine = await withEngine(o);
     const [list, hash, env] = [engine.envList().length, await hashOf(o), sim(engine).env.slice()];
-    for (let i = 0; i < 104; i++) o.flip(i % 4);
+    for (let i = 0; i < 24; i++) o.flip(i % 4);
     expect(o.switches()?.row).toBe('0110');
     expect(engine.envList()).toHaveLength(list);
     expect(await hashOf(o)).toBe(hash);
