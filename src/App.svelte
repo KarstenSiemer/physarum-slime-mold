@@ -67,6 +67,10 @@
   let statsHeight = $state(20);
   /** Height of the header and the scene name alone: a notice must not move the frame of a film. */
   let headHeight = $state(72);
+  /** The line of help shows until the first action on the picture (ADR 0125). */
+  let helping = $state(true);
+  /** A touch screen has no key H. */
+  const touch = matchMedia('(pointer: coarse)').matches;
   /** Height of the header alone: the dialog Scenes lies below it. */
   let barHeight = $state(38);
   let [wide, high] = $state([innerWidth, innerHeight]);
@@ -547,6 +551,7 @@
   function onpointerdown(ev: PointerEvent) {
     const e = getEngine();
     if (!e || resting) return;
+    helping = false;
     canvas.setPointerCapture(ev.pointerId);
     const p = pos(ev);
     pointers.set(ev.pointerId, p);
@@ -625,6 +630,7 @@
 
   function onwheel(ev: WheelEvent) {
     ev.preventDefault();
+    helping = false;
     if (!resting) getEngine()?.zoomAt(...pos(ev), Math.exp(-ev.deltaY * 0.0015));
   }
 
@@ -888,6 +894,12 @@
       </header>
       <SceneLabel />
     </div>
+    {#if helping && !app.video}
+      <p class="help-line">
+        Pick a tool below and draw {app.settings.boundary === 'dish' ? 'in the dish' : 'on the picture'}.
+        {#if !touch}<span>H hides all controls.</span>{/if}
+      </p>
+    {/if}
     {#if app.notice}
       <p class="notice" role="status">{app.notice}</p>
     {/if}
@@ -1112,6 +1124,13 @@
     left: 10px;
     bottom: calc(4px + var(--toolbar-height) + var(--stats-height) + 6px);
   }
+  .help-line {
+    margin: 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--glass);
+    pointer-events: none;
+  }
   .notice {
     align-self: center;
     box-sizing: border-box;
@@ -1177,6 +1196,10 @@
     }
     .notice {
       width: 100%;
+    }
+    /* The settings cover the picture and need the room. */
+    .with-panel .help-line {
+      display: none;
     }
     .stats {
       display: none;

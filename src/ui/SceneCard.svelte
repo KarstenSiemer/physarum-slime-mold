@@ -57,37 +57,6 @@
       <h3 bind:this={heading} tabindex="-1">{scene.name}</h3>
       {#if changed}<span class="tag">changed</span>{/if}
     </header>
-    <div class="chips">
-      <button
-        type="button"
-        class="chip source"
-        aria-expanded={sourceOpen}
-        aria-controls="scene-source"
-        title="Where these settings come from"
-        onclick={() => (sourceOpen = !sourceOpen)}
-      >
-        {scene.source}
-      </button>
-      <span class="chip">{app.settings.model === 'jones' ? 'Only Jones’ rules' : 'Jones plus this app’s rules'}</span>
-      {#if app.settings.collisions}<span class="chip">One agent per cell</span>{/if}
-      {#if growthChip}<span class="chip">{growthChip}</span>{/if}
-      <!-- The flow in the tubes runs in the extended model only (ADR 0029). -->
-      {#if flowOn(app.settings)}<span class="chip">Flow in the tubes</span>{/if}
-    </div>
-    {#if sourceOpen}
-      <div class="source-text" id="scene-source">
-        <p>{sourceText(scene)}</p>
-        <button
-          type="button"
-          class="ghost"
-          onclick={() => {
-            openLearn(LEARN[sourceKind(scene)]);
-          }}
-        >
-          More in Learn
-        </button>
-      </div>
-    {/if}
     <p class="summary">{scene.summary}</p>
     {#if scene.gate}<GateCard />{/if}
     {#if scene.circuit}<CircuitCard circuit={circuitOf(scene.circuit)} />{/if}
@@ -118,6 +87,37 @@
     {/if}
     <details bind:open={app.sceneAbout}>
       <summary>About this scene</summary>
+      <div class="chips">
+        <button
+          type="button"
+          class="chip source"
+          aria-expanded={sourceOpen}
+          aria-controls="scene-source"
+          title="Where these settings come from"
+          onclick={() => (sourceOpen = !sourceOpen)}
+        >
+          {scene.source}
+        </button>
+        <span class="chip">{app.settings.model === 'jones' ? 'Only Jones’ rules' : 'Jones plus this app’s rules'}</span>
+        {#if app.settings.collisions}<span class="chip">One agent per cell</span>{/if}
+        {#if growthChip}<span class="chip">{growthChip}</span>{/if}
+        <!-- The flow in the tubes runs in the extended model only (ADR 0029). -->
+        {#if flowOn(app.settings)}<span class="chip">Flow in the tubes</span>{/if}
+      </div>
+      {#if sourceOpen}
+        <div class="source-text" id="scene-source">
+          <p>{sourceText(scene)}</p>
+          <button
+            type="button"
+            class="ghost"
+            onclick={() => {
+              openLearn(LEARN[sourceKind(scene)]);
+            }}
+          >
+            More in Learn
+          </button>
+        </div>
+      {/if}
       <p>{scene.about}</p>
       <ul class="strains" aria-label="Strains">
         {#each app.settings.strains as st, i (i)}
