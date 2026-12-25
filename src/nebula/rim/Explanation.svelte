@@ -55,8 +55,9 @@
     one. On thin trail it also looks farther ahead than in the flat scene.
   </li>
   <li>
-    <strong>It can fly out.</strong> Where the trail is thick, some agents leave their tube, fly straight on for about {flight}
-    steps and lay a fine thread. In our first tests, too few of these flights gave flat sheets in place of tubes.
+    <strong>It can fly out.</strong> Where the trail is thick, some agents leave their tube: they take any direction,
+    fly straight for about {flight} steps and lay a fine thread. In our first tests, too few of these flights gave flat sheets
+    in place of tubes.
   </li>
   <li>
     <strong>A slow stream</strong> carries all agents a little. Without it, the tubes pulled themselves straight after a while.
@@ -70,8 +71,8 @@
 </p>
 <p>
   Here chance places the agents at the start. Later it makes each step up to {percent(stepNoise)}&nbsp;% longer or
-  shorter, it turns an agent anywhere in {percent(randomTurn)} of 100 steps, and it says who flies out. One agent shows nothing.
-  The trail of {many} agents shows the net.
+  shorter, it turns an agent anywhere in {percent(randomTurn)} of 100 steps, and it says who flies out and where to. One agent
+  shows nothing. The trail of {many} agents shows the net.
 </p>
 <p>
   But the turn itself is no game of chance here: an agent takes the strongest trail, as in the flat scenes. In the other
