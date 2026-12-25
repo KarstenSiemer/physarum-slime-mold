@@ -21,6 +21,7 @@
   import Panel from './ui/Panel.svelte';
   import Rails from './ui/Rails.svelte';
   import SceneLabel from './ui/SceneLabel.svelte';
+  import Scenes from './ui/Scenes.svelte';
   import ScentLegend from './ui/ScentLegend.svelte';
   import { constrain } from './model/params';
   import {
@@ -66,6 +67,8 @@
   let statsHeight = $state(20);
   /** Height of the header and the scene name alone: a notice must not move the frame of a film. */
   let headHeight = $state(72);
+  /** Height of the header alone: the dialog Scenes lies below it. */
+  let barHeight = $state(38);
   let [wide, high] = $state([innerWidth, innerHeight]);
 
   /** A film or the test of this computer runs the engine: the frame loop, the size of the page and all input rest. */
@@ -734,6 +737,7 @@
     else if (ev.key === 'v' && !app.hideUi) (app.video ? () => void leaveVideo() : openVideo)();
     else if (ev.key === 's') app.settings.showScent = !app.settings.showScent;
     else if (ev.key === 'l') app.learn = true;
+    else if (ev.key === 'g' && !app.hideUi) app.scenes = true;
     else if (ev.key === '[') app.brush = Math.max(4, app.brush - 4);
     else if (ev.key === ']') app.brush = Math.min(120, app.brush + 4);
     else return false;
@@ -769,6 +773,7 @@
   class:film={app.video}
   class:filming={resting}
   class:with-panel={app.panel || app.video}
+  class:picking={app.scenes}
   style:--top-height="{topHeight}px"
   style:--toolbar-height="{toolbarHeight}px"
   style:--stats-height="{statsHeight}px"
@@ -844,8 +849,17 @@
   <!-- One column, so the scene name never covers a notice: header, scene name, notice. -->
   <div class="top ui" bind:clientHeight={topHeight}>
     <div class="head" bind:clientHeight={headHeight}>
-      <header class="brand">
+      <header class="brand" bind:clientHeight={barHeight}>
         <h1>Physarum</h1>
+        <button
+          type="button"
+          class:open={app.scenes}
+          aria-haspopup="dialog"
+          title="G"
+          onclick={() => (app.scenes = true)}
+        >
+          Scenes
+        </button>
         <button type="button" onclick={() => (app.learn = true)}>Learn</button>
         <button type="button" bind:this={nebulaButton} onclick={openNebula}>
           {nebula && !nebulaShows ? 'Loading…' : 'Nebula'}
@@ -919,6 +933,7 @@
   {/if}
 
   <Learn />
+  <Scenes top={barHeight} onnebula={openNebula} />
 
   {#if app.hideUi && !nebulaShows}<HiddenControls onshow={showControls} />{/if}
   {#if nebulaShows && NebulaView}<NebulaView onclose={closeNebula} />{/if}
@@ -1032,7 +1047,8 @@
     border: 0;
     background: transparent;
   }
-  .brand button:hover {
+  .brand button:hover,
+  .brand button.open {
     background: rgba(255, 255, 255, 0.1);
   }
   h1 {
@@ -1052,6 +1068,10 @@
     background: var(--glass);
     border: 1px solid var(--line);
     overflow: hidden;
+  }
+  /* Beside the button Close of the dialog Scenes. It stays in the page: the focus goes back to its button. */
+  .picking .panel-wrap {
+    opacity: 0;
   }
   /* The card is as high as it needs. */
   .panel-wrap.card {
@@ -1128,14 +1148,16 @@
       box-sizing: border-box;
       flex-wrap: wrap;
       max-width: 100%;
-      padding-left: 10px;
+      padding-left: 8px;
     }
+    /* The five buttons stay in one row on a phone of 375 pixels. */
     .brand button {
-      padding: 5px 7px;
+      padding: 5px 3px;
     }
     h1 {
-      margin-right: 4px;
-      font-size: 16px;
+      margin-right: 2px;
+      font-size: 15px;
+      letter-spacing: 0;
     }
     /* Below the header, the scene name and a notice, so none of them covers the panel's controls. */
     .panel-wrap {

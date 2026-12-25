@@ -291,7 +291,8 @@
       </dl>
       <p>
         Keys: Space play/pause, . step, R reset, 1–9 tools, [ and ] brush size, F fit view, S scent, H hide all
-        controls, V video, L this dialog.
+        controls, G scenes, V video, L this dialog. After a click with the mouse the keys go to the picture. A field for
+        a number or a text keeps them.
       </p>
       <p>
         Food, Light, Wall, Erase, Electrode and Slime paint where you drag. The Slime tool is there in the extended

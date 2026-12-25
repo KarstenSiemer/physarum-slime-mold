@@ -269,6 +269,8 @@ export interface AppState {
   paused: boolean;
   panel: boolean;
   learn: boolean;
+  /** The dialog Scenes is open (ADR 0125). */
+  scenes: boolean;
   learnTab: LearnTab;
   /** All controls are hidden, for a film of the screen (ADR 0123): hideControls(), showControls(). */
   hideUi: boolean;
@@ -379,6 +381,7 @@ export const app = $state<AppState>({
   paused: false,
   panel: true,
   learn: false,
+  scenes: false,
   learnTab: 'Physarum',
   hideUi: false,
   names: false,
