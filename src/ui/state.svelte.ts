@@ -105,7 +105,7 @@ export const TOOLS = [
     id: 'wall',
     key: '5',
     label: 'Wall',
-    help: 'Draw walls that agents cannot cross or sense through. Hold Shift and click two points for a straight line.',
+    help: 'Draw walls that agents cannot cross or sense through. Agents under a new wall go where the Cut tool sends them. Hold Shift and click two points for a straight line.',
   },
   {
     id: 'erase',
@@ -117,7 +117,7 @@ export const TOOLS = [
     id: 'cut',
     key: '7',
     label: 'Cut',
-    help: 'Wound the network: moves the agents in an area away. With Growth and shrinkage, they die instead, and the colony grows back from the edge. In the extended model the area also loses its trail.',
+    help: 'Wound the network. The agents of the wound go back into their own colony, next to it, and the wound closes from the edge. With Growth and shrinkage they die instead. In the Jones model they go to random places, and the trail stays.',
   },
   {
     id: 'electrode',

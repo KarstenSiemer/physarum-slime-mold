@@ -45,7 +45,7 @@ The setting Model picks the rule set (ADR 0022, ADR 0044). `jonesFits()`, `asJon
 | One agent per cell       | on                                               | optional                                               |
 | Walls in the diffusion   | part of the lattice: they diffuse and decay      | sinks that hold 0                                      |
 | A wall on a sensor's way | not checked                                      | the sensor reads blocked                               |
-| The cut tool             | moves agents, keeps trail and scent              | moves agents, clears trail and scent in the wound      |
+| The cut tool             | moves agents anywhere, keeps trail and scent     | moves agents back into their colony, clears the wound  |
 | Flow in the tubes        | never                                            | optional, a flow for each strain                       |
 | Growth and shrinkage     | optional                                         | optional                                               |
 | The rules of stage 4     | never                                            | optional, with growth and the flow (6.10)              |
@@ -58,7 +58,8 @@ way: the extended model resets it to 3 (`asExtended()`), and `meanWindowOf()` gi
 hold. Walls, light and the cut change no
 model. In the Jones model the trail plus the food scent minus the repellent is Jones' one trail map, and drawn light
 is a repellent source of it (section 6.4). In both models the cut
-moves the agents of its wound only while growth does not run; while growth runs it kills them (7.1, ADR 0039).
+moves the agents of its wound only while growth does not run; while growth runs it kills them (7.1, ADR 0039). The
+Jones model moves them to random points of the grid, and the extended model back into their colony (7.2, ADR 0131).
 
 ## 3. Units and scales
 
@@ -482,7 +483,7 @@ back to the budget of the paid births of its strain; a death in the wound of the
 ### 7.2 Placement by a tool, by the flow or off a wall
 
 A dead agent may be placed instead of moving, and so may an agent that the cut reaches and an agent under a wall
-while growth does not run (ADR 0023, ADR 0038; while growth runs these two die, 7.1, ADR 0039). A placed agent makes
+while growth does not run (ADR 0023, ADR 0038, ADR 0131; while growth runs these two die, 7.1, ADR 0039). A placed agent makes
 no move and no deposit in its step.
 
 - **Inoculate**: a dead agent of the tool's strain is taken with a chance per step of 1 − exp(−rate · Δt), so the
@@ -490,14 +491,25 @@ no move and no deposit in its step.
   `src/engine/pack.ts`). It goes to
   a uniform point of the brush disc, with a random heading. Its cell must be open, and, with one agent per cell, empty
   at the start of the step.
-- **Cut** (without growth): an alive agent whose position lies within the radius of the tool takes the first of 8
-  uniform random points of the grid whose cell is open and that lie outside the radius (Jones 2010, Sec. 4.3). It keeps
+- **Cut, extended model** (without growth; ADR 0131): an alive agent of strain s whose position lies within the radius R
+  of the tool goes back into its colony. It draws 8 uniform points of the square that reaches 2 · max(R, 8) cells from
+  the agent to each side, then 8 of the square that reaches twice as far. It takes the first point that lies outside the
+  radius and whose cell is open and holds plasm of s: T_s at the start of the step is at least the low level of s
+  (6.9). It keeps its heading. If none fits, it moves as usual. So under a cut over a whole colony the agents stay in the wound and
+  walk on. The squares end at 4 · max(R, 8) cells, so at least at 32: an agent can also reach another colony of its
+  strain that is so near.
+- **Under a wall, extended model** (without growth): an alive agent whose cell is a wall at the start of its step (a wall
+  was painted onto it) draws 8 points in the same way, with or without a tool, but from one square. The square reaches
+  16 cells to each side for the first 8 steps after the wall was painted. It doubles every 8 steps, up to
+  4 · max(R_w, 8) cells, where R_w is the radius of the stroke. After 8 steps with this widest square it reaches 16 cells
+  again. Each stroke of a wall starts the search again; if the search of a wider stroke still runs, that radius stays
+  (`paintedWall()` in `pack.ts`). While the cut is held, the square reaches at least 2 · max(R, 8) cells. If no point
+  fits, the agent moves as usual (7.5) and draws again in the next step. So under a wall over a whole colony the
+  agents stay, alive, and a hole in the wall takes in only the agents near it.
+- **Cut and under a wall, Jones model** (without growth): the agent takes the first of 8 uniform random points of the grid
+  whose cell is open, and while the cut is held one that also lies outside its radius (Jones 2010, Sec. 4.3). It keeps
   its heading. If none fits, it moves as usual.
-- **Under a wall** (without growth): an alive agent whose cell is a wall at the start of its step (a wall was painted
-  onto it) is placed as the cut places its agents, with or without a tool: it takes the first of 8 uniform random
-  points of the grid whose cell is open, and while the cut is held one that also lies outside its radius. It keeps its
-  heading. If none fits, it moves as usual (7.5). The points are those of the cut (the stream tool, 7.7): an agent that
-  the cut reaches under a wall draws them once.
+- An agent that the cut reaches under a wall draws its points once, in either model (the stream tool, 7.7).
 - **Respawn** (flow on, for every agent that no tool places): a dead agent of strain s draws one uniform point of the
   grid. It comes to life there with the chance 0.2 · (D_s − 0.5) / 0.5 if the cell is open, holds a tube of its own
   strain (B_s ≥ 0.05) and has D_s > 0.5 (section 8.5; ADR 0031). A tube of another strain gives it no life. With one
@@ -554,7 +566,7 @@ both cells beside a corner that it passes within 0.001 cells (ADR 0019, ADR 0020
 
 A move inside the agent's own cell succeeds unless that cell is a wall. An agent whose cell is a wall at the start of
 its step dies while growth runs (7.1), and else is placed off the wall instead of moving (7.2). It moves only if none
-of its 8 points fits, or, with one agent per cell, after it lost the claim of its point (7.6); then the start cell is
+of its points fits, or, with one agent per cell, after it lost the claim of its point (7.6); then the start cell is
 not checked on the way, so it can step out of the wall.
 
 ### 7.6 One agent per cell
@@ -1090,6 +1102,9 @@ differ in these points:
   `#if CROWD` in `diffuse.frag`). They draw in the same order. Without a rule each pass compiles from the lines of the
   code before, except for the six lanes at the end of `Params`.
 
+- The placement of the cut (7.2) reads the trail in every pass that looks for the spot: on WebGPU `claim`, `settle`,
+  `pay` and `reborn`, on WebGL2 the agent pass and the claim points. All read the trail of the step before.
+
 No test compares the bytes of the two backends; the ADRs quote digests of runs made off-line.
 
 ## 13. Tests of the rules
@@ -1120,7 +1135,8 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | The look of the electrodes (design.md)  | `electrode.gpu.test.ts`: the picture against the CPU copy; "of the electrode tool": the bytes of the outlines against it        |
 | One agent per cell (7.6)                | at most one agent per cell, none lost; determinism                                                                              |
 | Tools (7.2)                             | inoculate onto free cells; dead agents only; cut to free cells                                                                  |
-| An agent under a wall (7.2, 7.5)        | "agents under a painted wall": each one off the wall at its first open point, with its heading; outside a held cut; beside it   |
+| The cut and a wall, extended (7.2)      | "bring the agents back into their colony": against `cut-reference.ts`; a moving cut; a cut and a wall over the whole colony     |
+| Under a wall, Jones model (7.2, 7.5)    | "agents under a painted wall": each one off the wall at its first open point, with its heading; outside a held cut; beside it   |
 | The cut and a wall with growth (7.1)    | "the cut and a painted wall while growth runs": the agents die, none lands in a closed room; placed with Gf 0 or growth off     |
 | Respawn and the cut (7.2)               | `flow.gpu.test.ts`, "respawn while the cut is held": no birth in the wound, with and without growth; outside it as before       |
 | Growth (9)                              | growth against the CPU copy in each arena; no child between two walls at a corner; intervals; one agent per cell                |
@@ -1221,3 +1237,7 @@ beyond the coast and on starved land, and growth made colonies of them there (AD
 While growth runs, both kill these agents now, and the colony grows back from the margin of the wound (7.1, 9;
 ADR 0039). And respawn drew its point anywhere on the grid, so a dead agent could come to life in the wound of a held
 cut. A point in the wound is no respawn point now (7.2, ADR 0041).
+
+Closed on 2026-12-25: without growth, the cut and a painted wall placed their agents at random open points of the whole
+grid also in the extended model. In Closed rim, where most of the grid is empty, they made new colonies there, and the
+scene was lost. In the extended model they go back into their own colony now (7.2, ADR 0131).

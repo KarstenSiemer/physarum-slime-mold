@@ -19,6 +19,7 @@ import {
 import { presetById } from '../model/presets';
 import { at } from './at';
 import { dishRadius, outlineBox, paintBox, paintsCell, paintSegments, type Rect } from './brush';
+import { landing, outsideCut, type Ground } from './cut-reference';
 import { CellKind, meanGrid, meanStep } from './diffuse-reference';
 import { WebGl2Backend } from './gl/backend';
 import { destroyTarget, program, readTarget, target, textures, uniformBlock, writeTarget } from './gl/gl';
@@ -84,6 +85,7 @@ import {
   Simulation,
 } from './sim';
 import { equilibrium } from './sizing';
+import { plasmLevels } from './slime';
 import { SHAPE_RANGE, type AgentState, type Backend, type Sim, type Stroke, type View } from './types';
 import { WebGpuBackend } from './webgpu';
 
@@ -5467,10 +5469,10 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
     });
 
     // An alive agent whose cell is a wall at the start of its step, because a wall was painted onto it, is placed as the
-    // cut places its agents, also with no tool held (ADR 0038): at the first of 8 random points whose cell is open,
-    // drawn from the stream of the tools. On a 64 × 64 grid the points are exact in float32, so the test draws them on
-    // the CPU.
-    describe('agents under a painted wall (ADR 0038)', () => {
+    // cut places its agents, also with no tool held (ADR 0038). In the Jones model: at the first of 8 random points of
+    // the grid whose cell is open (Jones 2010, Sec. 4.3), drawn from the stream of the tools. On a 64 × 64 grid the
+    // points are exact in float32, so the test draws them on the CPU.
+    describe('agents under a painted wall in the Jones model (ADR 0038)', () => {
       const [w, h] = [64, 64];
       const TOOL = 1; // the stream of the tools in agents.wgsl and tools.glsl
       const BLOCK = 3; // the stream of the heading of a blocked move
@@ -5493,7 +5495,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         async (collisions) => {
           if (collisions && !backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
           const [seed, density] = [9, collisions ? 0.1 : 1];
-          const sim = await make({ layout: 'mixed', collisions, density, seed }, w, h, Math.round(density * w * h));
+          const patch = { model: 'jones', layout: 'mixed', collisions, density, seed } as const;
+          const sim = await make(patch, w, h, Math.round(density * w * h));
           sim.run(4);
           sim.paint([{ kind: 'wall', from: [16, 32], to: [48, 32], radius: 8.5 }]);
           const env = await sim.readEnv();
@@ -5534,7 +5537,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       // skipped: float32 and the CPU can put it on either side.
       it('places an agent under the wall outside the wound of a held cut', async () => {
         const seed = 11;
-        const sim = await make({ layout: 'mixed', seed }, w, h, w * h);
+        const sim = await make({ model: 'jones', layout: 'mixed', seed }, w, h, w * h);
         sim.run(4);
         sim.paint([{ kind: 'wall', from: [16, 32], to: [48, 32], radius: 8.5 }]);
         const env = await sim.readEnv();
@@ -5580,7 +5583,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         if (collisions && !backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
         const seed = 3;
         const strains = [{ ...defaultStrain(0), sensorAngle: 0, sensorOffset: 1 }];
-        const settings = { ...defaultSettings(), layout: 'empty' as const, strains, seed };
+        const settings = { ...defaultSettings(), model: 'jones' as const, layout: 'empty' as const, strains, seed };
         const tau = Math.fround(6.28318530717959);
         /** One step of four agents beside a wall of radius 4.5 cells, each heading into the wall or away from it. */
         const besides = async (away: boolean) => {
@@ -5628,6 +5631,234 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
           expect(a.heading, `agent ${i}`).toBe(start.heading);
         });
         expect(away.counts).toBe(4);
+      });
+    });
+
+    // Without growth in the extended model, an alive agent in the wound of a held cut or under a painted wall goes back
+    // into its colony: to plasm of its strain near it (ADR 0131). The CPU copy (cut-reference.ts) says where.
+    describe('the cut and a painted wall bring the agents back into their colony (ADR 0131)', () => {
+      const [w, h] = [96, 80];
+      const cellOf = (a: { x: number; y: number }) => Math.floor(a.y) * w + Math.floor(a.x);
+      const across = (d: number, n: number) => d - n * Math.round(d / n); // the shorter way around the torus
+
+      /**
+       * One step of `sim`, held against the CPU copy: each placed agent lands where the copy says, with its heading, and
+       * no other agent of the cut or the wall is placed. With one agent per cell an agent can lose the claim of its cell:
+       * then it stays, and another agent took the cell. `painted`: the wall over the agents. Gives the counts of the agents
+       * by what the copy says.
+       */
+      async function step(
+        sim: Sim,
+        s: Settings,
+        held?: { x: number; y: number; radius: number },
+        painted?: Ground['painted'],
+      ) {
+        const env = await sim.readEnv();
+        const before = await census(sim, env);
+        const taken = new Set(before.alive.map(cellOf));
+        const wall = (c: number) => (env[c * 4] ?? 0) >= 128;
+        const g: Ground = {
+          ...{ w, h, boundary: s.boundary, seed: s.seed, step: sim.step, painted, wall },
+          trail: await sim.readTrail(),
+          low: plasmLevels(s),
+          open: (c) => !wall(c) && !(s.collisions && taken.has(c)),
+          cut: held,
+        };
+        sim.run(1, held && cut(held.x, held.y, held.radius));
+        const after = await census(sim, env);
+        expect(after.alive.length).toBe(before.alive.length);
+        if (s.collisions) expect(after.most).toBe(1);
+        const cells = new Set(after.alive.map(cellOf));
+        const n = { reached: 0, placed: 0, lost: 0, none: 0, unsure: 0 };
+        const wrong: string[] = [];
+        for (const a of before.alive) {
+          const spot = landing(g, a.id, a.bits & 3, a.x, a.y);
+          if (!spot) continue;
+          n.reached++;
+          const b = after.agents[a.id];
+          if (!b) throw new Error('agent missing');
+          expect(b.bits).toBe(a.bits);
+          if (spot.unsure || Math.abs(outsideCut(g, a.x, a.y)) < 1e-3) n.unsure++;
+          else if (!spot.to) {
+            n.none++; // it moves as usual: a step at most
+            const by = Math.hypot(across(b.x - a.x, w), across(b.y - a.y, h));
+            if (by > 1.001) wrong.push(`agent ${a.id} went ${by} cells`);
+          } else if (b.heading === a.heading && Math.hypot(b.x - spot.to.x, b.y - spot.to.y) < 1e-3) n.placed++;
+          else if (s.collisions && b.x === a.x && b.y === a.y && cells.has(cellOf(spot.to))) n.lost++;
+          else wrong.push(`agent ${a.id} at ${a.x}, ${a.y}: ${b.x}, ${b.y}, not ${spot.to.x}, ${spot.to.y}`);
+        }
+        expect(wrong.slice(0, 3)).toEqual([]);
+        return n;
+      }
+
+      const two = [defaultStrain(0), defaultStrain(1)];
+      const settingsOf = (patch: Partial<Settings>): Settings => ({
+        ...defaultSettings(),
+        ...{ layout: 'colonies', strains: two, seed: 5, density: patch.collisions ? 0.1 : 1 },
+        ...patch,
+      });
+      const start = async (s: Settings) => {
+        const sim = await make(s, w, h, Math.round(s.density * w * h));
+        sim.run(40);
+        return sim;
+      };
+
+      // A colony of each strain, one above the other. The cut lies in the first one, across an edge of the grid, and moves
+      // between the steps: the second wound covers a part that the first one cleared. The last cut is narrow: its squares are
+      // those of a radius of 8 cells. With four strains each has its own low level of the trail.
+      const four = [0.1, 0.05, 0.15, 0.08].map((decay, i) => ({ ...defaultStrain(i), decay, deposit: 3 + i }));
+      it.each<[string, Partial<Settings>]>([
+        ['on a torus', { boundary: 'wrap' }],
+        ['in a box', { boundary: 'box' }],
+        ['in a dish', { boundary: 'dish' }],
+        ['with one agent per cell on a torus', { collisions: true, boundary: 'wrap' }],
+        ['with one agent per cell in a box', { collisions: true, boundary: 'box' }],
+        ['when the agents move first', { stepOrder: 'move-first' }],
+        ['with four strains', { layout: 'mixed', strains: four }],
+      ])('land where the CPU copy says %s', async (_, patch) => {
+        if (patch.collisions && !backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
+        const s = settingsOf(patch);
+        const sim = await start(s);
+        const n = await step(sim, s, { x: 45.3, y: 8.2, radius: 11 });
+        expect(n.placed).toBeGreaterThan(20);
+        expect(n.unsure).toBeLessThan(n.reached / 10);
+        for (const x of [51.3, 57.3, 45.3]) await step(sim, s, { x, y: 14.2, radius: 11 });
+        const narrow = await step(sim, s, { x: 48.3, y: 28.2, radius: 3 });
+        expect(narrow.placed).toBeGreaterThan(patch.collisions ? 1 : 10);
+      });
+
+      // A wall over nearly the whole torus, which is full of plasm: open ground is left above and below it. An agent in its
+      // middle lies more than 32 cells from every open cell, so it comes out only with the third square, 16 steps after
+      // the wall was painted. A narrow wall some steps before it counts no more. A cut is held beside the wall in one step:
+      // its square is wider than the first one under the wall.
+      it.each([false, true])('come out from deep under a wide wall (collisions %s)', async (collisions) => {
+        if (collisions && !backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
+        const s = settingsOf({ collisions, layout: 'mixed', density: collisions ? 0.04 : 1 });
+        const sim = await start(s);
+        sim.paint([{ kind: 'wall', from: [5, 40], to: [5, 40], radius: 3 }]);
+        sim.run(20);
+        const radius = 36;
+        sim.paint([{ kind: 'wall', from: [30, 40], to: [66, 40], radius }]);
+        const env = await sim.readEnv();
+        const under = async () => (await census(sim, env)).walled;
+        const all = await under();
+        expect(all).toBeGreaterThan(collisions ? 150 : 4000);
+        const first = await step(sim, s, undefined, { radius, age: 0 });
+        expect(first.none).toBeGreaterThan(all / 3);
+        await step(sim, s, { x: 12.3, y: 6.2, radius: 14 }, { radius, age: 1 });
+        sim.run(5);
+        await step(sim, s, undefined, { radius, age: 7 });
+        await step(sim, s, undefined, { radius, age: 8 });
+        sim.run(7);
+        const deep = await step(sim, s, undefined, { radius, age: 16 });
+        expect(deep.placed).toBeGreaterThan(collisions ? 2 : 20);
+        sim.run(15);
+        expect(await under()).toBeLessThan(all / 20);
+      });
+
+      // A stroke of the cut through both colonies, a step at a time, with one agent per cell.
+      it('keep one agent per cell under a cut that moves', async () => {
+        if (!backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
+        const s = settingsOf({ collisions: true, boundary: 'box', density: 0.2 });
+        const sim = await start(s);
+        let placed = 0;
+        for (let k = 0; k < 24; k++) placed += (await step(sim, s, { x: 47.3, y: 3 * k + 5.1, radius: 9 })).placed;
+        expect(placed).toBeGreaterThan(200);
+      });
+
+      // No plasm lies outside a cut over the whole grid: each agent makes the move that it makes without a tool. The cut
+      // clears the trail only after the moves.
+      it.each([false, true])('stay and walk on under a cut over everything (collisions %s)', async (collisions) => {
+        if (collisions && !backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
+        const s = settingsOf({ collisions, boundary: 'box' });
+        const [held, free] = [await start(s), await start(s)];
+        held.run(1, cut(w / 2, h / 2, 70));
+        free.run(1);
+        expect(await held.readAgents()).toEqual(await free.readAgents());
+        const alive = total(await free.alive());
+        expect(alive).toBeGreaterThan(400);
+        held.run(9, cut(w / 2, h / 2, 70));
+        expect(total(await held.alive())).toBe(alive);
+      });
+
+      // Two colonies of one strain, 100 cells apart. In 40 steps no agent can walk from one to the other, and the squares
+      // of the cut reach 32 cells: so each colony keeps its agents.
+      it('stay in their own colony of two of one strain', async () => {
+        const s = settingsOf({ boundary: 'box', layout: 'empty', strains: [defaultStrain(0)] });
+        const sim = await make(s, 160, 60, 1200);
+        const draw = stream(77);
+        for (let i = 0; i < 1200; i++) {
+          const [r, phi] = [10 * Math.sqrt(draw()), 2 * Math.PI * draw()];
+          const x = (i % 3 === 0 ? 130 : 30) + r * Math.cos(phi);
+          sim.writeAgent(i, { x, y: 30 + r * Math.sin(phi), heading: 2 * Math.PI * draw(), bits: 4 });
+        }
+        sim.run(20);
+        const wounded = (a: AgentState) => Math.hypot(a.x - 26, a.y - 30) < 8;
+        const inside = (await sim.readAgents()).filter(wounded).length;
+        expect(inside).toBeGreaterThan(100);
+        sim.run(20, cut(26, 30, 8));
+        const agents = await sim.readAgents();
+        expect(agents.filter((a) => a.x < 80).length).toBe(800);
+        expect(agents.filter((a) => a.bits & 4).length).toBe(1200);
+        expect(agents.filter(wounded).length).toBeLessThan(inside / 4);
+      });
+
+      // A wall over one of two colonies of one strain. The square under it reaches 4 radii, and the other colony lies
+      // farther away: so the agents wait. After the search a hole in the wall takes in the agents beside it alone. With the
+      // wide square of before, the whole colony would go through the hole.
+      it('wait under a wall, away from another colony and from a hole far away', async () => {
+        const s = settingsOf({ boundary: 'box', layout: 'empty', strains: [defaultStrain(0)] });
+        const sim = await make(s, 240, 60, 1200);
+        const draw = stream(78);
+        for (let i = 0; i < 1200; i++) {
+          const near = i % 3 !== 0;
+          const [r, phi] = [(near ? 20 : 8) * Math.sqrt(draw()), 2 * Math.PI * draw()];
+          const [x, y] = [(near ? 30 : 210) + r * Math.cos(phi), 30 + r * Math.sin(phi)];
+          sim.writeAgent(i, { x, y, heading: 2 * Math.PI * draw(), bits: 4 });
+        }
+        sim.run(4);
+        sim.paint([{ kind: 'wall', from: [30, 30], to: [30, 30], radius: 29 }]);
+        const left = async () => (await sim.readAgents()).flatMap(({ x, y }) => (x < 75 ? [[x, y] as const] : []));
+        const before = await left();
+        expect(before.length).toBe(800);
+        sim.run(48);
+        expect(await left()).toEqual(before);
+        sim.paint([{ kind: 'erase', from: [14, 30], to: [14, 30], radius: 3 }]);
+        sim.run(60);
+        const after = await left();
+        expect(after.length).toBe(800);
+        // The hole ends at x = 17, and the square reaches 16 cells: from x = 33 on nobody can reach it.
+        const deep = (list: Awaited<ReturnType<typeof left>>) => list.filter(([x]) => x >= 34.5);
+        expect(deep(before).length).toBeGreaterThan(200);
+        expect(deep(after)).toEqual(deep(before));
+        expect(after.filter(([x, y]) => Math.hypot(x - 14, y - 30) < 4.5).length).toBeGreaterThan(100);
+      });
+
+      // A wall over the whole colony: no plasm is left outside, so every agent stays where it is, alive. When the wall is
+      // erased, they walk on from there.
+      it.each([false, true])('wait under a wall over the whole colony (collisions %s)', async (collisions) => {
+        if (collisions && !backend.supportsCollisions) return; // WebGL2 without float blending has no collision mode
+        const s = settingsOf({ collisions, layout: 'center', strains: [defaultStrain(0)], density: 0.05 });
+        const sim = await make(s, w, h, collisions ? 100 : 400);
+        sim.run(10);
+        sim.paint([{ kind: 'wall', from: [48, 40], to: [48, 40], radius: 32 }]);
+        const env = await sim.readEnv();
+        const before = await census(sim, env);
+        expect(before.walled).toBe(sim.agents);
+        sim.run(20);
+        const during = await census(sim, env);
+        expect(during.alive.map(({ x, y }) => [x, y])).toEqual(before.alive.map(({ x, y }) => [x, y]));
+        expect(total(await sim.readCounts())).toBe(0);
+        sim.paint([{ kind: 'erase', from: [48, 40], to: [48, 40], radius: 34 }]);
+        sim.run(5);
+        const after = await census(sim, await sim.readEnv());
+        expect([after.alive.length, after.walled]).toEqual([sim.agents, 0]);
+        if (collisions) expect(after.most).toBe(1);
+        expect(total(await sim.readCounts())).toBeGreaterThan(sim.agents / 4);
+        for (const a of after.alive) {
+          const b = before.agents[a.id];
+          expect(Math.hypot(a.x - (b?.x ?? 0), a.y - (b?.y ?? 0)), `agent ${a.id}`).toBeLessThan(5.01);
+        }
       });
     });
 
@@ -5764,15 +5995,18 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         expect(end.alive.filter(inWound).length).toBeGreaterThan(wounded.length / 4);
       });
 
-      // Without growth the cut places the agents of its wound at random open points outside it (ADR 0023), also into
-      // the room: the population stays. So does the switch Growth and shrinkage with no growth test (Gf 0): nothing
-      // would bring the agents back.
+      // Without growth the cut places the agents of its wound elsewhere: the population stays. So does the switch Growth
+      // and shrinkage with no growth test (Gf 0): nothing would bring the agents back. In the Jones model they go to
+      // random open points (ADR 0023), also into the room. In the extended model they go back into the colony (ADR
+      // 0131), and the room holds no plasm.
       it.each([
-        ['growth off', { growth: false }],
-        ['the growth test off (Gf 0)', { growthEvery: 0 }],
-      ] as const)('places the agents of the wound elsewhere with %s', async (_, patch) => {
+        ['growth off', 'jones', { growth: false }],
+        ['growth off', 'extended', { growth: false }],
+        ['the growth test off (Gf 0)', 'jones', { growthEvery: 0 }],
+        ['the growth test off (Gf 0)', 'extended', { growthEvery: 0 }],
+      ] as const)('places the agents of the wound elsewhere with %s in the %s model', async (_, model, patch) => {
         if (!supported()) return;
-        const { sim, env, room, start } = await colony(patch);
+        const { sim, env, room, start } = await colony({ ...patch, model });
         expect(start.alive.filter(inWound).length).toBeGreaterThan(40);
         let placed = 0;
         for (let k = 0; k < 10; k++) {
@@ -5783,7 +6017,9 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
           placed = Math.max(placed, c.alive.filter((a) => room.has(cellOf(a))).length);
         }
         expect(total(await sim.alive())).toBe(start.alive.length);
-        expect(placed).toBeGreaterThan(5);
+        if (model === 'jones') expect(placed).toBeGreaterThan(5);
+        else expect(placed).toBe(0);
+        expect((await census(sim, env)).alive.filter(inWound).length).toBeLessThan(20);
       });
 
       // A wall painted over the colony while growth runs: every alive agent under it dies at the next step, where it

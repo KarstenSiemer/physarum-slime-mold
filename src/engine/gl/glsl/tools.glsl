@@ -1,6 +1,7 @@
 // The agent tools, after common.glsl, for the agent pass (agents.frag) and the claim points (points.vert kind 1),
 // which both need the cell of a tool's spot. Mirrors openCell and placement in ../../shaders/agents.wgsl.
 
+uniform sampler2D trail; // of the step before, a lane per strain
 uniform sampler2D env;
 uniform sampler2D occ; // agents per cell at the start of the step (collision mode); kind 5: cells taken so far
 
@@ -107,7 +108,7 @@ Spot respawn(vec4 a, uint i) {
 #endif
 
 // An alive agent whose cell is a wall: a wall was painted onto it (underWall in agents.wgsl, ADR 0038). Only while a
-// wall may lie over an alive agent (P.extra.w, decision 8; gl/sim.ts wallOverAgents).
+// wall may lie over an alive agent (P.extra.w above 0, decision 8; gl/sim.ts painted).
 bool underWall(vec4 a) {
   if (P.extra.w == 0u || (bitsOf(a) & ALIVE) == 0u) return false;
   ivec2 q = cellXY(ivec2(floor(a.xy)));
@@ -121,11 +122,15 @@ bool removed(vec4 a) {
   return (P.tool.w == 2.0 && toolDistance(a.xy, P.tool.xy) < P.tool.z) || underWall(a);
 }
 
+// Whether the cell c of the grid holds plasm of strain s (hasPlasm in agents.wgsl, ADR 0131).
+bool hasPlasm(int c, uint s) { return texelFetch(trail, cellCoord(c), 0)[int(s)] >= P.slimeLow[int(s)]; }
+
 // Inoculate takes a dead agent of the tool's strain to a random point of the brush, never a living one; cut takes a
-// living agent in the wound to the first of 8 random points outside it whose cell is open. An agent under a wall goes
-// the cut's way, with or without a tool, and outside the wound while the cut is held (ADR 0038). While growth runs,
-// such an agent is dead already (removed(), ADR 0039). A pure function of the agent after shrinkage, so the claim
-// pass, the claim points and the settle pass find the same spot.
+// living agent in the wound to the first point outside it whose cell is open. An agent under a wall goes the cut's way,
+// with or without a tool, and outside the wound while the cut is held (ADR 0038). In the extended model it goes back
+// into its colony: a cell with plasm of its strain, near it (ADR 0131). In the Jones model it goes to the first of 8 random
+// points of the grid. While growth runs, such an agent is dead already (removed(), ADR 0039). A pure function of the
+// agent after shrinkage, so the claim pass, the claim points and the settle pass find the same spot.
 Spot placement(vec4 a, uint i) {
   bool walled = underWall(a);
 #if FLOW
@@ -142,10 +147,27 @@ Spot placement(vec4 a, uint i) {
     int c = cellOf(p);
     if (openCell(c)) return Spot(wrapPos(p), rand(rng) * TAU, c);
   } else if (walled || (cut && alive && toolDistance(a.xy, P.tool.xy) < P.tool.z)) {
-    for (int k = 0; k < 8; k++) {
-      vec2 p = vec2(rand(rng) * float(W()), rand(rng) * float(H()));
-      int c = cellOf(p);
-      if (openCell(c) && (!cut || toolDistance(p, P.tool.xy) >= P.tool.z)) return Spot(wrapPos(p), a.z, c);
+    if (P.model.z == 0.0) {
+      float reach = 2.0 * (cut ? max(8.0, P.tool.z) : 8.0);
+      if (walled) reach = max(reach, float(P.extra.w));
+      float last = walled ? reach : 2.0 * reach;
+      for (; reach <= last; reach *= 2.0) {
+        for (int k = 0; k < 8; k++) {
+          // One draw after the other: GLSL does not fix the order of two calls in a constructor.
+          float u = rand(rng);
+          float v = rand(rng);
+          vec2 p = a.xy + reach * vec2(2.0 * u - 1.0, 2.0 * v - 1.0);
+          int c = cellOf(p);
+          if (!openCell(c) || (cut && toolDistance(p, P.tool.xy) < P.tool.z)) continue;
+          if (hasPlasm(c, bits & 3u)) return Spot(wrapPos(p), a.z, c);
+        }
+      }
+    } else {
+      for (int k = 0; k < 8; k++) {
+        vec2 p = vec2(rand(rng) * float(W()), rand(rng) * float(H()));
+        int c = cellOf(p);
+        if (openCell(c) && (!cut || toolDistance(p, P.tool.xy) >= P.tool.z)) return Spot(wrapPos(p), a.z, c);
+      }
     }
   }
 #if FLOW

@@ -11,6 +11,7 @@ import {
   packParams,
   PARAM_SLOTS,
   PARAMS_BYTES,
+  paintedWall,
   pyramidLevels,
   START_ROUNDS,
   startEnds,
@@ -20,6 +21,7 @@ import {
   strainEnds,
   trailSaturation,
   type AgentTool,
+  type PaintedWall,
 } from './pack';
 import { NO_SITES } from './sites';
 
@@ -89,14 +91,23 @@ describe('Params layout', () => {
       }
   });
 
-  it('packs the layout, the walls flag, the start claim round and a wall over agents into extra', () => {
+  it('packs the layout, the walls flag, the start claim round and the reach under a painted wall into extra', () => {
     const s = { ...defaultSettings(), layout: 'ring' as const };
-    const extra = (more: { walls?: boolean; round?: number; wallOverAgents?: boolean }) => [
+    const extra = (more: { walls?: boolean; round?: number; step?: number; painted?: PaintedWall }) => [
       ...new Uint32Array(packParams(s, { width: 8, height: 8, agents: 1, step: 0, ...more })).slice(19 * 4, 20 * 4),
     ];
     expect(extra({})).toEqual([4, 0, 0, 0]);
     expect(extra({ walls: true, round: 7 })).toEqual([4, 1, 7, 0]);
-    expect(extra({ walls: true, wallOverAgents: true })).toEqual([4, 1, 0, 1]);
+    // The square under a wall doubles every 8 steps, up to 4 radii of the wall and at least 32 cells. Then it is small
+    // again (ADR 0131).
+    const reach = (radius: number) =>
+      [0, 7, 8, 15, 16, 24, 31, 32, 5000].map((age) => {
+        const [, walls, , cells] = extra({ walls: true, step: 100 + age, painted: { step: 100, radius } });
+        expect(walls).toBe(1);
+        return cells;
+      });
+    expect(reach(1.6)).toEqual([16, 16, 32, 32, 16, 16, 16, 16, 16]);
+    expect(reach(20.1)).toEqual([16, 16, 32, 32, 64, 81, 81, 16, 16]);
     // The start layout Vertical line is LINE = 8 in init.wgsl and init.frag (ADR 0047); Food packs as Empty.
     const layout = (name: Settings['layout']) =>
       new Uint32Array(packParams({ ...s, layout: name }, { width: 8, height: 8, agents: 1, step: 0 }))[19 * 4];
@@ -198,7 +209,17 @@ describe('model slot and sources', () => {
     expect(model({ ...jones(), stepOrder: 'move-first' })[3]).toBe(0);
   });
 
+  // A stroke starts the search under the wall again. It keeps the wider radius of a stroke before it only while the agents
+  // under that one still look for their colony: 40 steps for a radius of 60 cells (ADR 0131).
+  it('keeps the radius of a wider wall while its search runs', () => {
+    expect(paintedWall(undefined, 7, 60)).toEqual({ step: 7, radius: 60 });
+    expect(paintedWall({ step: 7, radius: 60 }, 46, 3)).toEqual({ step: 46, radius: 60 });
+    expect(paintedWall({ step: 7, radius: 60 }, 47, 3)).toEqual({ step: 47, radius: 3 });
+    expect(paintedWall({ step: 7, radius: 3 }, 8, 60)).toEqual({ step: 8, radius: 60 });
+  });
+
   // Jones' lattice diffuses at every site, walls too; the extended model's walls are sinks (ADR 0027).
+  // The same value says whether a cut scatters its agents or brings them back into their colony (ADR 0131).
   it('packs whether walls diffuse: 1 in the Jones model, 0 in the extended model', () => {
     expect(model(jones())[2]).toBe(1);
     expect(model({ ...jones(), model: 'extended' })[2]).toBe(0);

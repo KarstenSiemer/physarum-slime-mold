@@ -295,7 +295,8 @@ paused, a held tool runs 60 steps per second; inoculate runs none while every ag
 lives (ADR 0023), and no tool runs any beside a closed arena, where it reaches no cell. On a
 periodic grid the tools act on the cells under the pointer, also on a copy of the grid and across
 its edges (ADR 0026). Cut moves the agents of its wound to open cells outside it, and a wall
-painted onto agents moves them off it (ADR 0038). While growth runs, both kill these agents
+painted onto agents moves them off it (ADR 0038): in the extended model back into their colony, in
+the Jones model anywhere on the grid (ADR 0131). While growth runs, both kill these agents
 instead, and growth fills the wound from its margin (model.md, section 7.1; ADR 0039).
 
 With Shift held, the brush tools Food, Light, Wall, Erase, Electrode and Slime draw straight lines (ADR 0035): a click sets the start,

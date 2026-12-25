@@ -10,11 +10,13 @@ import {
   growthOn,
   growthTests,
   packParams,
+  paintedWall,
   PARAMS_BYTES,
   pyramidLevels,
   startRounds,
   trailSaturation,
   type AgentTool,
+  type PaintedWall,
 } from './pack';
 import { readBuffer, readPixels, readTexture } from './readback';
 import { NO_SITES, SITE_BLOCK, type FlowSites } from './sites';
@@ -311,11 +313,12 @@ export class Simulation implements Sim {
    */
   private clearanceDue = false;
   /**
-   * An alive agent may stand on a wall cell: a wall was painted, or bytes or an agent were written, since the agents
-   * were last placed on open cells (reset()) or the environment was cleared. Only then does the agent pass read the
-   * wall byte of each agent's cell (agents.wgsl underWall, ADR 0038, decision 8).
+   * The wall that was painted since the agents were last placed on open cells (reset()) or the environment was cleared.
+   * Bytes or an agent that a test writes count as one. Only then may an alive agent stand on a wall cell, and the agent
+   * pass reads the wall byte of each agent's cell (agents.wgsl underWall, ADR 0038, decision 8). Its age and its radius say
+   * how far an agent under it looks for its colony (ADR 0131).
    */
-  private wallOverAgents = false;
+  private painted: PaintedWall | undefined;
   /**
    * A food or a light may lie in `env`: a stroke painted one, or bytes written held one, since the last clear.
    */
@@ -883,7 +886,7 @@ export class Simulation implements Sim {
     this.changed();
     this.revision++;
     // init.wgsl starts every alive agent on an open cell, after the walls (ADR 0038, decision 8).
-    this.wallOverAgents = false;
+    this.painted = undefined;
     // The scent textures are cleared below, and without a food or a light no step adds scent.
     this.scentless = !this.sources;
     this.step = 0;
@@ -1366,7 +1369,10 @@ export class Simulation implements Sim {
     for (const stroke of strokes) {
       const boundary = stroke.boundary ?? this.settings.boundary;
       const wrap = boundary === 'wrap';
-      if (stroke.kind === 'wall') [this.walls, this.wallOverAgents] = [true, true];
+      if (stroke.kind === 'wall') {
+        this.walls = true;
+        this.painted = paintedWall(this.painted, this.step, stroke.radius);
+      }
       if (stroke.kind !== 'erase') this.hasEnvironment = true;
       if (isPole(stroke.kind)) this.hasElectrodes = true;
       if (releases(stroke.kind)) [this.sources, this.scentless] = [true, false];
@@ -1548,7 +1554,7 @@ export class Simulation implements Sim {
     if (this.front) enc.clearBuffer(this.front);
     this.stamped = false;
     this.device.queue.submit([enc.finish()]);
-    [this.walls, this.wallOverAgents] = [false, false];
+    [this.walls, this.painted] = [false, undefined];
     this.hasEnvironment = false;
     this.hasElectrodes = false;
     // No pole is left: the simulation holds their outlines again from the next pole on.
@@ -1636,7 +1642,7 @@ export class Simulation implements Sim {
     v.setFloat32(8, a.heading, true);
     v.setUint32(12, ((a.bits & 7) | (index << 3)) >>> 0, true);
     // A test can put an agent anywhere, also on a wall.
-    if (this.walls) this.wallOverAgents = true;
+    if (this.walls) this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
     this.trace?.forget();
     this.device.queue.writeBuffer(this.replacement, 0, b);
     const k = this.kernels;
@@ -1679,7 +1685,7 @@ export class Simulation implements Sim {
     this.revision++;
     this.device.queue.writeBuffer(this.env, 0, data);
     this.walls = data.some((v, i) => i % 4 === 0 && v > 0);
-    this.wallOverAgents = this.walls;
+    this.painted = this.walls ? { step: this.step, radius: Math.max(this.width, this.height) } : undefined;
     this.hasEnvironment = data.some((v) => v > 0);
     this.hasElectrodes = data.some((v, i) => i % 4 === 3 && v > 0);
     if (!this.hasElectrodes) this.dropPoles();
@@ -1727,7 +1733,7 @@ export class Simulation implements Sim {
       step: this.step,
       tool,
       walls: this.walls,
-      wallOverAgents: this.wallOverAgents,
+      painted: this.painted,
       round,
       start: this.start,
     };
@@ -1922,28 +1928,29 @@ export class Simulation implements Sim {
       // gives (agents.wgsl `pay`, ADR 0100): the group holds the state of the sinks, which dropSinks() forgets with it.
       // Then those that came to life cost one each (`reborn`).
       if (flowing?.pay && flowing.reborn && sinks) {
-        const resources = [this.params, this.agentBuffer, null, null, this.env, null, null, occ, col.claims];
+        const resources = [this.params, this.agentBuffer, trail, null, this.env, null, null, occ, col.claims];
         const more = [null, null, null, flowMemory, flowUniform, territoryView, null, null, sinks.state];
         for (const [name, pipeline] of [
           ['pay', flowing.pay],
           ['reborn', flowing.reborn],
         ] as const) {
           pass.setPipeline(pipeline);
-          pass.setBindGroup(0, this.bind(`${name}${q}${a}${held}-sinks`, pipeline, [...resources, ...more]));
+          pass.setBindGroup(0, this.bind(`${name}${p}${q}${a}${held}-sinks`, pipeline, [...resources, ...more]));
           pass.dispatchWorkgroups(...this.groups);
         }
       }
       // Without the flow one `settle` serves every variant of the agent passes. With the flow each variant has its
-      // own (Kernels.flowing()), so the key names the variant, as the keys of `move` and `claim` do.
+      // own (Kernels.flowing()), so the key names the variant, as the keys of `move` and `claim` do. It reads the trail of
+      // `claim`, so that both find the same spot for an agent of a cut (agents.wgsl placement(), ADR 0131).
       const settle = flowing?.settle ?? k.settle;
       const settleKey = flow ? `${held}${senseWalls ? 1 : 0}${saturate ? 1 : 0}` : '';
       pass.setPipeline(settle);
       pass.setBindGroup(
         0,
-        this.bind(`settle${q}${a}${settleKey}`, settle, [
+        this.bind(`settle${p}${q}${a}${settleKey}`, settle, [
           this.params,
           this.agentBuffer,
-          null,
+          trail,
           null,
           this.env,
           this.counts,

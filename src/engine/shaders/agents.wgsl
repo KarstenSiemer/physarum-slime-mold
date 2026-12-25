@@ -320,7 +320,7 @@ fn starved(a: Agent, id: u32) -> bool {
 //#endif
 // While growth runs (P.growth.x: Gf, 0 without growth or without its test), the cut and a painted wall take the plasm
 // away (ADR 0039): an alive agent in the wound of a held cut, or under a wall, dies, and the colony grows back from the
-// margin. Without growth, placement() puts it elsewhere (ADR 0023, ADR 0038). The agent as the step found it.
+// margin. Without growth, placement() puts it elsewhere (ADR 0131). The agent as the step found it.
 fn removed(a: Agent) -> bool {
   if (P.growth.x == 0u) { return false; }
   return (P.tool.w == 2.0 && toolDistance(a.pos, P.tool.xy) < P.tool.z) || underWall(a);
@@ -382,7 +382,7 @@ fn respawn(a: Agent, id: u32) -> Spot {
 
 //#endif
 // An alive agent whose cell is a wall: a wall was painted onto it (ADR 0038). Only while a wall may lie over an alive
-// agent (P.extra.w, decision 8): a wall painted, or bytes or an agent written, since the agents were placed on open
+// agent (P.extra.w above 0, decision 8): a wall painted, or bytes or an agent written, since the agents were placed on open
 // cells (sim.ts reset()). So a scene with its own walls reads nothing more.
 fn underWall(a: Agent) -> bool {
   if (P.extra.w == 0u || (a.bits & ALIVE) == 0u) { return false; }
@@ -390,14 +390,22 @@ fn underWall(a: Agent) -> bool {
   return c >= 0 && isWall(env[c]);
 }
 
+// Whether the cell c of the grid holds plasm of strain s: its trail at the start of the step is at least the low
+// level of the strain (ADR 0131).
+fn hasPlasm(c: i32, s: u32) -> bool { return textureLoad(trail, cellCoord(u32(c)), 0)[s] >= P.slimeLow[s]; }
+
 // Inoculate takes a dead agent of the tool's strain, with the chance P.tool2.y, to a random point of the brush, and
-// never a living one. Cut takes a living agent in the wound to the first of 8 random points outside it whose cell
-// is open (Jones 2010, Sec. 4.3). An agent under a wall goes the cut's way, with or without a tool, and outside the
-// wound while the cut is held (ADR 0038): one loop of the stream TOOL, so an agent draws its points once in a step.
-// While growth runs, such an agent is dead here already (removed(), ADR 0039), and the loop places none.
-// After shrinkage, so a pure function of the agent as `claim` leaves it, the parameters, `env` and `occ`: `claim` and
-// `settle` find the same spot. With the rule the agent claims the cell like a move (`claim`), and only the winner goes
-// there (`settle`).
+// never a living one. Cut takes a living agent in the wound to the first point outside it whose cell is open. An agent
+// under a wall goes the cut's way, with or without a tool, and outside the wound while the cut is held (ADR 0038).
+// - In the extended model it goes back into its colony (ADR 0131): the cell must also hold plasm of its strain,
+//   and the points come from a square around the agent. Of the cut: 8 of a square of two radii to each side, then 8 of
+//   one twice as large. Under a wall: 8 of one square that reaches P.extra.w cells to each side, and at least as far as
+//   the first square of a held cut. It grows with the time since the wall was painted (pack.ts searchReach()).
+// - In the Jones model it goes to the first of 8 random points of the grid (Jones 2010, Sec. 4.3).
+// While growth runs, such an agent is dead here already (removed(), ADR 0039), and the loops place none.
+// After shrinkage, so a pure function of the agent as `claim` leaves it, the parameters, `env`, `occ` and the trail of the
+// step before: `claim` and `settle` find the same spot. With the rule the agent claims the cell like a move (`claim`),
+// and only the winner goes there (`settle`).
 fn placement(a: Agent, id: u32) -> Spot {
   let walled = underWall(a);
 //#if FLOW
@@ -413,10 +421,24 @@ fn placement(a: Agent, id: u32) -> Spot {
     let c = cellOf(p);
     if (openCell(c)) { return Spot(wrapPos(p), rand(&rng) * TAU, c); }
   } else if (walled || (cut && alive && toolDistance(a.pos, P.tool.xy) < P.tool.z)) {
-    for (var k = 0u; k < 8u; k++) {
-      let p = vec2f(rand(&rng) * f32(W()), rand(&rng) * f32(H()));
-      let c = cellOf(p);
-      if (openCell(c) && (!cut || toolDistance(p, P.tool.xy) >= P.tool.z)) { return Spot(wrapPos(p), a.heading, c); }
+    if (P.model.z == 0.0) {
+      var reach = 2.0 * select(8.0, max(8.0, P.tool.z), cut);
+      if (walled) { reach = max(reach, f32(P.extra.w)); }
+      let last = select(2.0 * reach, reach, walled);
+      for (; reach <= last; reach *= 2.0) {
+        for (var k = 0u; k < 8u; k++) {
+          let p = a.pos + reach * vec2f(2.0 * rand(&rng) - 1.0, 2.0 * rand(&rng) - 1.0);
+          let c = cellOf(p);
+          if (!openCell(c) || (cut && toolDistance(p, P.tool.xy) < P.tool.z)) { continue; }
+          if (hasPlasm(c, a.bits & 3u)) { return Spot(wrapPos(p), a.heading, c); }
+        }
+      }
+    } else {
+      for (var k = 0u; k < 8u; k++) {
+        let p = vec2f(rand(&rng) * f32(W()), rand(&rng) * f32(H()));
+        let c = cellOf(p);
+        if (openCell(c) && (!cut || toolDistance(p, P.tool.xy) >= P.tool.z)) { return Spot(wrapPos(p), a.heading, c); }
+      }
     }
   }
 //#if FLOW

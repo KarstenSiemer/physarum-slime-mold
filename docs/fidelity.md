@@ -350,6 +350,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Model**: the Cut tool. In the Jones model the wound keeps its trail; in the extended model the cut clears it.
   Jones kept agents out of the wound until all were placed elsewhere; the app lets them back as soon as the tool is
   released. The scene has no growth, so the cut places its agents elsewhere, as Jones did (Jones 2010, Sec. 4.3).
+  In a scene of the extended model without growth, as Closed rim, they go back into their own colony, next to the wound
+  (ADR 0131): the mass stays, and no plasm appears far from the colony.
   While growth runs, in other scenes or with the switch on, the cut kills them instead, as a wound takes away the plasm
   of the organism, and the colony grows back from the margin (ADR 0039).
 - **Measured against Jones**: the spot pattern before the cut is less regular than Fig. 22: a spacing variation of

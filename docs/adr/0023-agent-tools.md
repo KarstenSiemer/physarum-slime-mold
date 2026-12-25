@@ -6,6 +6,7 @@
   or without a tool.
 - Extended by ADR 0039 (2026-11-15): while growth runs, the cut kills the alive agents of its wound instead of moving
   them; without growth it moves them as decided here.
+- Extended by ADR 0131 (2026-12-25): in the extended model the cut moves its agents back into their colony.
 
 ## Context
 
