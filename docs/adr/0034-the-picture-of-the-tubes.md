@@ -5,6 +5,7 @@
 - Date: 2026-11-13
 - Extended by ADR 0095 ([the grains show without the picture of the tubes](0095-the-grains-show-without-the-picture-of-the-tubes.md)).
 - Extended by ADR 0099 ([the veins in the picture](0099-the-veins-in-the-picture.md)).
+- Extended by ADR 0135 ([the grains of the stream are round](0135-the-grains-of-the-stream-are-round.md)).
 - In short: while the flow in the tubes is on, the view draws every tube as wide and as bright as
   its flow memory says. The flow memory of a tube grows where much flow runs, and it falls where
   little flow runs. So a tube that keeps much flow stays thick, and a tube with little flow gets

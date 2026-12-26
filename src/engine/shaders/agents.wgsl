@@ -246,12 +246,7 @@ fn sense(pos: vec2f, p: vec2f, s: u32, clear: i32) -> f32 {
   let sc = textureLoad(scent, q, 0).xy;
   var t = textureLoad(trail, q, 0);
   if (SATURATE) { t = t / (1.0 + t / P.model.x); }
-//#if REPEL
-  // Every strain flees slime alike, with the weight 1: with the weight on light a strain that seeks light would seek slime.
-  return dot(t, P.attraction[s]) + P.food[s] * sc.x - P.light[s] * sc.y - textureLoad(repellent, q, 0).x;
-//#else
   return dot(t, P.attraction[s]) + P.food[s] * sc.x - P.light[s] * sc.y;
-//#endif
 }
 //#if TERRITORY
 
@@ -315,6 +310,22 @@ fn thickness(p: vec2f, h: f32, s: u32) -> f32 {
 }
 
 //#endif
+//#if REPEL
+// The repellent of slime at the sensor at p that reads `read` (ADR 0134); none at a blocked sensor. Every strain flees it
+// alike, with the weight 1: with the weight on light a strain that seeks light would seek slime.
+fn slimeAt(p: vec2f, read: f32) -> f32 {
+  if (read == BLOCKED) { return 0.0; }
+  return textureLoad(repellent, cellXY(vec2i(floor(p))), 0).x;
+}
+
+// Whether a sensor that reads a over the repellent ra lies better than one that reads b over rb. The repellent is up to
+// thousands of times as strong as the trail beside a colony, and a float32 of both would lose that trail. So the two
+// differences are compared, and where the repellent is even, the sensors turn the agent as if there were none.
+fn better(a: f32, ra: f32, b: f32, rb: f32) -> bool {
+  return select(a - b > ra - rb, a > b, ra == rb);
+}
+
+//#endif
 // Sense and rotate (Jones 2010, Fig. 3), then the random turn pCD. Returns the new heading.
 fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
   let sa = P.sensorAngle[s];
@@ -338,6 +349,20 @@ fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
   let r = sense(a.pos, a.pos + so * dir(a.heading + sa), s, clear);
 //#endif
   var h = a.heading;
+//#if REPEL
+  let sf = slimeAt(a.pos + so * dir(a.heading), f);
+  let sl = slimeAt(a.pos + so * dir(a.heading - sa), l);
+  let sr = slimeAt(a.pos + so * dir(a.heading + sa), r);
+  if (better(f, sf, l, sl) && better(f, sf, r, sr)) {
+    // keep heading
+  } else if (better(l, sl, f, sf) && better(r, sr, f, sf)) {
+    h += select(-ra, ra, rand(rng) < 0.5);
+  } else if (better(r, sr, l, sl)) {
+    h += ra;
+  } else if (better(l, sl, r, sr)) {
+    h -= ra;
+  }
+//#else
   if (f > l && f > r) {
     // keep heading
   } else if (f < l && f < r) {
@@ -347,6 +372,7 @@ fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
   } else if (r < l) {
     h -= ra;
   }
+//#endif
   if (rand(rng) < P.randomTurn[s]) {
     h = rand(rng) * TAU;
   }
@@ -377,10 +403,6 @@ fn starved(a: Agent, id: u32) -> bool {
 //#if SUPPLY
   // Without supply an agent starves with the full chance, whatever the flow memory says (ADR 0132).
   if (cutOff(textureLoad(flowMemory, q, a.bits & 3u, 0).w)) { return rand(&r) < F.e.x; }
-//#endif
-//#if BACK
-  // Rest (ADR 0133): nothing starves while the strain covers no food. Off a food only then the supply is full.
-  if (textureLoad(flowMemory, q, a.bits & 3u, 0).w == -2.0 && envOf(env[indexOf(q)]).y == 0.0) { return false; }
 //#endif
   return rand(&r) < F.e.x * F.e.y / (d * d + F.e.y);
 }

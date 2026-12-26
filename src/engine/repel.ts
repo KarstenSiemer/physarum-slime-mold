@@ -6,12 +6,13 @@ import type { Settings } from '../model/params';
 import { slimeSteps } from './slime';
 
 /**
- * - `decay`: the share of the repellent that is lost in a step. With it the field reaches about sqrt(1 / (3 · decay)) = 6
- *   cells beyond an edge of the slime, and far inside the slime it holds the source over the decay.
+ * - `decay`: a cell loses 1 part in `decay` of its repellent in a step, and at least one grain. So beyond an edge of the slime
+ *   the field falls to about a third every sqrt(decay / 3) = 6 cells, and far inside the slime it holds the source times
+ *   `decay`.
  * - `grain`: every value of the field is a whole number of 1 / grain. So a field that is even stays even to the last bit.
  *   Without it the rounding of the sum of 9 cells leaves tiny slopes, and the sensors follow every slope, however small.
  */
-export const REPEL = { decay: 0.01, grain: 4096 } as const;
+export const REPEL = { decay: 100, grain: 4096 } as const;
 
 /** Whether slime repels: the setting, while the model has slime (slimeSteps()), with one or several agents per cell. */
 export const repelsOn = (s: Pick<Settings, 'slimeRepels' | 'slimeLife' | 'model'>) =>

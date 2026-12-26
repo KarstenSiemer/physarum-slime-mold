@@ -1,5 +1,5 @@
 // The joined rules of the body (ADR 0133): agents share cells as in the scene Closed rim, and the colony grows and has
-// flow in its tubes. The setting Growth on the trail (`trailGrowth`) turns on three rules together, because they were
+// flow in its tubes. The setting Growth on the trail (`trailGrowth`) turns on four rules together, because they were
 // measured as one set. This file holds when they run and their numbers; agent-rules.ts names their lines in the shaders.
 //
 // 1. Growth on the trail (`//#if TRAIL` in agents.wgsl; `TRAIL` in the GLSL): a dead agent draws a random cell in each
@@ -7,8 +7,8 @@
 // 2. The way back (`//#if BACK`): plasm that starves streams up the supply through its tube, and it comes to life again
 //    where flow passes. It needs the supply from the foods (supply.ts).
 // 3. Starvation with half the chance of before (flow.ts packFlow()).
-//
-// With the supply, nothing starves while a strain covers no food (Rest, also `//#if BACK`).
+// 4. Rest (`update` in flow.wgsl): while no flux runs between foods, a tube takes back the flow memory of fresh ground. So
+//    a net without foods, or with one, does not starve, and it thins slowly when foods come back.
 //
 // flow.ts reads this file, so it imports nothing of the engine.
 import { sharesCells, type Settings } from '../model/params';

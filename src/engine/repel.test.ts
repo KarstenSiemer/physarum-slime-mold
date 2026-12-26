@@ -40,7 +40,7 @@ describe('slime that repels (ADR 0134)', () => {
     ['repel.wgsl', repelWgsl],
     ['repel.frag', repelFrag],
   ])('has the same numbers in %s', (_name, source) => {
-    const constant = (name: string) => Number(new RegExp(`\\b${name} = ([\\d.]+);`).exec(source)?.[1]);
+    const constant = (name: string) => Number(new RegExp(`\\b${name} = ([\\d.]+)u?;`).exec(source)?.[1]);
     expect([constant('DECAY'), constant('GRAIN')]).toEqual([REPEL.decay, REPEL.grain]);
   });
 
@@ -57,6 +57,19 @@ describe('slime that repels (ADR 0134)', () => {
     // The rounding to whole grains stops it a little below 0.08 / 0.01 = 8.
     expect(level).toBeGreaterThan(7.9);
     expect(level).toBeLessThan(8.1);
+  });
+
+  it('fades out to the last grain', () => {
+    const [w, h] = [12, 9];
+    const grid = { width: w, height: h, boundary: 'box' as const, env: new Uint8Array(w * h * 4) };
+    const none = new Uint32Array(w * h);
+    let field = new Float32Array(w * h).fill(8);
+    let steps = 0;
+    for (; field.some((v) => v > 0) && steps < 2000; steps++)
+      field = Float32Array.from(repelStep(grid, on, steps, field, none));
+    // Below 50 grains each step takes one grain.
+    expect(steps).toBeGreaterThan(600);
+    expect(steps).toBeLessThan(750);
   });
 
   it('decays by a hundredth and keeps the rest while it spreads', () => {

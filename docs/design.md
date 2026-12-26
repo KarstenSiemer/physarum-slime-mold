@@ -469,7 +469,7 @@ A scene whose coast or lakes come from OpenStreetMap has `osmMap` in `src/model/
   speed, which is the flux over the root of the conductivity of the cell, over 2 and at most 1. The flux runs over the
   edges of the flow: with the flow over 8 neighbours also over the diagonal ones, with their weights, and only where
   both cells beside a diagonal edge are open (model.md, section 8.1; ADR 0086). The render pass
-  draws grains that go back and forth along the stream, 12 cells to each side in 60 steps where the speed is 1, and
+  draws round grains (ADR 0135) that go back and forth along the stream, 12 cells to each side in 60 steps where the speed is 1, and
   go on by 0.31 cells per step (ADR 0034, amendments of 2026-11-14). The switch changes only the tubes (ADR 0095): the
   third pass runs once for each drawn state while the flow is on and the style draws the trail, with the switch on or
   off (`grainsShown()` in `tubes.ts`), and without the picture the grains lie on the trail of the view. Then only the

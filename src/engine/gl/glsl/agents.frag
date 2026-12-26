@@ -196,14 +196,7 @@ float sense(vec2 pos, vec2 p, int s, int clear) {
 #endif
   ivec2 q = c;
   vec2 sc = texelFetch(scent, q, 0).xy;
-#if REPEL
-  vec4 t = texelFetch(trail, q, 0);
 #if SATURATE
-  t = t / (1.0 + t / P.model.x);
-#endif
-  // Every strain flees slime alike, with the weight 1 (agents.wgsl).
-  return dot(t, P.attraction[s]) + P.food[s] * sc.x - P.light[s] * sc.y - texelFetch(repellent, q, 0).x;
-#elif SATURATE
   vec4 t = texelFetch(trail, q, 0);
   t = t / (1.0 + t / P.model.x);
   return dot(t, P.attraction[s]) + P.food[s] * sc.x - P.light[s] * sc.y;
@@ -239,6 +232,17 @@ float thickness(vec2 p, float h, int s) {
 }
 
 #endif
+#if REPEL
+// The repellent of slime at the sensor at p that reads `read`, and whether one sensor lies better than another over it
+// (slimeAt and better in agents.wgsl, ADR 0134).
+float slimeAt(vec2 p, float read) {
+  if (read == BLOCKED) return 0.0;
+  return texelFetch(repellent, cellXY(ivec2(floor(p))), 0).x;
+}
+
+bool better(float a, float ra, float b, float rb) { return ra == rb ? a > b : a - b > ra - rb; }
+
+#endif
 // Jones 2010, Fig. 3, then the random turn pCD.
 float steer(vec4 a, int s, inout uint rng, int clear) {
   float sa = P.sensorAngle[s];
@@ -262,6 +266,20 @@ float steer(vec4 a, int s, inout uint rng, int clear) {
   float r = sense(a.xy, a.xy + so * dir(a.z + sa), s, clear);
 #endif
   float h = a.z;
+#if REPEL
+  float sf = slimeAt(a.xy + so * dir(a.z), f);
+  float sl = slimeAt(a.xy + so * dir(a.z - sa), l);
+  float sr = slimeAt(a.xy + so * dir(a.z + sa), r);
+  if (better(f, sf, l, sl) && better(f, sf, r, sr)) {
+    // keep heading
+  } else if (better(l, sl, f, sf) && better(r, sr, f, sf)) {
+    h += rand(rng) < 0.5 ? ra : -ra;
+  } else if (better(r, sr, l, sl)) {
+    h += ra;
+  } else if (better(l, sl, r, sr)) {
+    h -= ra;
+  }
+#else
   if (f > l && f > r) {
     // keep heading
   } else if (f < l && f < r) {
@@ -271,6 +289,7 @@ float steer(vec4 a, int s, inout uint rng, int clear) {
   } else if (r < l) {
     h -= ra;
   }
+#endif
   if (rand(rng) < P.randomTurn[s]) h = rand(rng) * TAU;
   return h - TAU * floor(h / TAU);
 }
@@ -291,10 +310,6 @@ bool starved(vec4 a, uint i) {
 #if SUPPLY
   // Without supply an agent starves with the full chance, whatever the flow memory says (ADR 0132).
   if (cutOff(flowMemoryOf(bitsOf(a) & 3u, q).w)) return rand(r) < F.e.x;
-#endif
-#if BACK
-  // Rest (agents.wgsl, ADR 0133): nothing starves while the strain covers no food.
-  if (flowMemoryOf(bitsOf(a) & 3u, q).w == -2.0 && texelFetch(env, q, 0).g == 0.0) return false;
 #endif
   return rand(r) < F.e.x * F.e.y / (d * d + F.e.y);
 }

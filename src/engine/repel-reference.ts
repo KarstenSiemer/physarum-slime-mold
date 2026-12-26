@@ -6,8 +6,6 @@ import { REPEL, repelGrains } from './repel';
 import { slimeSteps } from './slime';
 import { hasSlime } from './slime-reference';
 
-const f = Math.fround;
-
 /** The wound of a held cut in cells: its middle and its radius. */
 export interface Wound {
   x: number;
@@ -35,7 +33,7 @@ export function repelStep(
 ): Float32Array {
   const { width: w, height: h } = grid;
   const out = new Float32Array(w * h);
-  const [life, gives] = [slimeSteps(s), repelGrains(s) / REPEL.grain];
+  const [life, gives, decay] = [slimeSteps(s), repelGrains(s), REPEL.decay];
   const cut = (c: number) =>
     wound !== undefined && toWound(grid, (c % w) + 0.5, Math.floor(c / w) + 0.5, wound) < wound.radius;
   for (let y = 0; y < h; y++)
@@ -48,11 +46,11 @@ export function repelStep(
           const q = openCell(grid, x + dx, y + dy);
           if (q < 0) continue;
           open++;
-          if (!cut(q)) sum = f(sum + (before[q] ?? 0));
+          if (!cut(q)) sum += (before[q] ?? 0) * REPEL.grain;
         }
-      let v = Math.floor(f(f(f(sum * f(f(1 - REPEL.decay) / open)) * REPEL.grain) + 0.5)) / REPEL.grain;
-      if (hasSlime(stamps[c] ?? 0, step, life) && !cut(c)) v += gives;
-      out[c] = v;
+      // The mean less its decay, and at least a grain less than the mean.
+      const rest = Math.max(0, Math.min(Math.round((sum * (decay - 1)) / (decay * open)), Math.ceil(sum / open) - 1));
+      out[c] = (rest + (hasSlime(stamps[c] ?? 0, step, life) && !cut(c) ? gives : 0)) / REPEL.grain;
     }
   return out;
 }

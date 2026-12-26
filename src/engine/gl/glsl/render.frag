@@ -311,7 +311,7 @@ vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
 }
 
 // ---- The stream of the plasm (see render.wgsl) ----
-const float STREAM_GRAIN = 2.2;  // cells between two points of the pattern of the grains
+const float STREAM_GRAIN = 2.2;  // cells of the side of a square of the pattern, which holds one grain
 const float STREAM_REACH = 10.0; // cells that a grain goes on in one period of the pattern where the speed is 1
 const float STREAM_SWING = 12.0; // cells that a grain goes to each side in a swing where the speed is 1
 const float STREAM_GAIN = 1.5;   // how much more trail a grain shows where the speed is 1
@@ -322,19 +322,25 @@ vec2 streamCell(ivec2 c) {
   return q.x < 0 ? vec2(0.0) : texelFetch(stream, q, 0).xy;
 }
 
-float grainAt(ivec2 i) {
+uint grainBits(ivec2 i) {
   uint x = uint(i.x) * 1664525u + uint(i.y) * 1013904223u;
   x = (x ^ (x >> 16u)) * 0x7feb352du;
   x = (x ^ (x >> 15u)) * 0x846ca68bu;
-  return float((x ^ (x >> 16u)) >> 8u) * (1.0 / 16777216.0);
+  return x ^ (x >> 16u);
 }
 
+// The brightest of the round grains near x (grains in render.wgsl).
 float grains(vec2 x) {
   ivec2 i = ivec2(floor(x));
   vec2 f = x - floor(x);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(grainAt(i), grainAt(i + ivec2(1, 0)), u.x),
-             mix(grainAt(i + ivec2(0, 1)), grainAt(i + ivec2(1, 1)), u.x), u.y);
+  float most = 0.0;
+  for (int k = 0; k < 9; k++) {
+    ivec2 o = ivec2(k % 3 - 1, k / 3 - 1);
+    uint b = grainBits(i + o);
+    vec2 at = vec2(o) + vec2(float(b & 1023u), float((b >> 10u) & 1023u)) / 1024.0;
+    most = max(most, (1.0 - 0.9 * distance(at, f)) * (0.55 + 0.45 * float(b >> 20u) / 4096.0));
+  }
+  return most;
 }
 
 // How much of a grain lies at p, 0 to 1 (streaming in render.wgsl).

@@ -112,6 +112,30 @@ describe.each(Object.entries(BACKENDS))('slime that repels on %s (ADR 0134)', (_
     }
   }, 240_000);
 
+  it('fades out to the last grain when the slime is gone', async () => {
+    // 41 grains per step for 12 steps, then more than enough steps for them to decay.
+    const sim = await make(scene({ slimeLife: 12 / 1800, slimeRepels: 0.01 }));
+    sim.paint([slime(20, 14, 8)]);
+    sim.run(20);
+    expect(Math.max(...(await sim.readRepellent()))).toBeGreaterThan(0.05);
+    sim.run(380);
+    expect(sum(await sim.readRepellent())).toBe(0);
+  }, 240_000);
+
+  it('turns no agent where the slime is even, so a colony keeps to its own thin trail there', async () => {
+    const run = async (slimeRepels: number) => {
+      const sim = await make(scene({ layout: 'center', collisions: false, slimeRepels }), 400);
+      // Slime in every cell of the box, also in its corners.
+      sim.paint([slime(30, 22, 60)]);
+      sim.run(60);
+      return { agents: await sim.readAgents(), field: await sim.readRepellent() };
+    };
+    const [none, even] = [await run(0), await run(0.3)];
+    expect(new Set(even.field).size).toBe(1);
+    expect(even.field[0]).toBeGreaterThan(10);
+    expect(even.agents).toEqual(none.agents);
+  }, 240_000);
+
   // The rules of stage 4 bind the most textures: with the repellent the agent pass of WebGL2 has 16 samplers.
   it('runs beside the rules of the growth front', async () => {
     const s = scene({
@@ -182,13 +206,20 @@ describe.each(Object.entries(BACKENDS))('slime that repels on %s (ADR 0134)', (_
     ['with one agent per cell', { collisions: true }, {}],
     ['with saturated trail', { collisions: false, trailSaturation: 5 }, {}],
     ['for a strain that seeks light', { collisions: false }, { light: -1 }],
-  ] as [string, Partial<Settings>, Partial<Settings['strains'][number]>][])(
+    ['with two diffusion passes', { collisions: false, diffusion: 2 }, {}],
+    ['beside a thin wall', { collisions: false }, {}, 35],
+  ] as [string, Partial<Settings>, Partial<Settings['strains'][number]>, number?][])(
     'turns the agents away as the CPU copy, %s',
-    async (_name, patch, strain) => {
+    async (_name, patch, strain, wall) => {
       const s = scene(patch, { sensorOffset: 5, randomTurn: 0, stepSize: 1, ...strain });
       const sim = await make(s, 300);
+      // A wall one cell wide, in a column without agents.
+      if (wall)
+        sim.writeEnv(Uint8Array.from({ length: CELLS * 4 }, (_, i) => (i % 4 === 0 && (i / 4) % W === wall ? 255 : 0)));
       sim.paint([slime(30, 22, 7)]);
       sim.run(40);
+      // A cut held for one step takes half of the repellent away: the sensors must read the field after it, not one before.
+      sim.run(1, { kind: AgentToolKind.cut, x: 36, y: 22, radius: 6, strain: 0, revive: 0 });
       const field = await sim.readRepellent();
       const trail = Float32Array.from({ length: CELLS * 4 }, (_, i) => (i % 4 ? 0 : ((i / 4) % 7) * 0.02));
       sim.writeTrail(trail);
@@ -212,14 +243,19 @@ describe.each(Object.entries(BACKENDS))('slime that repels on %s (ADR 0134)', (_
       const sense = (x: number, y: number) => {
         const c = Math.floor(y) * W + Math.floor(x);
         const t = trail[c * 4] ?? 0;
-        return Math.fround((sat ? t / (1 + t / sat) : t) - (field[c] ?? 0));
+        return Math.fround(sat ? t / (1 + t / sat) : t);
       };
+      const slimeAt = (x: number, y: number) => field[Math.floor(y) * W + Math.floor(x)] ?? 0;
       let [same, moved] = [0, 0];
       for (const [i, a] of before.entries()) {
-        const reads = [0, -1, 1].map((k) =>
-          sense(...pointAhead(a.x, a.y, Math.fround(a.heading + k * lanes.sensorAngle), lanes.sensorOffset)),
-        ) as [number, number, number];
-        const h = turned(lanes, a.heading, reads, steerDraws(i, step, s.seed));
+        const at = [0, -1, 1].map((k) =>
+          pointAhead(a.x, a.y, Math.fround(a.heading + k * lanes.sensorAngle), lanes.sensorOffset),
+        );
+        // A sensor in the wall or behind it reads neither trail nor slime.
+        const side = (x: number) => Math.sign(Math.floor(x) - (wall ?? 0));
+        const three = (blocked: number, read: (x: number, y: number) => number) =>
+          at.map((p) => (wall && side(a.x) !== side(p[0]) ? blocked : read(...p))) as [number, number, number];
+        const h = turned(lanes, a.heading, three(-1e30, sense), steerDraws(i, step, s.seed), three(0, slimeAt));
         const b = after[i];
         if (!b) throw new Error('no agent');
         // An agent whose cell was taken draws a new heading: only those that moved tell what they sensed.

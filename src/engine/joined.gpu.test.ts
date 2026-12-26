@@ -4,8 +4,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultSettings, defaultStrain, type Settings } from '../model/params';
 import { WebGl2Backend } from './gl/backend';
 import { joinedStep, type JoinedGround } from './joined-reference';
+import { FLOW, packFlow } from './flow';
+import { flowStart, flowStep, type FlowGrid } from './flow-reference';
 import { AgentToolKind } from './pack';
 import { flowSites, type FoodStroke } from './sites';
+import { supplyLoss } from './supply';
 import { plasmLevels } from './slime';
 import type { AgentState, Backend, Sim } from './types';
 import { WebGpuBackend } from './webgpu';
@@ -131,23 +134,6 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
     for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(20);
   }, 240_000);
 
-  it('starves nothing while the strain covers no food, and starves again once it covers one', async () => {
-    const s = scene({ boundary: 'box', layout: 'mixed', trailGrowth: 0.001, strains: [defaultStrain(0)] });
-    const deaths = async (supply: number, food: number) => {
-      const sim = await make(s, 4000);
-      sim.writeEnv(Uint8Array.from({ length: CELLS * 4 }, (_, i) => (i % 4 === 1 ? food : 0)));
-      for (let k = 0; k < 4; k++) {
-        sim.writeFlow(memoryOf(() => [0, 0, supply]));
-        sim.run(1);
-      }
-      return (await sim.readAgents()).filter((a) => !alive(a)).length;
-    };
-    // Full supply off a food: no food is covered. On a food the supply is full while it is covered.
-    expect(await deaths(-2, 0)).toBe(0);
-    expect(await deaths(-2, 255)).toBeGreaterThan(80);
-    expect(await deaths(Math.fround(-1.99), 0)).toBeGreaterThan(80);
-  }, 240_000);
-
   it('grows a colony only on its trail, and starves it with half the chance', async () => {
     const s = scene({ strains: [defaultStrain(0)] });
     const low = plasmLevels(s)[0] ?? 0;
@@ -237,6 +223,83 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
     const dead = await sim.readAgents();
     expect(dead.filter(alive)).toEqual([]);
     expect(dead.filter((a) => a.heading < 0)).toEqual([]);
+  }, 240_000);
+
+  it('brings no plasm to life in a wall that was just painted, and lets Inoculate take plasm on its way back', async () => {
+    const s = scene({ boundary: 'box', layout: 'empty', strains: [defaultStrain(0)] });
+    const run = async (painted: boolean, flow: number, tool?: Parameters<Sim['run']>[1]) => {
+      const sim = await make(s, 400);
+      for (let i = 0; i < 400; i++)
+        sim.writeAgent(i, { x: 20.5 + (i % 20), y: 14.5 + Math.floor(i / 20), heading: -1, bits: 0 });
+      // The flow memory is that of the step before the wall: a tube with flow and supply on every cell.
+      sim.writeFlow(memoryOf(() => [flow, 1, -1.5]));
+      if (painted) sim.paint([{ kind: 'wall', from: [30, 24], to: [30, 24], radius: 6 }]);
+      const env = await sim.readEnv();
+      sim.run(1, tool);
+      const live = (await sim.readAgents()).filter(alive);
+      return { live, inWall: live.filter((a) => (env[(Math.floor(a.y) * W + Math.floor(a.x)) * 4] ?? 0) > 0).length };
+    };
+    expect((await run(false, 0.5)).live.length).toBe(400);
+    const walled = await run(true, 0.5);
+    expect(walled.inWall).toBe(0);
+    expect(walled.live.length).toBeGreaterThan(200);
+    // No flow, so none lives again by itself: those that live are in the brush.
+    const brush = { kind: AgentToolKind.inoculate, x: 50.5, y: 10.5, radius: 6, strain: 0, revive: 0.5 } as const;
+    const { live } = await run(false, 0.001, brush);
+    expect(live.length).toBeGreaterThan(100);
+    expect(live.filter((a) => Math.hypot(a.x - 50.5, a.y - 10.5) > 7)).toEqual([]);
+  }, 240_000);
+
+  it('gives a tube the memory of fresh ground back while no flux runs between foods', async () => {
+    const foods: FoodStroke[] = [10, 50].map((x) => [{ kind: 'food', from: [x, 24], to: [x, 24], radius: 3 }]);
+    const sites = flowSites(foods, W, H, 'box');
+    // The flow memory of the cells after the step: with both foods under a tube, then with one.
+    const after = async (trailGrowth: number, covered: number) => {
+      const s = scene({ boundary: 'box', layout: 'empty', trailGrowth, strains: [defaultStrain(0)] });
+      const sim = await make(s, 10);
+      sim.foodSites(sites);
+      sim.paint(foods.flat());
+      const env = await sim.readEnv();
+      const grid: FlowGrid = { width: W, height: H, boundary: 'box', env };
+      const trail = Float32Array.from({ length: CELLS * 4 }, (_, i) =>
+        i % 4 || (covered === 1 && (i / 4) % W > 40) ? 0 : 20,
+      );
+      let fields = flowStart(grid, FLOW.fresh);
+      // Tubes below, at and above the memory of fresh ground, and ground without a tube.
+      for (let c = 0; c < CELLS; c++) {
+        fields.memory[c * 4] = [1e-4, 0.005, 0.1, 0.2, 0.6][c % 5] ?? 0;
+        fields.memory[c * 4 + 1] = c % 7 && (trail[c * 4] ?? 0) > 0 ? 1 : 0;
+      }
+      sim.writeFlow(fields.memory);
+      const u = new Float32Array(packFlow(s, sites));
+      for (let step = 0; step < 3; step++) {
+        sim.writeTrail(trail);
+        sim.run(1);
+        const held = await sim.readTrail();
+        fields = flowStep(
+          grid,
+          u,
+          fields,
+          held,
+          step,
+          s.seed,
+          sites.cells,
+          undefined,
+          supplyLoss(s),
+          false,
+          trailGrowth > 0,
+        );
+      }
+      const got = await sim.readFlow();
+      for (let c = 0; c < CELLS; c++) expect(got[c * 4], `cell ${String(c)}`).toBeCloseTo(fields.memory[c * 4] ?? 0, 5);
+      return got;
+    };
+    // The cell (1, 5) holds a tube with the memory 0.005, far from the foods.
+    const c = (5 * W + 1) * 4;
+    expect((await after(0.01, 1))[c]).toBeGreaterThan(0.0065);
+    expect((await after(0, 1))[c]).toBe(Math.fround(0.005));
+    // With two foods the first step gives them their roles, and from then on the tube adapts.
+    expect((await after(0.01, 2))[c]).toBeLessThan(0.0056);
   }, 240_000);
 
   it('goes on when the rules, the supply and the shared cells go off and on in a run', async () => {
