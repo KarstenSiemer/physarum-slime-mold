@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { dishRadius, lightByte } from '../engine/brush';
 import { fromShape, strokeOn } from '../engine/environment';
 import { flowEight } from '../engine/flow';
+import { joinedOn } from '../engine/joined';
 import { paintReference } from '../engine/paint-reference';
+import { repelsOn } from '../engine/repel';
 import { agentCount } from '../engine/sizing';
+import { supplyOn } from '../engine/supply';
 import { territoryOn } from '../engine/territory';
 import {
   constrain,
@@ -162,6 +165,7 @@ describe('presets', () => {
       'voronoi',
     ]);
     expect(ids('shared')).toEqual([
+      'living-dish', // the joined rules (ADR 0133)
       'three-strains',
       'wide-weave',
       'two-strains',
@@ -197,7 +201,10 @@ describe('presets', () => {
       const lit = p.circuit !== undefined;
       if (p.group === 'circuits') expect(rules, p.id).toEqual(['extended', true, true, lit, false]);
       if (lit) expect([s.lightShuts, s.growthEvery, s.supplyReach, s.flowFull], p.id).toEqual([true, 1, 900, 0.5]);
-      else expect([s.lightShuts, s.supplyReach, s.flowFull], p.id).toEqual([false, 0, 1]);
+      // Only Living dish has the joined rules and slime that repels (ADR 0133, ADR 0134).
+      const joined = p.id === 'living-dish' ? [2200, 0.01, 0.08] : [lit ? 900 : 0, 0, 0];
+      expect([s.supplyReach, s.trailGrowth, s.slimeRepels], p.id).toEqual(joined);
+      if (!lit) expect([s.lightShuts, s.flowFull], p.id).toEqual([false, 1]);
       if (p.group === 'papers') expect(p.figure, p.id).toBeDefined();
       if (p.group === 'shared') expect([s.collisions, s.density >= 1], p.id).toEqual([false, true]);
     }
@@ -463,7 +470,7 @@ describe('presets', () => {
       'electrotaxis',
       'voronoi',
     ]);
-    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(8).fill('shared'));
+    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(9).fill('shared'));
   });
 
   it('keep the parameters of Jones 2010 (Table 1 p. 134, Fig. 4 p. 135 to Fig. 22 p. 148)', () => {
@@ -651,6 +658,7 @@ describe('presets', () => {
       'country-japan': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'country-germany': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
       'country-usa': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'living-dish': [896, 896], // the grid of the runs that chose its rules (ADR 0133)
       'closed-rim': [1536, 1536], // room for the rim until about step 2,000 on every screen (ADR 0111)
       'wide-weave': [3072, 1728], // the shape of a film, sharp in 4K (ADR 0124)
       siege: [2048, 2048], // the grid of the owner's run, one agent per cell: the most that WebGL2 runs (ADR 0112)
@@ -679,6 +687,7 @@ describe('presets', () => {
     // Siege and Wide weave, up to 2048 (ADR 0112, ADR 0124). The slime circuits have the 1536 of their studies; every device holds their small lattices.
     const larger: Record<string, number> = {
       'three-networks': 1024,
+      'living-dish': 768,
       'closed-rim': 1536,
       siege: 2048,
       'wide-weave': 2048,
@@ -756,12 +765,12 @@ describe('presets', () => {
 
   // ADR 0027 (owner, 2026-11-12, "Ja, je Paper"): each scene runs the order of a step of its paper.
   // Closed rim is no scene of a paper: it moves first, as the runs that found its values did (ADR 0110). Siege was made
-  // from it in the app and keeps its order (ADR 0112).
-  it('run the scenes of Jones 2010, Closed rim and Siege moving first, and every other scene sensing first', () => {
+  // from it in the app and keeps its order (ADR 0112), and Living dish has its strain (ADR 0133).
+  it('run the scenes of Jones 2010, Closed rim, Siege and Living dish moving first, and every other scene sensing first', () => {
     const jones2010 = ['network', 'hexagons', 'spots', 'stripes', 'shortest-path', 'steiner', 'shrinking', 'wound'];
     expect(PRESETS.filter((p) => p.source.startsWith('Jones 2010')).map((p) => p.id)).toEqual(jones2010);
     for (const p of PRESETS) {
-      const order = [...jones2010, 'closed-rim', 'siege'].includes(p.id) ? 'move-first' : 'sense-first';
+      const order = [...jones2010, 'closed-rim', 'siege', 'living-dish'].includes(p.id) ? 'move-first' : 'sense-first';
       expect(p.settings().stepOrder, p.id).toBe(order);
       expect(stepOrderOf(p.id), p.id).toBe(order);
     }
@@ -811,6 +820,40 @@ describe('presets', () => {
     expect([thickOn(s), crowdOn(s), thickAdds(a)]).toEqual([true, true, { sensor: 30, step: 4.7 }]);
     // No grey film in the holes, and the rim of the steps 400 to 2,000 stays on the screen for 27 seconds.
     expect([s.slimeLife, s.speed]).toEqual([0, 60]);
+  });
+
+  // ADR 0133: the runs that chose the joined rules had these values. A change of one of them needs new runs first
+  // (research/joined-rules).
+  it('keep the values of the runs of Living dish', () => {
+    const [s, rim] = [settingsOf('living-dish'), settingsOf('closed-rim')];
+    expect(s.strains).toEqual(rim.strains);
+    const look = (x: Settings) => [x.clearGel, x.fineTraces, x.relief, x.bloom, x.stepOrder, x.speed, x.diffusion];
+    expect(look(s)).toEqual(look(rim));
+    expect(s).toMatchObject({
+      model: 'extended',
+      collisions: false,
+      growth: false,
+      territory: false,
+      boundary: 'dish',
+      layout: 'center',
+      density: 1.2,
+      capacity: 1.68,
+      foodStrength: 0.03,
+      scentDecay: 0.1,
+      flow: true,
+      flowStrength: 24,
+      flowEdges: 8,
+      flowBase: 0.02,
+      slimeLife: 144,
+      showSlime: false,
+      showTubes: false,
+    });
+    expect([joinedOn(s), supplyOn(s), repelsOn(s)]).toEqual([true, true, true]);
+    expect([joinedOn(rim), supplyOn(rim), repelsOn(rim)]).toEqual([false, false, false]);
+    // Nine foods inside the dish. A start layout in the middle puts the drop beside one of them.
+    const env = preset('living-dish').env ?? [];
+    expect(env.map((e) => [e.kind, e.r])).toEqual(Array(9).fill(['food', 0.012]));
+    for (const e of env) expect(Math.hypot(...e.at)).toBeLessThan(0.4);
   });
 
   // ADR 0112: the owner made Siege in the app from Closed rim and asked for it as a scene. Its values are those of his
@@ -955,7 +998,7 @@ describe('presets', () => {
       // What to watch: for the scenes that change over a run, which are all but the patterns, the weaves and the
       // scenes of Fogleman.
       expect(p.watch !== undefined, p.id).toBe(
-        ['closed-rim', 'siege', 'wide-weave'].includes(p.id) ||
+        ['living-dish', 'closed-rim', 'siege', 'wide-weave'].includes(p.id) ||
           ['start', 'experiments', 'circuits', 'cities', 'countries', 'papers'].includes(p.group),
       );
       for (const t of [...texts(p), ruleOffNotice(p)]) expect(t, p.id).not.toMatch(/—/);

@@ -269,7 +269,14 @@
         can spread in more passes, and walls also block what the sensors read. Walls take in the trail and the scents,
         so nothing spreads through them. Where agents share cells, thick trail can make an agent look farther ahead and
         take longer steps, steps can have uneven lengths, and a crowd in one cell can leave less trail per agent. These
-        rules are off by default. The scenes Closed rim and Siege run them.
+        rules are off by default. The scenes Closed rim, Siege and Living dish run them.
+      </p>
+      <p>
+        In most scenes with a colony that grows, only one agent fits in a cell. The scene Living dish joins growth and
+        shared cells. The setting Growth on the trail brings dead agents to life where the colony already has plasm. The
+        flow in the tubes then chooses: a tube that carries no flow starves, and its plasm streams back through it
+        toward the food, so a dead end empties from its tip, as in the real slime mold. That plasm grows on its own
+        trail, and how starved plasm finds its way back, are inventions of this app.
       </p>
       <p>
         With Scent decay 0.1 the scent fades within a few cells, so an agent notices food only when a sensor comes
@@ -297,7 +304,9 @@
         ground. The film is thick where a tube stayed for a long time, so you still see where a tube ran after it is
         gone. The film gets thinner as the slime gets older, and it is gone after the Slime life time. While the Rules
         of the growth front run, a colony grows away from slime: its rim takes less flux on slime than near fresh
-        ground. No other rule reads the slime. The switch Show slime, in the panel under Slime, hides the film.
+        ground. With Slime repels above 0, every cell with slime gives off a repellent, and the agents of every strain
+        turn away from it. No other rule reads the slime. The switch Show slime, in the panel under Slime, hides the
+        film.
       </p>
     {:else if app.learnTab === 'Controls'}
       <dl>
@@ -336,10 +345,10 @@
         draw the real rail network over the colony. Scenes marked Jones 2010 use the settings of a figure in his paper,
         on the grid of that figure. Paper experiments are the experiments of the papers on Jones’ model, each with the
         model and the values of its paper. Under Agents share cells the rule of one agent per cell is off: Fogleman 2020
-        scenes are his saved settings, and the three weaves, Closed rim and Siege were made for this app. Most scenes
-        have a grid of their own on every screen, so a dish stays round, a corridor keeps its width and north stays up
-        on the map of Tokyo. Maze, Foraging maze and the other scenes where agents share cells, but for Wide weave,
-        Closed rim and Siege, use a grid shaped like your screen.
+        scenes are his saved settings, and the three weaves, Living dish, Closed rim and Siege were made for this app.
+        Most scenes have a grid of their own on every screen, so a dish stays round, a corridor keeps its width and
+        north stays up on the map of Tokyo. Maze, Foraging maze and the other scenes where agents share cells, but for
+        Wide weave, Living dish, Closed rim and Siege, use a grid shaped like your screen.
       </p>
       {#each GROUPS as g (g.id)}
         <h3>{g.label}</h3>

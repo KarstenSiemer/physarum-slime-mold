@@ -629,3 +629,54 @@ test.describe('on a 375 × 812 phone', () => {
     }
   });
 });
+
+// ADR 0133 and ADR 0134. The scene on a small grid: the colony grows where agents share cells, joins foods, and its two
+// settings have a slider.
+test('Living dish grows on its trail and joins foods, and its two rules have a slider', async ({ page }) => {
+  const errors = watchErrors(page);
+  const dish = presetById('living-dish');
+  if (!dish?.env) throw new Error('no scene');
+  const drawing = { scene: dish.id, revision: 0, origins: [0], shapes: dish.env.map(() => true), strokes: [] };
+  const { hash } = await encodeLink({ ...dish.settings(), lattice: [160, 160] }, drawing);
+  await page.goto(`/#${hash}`);
+  await page.waitForFunction(() => globalThis.physarum?.sim.width === 160, undefined, { timeout: 150_000 });
+  await expect(card(page).getByRole('heading', { name: 'Living dish' })).toBeVisible();
+  await card(page).getByText('About this scene').click();
+  for (const chip of ['Growth on the trail', 'Flow in the tubes'])
+    await expect(card(page).getByText(chip, { exact: true })).toBeVisible();
+  await page.locator('summary', { hasText: 'Flow' }).click();
+  await expect(page.getByLabel('Growth on the trail value')).toHaveValue('0.010');
+  await page.locator('summary', { hasText: 'Slime' }).click();
+  await expect(page.getByLabel('Slime repels value')).toHaveValue('0.08');
+
+  // The test makes the steps itself, until the colony has grown by 2 % and holds a tube on all its food. Without the
+  // rule it is smaller than at the start until step 500.
+  const grown = await page.evaluate(async () => {
+    const engine = globalThis.physarum;
+    if (!engine) return;
+    engine.paused = true;
+    const { sim } = engine;
+    const count = async () => [...(await sim.alive())].reduce((a, b) => a + b, 0);
+    const started = 1.2 * sim.width * sim.height;
+    for (;;) {
+      sim.run(50);
+      await sim.finish();
+      const [alive, env, flow] = [await count(), await sim.readEnv(), await sim.readFlow()];
+      let bare = 0;
+      for (let c = 0; c < sim.width * sim.height; c++)
+        if ((env[c * 4 + 1] ?? 0) > 0 && (flow[c * 4 + 1] ?? 0) < 0.05) bare++;
+      if ((alive > 1.02 * started && bare === 0) || sim.step > 400)
+        return { step: sim.step, share: alive / started, bare };
+    }
+  });
+  expect(grown?.bare).toBe(0);
+  expect(grown?.share).toBeGreaterThan(1.02);
+
+  // At 0 the rule is off, and the link holds it no more.
+  const slider = page.getByLabel('Growth on the trail value');
+  await slider.fill('0');
+  await slider.press('Enter');
+  await expect(card(page).getByText('Growth on the trail', { exact: true })).toHaveCount(0);
+  await expect(card(page).getByText('changed', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

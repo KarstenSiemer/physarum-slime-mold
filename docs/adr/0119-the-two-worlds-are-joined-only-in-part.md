@@ -4,6 +4,8 @@
   2026-12-23.
 - Date: 2026-12-24
 - Extends [ADR 0115](0115-both-worlds-stay.md) (both worlds stay; its open point 1 is answered here).
+- Extended by [ADR 0133](0133-the-joined-rules-and-living-dish.md) (2026-12-26): the maze, the Y-maze and growth
+  work with the look of Closed rim, and the app has the rules. Tokyo is open.
 - The story in plain words: [research/worlds/JOINING.md](../../research/worlds/JOINING.md). The tables:
   [joined/NOTES.md](../../research/worlds/joined/NOTES.md). The logs: the research archive, `logs/engine/worlds-0119/`.
 

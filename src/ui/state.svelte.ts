@@ -414,14 +414,23 @@ export const app = $state<AppState>({
   stats: { fps: 0, stepsPerSecond: 0, step: 0, alive: [], run: -1 },
 });
 
-/** The choices of the view that belong to the user, not to a scene: they stay in `s`, the settings of the next scene. */
-function keepView(s: Settings) {
+/**
+ * What the user last chose for the picture of the tubes and for the film of the slime. A scene can open without them, as
+ * Living dish does (ADR 0133): the choice of the user comes back with the next scene.
+ */
+const ownView = { showTubes: true, showSlime: true };
+
+/** The choices of the view that belong to the user, not to a scene: they stay in `s`, the settings of the next scene `id`. */
+function keepView(s: Settings, id: string) {
+  const [now, next] = [app.scene, id].map((scene) => presetById(scene)?.settings());
   // The scent view is the user's, not the scene's: it stays as it is, so two scenes compare (ADR 0009, 2026-11-11).
   s.showScent = app.settings.showScent;
-  // So is the picture of the tubes (ADR 0034).
-  s.showTubes = app.settings.showTubes;
-  // And the film of the slime (ADR 0055, decision 8).
-  s.showSlime = app.settings.showSlime;
+  // So are the picture of the tubes (ADR 0034) and the film of the slime (ADR 0055, decision 8). While the scene of now has
+  // one of them off, the user did not choose that.
+  for (const key of ['showTubes', 'showSlime'] as const) {
+    if (app.settings[key] || now?.[key] !== false) ownView[key] = app.settings[key];
+    s[key] = ownView[key] && next?.[key] !== false;
+  }
   // And the skirt of the growth front (ADR 0060).
   s.showFront = app.settings.showFront;
   // And the colour of the gel: the style is the scene's, the colour of its gel is the user's (ADR 0009).
@@ -435,7 +444,7 @@ function keepView(s: Settings) {
 export function setScene(p: Preset) {
   let s = p.settings();
   s.resolution = Math.min(s.resolution, app.maxResolution);
-  keepView(s);
+  keepView(s, p.id);
   // Without the rule a scene of Jones runs on the extended model: the Jones model always has it (constrain()).
   if (!app.canCollide) s = withoutRule(s);
   const base = structuredClone(s);
@@ -675,7 +684,7 @@ export function keepScene(): Visit {
 /** Loads a scene that keepScene() kept, as a new run. */
 export function returnTo(visit: Visit): Promise<void> | undefined {
   const kept = structuredClone(visit.kept);
-  keepView(kept.settings);
+  keepView(kept.settings, kept.scene);
   // What the app learned about this device since then still holds.
   if (app.maxResolution < visit.most) kept.settings.resolution = Math.min(kept.settings.resolution, app.maxResolution);
   if (!app.canCollide) kept.settings = withoutRule(kept.settings);

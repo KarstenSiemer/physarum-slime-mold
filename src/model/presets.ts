@@ -64,7 +64,8 @@ export interface EnvShape {
  *   have the model and the values of their paper, and the Maze has the protocol of Nakagaki et al. 2000: it starts
  *   full and does not grow.
  * - `shared`: the scenes without the rule of one agent per cell, where several agents share a cell: this app's two
- *   scenes in Fogleman's style, its scenes Closed rim (ADR 0110) and Siege (ADR 0112), and Fogleman's saved settings.
+ *   scenes in Fogleman's style, its scenes Living dish (ADR 0133), Closed rim (ADR 0110) and Siege (ADR 0112), and
+ *   Fogleman's saved settings.
  */
 export const GROUPS = [
   { id: 'start', label: 'Start here' },
@@ -288,8 +289,9 @@ const jones = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
   });
 
 // The scenes of Jones 2010 move first, as his scheduler does there (p. 133), and so do Closed rim, whose values were
-// found in that order (ADR 0110), and Siege, made from it (ADR 0112). Every other scene and the default settings sense
-// first, as Jones 2011 (p. 1350) and his later papers, Fogleman and the code before do (owner, 2026-11-12; ADR 0027).
+// found in that order (ADR 0110), and Siege and Living dish, made from it (ADR 0112, ADR 0133). Every other scene and the
+// default settings sense first, as Jones 2011 (p. 1350) and his later papers, Fogleman and the code before do (owner,
+// 2026-11-12; ADR 0027).
 const jones2010 = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
   jones(patch, { stepOrder: 'move-first', ...extra });
 
@@ -429,8 +431,47 @@ const L384 = (): Lattice => [384, 384];
  * cells, and still 512 MiB or less on both backends.
  */
 const L1024 = (): Lattice => [1024, 1024];
+/** The lattice of the scene Living dish: the grid on which its rules were measured (ADR 0133). */
+const L896 = (): Lattice => [896, 896];
 /** The lattice of the scene Closed rim (ADR 0110): the colony has room for its rim until about step 1,500. */
 const L1536 = (): Lattice => [1536, 1536];
+/** The strain of the scenes Closed rim (ADR 0110) and Living dish (ADR 0133). */
+const RIM: Partial<Strain> = {
+  sensorAngle: 37,
+  rotationAngle: 35,
+  randomTurn: 0.06,
+  sensorOffset: 1,
+  sensorAdd: 30,
+  stepSize: 0.3,
+  stepAdd: 4.7,
+  thickTrail: 30,
+  lookAhead: 5,
+  stepNoise: 0.7,
+  crowdLimit: 64,
+  decay: 0.3,
+  deposit: 5,
+};
+/**
+ * The look of both (ADR 0113): in clear gel the thick tubes and the crown stand out from the thin sheet around them, and
+ * the net in the holes is open. A weak bloom keeps the holes dark in the glow. The finest lines of the net show as lines
+ * and not as little balls, and the tubes look round (ADR 0116).
+ */
+const RIM_LOOK = { clearGel: 1, fineTraces: 1, relief: 1, bloom: 0.3 };
+/**
+ * The nine foods of the scene Living dish: not on a grid and not on a ring, so that the net shows which ways the colony
+ * finds (ADR 0133).
+ */
+const DISH_FOODS: [number, number][] = [
+  [-0.04, 0.03],
+  [0.17, -0.13],
+  [0.36, 0.06],
+  [0.21, 0.25],
+  [-0.07, 0.36],
+  [-0.27, 0.21],
+  [-0.38, -0.05],
+  [-0.2, -0.2],
+  [0.03, -0.38],
+];
 /**
  * The lattice of the scene Siege (ADR 0112): the grid of the owner's run, with one agent per cell, the most agents that
  * WebGL2 runs (4,194,304).
@@ -1482,6 +1523,48 @@ SCENES.push(
 // Fogleman's saved settings (MIT).
 SCENES.push(
   {
+    id: 'living-dish',
+    name: 'Living dish',
+    group: 'shared',
+    source: 'Made for this app',
+    summary: 'A colony grows from a drop, joins nine foods and keeps the tubes that carry flow.',
+    watch:
+      'Thick heads push out of the drop. After about 13 seconds one net joins all nine foods, and by step 1,500 it fills the dish. Then the flow chooses: the tubes between the foods stay, and the others draw back over the next 20,000 steps. Fine veins go on branching into the holes.',
+    about:
+      'This scene joins the two worlds of the app. Agents share cells as in Closed rim, and the colony grows, has flow in its tubes and avoids its own slime. A tube without flow empties toward the food, as in the real slime mold. That the colony grows on its own trail is an invention of this app, and so is the way that starved plasm takes.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The strain and the look of Closed rim. A Growth on the trail of 0.01 fills the dish, and the maze still loses its dead ends. With a Slime repels of 0.08, 39 of 40 colonies in a Y-maze took the arm without slime first, as 39 of 40 real ones did. A Supply reach of 2,200 cells is longer than every way in the dish. Capacity 1.68, Flow strength 24 and the grid are those of the runs that chose the rules.',
+    settings: () =>
+      settings({
+        lattice: L896(),
+        resolution: 768,
+        layout: 'center',
+        boundary: 'dish',
+        density: 1.2,
+        capacity: 1.68,
+        stepOrder: 'move-first',
+        foodStrength: 0.03,
+        scentDecay: 0.1,
+        // The body (ADR 0133): growth on the trail, the way back and the flow that chooses.
+        flow: true,
+        flowStrength: 24,
+        flowEdges: 8,
+        flowBase: 0.02,
+        flowFull: 1,
+        supplyReach: 2200,
+        trailGrowth: 0.01,
+        // Slime repels (ADR 0134). The picture does not show the slime: its film turns the holes grey (ADR 0110).
+        slimeLife: 144,
+        slimeRepels: 0.08,
+        showSlime: false,
+        showTubes: false,
+        speed: 60,
+        ...RIM_LOOK,
+        strains: strains([RIM]),
+      }),
+    env: DISH_FOODS.map(([x, y]) => food(x, y)),
+  },
+  {
     id: 'three-strains',
     name: 'Three-strain weave',
     group: 'shared',
@@ -1585,30 +1668,8 @@ SCENES.push(
         // No slime: over a long run its film turns the holes grey.
         slimeLife: 0,
         speed: 60,
-        // The look (ADR 0113): in clear gel the thick tubes and the crown stand out from the thin sheet around them, and
-        // the net in the holes is open. A weak bloom keeps the holes dark in the glow. The finest lines of the net show
-        // as lines and not as little balls, and the tubes look round (ADR 0116).
-        clearGel: 1,
-        fineTraces: 1,
-        relief: 1,
-        bloom: 0.3,
-        strains: strains([
-          {
-            sensorAngle: 37,
-            rotationAngle: 35,
-            randomTurn: 0.06,
-            sensorOffset: 1,
-            sensorAdd: 30,
-            stepSize: 0.3,
-            stepAdd: 4.7,
-            thickTrail: 30,
-            lookAhead: 5,
-            stepNoise: 0.7,
-            crowdLimit: 64,
-            decay: 0.3,
-            deposit: 5,
-          },
-        ]),
+        ...RIM_LOOK,
+        strains: strains([RIM]),
       }),
   },
   {

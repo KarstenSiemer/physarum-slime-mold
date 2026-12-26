@@ -23,7 +23,7 @@ export const SCENE_PICTURES: readonly ScenePicture[] = [
   { id: 'rival-networks', line: 'Two colonies fight for food.' },
   { id: 'cyclones', line: 'Balls spin in a honeycomb.' },
   { id: 'snail-maze', line: 'Round to the middle.' },
-  { id: 'food-ring', line: 'One colony joins nine foods.' },
+  { id: 'living-dish', line: 'A drop grows and joins foods.' },
 ];
 
 const files = import.meta.glob<string>('./scene-pictures/*.webp', { eager: true, query: '?url', import: 'default' });

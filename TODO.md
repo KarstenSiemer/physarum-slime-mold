@@ -543,14 +543,27 @@ Also open for the owner:
       2026-12-23; ADR 0119, `research/worlds/JOINING.md`)? Not yet. Three mazes and growth work in shared cells, by the
       flow and a new birth rule. The look holds only in part. The rim rules do not go into the app now, and both worlds
       stay.
+- [x] The joined rules in the app (ADR 0133 and ADR 0134, 2026-12-26, `research/joined-rules/`): the scene Living dish
+      grows, has flow, empties dead ends through their tube and turns away from its slime.
+- [ ] What Living dish still does wrong (ADR 0133):
+  - Bristles beside thick tubes from step 6,000 on: twigs that grow and starve again. The owner accepts them for now
+    (2026-12-26).
+  - Late crumbs: pieces without a food hold 1.3 to 1.8 % of the tube cells at step 12,000, and up to 2.4 % at 24,000.
+  - The living plasm falls to about half by step 12,000. The organism keeps its mass. First find where it dies: in fine
+    veins, whose supply ends after a few cells, or on the way back.
+  - Plasm that is cut off dies within some hundred steps. A real piece lives for days (ADR 0132).
+  - The net keeps growing: fine veins go on branching into the holes, and the picture never comes to rest.
+  - WebGL2 needs 15 to 19 ms per step. The way back tests 8 directions for each agent on it; look there first.
+- [ ] Not tried with the joined rules: Tokyo, two strains over a whole scene, the U-shaped trap of Reid et al. 2012, and a
+      Flow strength that fits every grid.
+- [ ] The next step: the joined rules as the rules of the other scenes. Each scene needs its own campaign.
 - [ ] The research goes on, in this order (ADR 0119). First the Flow strength. We set 24 in the mazes and 90 in a dish of
       1,536 cells, where 24 is too weak. The mazes also hold at 48 (one seed each). Try one value from 48 to 90 in all
       scenes; if none holds, find a rule that follows the open ground. Second the trace of the grid in the outline: flat
       sides, and tubes that lie parallel on them. Third the middle of the dish, which empties at about step 3,500, with
-      growth alone too. Then Tokyo and the Y-maze.
-- [ ] Growth and flow in shared cells as a stage of their own in the app: the best candidate of ADR 0119, not decided.
-      Before it: 10 seeds, the digests of the old scenes, the diamond of a colony in the open, its middle that empties,
-      and the Flow strength.
+      growth alone too. Then Tokyo. The Y-maze works since ADR 0134.
+- [x] Growth and flow in shared cells as a stage of their own in the app: built as ADR 0133 (2026-12-26). Open from its
+      list: the diamond of a colony in the open, and the Flow strength.
 - [ ] Name the setting by what an agent stands for (owner decision): a choice "What an agent stands for", a piece of
       area or an amount of plasm, in place of the switch One agent per cell. Texts and panel only; no stored value and
       no link changes (ADR 0115).

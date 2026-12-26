@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { joinedOn } from '../engine/joined';
   import { slimeSteps } from '../engine/slime';
   import {
     BOUNDARIES,
@@ -576,6 +577,9 @@
     </div>
     {#if growthHelpOpen}
       <p class="helptext" id="growth-help">{growthHelp.help} <cite>{growthHelp.ref}</cite></p>
+    {/if}
+    {#if joinedOn(s)}
+      <p class="hint">This colony grows by another rule: Growth on the trail in the Flow section.</p>
     {/if}
     {#if s.growth && canGrow}
       {#if s.growthEvery === 0 && s.shrinkEvery === 0}

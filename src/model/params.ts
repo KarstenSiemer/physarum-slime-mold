@@ -191,8 +191,8 @@ export const MODELS = ['jones', 'extended'] as const;
  * The order of a step (ADR 0027). Move first: every agent moves and deposits, then every agent senses and turns, then
  * the map diffuses (Jones 2010, p. 133). Sense first: every agent senses and turns, then moves and deposits, then the
  * map diffuses (Jones 2011, p. 1350, and his later papers; Fogleman 2020). A scene from a paper uses the order of its
- * paper. The scene Closed rim moves first, the order in which its values were found (ADR 0110), and so does Siege,
- * which was made from it (ADR 0112).
+ * paper. The scene Closed rim moves first, the order in which its values were found (ADR 0110), and so do Siege
+ * and Living dish, which were made from it (ADR 0112, ADR 0133).
  */
 export const STEP_ORDERS = ['move-first', 'sense-first'] as const;
 export type StepOrder = (typeof STEP_ORDERS)[number];
@@ -212,7 +212,7 @@ export type Model = (typeof MODELS)[number];
 export const globalSpec = {
   density: {
     label: 'Agents per cell',
-    help: 'Agents per cell of the grid. In a dish it counts the cells of the square around the dish, as Jones counts his population (%p) over a square lattice. His dish spans 0.945 of its side, and so does this app’s. Jones uses 0.03–0.15 (%p 3–15) with one agent per cell; GPU versions without the rule use 1–5. With One agent per cell, a value near 1 blocks almost every agent. Jones’ networks need free cells: a blocked agent turns, and its turns start new branches. With Growth on, this value sets only the start: Growth then sets the size of the colony, up to Capacity.',
+    help: 'Agents per cell of the grid. In a dish it counts the cells of the square around the dish, as Jones counts his population (%p) over a square lattice. His dish spans 0.945 of its side, and so does this app’s. Jones uses 0.03–0.15 (%p 3–15) with one agent per cell; GPU versions without the rule use 1–5. With One agent per cell, a value near 1 blocks almost every agent. Jones’ networks need free cells: a blocked agent turns, and its turns start new branches. With Growth or Growth on the trail, this value sets only the start: that growth then sets the size of the colony, up to Capacity.',
     min: 0.01,
     max: 8,
     step: 0.01,
@@ -398,7 +398,7 @@ export const globalSpec = {
   // 0 is the code before. Above 0.1 a colony gets slower where slime lies everywhere: 10 % with 0.1, 38 % with 0.3.
   slimeRepels: {
     label: 'Slime repels',
-    help: 'Only the extended model has this setting, and only with a Slime life time above 0. A real slime mold avoids the slime that it left. Here every cell with slime gives off this much of a repellent in each step. It spreads a few cells far, one hundredth of it decays in each step, and the sensors of every strain flee it. So the colony turns to fresh ground first, and it still crosses slime when there is no other way. In a Y-maze with slime on one arm, 39 of 40 colonies that shared cells took the other arm first. Above 0.1 the colony gets much slower where slime lies everywhere. That slime works through a repellent that spreads is an invention of this app. This is another rule than Weight on slime, which acts only on the growth front. At 0, the default, the setting is off.',
+    help: 'Only the extended model has this setting, and only with a Slime life time above 0. A real slime mold avoids the slime that it left. Here every cell with slime gives off this much of a repellent in each step. It spreads a few cells far, one hundredth of it decays in each step, and the sensors of every strain flee it. So the colony turns to fresh ground first, and it still crosses slime when there is no other way. In a Y-maze with slime on one arm, 39 of 40 colonies that shared cells took the other arm first. Above 0.1 the colony gets much slower where slime lies everywhere. That slime works through a repellent that spreads is an invention of this app. This is another rule than Weight on slime, which acts only on the growth front. At 0, the default, the setting is off. The scene Living dish has 0.08.',
     min: 0,
     max: 0.3,
     step: 0.01,
@@ -459,7 +459,7 @@ export const globalSpec = {
   supplyReach: {
     label: 'Supply reach',
     unit: 'cells',
-    help: 'Only the extended model has this setting, and only with Flow in the tubes. It is an invention of this app: no paper gives such a rule. Plasm that no way of plasm joins to a food within this many cells starves. Each food that the colony covers gives full supply. From there the supply goes through the plasm, 3 cells in each step, and it falls with every step on its way, much faster where the trail is thin. Plasm without supply starves with the full chance, and nothing is born there. After a cut the supply of the part that is cut off runs out in about a third of this many steps, and then its agents die within a few hundred steps, at half that speed with Growth on the trail. While the colony covers no food, all of its plasm has supply. At 0, the default, the rule is off. The value must be larger than the longest way from a food along the plasm, or the far end of the colony dies too. The scenes with light switches have 900, and with another grid the app sets the value that fits it. A piece of a real slime mold lives much longer: it can go on for days.',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes. It is an invention of this app: no paper gives such a rule. Plasm that no way of plasm joins to a food within this many cells starves. Each food that the colony covers gives full supply. From there the supply goes through the plasm, 3 cells in each step, and it falls with every step on its way, much faster where the trail is thin. Plasm without supply starves with the full chance, and nothing is born there. After a cut the supply of the part that is cut off runs out in about a third of this many steps, and then its agents die within a few hundred steps, at half that speed with Growth on the trail. While the colony covers no food, all of its plasm has supply. At 0, the default, the rule is off. The value must be larger than the longest way from a food along the plasm, or the far end of the colony dies too. The scenes with light switches have 900, the scene Living dish has 2,200, and with another grid the app sets the value that fits it. A piece of a real slime mold lives much longer: it can go on for days.',
     min: 0,
     max: 6000,
     step: 50,
@@ -468,7 +468,7 @@ export const globalSpec = {
   // set. 0 is the code before.
   trailGrowth: {
     label: 'Growth on the trail',
-    help: 'Only the extended model has this setting, and only with Flow in the tubes and without One agent per cell. It is an invention of this app: no paper gives such a rule. In each step every dead agent picks a random cell. If plasm of its strain lies there and the ground is not starved, it comes to life with this chance. So the colony grows where it already is, up to its Capacity. Light stops growth makes the chance smaller on a lit cell. The setting turns on two more rules. Plasm starves at half the speed. And plasm that would starve streams back through its tube toward the food and lives again where flow passes, so a dead end empties from its tip, as in the real slime mold. While the colony covers no food, nothing starves. Both need Supply reach. How it finds its way is an invention too. At 0, the default, all three are off.',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes and without One agent per cell. It is an invention of this app: no paper gives such a rule. In each step every dead agent picks a random cell. If plasm of its strain lies there and the ground is not starved, it comes to life with this chance. So the colony grows where it already is, up to its Capacity. Light stops growth makes the chance smaller on a lit cell. The setting turns on two more rules. Plasm starves at half the speed. And plasm that would starve streams back through its tube toward the food and lives again where flow passes, so a dead end empties from its tip, as in the real slime mold. While the colony covers no food, nothing starves. Both need Supply reach. How it finds its way is an invention too. At 0, the default, all three are off. The scene Living dish has 0.01.',
     min: 0,
     max: 0.02,
     step: 0.001,
@@ -627,7 +627,7 @@ export const modelHelp = {
 /** Help for the choice "Step order" (ADR 0027); Learn → Controls lists it with the sliders. */
 export const stepOrderHelp = {
   label: 'Step order',
-  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. A scene from a paper uses the order of its paper. The scenes of Jones 2010 and the scenes Closed rim and Siege of this app move first. All other scenes and the default settings sense first.',
+  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. A scene from a paper uses the order of its paper. The scenes of Jones 2010 and the scenes Closed rim, Siege and Living dish of this app move first. All other scenes and the default settings sense first.',
   ref: 'Jones 2010, p. 133; Jones 2011, p. 1350; Fogleman 2020',
 } as const;
 

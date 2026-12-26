@@ -25,6 +25,8 @@
 - Changed by [ADR 0032](0032-scenes-for-the-flow.md) (2026-11-13): the levels of the trail of
   decision 4, 0.2 and 1 deposits, hold at Jones' decay of 0.1 and follow the decay of the strain.
 - Extended by ADR 0064 (2026-11-19): the Maze runs with growth and without its random shrinkage.
+- Extended by [ADR 0133](0133-the-joined-rules-and-living-dish.md) (2026-12-26): starved plasm streams back through
+  its tube where agents share cells, at half the chance to starve.
 
 ## Context
 
