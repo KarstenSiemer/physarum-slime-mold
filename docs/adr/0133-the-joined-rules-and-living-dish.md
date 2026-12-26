@@ -96,6 +96,7 @@ The code of the app, WebGPU. Living agents and tube cells in thousands.
   after a few cells. Nobody measured it.
 - **Bristles** stand beside thick tubes from step 6,000 on. The owner accepts them for now (2026-12-26). Late crumbs lie
   in the holes. Both are in `TODO.md`.
-- **No scene of before changes**, and old links do what they did: the digests of all scenes are equal on both backends.
+- **No scene of before changes**, and old links do what they did: the digests are equal on both backends,
+  of every scene after 500 steps and of the 32 scenes with the flow after 3,000 steps.
 - 79 new wrong rules (JR1 to JR46 in `research/flow/engine/mutate.ts`, with ADR 0134) each fail a test.
 - Not tried: Tokyo, and two strains over a whole scene with the final code. An early run of two rivals looked right.
