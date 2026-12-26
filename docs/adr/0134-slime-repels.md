@@ -52,13 +52,13 @@ The rules of Living dish in a Y-maze, new seeds that chose no value:
 | ------------ | ---- | ----------------------------------------------------------------------------------------- |
 | on one arm   | 40   | the blank arm first in 40, by 130 steps (median)                                          |
 | on both arms | 80   | 42 right, 29 left, 9 at once. The first food comes after 1,430 steps, without slime 1,320 |
-| on none      | 40   | YNONE                                                                                     |
+| on none      | 80   | 44 right, 32 left, 4 at once                                                              |
 
 On none, the first 40 seeds gave 28 right and 11 left, so we ran 40 more: 16 right and 21 left. All 80 can be chance (p 0.21), but a weak
 lean to the right is not ruled out. It cannot make the first row: there each arm had the slime in 20 runs.
 
 With slime on both arms and Slime repels at 0.1 the first food comes after 1,400 steps, at 0.3 after 1,300, and at 0.08 after 1,440 (20 runs
-each, the same seeds). An early count said that 0.3 costs 38 %. That was the fault of decision 3.
+each, the same seeds). An early count, with the first form of decision 3, said that 0.3 costs 38 %. It does not hold.
 
 ## Consequences
 

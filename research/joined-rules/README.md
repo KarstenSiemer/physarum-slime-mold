@@ -22,8 +22,8 @@ A real net thins over 6 to 13 hours. We halved the chance to starve, and ours no
 **Then the memory.** A colony that had left a dead end grew into it again. A ban on ground where plasm had starved helped, but no
 slime mold has such a ban. What it has is slime: it leaves slime where it was, and it avoids it. So every cell with slime now gives
 off a repellent that spreads a little, and the agents turn away from it. In the Y-maze of Reid and colleagues the real slime mold took the
-clean arm in 39 of 40 trials. Ours does in 40 of 40. With slime on both arms it goes on, 8 % later at
-the first food.
+clean arm in 39 of 40 trials. Ours does in 40 of 40. With slime on both arms it goes on, and the
+first food comes 8 % later.
 
 **Foods taken away.** The colony then starved to a quarter. The memory of the flow stands still without foods, so weak tubes
 went on dying. Our first answer was that nothing starves while no food is covered. It hid the fault: when two foods came back, half
@@ -31,7 +31,8 @@ of the colony died within 150 steps. Now every tube recovers while fewer than tw
 
 **Two faults of numbers** came up in the reviews. The repellent of old slime is more than a million times stronger than the trail beside a
 colony, and one float32 for both lost the trail: on slime the colony ran twice as fast as on fresh ground. And the rounding kept the last
-grains of the repellent for ever. Both are repaired, and all numbers here are from after the repair.
+grains of the repellent for ever. Both are repaired. The table of the rules that lost is from before
+the repair, all other numbers are from after it.
 
 **What is not solved.** About half of the plasm is gone after 12,000 steps, and a real slime mold keeps it. Short bristles grow and
 starve beside thick tubes. Small crumbs lie in the holes. WebGL2 is slow with these rules. `TODO.md` has the list.

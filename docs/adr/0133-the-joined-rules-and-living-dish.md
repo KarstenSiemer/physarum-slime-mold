@@ -65,7 +65,8 @@ is 0 by default, and it runs only with the flow and where agents share cells.
 
 ## The counts
 
-The code of the app, WebGPU. Living agents and tube cells in thousands.
+The code of the app, WebGPU. Living agents and tube cells in thousands. The numbers under Options and in decision 3 are from the
+studies before the reviews.
 
 | Dish (seeds 1, 2, 3)     | Step 1,500            | 6,000           | 12,000          | 24,000          |
 | ------------------------ | --------------------- | --------------- | --------------- | --------------- |

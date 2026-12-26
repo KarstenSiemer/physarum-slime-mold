@@ -29,4 +29,5 @@ takes the brightest of the 9 grains near it. The size of a square, the speed, th
   1920 × 1200 pixels takes 0.1 to 0.4 ms more on WebGPU (3 to 6 %) and up to 0.2 ms more on WebGL2 (0.4 to 3 %), for Maze and
   Living dish on an Apple graphics chip.
 - A grain covers less of the tube than before: in the gel zoomed out it changes about a third as many values of the picture.
-- `sim.gpu.test.ts` compares both backends with the CPU copy of the pattern, as before.
+- `sim.gpu.test.ts` compares both backends with the CPU copy of the pattern, as before. The wrong rule JR56 (a
+  pixel sees only the grain of its own square) fails there in both languages.

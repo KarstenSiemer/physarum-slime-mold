@@ -12644,6 +12644,22 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '',
     'src/ui/state.test.ts',
   ],
+  [
+    'JR56W render.wgsl: a pixel sees only the grain of its own square',
+    'src/engine/shaders/render.wgsl',
+    'let o = vec2i(k % 3 - 1, k / 3 - 1);',
+    'let o = vec2i(0);',
+    'grains',
+    'src/engine/sim.gpu.test.ts',
+  ],
+  [
+    'JR56G render.frag: a pixel sees only the grain of its own square',
+    'src/engine/gl/glsl/render.frag',
+    'ivec2 o = ivec2(k % 3 - 1, k / 3 - 1);',
+    'ivec2 o = ivec2(0);',
+    'grains',
+    'src/engine/sim.gpu.test.ts',
+  ],
 ];
 
 const only = process.argv.slice(2);
