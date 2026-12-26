@@ -653,10 +653,10 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Model**: Light stops growth (ADR 0050) and the light avoidance of the sensors break a tube together. Neither does it alone.
   But some agents still walked through the light. So these scenes have two more rules, both inventions of this app (ADR 0132): no agent
   moves through the light, and plasm that no way joins to a food starves. The second has the right direction and the wrong
-  time: what is cut off is gone after about 650 steps, and a real piece lives for days. The channels fill with slime
+  time: what is cut off is gone after 230 to 400 steps, and a real piece lives for days. The channels fill with slime
   evenly. A living slime mold thins out and pulls back.
-- **Measured** (ADR 0132, 6 seeds on two backends): the lamps of the four scenes were right within 300 steps after 427 of 444 changes,
-  and 510 steps was the longest wait. After a rest a lamp needs longer, because the slime must first grow back. After a cut across
+- **Measured** (ADR 0132, 6 seeds on two backends): the lamps of the four scenes were right within 300 steps after 382 of 444 changes,
+  and 570 steps was the longest wait. Behind a closed switch the slime dies, and it must first grow back. After a cut across
   the tube the lamp was on again after 70 steps. These are rates of the app, not of the organism, and the
   walls and the light do the computing. The times were not compared: these scenes have no time scale.
 

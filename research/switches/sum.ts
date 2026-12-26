@@ -47,7 +47,9 @@ for (const file of readdirSync(dir)) {
 const line = (v: number[]) => {
   const sorted = [...v].sort((a, b) => a - b);
   const right = v.filter((t) => t <= 150).length;
-  return `${v.length} changes: ${right} within 150, ${v.filter((t) => t <= 300).length} within 300, middle ${sorted[Math.floor(v.length / 2)]}, longest ${sorted.at(-1)}`;
+  // Infinity: the next switch came before the lamp was right.
+  const late = v.filter((t) => t === Infinity).length;
+  return `${v.length} changes: ${right} within 150, ${v.filter((t) => t <= 300).length} within 300, ${late} cut short by the next switch, middle ${sorted[Math.floor(v.length / 2)]}, longest of the others ${sorted.at(-1 - late)}`;
 };
 for (const [key, s] of sums)
   console.log(

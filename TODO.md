@@ -610,7 +610,7 @@ Also open for the owner:
 
 - [x] Stair light, Two votes of three, One plus one, Adds 0 to 3, with toggles, lamps and a table (2026-12-24).
 - [x] The owner saw agents behind a lit switch. Now nothing gets through, and what is cut off starves (ADR 0132, 2026-12-26).
-- [ ] A shorter wait after a rest: the slime must grow back through an empty channel, up to 510 steps in Adds 0 to 3.
+- [ ] A shorter wait after a rest: the slime must grow back through an empty channel, up to 570 steps in Adds 0 to 3.
 - [ ] Supply reach with several strains and with many foods, counted over a whole scene.
 - [ ] The full adder and three bits plus three bits. Both were right in every counted run, and their layouts exist
       ([circuits.ts](research/light-circuits/circuits.ts), [ladder.ts](research/light-circuits/ladder.ts)). They need an explanation and a picture with less text.

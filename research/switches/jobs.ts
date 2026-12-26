@@ -9,6 +9,9 @@ export const WAYS: Record<string, Partial<Job>> = {
   built: {},
   // The same with a full tube at 1, the value of the model.
   builtfull: { patch: { flowFull: 1 } },
+  // The same with a longer Supply reach than the 900 of the scenes.
+  built1200: { patch: { supplyReach: 1200 } },
+  built1800: { patch: { supplyReach: 1800 } },
   // Settings of today. Light strength, light avoidance and Light stops growth are at the end of their sliders already.
   far: { patch: { scentDecay: 0.02 } },
   shy: { strain: { attraction: [0.3, 1, 1, 1] } },
@@ -217,7 +220,19 @@ const walk = (scene: CircuitId, way: string, seed: number): Job => {
   // The ways without hunger change nothing in a long hold: the small scenes show it, the large one saves the time.
   const late =
     scene === 'adds-0-to-3' &&
-    !['supply0', 'every1', 'one900', 'one1350', 'one1800', 'final', 'finalhalf', 'built', 'builtfull'].includes(way)
+    ![
+      'supply0',
+      'every1',
+      'one900',
+      'one1350',
+      'one1800',
+      'final',
+      'finalhalf',
+      'built',
+      'builtfull',
+      'built1200',
+      'built1800',
+    ].includes(way)
       ? []
       : order(rowsOf(c), fast.at(-1)!, seed + 50);
   const plan: Job['plan'] = [[0, c.start]];
@@ -325,13 +340,13 @@ const LISTS: Record<string, () => Job[]> = {
   ),
   // The built rules in the scenes of the app, with seeds that no study used (ADR 0132). `builtgl`: WebGL2.
   built: () =>
-    [11, 12, 13, 14].flatMap((seed) => [
+    [15, 16, 17, 18].flatMap((seed) => [
       slow('built', seed),
       mid('built', seed),
       ...(['two-of-three', 'one-plus-one', 'adds-0-to-3'] as const).map((scene) => walk(scene, 'built', seed)),
     ]),
   builtgl: () =>
-    [21, 22]
+    [23, 24]
       .flatMap((seed) => [
         slow('built', seed),
         mid('built', seed),
@@ -343,7 +358,7 @@ const LISTS: Record<string, () => Job[]> = {
     const { x, y } = discsOf(circuitOf('stair-light'), [270, 100], 'box').battery;
     const battery: [number, number] = [x, y];
     return [
-      ...[11, 12, 13, 14].map((seed): Job => ({
+      ...[15, 16, 17, 18].map((seed): Job => ({
         name: `cut-built-${seed}`,
         scene: 'stair-light',
         seed,
@@ -351,7 +366,7 @@ const LISTS: Record<string, () => Job[]> = {
         until: 5500,
         cuts: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ step: 1500 + 500 * k, at: [135, 15], radius: 20 })),
       })),
-      ...[11, 12].map((seed): Job => ({
+      ...[15, 16].map((seed): Job => ({
         name: `cut-battery-built-${seed}`,
         scene: 'stair-light',
         seed,
@@ -365,7 +380,9 @@ const LISTS: Record<string, () => Job[]> = {
     ];
   },
   // A full tube at 1 in place of 0.5: the scenes where a lamp waits longest.
-  builtfull: () => [11, 12].flatMap((seed) => [mid('builtfull', seed), walk('adds-0-to-3', 'builtfull', seed)]),
+  // The scene with the longest ways, with the seeds of `built`: how long a lamp waits at a longer reach.
+  builtreach: () => [15, 16].flatMap((seed) => ['built1200', 'built1800'].map((way) => walk('adds-0-to-3', way, seed))),
+  builtfull: () => [15, 16].flatMap((seed) => [mid('builtfull', seed), walk('adds-0-to-3', 'builtfull', seed)]),
   onegrace: () => ['g600-0.8', 'g900-0.8', 'g900-0.4', 'g1800-0.8'].flatMap((w) => [mid(w, 1), slow(w, 2)]),
   onebuild: () => ['build1200', 'build1800', 'full05', 'common'].flatMap((w) => [mid(w, 1), slow(w, 2)]),
   large: () => [walk('adds-0-to-3', 'every1', 1), walk('adds-0-to-3', 'every1', 2)],
