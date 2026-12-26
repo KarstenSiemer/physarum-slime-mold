@@ -606,16 +606,20 @@ Also open for the owner:
 - [ ] The plan of the paper with one strain. With both inputs on it is right in 65 % with the rules of the app and in 78 %
       with those of the paper, on the CPU ([RESULT.md](research/circuits/RESULT.md)).
 
-### Circuits with light as the switch (ADR 0122)
+### Circuits with light as the switch (ADR 0122, ADR 0132)
 
 - [x] Stair light, Two votes of three, One plus one, Adds 0 to 3, with toggles, lamps and a table (2026-12-24).
+- [x] The owner saw agents behind a lit switch. Now nothing gets through, and what is cut off starves (ADR 0132, 2026-12-26).
+- [ ] A shorter wait after a rest: the slime must grow back through an empty channel, up to 510 steps in Adds 0 to 3.
+- [ ] Supply reach with several strains and with many foods, counted over a whole scene.
 - [ ] The full adder and three bits plus three bits. Both were right in every counted run, and their layouts exist
       ([circuits.ts](research/light-circuits/circuits.ts), [ladder.ts](research/light-circuits/ladder.ts)). They need an explanation and a picture with less text.
 - [ ] A latch: a lamp that holds itself on. The app must then turn a light on when the lamp is on, and the text must say so.
 - [ ] A lamp that switches the light of the next circuit, for a chain or a counter. The same step of the app.
 - [ ] Own circuits: a person draws channels, a battery, lamps and switches, and the app reads them.
 - [ ] A living counterpart. In the sources that we found, only heat has opened a tube between two places, not light.
-- [ ] The rows of the four scenes again after a change of growth, light or the sensors.
+- [ ] The rows of the four scenes again after a change of growth, light, the supply or the sensors
+      (`bash research/switches/go.sh built`).
 
 ## The view Nebula (ADR 0120, ADR 0127)
 

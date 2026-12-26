@@ -384,7 +384,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   by a factor below 1 (Jones and Adamatzky 2012, p. 7 [V]). It is not built, and it acts only at the edge of a lit
   region too (ADR 0050). In the extended model light can also stop growth: a birth onto a lit cell fails with the
   chance of the setting Light stops growth times the brightness of the cell
-  ([ADR 0050](adr/0050-light-stops-growth.md)). This rule is this app's own.
+  ([ADR 0050](adr/0050-light-stops-growth.md)). This rule is this app's own. So is Light shuts the way, off by default: no
+  agent moves onto a lit cell ([ADR 0132](adr/0132-light-shuts-the-way.md)). It goes further than the organism, which can
+  leave a main tube in strong light (Nakagaki et al. 2007).
 - **Measured** (ADR 0042, the scene Tokyo with light, WebGPU, 10 seeds): the light covers 23.9 % of the land. At step
   2,000 the network holds 15.9 % of its cells on lit ground (13 to 18), against 21 to 25 % where the light would be in
   the scene without light (3 seeds): the colony grows over lit ground almost as over dark ground. From step 16,000 on
@@ -649,9 +651,13 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   Nakagaki et al. (2007, PRL 99, 068104): a main tube between two foods stayed in light of up to 95,000 lux. The slime mold does
   leave a lit part of its body when it has dark ground beside it (Chen and Alim 2023).
 - **Model**: Light stops growth (ADR 0050) and the light avoidance of the sensors break a tube together. Neither does it alone.
-  The channels fill with slime evenly, and a piece that is cut off lives on. A living slime mold thins out and pulls back.
-- **Measured**: a lit tube breaks after about 50 steps and heals after about 30. All lamps of the four scenes were right 100
-  steps after a change in 1,022 of 1,024 runs of two counts (ADR 0122). That is a rate of the app, not of the organism, and the
+  But some agents still walked through the light. So these scenes have two more rules, both inventions of this app (ADR 0132): no agent
+  moves through the light, and plasm that no way joins to a food starves. The second has the right direction and the wrong
+  time: what is cut off is gone after about 650 steps, and a real piece lives for days. The channels fill with slime
+  evenly. A living slime mold thins out and pulls back.
+- **Measured** (ADR 0132, 6 seeds on two backends): the lamps of the four scenes were right within 300 steps after 427 of 444 changes,
+  and 510 steps was the longest wait. After a rest a lamp needs longer, because the slime must first grow back. After a cut across
+  the tube the lamp was on again after 70 steps. These are rates of the app, not of the organism, and the
   walls and the light do the computing. The times were not compared: these scenes have no time scale.
 
 ## What the model does not do
