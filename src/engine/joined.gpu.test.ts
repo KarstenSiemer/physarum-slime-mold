@@ -300,4 +300,5 @@ it('the joined rules and slime that repels give the same agents on WebGPU and We
   expect(a?.agents.filter((v) => !alive(v)).length).toBeGreaterThan(20);
   expect(b?.agents).toEqual(a?.agents);
   expect(b?.repellent).toEqual(a?.repellent);
-}, 240_000);
+  // It builds the passes of both backends: a slow runner of CI needs minutes for them.
+}, 480_000);
