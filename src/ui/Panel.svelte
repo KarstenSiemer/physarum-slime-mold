@@ -677,6 +677,10 @@
         <Slider spec={globalSpec.flowFull} bind:value={s.flowFull} id="flow-full" />
         <!-- The supply from the foods (ADR 0132): plasm that no way of plasm joins to a food starves. -->
         <Slider spec={globalSpec.supplyReach} bind:value={s.supplyReach} id="supply-reach" />
+        <!-- The joined rules of the body (ADR 0133) run only where agents share cells. -->
+        {#if sharesCells(s)}
+          <Slider spec={globalSpec.trailGrowth} bind:value={s.trailGrowth} id="trail-growth" />
+        {/if}
         <!-- The rules of the growth front run only with growth, and so with one agent per cell, and the flow
         (territoryOn(), ADR 0068); a switch restarts the scene. Their drift and their flux to the front act only with
         them (ADR 0070, ADR 0086). Their switch on also sets the levers of the Crown of veins (setRules(),
@@ -744,16 +748,20 @@
     <Section title="Slime">
       <!-- How long the slime stays where the colony was. At 0 the model has no slime, and the switch below goes. -->
       <Slider spec={globalSpec.slimeLife} bind:value={s.slimeLife} id="slime-life" />
-      <!-- The avoidance of slime is a part of the rules of the growth front (ADR 0088): its two settings show while the
-      rules run and the model has slime, and a line names the switch of the rules while they do not run. A change acts
-      at the next step. -->
+      <!-- Slime that repels (ADR 0134) needs no other rule than the slime. -->
+      {#if slimy}
+        <Slider spec={globalSpec.slimeRepels} bind:value={s.slimeRepels} id="slime-repels" />
+      {/if}
+      <!-- The growth front avoids slime by a rule of its own (ADR 0088): its two settings show while the rules of the
+      growth front run and the model has slime, and a line names the switch of the rules while they do not run. A change
+      acts at the next step. -->
       {#if slimy && rules}
         <Slider spec={globalSpec.slimeWeight} bind:value={s.slimeWeight} id="slime-weight" />
         <Slider spec={globalSpec.freshReach} bind:value={s.freshReach} id="fresh-reach" />
       {:else if slimy}
         <p class="hint">
-          The avoidance of slime needs the switch Rules of the growth front in the Flow section, which shows with Flow
-          in the tubes and Growth and shrinkage.
+          The weight of slime for the growth front needs the switch Rules of the growth front in the Flow section, which
+          shows with Flow in the tubes and Growth and shrinkage.
         </p>
       {/if}
       {#if slimy}

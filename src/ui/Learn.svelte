@@ -53,7 +53,15 @@
     'capacity',
   ]);
   // The values below the switch Flow in the tubes, listed after it.
-  const FLOW_KEYS = new Set<string>(['flowStrength', 'flowBase', 'flowFull', 'supplyReach', 'drift', 'frontFlux']);
+  const FLOW_KEYS = new Set<string>([
+    'flowStrength',
+    'flowBase',
+    'flowFull',
+    'supplyReach',
+    'trailGrowth',
+    'drift',
+    'frontFlux',
+  ]);
   const specs: { label: string; help: string; ref?: string }[] = [
     ...Object.values(strainSpec),
     // The values of the flow and of the rules of the growth front come after their switches, as in the panel.
@@ -80,6 +88,7 @@
     globalSpec.flowBase,
     globalSpec.flowFull,
     globalSpec.supplyReach,
+    globalSpec.trailGrowth,
     territoryHelp,
     globalSpec.drift,
     globalSpec.frontFlux,

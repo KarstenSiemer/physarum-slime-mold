@@ -8,6 +8,7 @@ import {
   type Settings,
 } from '../model/params';
 import { flowOn, flowStrains } from './flow';
+import { repelsOn } from './repel';
 import { slimeModel } from './slime';
 import { territoryOn } from './territory';
 import { TUBE_TILE } from './tubes';
@@ -200,6 +201,14 @@ export const SLIME_BYTES_PER_CELL = 15;
  * setting changes no grid that fits the memory. The Jones model has no slime: 0.
  */
 export const slimeBytesPerCell = (s: Pick<Settings, 'model'>) => (slimeModel(s) ? SLIME_BYTES_PER_CELL : 0);
+
+/**
+ * More bytes per cell while slime repels (ADR 0134): the repellent, 4 B in two copies, because the pass writes the next one
+ * (sim.ts and gl/sim.ts `repel`). Both backends hold the same.
+ */
+export const REPEL_BYTES_PER_CELL = 8;
+/** The bytes per cell of the repellent of slime of these settings: 0 while slime does not repel (repelsOn()). */
+export const repelBytesPerCell = (s: Parameters<typeof repelsOn>[0]) => (repelsOn(s) ? REPEL_BYTES_PER_CELL : 0);
 
 /**
  * More bytes per cell while the rules of stage 4 run (ADR 0067, decision 7; ADR 0068): the territory of every strain,

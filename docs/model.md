@@ -1078,10 +1078,12 @@ checks that this table names every key.
 | `flowStrength`      | I0       | the flux of each strain at a site, 0.1 to 32                         | 8                 | extended | 8.2     |
 | `flowBase`          | g0       | conductivity of a tube without flow memory, 0.001 to 0.1             | 0.02              | extended | 8.1     |
 | `flowFull`          |          | the trail of a full tube, 0.25 to 12 deposits                        | 1                 | extended | 8.1     |
-| `supplyReach`       | L_R      | cells, 0 to 4000; 0 is off                                           | 0                 | extended | 8.8     |
+| `supplyReach`       | L_R      | cells, 0 to 6000; 0 is off                                           | 0                 | extended | 8.8     |
+| `trailGrowth`       | b_T      | chance per step, 0 to 0.02; 0 is no joined rule                      | 0                 | extended | 8.9     |
 | `drift`             | δ        | weight of the pressure in a sensor, 0 to 5 (the rules of stage 4)    | 1.5               | extended | 8.7     |
 | `frontFlux`         | k        | the sinks take S = 2 k · I0, 0.25 to 16 (the rules of stage 4)       | 1                 | extended | 8.7     |
 | `slimeLife`         | L        | hours of model time, 0 to 240; 0 is no slime                         | 144               | extended | 6.9     |
+| `slimeRepels`       | ρ_S      | repellent per step of a cell with slime, 0 to 0.3; 0 is off          | 0                 | extended | 6.13    |
 | `slimeWeight`       | w_S      | weight of a sink on slime, 0.001 to 1; 1 is no avoidance (stage 4)   | 0.025             | extended | 6.11    |
 | `freshReach`        | r_F      | steps of a path to ground without slime, 2 to 6 (stage 4)            | 6                 | extended | 6.11    |
 | `model`             |          | jones, extended                                                      | extended          |          | 2       |

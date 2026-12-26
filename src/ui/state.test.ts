@@ -297,7 +297,7 @@ describe('the current scene', () => {
     expect(reach()).toBe(3450);
     // The end of the slider.
     pickGrid('2048');
-    expect(reach()).toBe(4000);
+    expect(reach()).toBe(6000);
     useSceneLattice();
     expect([reach(), sceneChanged()]).toEqual([900, false]);
     pickGrid('512');

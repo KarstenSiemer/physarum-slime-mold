@@ -485,10 +485,11 @@ describe('Slime life time (ADR 0055)', () => {
     expect(globalSpec.slimeLife).toMatchObject({ label: 'Slime life time', min: 0, max: 240, step: 1 });
     // The help says what 0 means, and what the time does with the flow.
     expect(globalSpec.slimeLife.help).toContain('At 0 the model has no slime.');
-    // The picture draws the slime (decision 8), and only the rules of the growth front read it (ADR 0088).
+    // The picture draws the slime (decision 8). Two rules read it: slime that repels (ADR 0134) and those of the growth
+    // front (ADR 0088).
     expect(globalSpec.slimeLife.help).toContain('as a wet film on the ground');
-    expect(globalSpec.slimeLife.help).toContain('Without the rules of the growth front no rule reads the slime');
-    expect(globalSpec.slimeLife.help).toContain('the growth front takes less flux on slime (Weight on slime)');
+    expect(globalSpec.slimeLife.help).toContain('Two rules read the slime, and without them it changes no run.');
+    expect(globalSpec.slimeLife.help).toContain('that front takes less flux on slime (Weight on slime)');
     expect(globalSpec.slimeLife.help).toContain('With Flow in the tubes');
   });
 
@@ -1192,6 +1193,15 @@ describe('the neighbours and the base conductance of the flow (ADR 0086)', () =>
     const off = { lightShuts: false, flowFull: 1, supplyReach: 0 };
     expect(toJones(stairs)).toMatchObject({ model: 'jones', ...off });
     expect(constrain({ ...toJones(stairs), lightShuts: true, flowFull: 0.5, supplyReach: 1800 })).toMatchObject(off);
+    expect(defaultSettings()).toMatchObject(off);
+  });
+  it('go with the joined rules and slime that repels in a switch to Jones (ADR 0133, ADR 0134)', () => {
+    const s = { ...defaultSettings(), flow: true, supplyReach: 2200, trailGrowth: 0.01, slimeRepels: 0.08 };
+    const off = { trailGrowth: 0, slimeRepels: 0 };
+    expect(constrain(s)).toBe(s);
+    expect(toJones(s)).toMatchObject({ model: 'jones', ...off });
+    for (const patch of [{ trailGrowth: 0.01 }, { slimeRepels: 0.08 }])
+      expect(constrain({ ...toJones(s), ...patch })).toMatchObject(off);
     expect(defaultSettings()).toMatchObject(off);
   });
 });

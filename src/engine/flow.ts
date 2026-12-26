@@ -3,6 +3,7 @@
 // the CPU for the tests. Every strain has a flow of its own (ADR 0031): the passes run once per strain, on the trail
 // of that strain, with a state of their own.
 import { MAX_STRAINS, type Settings, type StepOrder } from '../model/params';
+import { JOINED, joinedOn } from './joined';
 import { SITE_BLOCK, type FlowSites } from './sites';
 
 /**
@@ -41,7 +42,8 @@ export const STEPS_PER_MINUTE = 30;
  * - `trailLow`, `trailFull`: the trail of a strain, in deposits of that strain at Jones' decay of 0.1, below which a
  *   cell holds no plasmodium of the strain and from which it holds a full tube. For another decay the levels follow
  *   the trail that a cell then holds (trailLevels()).
- * - `death`: chance per step that an agent on a starved cell dies; `half`: the flow memory at which it is half that.
+ * - `death`: chance per step that an agent on a starved cell dies; `half`: the flow memory at which it is half that. The
+ *   joined rules have a chance of their own (joined.ts JOINED).
  * - `birth`: the top chance that a dead agent comes to life on the empty cell it draws; from `birthFrom` on.
  * - `head`: the most pressure that a food site works against, per unit of its flux: a site gives or takes less as its
  *   pressure nears this distance from the mean of all sites, and nothing beyond it. `headSoft`: the share of the limit
@@ -216,7 +218,8 @@ export function recoverShare(s: Pick<Settings, 'slimeLife'>): number {
  * (flow-reference.ts) reads it here.
  */
 export function packFlow(
-  s: Pick<Settings, 'flowStrength' | 'strains' | 'stepOrder' | 'slimeLife' | 'flowEdges' | 'flowBase' | 'flowFull'>,
+  s: Pick<Settings, 'flowStrength' | 'strains' | 'stepOrder' | 'slimeLife' | 'flowEdges' | 'flowBase' | 'flowFull'> &
+    Parameters<typeof joinedOn>[0],
   sites: FlowSites,
   buf = new ArrayBuffer(FLOW_BYTES),
   strain = 0,
@@ -231,7 +234,7 @@ export function packFlow(
   f.set([s.flowBase, FLOW.food, FLOW.ghost, omega], 4);
   f.set([FLOW.weight, FLOW.bodyRate, FLOW.bodyLow, FLOW.fresh], 8);
   f.set([FLOW.floor, low, 1 / (full - low), n], 12);
-  f.set([FLOW.death, FLOW.half * FLOW.half, FLOW.birth, FLOW.birthFrom], 16);
+  f.set([joinedOn(s) ? JOINED.death : FLOW.death, FLOW.half * FLOW.half, FLOW.birth, FLOW.birthFrom], 16);
   const ref = sites.list[0];
   f.set([ref?.x ?? 0, ref?.y ?? 0, strain, sites.cells.length / SITE_BLOCK], 20);
   f.set([FLOW_HOLD, limit, 1 / (FLOW.headSoft * limit), s.flowEdges === 8 ? 1 : 0], 24);

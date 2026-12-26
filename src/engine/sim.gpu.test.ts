@@ -2846,12 +2846,13 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       return source.replace(from, to);
     };
     // The shipped sources with the saturation and covered food cut out: the code of sense() and of the sources
-    // before ADR 0022. The patterns match whatever the saturating and covering branches hold.
+    // before ADR 0022. The patterns match whatever the saturating and covering branches hold. The sensors that flee slime
+    // (REPEL, ADR 0134) go too: no test here has them.
     const PLAIN = {
       agentsWgsl: cut(
         agentsWgsl,
-        / {2}var t = textureLoad\(trail, q, 0\);\n {2}if \(SATURATE\) \{[^\n]*\}\n {2}return dot\(t, P\.attraction\[s\]\)/,
-        '  return dot(textureLoad(trail, q, 0), P.attraction[s])',
+        / {2}var t = textureLoad\(trail, q, 0\);\n {2}if \(SATURATE\) \{[^\n]*\}\n(\/\/#if REPEL\n)[\s\S]*?(\/\/#else\n) {2}return dot\(t, P\.attraction\[s\]\)/,
+        '$1  return 0.0;\n$2  return dot(textureLoad(trail, q, 0), P.attraction[s])',
       ),
       diffuseWgsl: cut(
         diffuseWgsl,
@@ -2860,7 +2861,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       ),
       agentsFrag: cut(
         agentsFrag,
-        /#if SATURATE\n[\s\S]*?#else\n( {2}return dot\(texelFetch\(trail, q, 0\)[^\n]*)\n#endif/,
+        /#if REPEL\n(?=[^#]*#if SATURATE)[\s\S]*?#else\n( {2}return dot\(texelFetch\(trail, q, 0\)[^\n]*)\n#endif/,
         '$1',
       ),
       diffuseFrag: cut(

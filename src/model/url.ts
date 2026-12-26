@@ -94,7 +94,8 @@ function linkStrain(st: Strain): Partial<Strain> {
  * 0088), so a link without them is the link of before them. The neighbours and the base conductance of the flow are
  * in it only while the flow is on (ADR 0086): a link without them runs with 4 neighbours and 0.02, as it was made.
  * Light shuts the way is in it only when it is on, and the full level of a tube and the supply reach only while the
- * flow is on and they are not at their defaults (ADR 0132), so a link without them is the link of before them.
+ * flow is on and they are not at their defaults (ADR 0132), so a link without them is the link of before them. So with
+ * Growth on the trail, only with the flow and above 0 (ADR 0133), and with Slime repels, only above 0 (ADR 0134).
  * linkStrain() says what a link holds of each strain. The settings of the looks are in it only when they are not at
  * their defaults (ADR 0113): a link without them draws the picture of before them.
  */
@@ -109,6 +110,9 @@ function linkSettings(s: Settings): Held {
   if (!s.lightShuts) delete held.lightShuts;
   if (!s.flow || s.flowFull === start.flowFull) delete held.flowFull;
   if (!s.flow || s.supplyReach === start.supplyReach) delete held.supplyReach;
+  // The joined rules need the flow (ADR 0133), and slime that repels needs slime (ADR 0134).
+  if (!s.flow || !s.trailGrowth) delete held.trailGrowth;
+  if (!s.slimeRepels) delete held.slimeRepels;
   if (!s.territory) {
     delete held.territory;
     delete held.drift;

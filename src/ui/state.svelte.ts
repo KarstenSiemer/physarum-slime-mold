@@ -928,6 +928,7 @@ const FLOW_OR_RULES = new Set<string>([
   'flowBase',
   'flowFull',
   'supplyReach',
+  'trailGrowth',
   'drift',
   'frontFlux',
   'slimeWeight',
@@ -1313,12 +1314,12 @@ const longSide = ({ lattice, resolution }: Pick<Settings, 'lattice' | 'resolutio
   lattice ? Math.max(...lattice) : resolution;
 
 /**
- * The Supply reach of a slime circuit after another grid came in place of one with `before` cells on the long side. The
- * plan of a circuit grows with the grid, so its ways get longer in cells, and a reach that is too short keeps every lamp
- * dark (ADR 0132). A reach that the user has set stays.
+ * The Supply reach of a scene that has one, after another grid came in place of one with `before` cells on the long side.
+ * The plan of a scene grows with the grid, so its ways get longer in cells, and a reach that is too short keeps every lamp
+ * of a slime circuit dark (ADR 0132) and starves the far end of a colony (ADR 0133). A reach that the user has set stays.
  */
 function fitReach(before: number) {
-  const own = circuitNow() && presetById(app.scene)?.settings();
+  const own = presetById(app.scene)?.settings();
   if (!own?.supplyReach) return;
   const { min, max, step } = globalSpec.supplyReach;
   const fit = (side: number) =>

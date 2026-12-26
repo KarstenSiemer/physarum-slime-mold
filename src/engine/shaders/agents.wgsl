@@ -88,6 +88,28 @@ struct Paid {
 @group(0) @binding(17) var<storage, read_write> paid: Paid;
 const PAY_RESPAWN = 13u; // the draw of a respawn that waits for the budget (paid.ts PAY_RESPAWN)
 //#endif
+//#if TRAIL
+
+// Growth on the trail (ADR 0133, joined.ts), where agents share cells and the flow runs. A dead agent comes to life on
+// trail of its strain from TRAIL_LEAST to TRAIL_MOST low levels of a tube (P.slimeLow).
+const TRAIL_LEAST = 0.45;
+const TRAIL_MOST = 18.0;
+//#endif
+//#if BACK
+
+// The way back (ADR 0133, joined.ts): a dead agent with a heading below 0 is on its way back through its tube to where
+// flow passes. Every start and every birth gives a heading of 0 or more, so the mark is free. Only with TRAIL and SUPPLY.
+const ON_WAY = -1.0;
+const AHEAD = 6.0;   // cells of one step of the way
+const WAYS = 8u;     // directions of a step
+const ALIVE_FROM = 0.01; // the flow memory from which the agent comes to life
+const HOMEWARD = 22u; // the random stream of the first direction
+//#endif
+//#if REPEL
+
+// The repellent of slime (ADR 0134, repel.wgsl), as the step before left it.
+@group(0) @binding(18) var repellent: texture_2d<f32>;
+//#endif
 
 // Separate random streams, so a tool or shrinkage never shifts the steering draws.
 const STEER = 0u;
@@ -224,7 +246,12 @@ fn sense(pos: vec2f, p: vec2f, s: u32, clear: i32) -> f32 {
   let sc = textureLoad(scent, q, 0).xy;
   var t = textureLoad(trail, q, 0);
   if (SATURATE) { t = t / (1.0 + t / P.model.x); }
+//#if REPEL
+  // Every strain flees slime alike, with the weight 1: with the weight on light a strain that seeks light would seek slime.
+  return dot(t, P.attraction[s]) + P.food[s] * sc.x - P.light[s] * sc.y - textureLoad(repellent, q, 0).x;
+//#else
   return dot(t, P.attraction[s]) + P.food[s] * sc.x - P.light[s] * sc.y;
+//#endif
 }
 //#if TERRITORY
 
@@ -355,6 +382,47 @@ fn starved(a: Agent, id: u32) -> bool {
 }
 
 //#endif
+//#if BACK
+// The direction of WAYS in which the supply of its strain AHEAD cells away is greatest, or −1 where no free way leads to
+// more supply than here. The draw picks the first direction, so that equal ways are fair.
+fn homeward(a: Agent, id: u32) -> f32 {
+  let s = a.bits & 3u;
+  let clear = clearanceAt(a.pos);
+  var best = supplyOf(textureLoad(flowMemory, cellXY(vec2i(floor(a.pos))), s, 0).w);
+  var h = -1.0;
+  var r = rngSeed(id, HOMEWARD);
+  let first = u32(rand(&r) * f32(WAYS));
+  for (var k = 0u; k < WAYS; k++) {
+    let t = f32((first + k) % WAYS) * (TAU / f32(WAYS));
+    let p = a.pos + AHEAD * dir(t);
+    let q = cellXY(vec2i(floor(p)));
+    if (q.x < 0) { continue; }
+    let there = supplyOf(textureLoad(flowMemory, q, s, 0).w);
+//#if SHUT
+    if (there > best && openWay(a.pos, p, indexOf(q), clear)) {
+//#else
+    if (there > best && clearPath(a.pos, p, clear)) {
+//#endif
+      best = there;
+      h = t;
+    }
+  }
+  return h;
+}
+
+// One step of a dead agent on its way back. Without supply, or with no more of it near, it joins the reserve.
+fn goBack(a: ptr<function, Agent>, id: u32) {
+  let q = cellXY(vec2i(floor((*a).pos)));
+  var h = -1.0;
+  if (q.x >= 0 && !cutOff(textureLoad(flowMemory, q, (*a).bits & 3u, 0).w)) { h = homeward(*a, id); }
+  if (h < 0.0) {
+    (*a).heading = 0.0;
+    return;
+  }
+  (*a).pos = wrapPos((*a).pos + AHEAD * dir(h));
+}
+
+//#endif
 // While growth runs (P.growth.x: Gf, 0 without growth or without its test), the cut and a painted wall take the plasm
 // away (ADR 0039): an alive agent in the wound of a held cut, or under a wall, dies, and the colony grows back from the
 // margin. Without growth, placement() puts it elsewhere (ADR 0131). The agent as the step found it.
@@ -371,8 +439,15 @@ fn shrinkage(a: ptr<function, Agent>, id: u32) -> bool {
     var r = rngSeed(id, SHRINK);
     alive = rand(&r) >= P.scent.w;
   }
+//#if BACK
+  if (alive) {
+    alive = !starved(*a, id);
+    if (!alive) { (*a).heading = ON_WAY; }
+  }
+//#else
 //#if FLOW
   if (alive) { alive = !starved(*a, id); }
+//#endif
 //#endif
   if (alive) { alive = !removed(*a); }
   (*a).bits = ((*a).bits & ~ALIVE) | select(0u, ALIVE, alive);
@@ -408,6 +483,17 @@ fn respawn(a: Agent, id: u32) -> Spot {
   let none = Spot(a.pos, a.heading, -1);
   if ((a.bits & ALIVE) != 0u) { return none; }
   var rng = rngSeed(id, RESPAWN);
+//#if BACK
+  // On its way back an agent comes to life where it is, once the cell is open, has supply, and holds a tube through which
+  // flow passes (ADR 0133). Until then it draws no other cell.
+  if (a.heading < 0.0) {
+    let at = cellXY(vec2i(floor(a.pos)));
+    if (!openCell(indexOf(at)) || (P.tool.w == 2.0 && toolDistance(a.pos, P.tool.xy) < P.tool.z)) { return none; }
+    let here = textureLoad(flowMemory, at, a.bits & 3u, 0);
+    if (cutOff(here.w) || here.y < F.c.z || here.x < ALIVE_FROM) { return none; }
+    return Spot(a.pos, rand(&rng) * TAU, indexOf(at));
+  }
+//#endif
   let p = vec2f(rand(&rng) * f32(W()), rand(&rng) * f32(H()));
   if (P.tool.w == 2.0 && toolDistance(p, P.tool.xy) < P.tool.z) { return none; }
   let q = cellXY(vec2i(floor(p)));
@@ -421,6 +507,15 @@ fn respawn(a: Agent, id: u32) -> Spot {
 //#if SUPPLY
   // No dead agent comes to life where the supply is out (ADR 0132). No draw.
   if (cutOff(m.w)) { return none; }
+//#endif
+//#if TRAIL
+  // Growth on the trail (ADR 0133): on trail of its strain, neither too thin nor too thick, and on ground that is not
+  // starved. Light stops growth makes the chance smaller on a lit cell, as for a birth (growth.wgsl lightStops()).
+  let near = textureLoad(trail, q, 0)[a.bits & 3u] / P.slimeLow[a.bits & 3u];
+  if (m.x * m.x >= F.e.y && near >= TRAIL_LEAST && near <= TRAIL_MOST &&
+      rand(&rng) < P.electrode.w * (1.0 - P.electrode.y * envOf(env[c]).z)) {
+    return Spot(wrapPos(p), rand(&rng) * TAU, c);
+  }
 //#endif
   if (m.y < F.c.z || rand(&rng) >= F.e.z * (m.x - F.e.w) / (1.0 - F.e.w)) { return none; }
   return Spot(wrapPos(p), rand(&rng) * TAU, c);
@@ -555,6 +650,9 @@ fn advance(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) g
         a.heading = rand(&b) * TAU;
       }
     }
+//#if BACK
+    if (!alive && a.heading < 0.0) { goBack(&a, id); }
+//#endif
     agents[i] = a;
     count(alive, s);
   }
