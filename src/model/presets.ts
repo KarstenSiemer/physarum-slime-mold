@@ -23,7 +23,7 @@ import { MAP as SEOUL } from './maps/city-seoul';
 import { MAP as GERMANY } from './maps/country-germany';
 import { MAP as JAPAN } from './maps/country-japan';
 import { MAP as USA } from './maps/country-usa';
-import { tokyoLight, tokyoShapes } from './tokyo';
+import { TOKYO_COAST, tokyoLight, tokyoShapes } from './tokyo';
 import { Y_MAZE, yMaze } from './y-maze';
 
 /**
@@ -1210,6 +1210,8 @@ SCENES.push(
     settings: () => tokyo({ lightStrength: 0.05 }),
     // The light comes after the food and the walls: the start layout 'food' places the colony on the first food.
     env: [...tokyoShapes(), ...tokyoLight()],
+    // Two more cells of the coast were lit until 2026-11-16 (ADR 0050).
+    envHistory: [[...tokyoShapes(), ...tokyoLight(TOKYO_COAST)]],
     rails: 'tokyo',
     osmMap: true,
   },

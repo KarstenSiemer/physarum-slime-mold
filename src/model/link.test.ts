@@ -269,8 +269,15 @@ describe('the drawing of a link', () => {
   // Version 3 (ADR 0042): Tokyo with light has more than 255 shapes, so their number is a varint.
   it('counts the shapes of a scene as a varint, and reads the one byte of a link of version 2', () => {
     const of = (scene: string) => {
-      const env = presetById(scene)?.env ?? [];
-      return { scene, revision: 0, origins: [0], shapes: env.map((_, i) => i % 3 !== 1), strokes: [] };
+      const p = presetById(scene);
+      const env = p?.env ?? [];
+      return {
+        scene,
+        revision: p?.envHistory?.length ?? 0,
+        origins: [0],
+        shapes: env.map((_, i) => i % 3 !== 1),
+        strokes: [],
+      };
     };
     const lit = of('tokyo-light');
     expect(lit.shapes.length).toBeGreaterThan(255);

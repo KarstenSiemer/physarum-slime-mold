@@ -298,6 +298,12 @@ export function unpackDrawing(data: Uint8Array): Drawing | undefined {
   }
 }
 
+/**
+ * This scene got new shapes on 2026-11-16 under the revision of its old ones, until 2026-12-27. So a link of it that
+ * names revision 0 can mean either list, and the number of its shapes tells which.
+ */
+const LATE_REVISION = 'tokyo-light';
+
 function unpack(input: Reader): Drawing | undefined {
   const version = input.byte();
   if (!Number.isInteger(version) || version < 1 || version > VERSION) return undefined;
@@ -308,7 +314,7 @@ function unpack(input: Reader): Drawing | undefined {
     const preset = SCENE_ID.test(scene) ? presetById(scene) : undefined;
     if (!preset) return undefined;
     d.revision = version === 1 ? 0 : input.varint();
-    const env = shapesAt(preset, d.revision);
+    let env = shapesAt(preset, d.revision);
     if (!env) return undefined;
     const strains = preset.settings().strains.length;
     const n = input.byte();
@@ -317,7 +323,11 @@ function unpack(input: Reader): Drawing | undefined {
     if (d.origins.some((o) => o >= strains)) return undefined;
     // One byte before version 3: no scene had more than 255 shapes.
     const shapes = version >= 3 ? input.varint() : input.byte();
-    if (shapes !== env.length) return undefined;
+    if (scene === LATE_REVISION && d.revision === 0 && shapes !== env.length) {
+      d.revision = 1;
+      env = shapesAt(preset, 1);
+    }
+    if (shapes !== env?.length) return undefined;
     for (let j = 0; j < shapes; j += 8) {
       const bits = input.byte();
       for (let k = 0; k < 8; k++) {

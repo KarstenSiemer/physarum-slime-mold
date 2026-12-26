@@ -356,6 +356,12 @@ export const TOKYO_MOUNTAINS = [
   [0, 19],
 ] as const;
 
+/** Two cells of the coast that were lit before 2026-11-16 (ADR 0050). Links of those days still paint them. */
+export const TOKYO_COAST = [
+  [0, 16],
+  [0, 17],
+] as const;
+
 /**
  * The radius of the light strokes that fill a lit cell. A light stroke paints the full byte only within 0.3 of its
  * radius and fades to 0 at its radius (lightByte() in brush.ts). So the cells are filled with rows of thin strokes:
@@ -417,16 +423,18 @@ export function elevationCell(column: number, row: number): [number, number, num
  * each other are filled together: rows of strokes from the west side of the first cell to the east side of the last,
  * inset by the full band, so that the full light ends at the sides of the cells. Light of one strength: the scene's
  * Light strength on every lit cell, not a shade that grows with the altitude as in the mask of the paper (ADR 0042).
+ * `more`: lit cells beside TOKYO_MOUNTAINS.
  */
-export function tokyoLight(): EnvShape[] {
+export function tokyoLight(more: readonly (readonly [number, number])[] = []): EnvShape[] {
   const k = TOKYO_SCALE;
   const at = (p: readonly [number, number]): [number, number] => [p[0] * k, p[1] * k];
   const shapes: EnvShape[] = [];
   // The full byte reaches 0.3 of the radius from a stroke: the strokes of a row lie at most twice that apart.
   const band = 0.3 * TOKYO_LIGHT_BRUSH;
   for (let row = 0; row < TOKYO_ELEVATION_GRID; row++) {
-    const columns = TOKYO_MOUNTAINS.filter(([, r]) => r === row)
-      .map(([c]) => c as number)
+    const columns = [...TOKYO_MOUNTAINS, ...more]
+      .filter(([, r]) => r === row)
+      .map(([c]) => c)
       .sort((a, b) => a - b);
     for (let first = 0; first < columns.length;) {
       let last = first;
