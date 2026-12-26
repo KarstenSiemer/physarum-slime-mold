@@ -240,7 +240,7 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
     // The scenes of Start here and of Experiments run the rules of the organism, with growth (ADR 0064): each starts
     // as a small colony on a food and grows from it (ADR 0025, 0029, 0031). The Coarsening network and the Voronoi
     // diagram have the growth and shrinkage of their papers (ADR 0045, ADR 0048). The slime circuits grow too (ADR 0121, ADR 0122).
-    // The Maze does not grow (ADR 0052).
+    // The Maze does not grow (ADR 0052). Living dish grows by another rule, on its trail (ADR 0133).
     const grows = [
       'three-networks',
       'two-networks',
@@ -280,7 +280,7 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
     for (const p of PRESETS) {
       const s = p.settings();
       expect(s.growth, p.id).toBe(grows.includes(p.id));
-      if (!grows.includes(p.id)) expect(s.capacity, p.id).toBe(0);
+      if (!grows.includes(p.id)) expect(s.capacity, p.id).toBe(p.id === 'living-dish' ? 1.68 : 0);
       const old = Object.fromEntries(
         Object.entries(s).filter(([k]) => !k.startsWith('growth') && !k.startsWith('shrink') && k !== 'capacity'),
       );
@@ -396,7 +396,7 @@ describe('flow in the tubes (ADR 0029)', () => {
     expect(globalSpec.flowStrength).toMatchObject({ min: 0.1, max: 32, log: true });
   });
 
-  it('is on in every scene of Start here, Experiments, Cities and Countries, in the Maze and in the light circuits (ADR 0029, 0064, 0104, 0132)', () => {
+  it('is on in every scene of Start here, Experiments, Cities and Countries, in the Maze, in the light circuits and in Living dish (ADR 0029, 0064, 0104, 0132, 0133)', () => {
     const flowing = [
       'three-networks',
       'two-networks',
@@ -431,7 +431,7 @@ describe('flow in the tubes (ADR 0029)', () => {
       'country-usa',
       'maze',
     ];
-    expect(PRESETS.filter((p) => p.settings().flow).map((p) => p.id)).toEqual(flowing);
+    expect(PRESETS.filter((p) => p.settings().flow).map((p) => p.id)).toEqual([...flowing, 'living-dish']);
     for (const p of PRESETS) if (p.settings().flow) expect(p.settings().model, p.id).toBe('extended');
   });
 
@@ -485,10 +485,11 @@ describe('Slime life time (ADR 0055)', () => {
     expect(globalSpec.slimeLife).toMatchObject({ label: 'Slime life time', min: 0, max: 240, step: 1 });
     // The help says what 0 means, and what the time does with the flow.
     expect(globalSpec.slimeLife.help).toContain('At 0 the model has no slime.');
-    // The picture draws the slime (decision 8), and only the rules of the growth front read it (ADR 0088).
+    // The picture draws the slime (decision 8). Two rules read it: slime that repels (ADR 0134) and those of the growth
+    // front (ADR 0088).
     expect(globalSpec.slimeLife.help).toContain('as a wet film on the ground');
-    expect(globalSpec.slimeLife.help).toContain('Without the rules of the growth front no rule reads the slime');
-    expect(globalSpec.slimeLife.help).toContain('the growth front takes less flux on slime (Weight on slime)');
+    expect(globalSpec.slimeLife.help).toContain('Two rules read the slime, and without them it changes no run.');
+    expect(globalSpec.slimeLife.help).toContain('that front takes less flux on slime (Weight on slime)');
     expect(globalSpec.slimeLife.help).toContain('With Flow in the tubes');
   });
 
@@ -785,11 +786,12 @@ describe('the rules of shared cells', () => {
   });
   const shared = (s: Settings, i = 0) => Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, s.strains[i]?.[k]]));
 
-  it('are off by default, in every scene but Closed rim and Siege and for a link without them', () => {
+  it('are off by default, in every scene but Living dish, Closed rim and Siege and for a link without them', () => {
     expect([...SHARED_CELL_KEYS].sort()).toEqual(Object.keys(rules).sort());
     expect(shared(defaultSettings())).toEqual(off);
-    // Closed rim (ADR 0110) and Siege (ADR 0112) are the scenes of these rules; presets.test.ts holds their values.
-    for (const p of PRESETS.filter((x) => !['closed-rim', 'siege'].includes(x.id)))
+    // Closed rim (ADR 0110), Siege (ADR 0112) and Living dish (ADR 0133) are the scenes of these rules; presets.test.ts
+    // holds their values.
+    for (const p of PRESETS.filter((x) => !['living-dish', 'closed-rim', 'siege'].includes(x.id)))
       for (const s of [p.settings(), sanitize(p.settings())]) {
         expect([thickOn(s), crowdOn(s)], p.id).toEqual([false, false]);
         s.strains.forEach((_, i) => {
@@ -1156,11 +1158,13 @@ describe('the levers that the switch of the rules sets (ADR 0098)', () => {
 // in every scene with Flow in the tubes. Every scene but the Crown of veins has 4 neighbours and 0.02; the Crown has
 // the 8 and 0.002 of the crown of ADR 0084 (ADR 0087).
 describe('the neighbours and the base conductance of the flow (ADR 0086)', () => {
-  it('are 4 and 0.02 by default and in every scene but the Crown of veins', () => {
+  it('are 4 and 0.02 by default and in every scene but the Crown of veins and Living dish', () => {
     const d = defaultSettings();
     expect([d.flowEdges, d.flowBase]).toEqual([4, 0.02]);
     for (const p of PRESETS)
-      expect([p.settings().flowEdges, p.settings().flowBase], p.id).toEqual(p.id === 'crown' ? [8, 0.002] : [4, 0.02]);
+      expect([p.settings().flowEdges, p.settings().flowBase], p.id).toEqual(
+        { crown: [8, 0.002], 'living-dish': [8, 0.02] }[p.id] ?? [4, 0.02],
+      );
   });
 
   it('read 4 or 8 neighbours and a base from 0.001 to 0.1 from a link, and the defaults otherwise', () => {
@@ -1192,6 +1196,15 @@ describe('the neighbours and the base conductance of the flow (ADR 0086)', () =>
     const off = { lightShuts: false, flowFull: 1, supplyReach: 0 };
     expect(toJones(stairs)).toMatchObject({ model: 'jones', ...off });
     expect(constrain({ ...toJones(stairs), lightShuts: true, flowFull: 0.5, supplyReach: 1800 })).toMatchObject(off);
+    expect(defaultSettings()).toMatchObject(off);
+  });
+  it('go with the joined rules and slime that repels in a switch to Jones (ADR 0133, ADR 0134)', () => {
+    const s = { ...defaultSettings(), flow: true, supplyReach: 2200, trailGrowth: 0.01, slimeRepels: 0.08 };
+    const off = { trailGrowth: 0, slimeRepels: 0 };
+    expect(constrain(s)).toBe(s);
+    expect(toJones(s)).toMatchObject({ model: 'jones', ...off });
+    for (const patch of [{ trailGrowth: 0.01 }, { slimeRepels: 0.08 }])
+      expect(constrain({ ...toJones(s), ...patch })).toMatchObject(off);
     expect(defaultSettings()).toMatchObject(off);
   });
 });

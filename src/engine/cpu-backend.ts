@@ -118,6 +118,10 @@ export class CpuSim implements Sim {
   readPressure() {
     return Promise.resolve(new Float32Array(0));
   }
+  readRepellent() {
+    return Promise.resolve(new Float32Array(0));
+  }
+
   readSlime() {
     return Promise.resolve(this.slime?.slice() ?? new Uint32Array(this.width * this.height));
   }

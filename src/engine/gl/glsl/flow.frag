@@ -317,6 +317,8 @@ void main() {
   float d = m.x;
   if (m.y >= U.c.z) {
     if (fed()) d = max(U.d.x, d + U.a.z * (mean - d));
+    // With the joined rules (update in flow.wgsl, ADR 0133).
+    else if (P.electrode.w > 0.0) d = max(d, d + U.a.z * (U.c.w - d));
   } else {
     d = min(U.c.w, max(d, U.d.x) * (1.0 + U.a.w));
   }

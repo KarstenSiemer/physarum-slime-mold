@@ -3,17 +3,16 @@
 
 uniform sampler2D agentsIn;
 uniform sampler2D scent;
-uniform sampler2D claims; // highest claim key per cell (collision mode)
+uniform sampler2D claims; // highest claim key per cell (collision mode); in mode 3 the counts of the step
 uniform sampler2D clearance; // per clearance tile (walls.frag)
 uniform int agentWidth;
 uniform int mode;
 #if TERRITORY
 // Mode 3, the respawns that the budget pays (`pay` in agents.wgsl, ADR 0100): the state of the sinks (sinks.frag PASS
 // 3), texel (1, s) with the budget of strain s in y (and texel (0, s) with its covered foods in w, for the drift of
-// mode 1), and the counts of the step (paid.vert), texel 2 the respawns that
-// wait, a lane per strain.
+// mode 1). Mode 3 reads the counts of the step (paid.vert), texel 2 the respawns that wait, a lane per strain, through
+// `claims`, which only mode 2 needs for the claims: so the pass has 16 samplers with slime that repels too.
 uniform sampler2D paidState;
-uniform sampler2D paidCounts;
 #endif
 
 out vec4 result;
@@ -32,6 +31,15 @@ out vec4 result;
 // that one only while a strain has a rule of them (params.ts thickOn()). Never with TERRITORY.
 #ifndef THICK
 #define THICK 0
+#endif
+// The way back of plasm that starves (`//#if BACK` in agents.wgsl, ADR 0133), and the sensors that flee slime (`//#if
+// REPEL`, ADR 0134): programs.ts compiles the pass with them, and gl/sim.ts uses that one only while they are on. The
+// numbers of the way back are in tools.glsl.
+#ifndef REPEL
+#define REPEL 0
+#endif
+#if REPEL
+uniform sampler2D repellent; // the repellent of slime as the step before left it (repel.frag)
 #endif
 
 #if SHUT
@@ -224,6 +232,17 @@ float thickness(vec2 p, float h, int s) {
 }
 
 #endif
+#if REPEL
+// The repellent of slime at the sensor at p that reads `read`, and whether one sensor lies better than another over it
+// (slimeAt and better in agents.wgsl, ADR 0134).
+float slimeAt(vec2 p, float read) {
+  if (read == BLOCKED) return 0.0;
+  return texelFetch(repellent, cellXY(ivec2(floor(p))), 0).x;
+}
+
+bool better(float a, float ra, float b, float rb) { return ra == rb ? a > b : a - b > ra - rb; }
+
+#endif
 // Jones 2010, Fig. 3, then the random turn pCD.
 float steer(vec4 a, int s, inout uint rng, int clear) {
   float sa = P.sensorAngle[s];
@@ -247,6 +266,20 @@ float steer(vec4 a, int s, inout uint rng, int clear) {
   float r = sense(a.xy, a.xy + so * dir(a.z + sa), s, clear);
 #endif
   float h = a.z;
+#if REPEL
+  float sf = slimeAt(a.xy + so * dir(a.z), f);
+  float sl = slimeAt(a.xy + so * dir(a.z - sa), l);
+  float sr = slimeAt(a.xy + so * dir(a.z + sa), r);
+  if (better(f, sf, l, sl) && better(f, sf, r, sr)) {
+    // keep heading
+  } else if (better(l, sl, f, sf) && better(r, sr, f, sf)) {
+    h += rand(rng) < 0.5 ? ra : -ra;
+  } else if (better(r, sr, l, sl)) {
+    h += ra;
+  } else if (better(l, sl, r, sr)) {
+    h -= ra;
+  }
+#else
   if (f > l && f > r) {
     // keep heading
   } else if (f < l && f < r) {
@@ -256,6 +289,7 @@ float steer(vec4 a, int s, inout uint rng, int clear) {
   } else if (r < l) {
     h -= ra;
   }
+#endif
   if (rand(rng) < P.randomTurn[s]) h = rand(rng) * TAU;
   return h - TAU * floor(h / TAU);
 }
@@ -281,6 +315,47 @@ bool starved(vec4 a, uint i) {
 }
 
 #endif
+#if BACK
+// The direction of WAYS in which the supply of its strain AHEAD cells away is greatest, or −1 where no free way leads to
+// more supply than here (homeward in agents.wgsl, ADR 0133).
+float homeward(vec4 a, uint i) {
+  uint s = bitsOf(a) & 3u;
+  int clear = clearanceAt(a.xy);
+  float best = supplyOf(flowMemoryOf(s, cellXY(ivec2(floor(a.xy)))).w);
+  float h = -1.0;
+  uint r = rngSeed(i, HOMEWARD);
+  uint first = uint(rand(r) * float(WAYS));
+  for (uint k = 0u; k < WAYS; k++) {
+    float t = float((first + k) % WAYS) * (TAU / float(WAYS));
+    vec2 p = a.xy + AHEAD * dir(t);
+    ivec2 q = cellXY(ivec2(floor(p)));
+    if (q.x < 0) continue;
+    float there = supplyOf(flowMemoryOf(s, q).w);
+#if SHUT
+    if (there > best && openWay(a.xy, p, q, clear)) {
+#else
+    if (there > best && clearPath(a.xy, p, clear)) {
+#endif
+      best = there;
+      h = t;
+    }
+  }
+  return h;
+}
+
+// One step of a dead agent on its way back (goBack in agents.wgsl).
+void goBack(inout vec4 a, uint i) {
+  ivec2 q = cellXY(ivec2(floor(a.xy)));
+  float h = -1.0;
+  if (q.x >= 0 && !cutOff(flowMemoryOf(bitsOf(a) & 3u, q).w)) h = homeward(a, i);
+  if (h < 0.0) {
+    a.z = 0.0;
+    return;
+  }
+  a.xy = wrapPos(a.xy + AHEAD * dir(h));
+}
+
+#endif
 // Shrinkage: an agent alive at the start of the step dies with the shrink probability, and while growth runs in the
 // wound of a cut or under a wall (removed() in tools.glsl, ADR 0039). Returns false if it is dead. Clears the markers
 // of the last step.
@@ -291,7 +366,12 @@ bool shrinkage(inout vec4 a, uint i) {
     uint r = rngSeed(i, SHRINK);
     alive = rand(r) >= P.scent.w;
   }
-#if FLOW
+#if BACK
+  if (alive) {
+    alive = !starved(a, i);
+    if (!alive) a.z = ON_WAY;
+  }
+#elif FLOW
   if (alive) alive = !starved(a, i);
 #endif
   if (alive) alive = !removed(a);
@@ -353,6 +433,9 @@ void main() {
         a.z = rand(b) * TAU;
       }
     }
+#if BACK
+    if ((bitsOf(a) & ALIVE) == 0u && a.z < 0.0) goBack(a, i);
+#endif
   } else if (mode == 1) {
 #if TERRITORY
     vec4 found = a;
@@ -383,7 +466,7 @@ void main() {
     uint bits = bitsOf(a);
     if ((bits & WAITS) != 0u) {
       int s = int(bits & 3u);
-      float waiting = texelFetch(paidCounts, ivec2(2, 0), 0)[s];
+      float waiting = texelFetch(claims, ivec2(2, 0), 0)[s];
       float chance = min(1.0, max(0.0, texelFetch(paidState, ivec2(1, s), 0).y) / waiting);
       uint rng = rngSeed(i, PAY_RESPAWN);
       if (rand(rng) < chance) a.w += float(WANTS | PLACE);

@@ -31,7 +31,7 @@ const PICTURES = [
   { id: 'rival-networks', steps: 1500, zoom: 1.1 },
   { id: 'cyclones', steps: 1000, zoom: 1.2 },
   { id: 'snail-maze', steps: 9000, round: true },
-  { id: 'food-ring', steps: 4000, zoom: 1.1 },
+  { id: 'living-dish', steps: 1500, zoom: 1.6 },
 ];
 
 const only = process.argv.slice(2);

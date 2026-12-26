@@ -13,6 +13,25 @@ uniform sampler2D occ; // agents per cell at the start of the step (collision mo
 #ifndef SUPPLY
 #define SUPPLY 0
 #endif
+// The joined rules (ADR 0133, ../../joined.ts): growth on the trail (`//#if TRAIL` in ../../shaders/agents.wgsl) and the
+// way back (`//#if BACK`). Only the agent pass has them, since agents share cells there.
+#ifndef TRAIL
+#define TRAIL 0
+#endif
+#ifndef BACK
+#define BACK 0
+#endif
+#if TRAIL
+const float TRAIL_LEAST = 0.45; // low levels of a tube of the strain, as in agents.wgsl
+const float TRAIL_MOST = 18.0;
+#endif
+#if BACK
+const float ON_WAY = -1.0; // the heading of a dead agent on its way back
+const float AHEAD = 6.0;
+const uint WAYS = 8u;
+const float ALIVE_FROM = 0.01;
+const uint HOMEWARD = 22u;
+#endif
 
 // Separate random streams, so a tool or shrinkage never shifts the steering draws.
 const uint STEER = 0u;
@@ -106,6 +125,16 @@ Spot respawn(vec4 a, uint i) {
   Spot none = Spot(a.xy, a.z, -1);
   if ((bitsOf(a) & ALIVE) != 0u) return none;
   uint rng = rngSeed(i, RESPAWN);
+#if BACK
+  // On its way back an agent comes to life where it is (agents.wgsl, ADR 0133). Until then it draws no other cell.
+  if (a.z < 0.0) {
+    ivec2 at = cellXY(ivec2(floor(a.xy)));
+    if (!openCell(indexOf(at)) || (P.tool.w == 2.0 && toolDistance(a.xy, P.tool.xy) < P.tool.z)) return none;
+    vec4 here = flowMemoryOf(bitsOf(a) & 3u, at);
+    if (cutOff(here.w) || here.y < F.c.z || here.x < ALIVE_FROM) return none;
+    return Spot(a.xy, rand(rng) * TAU, indexOf(at));
+  }
+#endif
   float rx = rand(rng);
   float ry = rand(rng);
   vec2 p = vec2(rx * float(W()), ry * float(H()));
@@ -121,6 +150,14 @@ Spot respawn(vec4 a, uint i) {
 #if SUPPLY
   // No dead agent comes to life where the supply is out (ADR 0132). No draw.
   if (cutOff(m.w)) return none;
+#endif
+#if TRAIL
+  // Growth on the trail (agents.wgsl, ADR 0133).
+  float near = texelFetch(trail, q, 0)[bitsOf(a) & 3u] / P.slimeLow[bitsOf(a) & 3u];
+  if (m.x * m.x >= F.e.y && near >= TRAIL_LEAST && near <= TRAIL_MOST &&
+      rand(rng) < P.electrode.w * (1.0 - P.electrode.y * texelFetch(env, q, 0).b)) {
+    return Spot(wrapPos(p), rand(rng) * TAU, c);
+  }
 #endif
   if (m.y < F.c.z || rand(rng) >= F.e.z * (m.x - F.e.w) / (1.0 - F.e.w)) return none;
   return Spot(wrapPos(p), rand(rng) * TAU, c);

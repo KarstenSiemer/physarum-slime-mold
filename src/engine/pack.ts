@@ -10,6 +10,8 @@ import {
   type Settings,
   type Strain,
 } from '../model/params';
+import { joinedOn } from './joined';
+import { repelGrains } from './repel';
 import { plasmLevels, slimeSteps } from './slime';
 import { supplyLoss } from './supply';
 
@@ -317,11 +319,15 @@ export function packParams(s: Settings, rt: Runtime, buf = new ArrayBuffer(PARAM
   // chance of this value times the light byte / 255 (growth.wgsl lightStops()).
   // electrode.z: the part of the full supply that a hop over thick trail costs (ADR 0132), 0 while the rule is off.
   f.set([255 * s.electrodeStrength * g, jones ? 0 : s.lightGrowth, supplyLoss(s), 0], slot('electrode'));
+  // electrode.w: Growth on the trail (ADR 0133), 0 while the joined rules are off. A line of its own.
+  f[slot('electrode') + 3] = joinedOn(s) ? s.trailGrowth : 0;
   // The slime field (ADR 0055). slimeLow: per strain the trail from which a cell holds plasm, the low level of the
   // strain. slime.x: the life time of the slime in steps, 0 in the Jones model and for a life time of 0; then the pass
   // of the stamps does not run (slime.wgsl).
   f.set(plasmLevels(s), slot('slimeLow'));
   u[slot('slime')] = slimeSteps(s);
+  // slime.y: what a cell with slime gives off in a step, in grains (ADR 0134); 0 while slime does not repel.
+  u[slot('slime') + 1] = repelGrains(s);
   // The drift of the rules of stage 4 (ADR 0070; ADR 0065, decision 6): per strain the weight of the pressure of its
   // flow in its sensors, as the food weight. One setting for all strains for now. Only the agent passes of the rules
   // read it (agents.wgsl `//#if TERRITORY`).

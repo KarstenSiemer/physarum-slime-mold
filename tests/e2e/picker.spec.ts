@@ -258,9 +258,9 @@ test('a picture opens its scene, the one of the Nebula its view, and a click bes
 
   await page.getByRole('button', { name: 'All scenes with pictures' }).click();
   await dialog(page)
-    .getByRole('button', { name: /^Food ring One colony/ })
+    .getByRole('button', { name: /^Rival networks Two colonies/ })
     .click();
-  await expect(preset(page)).toHaveValue('food-ring');
+  await expect(preset(page)).toHaveValue('rival-networks');
   await expect(dialog(page)).toBeHidden();
   await button.click();
   await expect(dialog(page).locator('[aria-current]')).toHaveCount(2);
@@ -270,13 +270,13 @@ test('a picture opens its scene, the one of the Nebula its view, and a click bes
   await page.waitForFunction(() => (globalThis.nebula?.time ?? 0) > 0.05, undefined, LONG);
   await page.goBack();
   await expect(page.getByRole('dialog', { name: 'Nebula' })).toBeHidden();
-  await expect(preset(page)).toHaveValue('food-ring');
+  await expect(preset(page)).toHaveValue('rival-networks');
   // Back changes the scene behind the dialog, so the dialog goes.
   await page.keyboard.press('g');
   await expect(dialog(page)).toBeVisible();
   await page.goBack();
   await expect(dialog(page)).toBeHidden();
-  await expect(preset(page)).not.toHaveValue('food-ring');
+  await expect(preset(page)).not.toHaveValue('rival-networks');
 });
 
 test('the line of help goes with the first stroke of a tool', async ({ page }) => {

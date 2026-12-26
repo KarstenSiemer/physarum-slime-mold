@@ -196,7 +196,11 @@ these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
    section 6.9; ADR 0055): a cell that holds plasm after the diffusion gets the stamp of the step. WebGPU writes
    the stamp into a storage buffer. WebGL2 draws into a target of unsigned integers and discards the fragment of
    every other cell, so that cell keeps its stamp. The same pass on WebGPU, and a pass before it on WebGL2, writes
-   the front stamp of a cell that gets plasm on ground without slime (ADR 0060).
+   the front stamp of a cell that gets plasm on ground without slime (ADR 0060). While Slime repels is above 0 (ADR 0134),
+   the pass of the repellent runs just before it (`repel.wgsl`, `repel.frag`): two textures of 4 B per cell that it writes
+   in turn, held only then. The agents read the texture of the step before. The lines of their sensors stand between
+   `//#if REPEL` markers, and those of the joined rules (ADR 0133) between `//#if TRAIL` and `//#if BACK`
+   (`agent-rules.ts`).
 7. **Flow passes**, only while Flow in the tubes is on (model.md, section 8; ADR 0029): `update`, then 16 `pressure`
    iterations, once per strain (ADR 0031). On WebGPU each texture of the flow has a layer per strain, and the agent and
    growth passes read the layer of the agent's strain from a `texture_2d_array`; on WebGL2 each strain has its own
@@ -465,7 +469,7 @@ A scene whose coast or lakes come from OpenStreetMap has `osmMap` in `src/model/
   speed, which is the flux over the root of the conductivity of the cell, over 2 and at most 1. The flux runs over the
   edges of the flow: with the flow over 8 neighbours also over the diagonal ones, with their weights, and only where
   both cells beside a diagonal edge are open (model.md, section 8.1; ADR 0086). The render pass
-  draws grains that go back and forth along the stream, 12 cells to each side in 60 steps where the speed is 1, and
+  draws round grains (ADR 0135) that go back and forth along the stream, 12 cells to each side in 60 steps where the speed is 1, and
   go on by 0.31 cells per step (ADR 0034, amendments of 2026-11-14). The switch changes only the tubes (ADR 0095): the
   third pass runs once for each drawn state while the flow is on and the style draws the trail, with the switch on or
   off (`grainsShown()` in `tubes.ts`), and without the picture the grains lie on the trail of the view. Then only the

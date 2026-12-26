@@ -191,8 +191,8 @@ export const MODELS = ['jones', 'extended'] as const;
  * The order of a step (ADR 0027). Move first: every agent moves and deposits, then every agent senses and turns, then
  * the map diffuses (Jones 2010, p. 133). Sense first: every agent senses and turns, then moves and deposits, then the
  * map diffuses (Jones 2011, p. 1350, and his later papers; Fogleman 2020). A scene from a paper uses the order of its
- * paper. The scene Closed rim moves first, the order in which its values were found (ADR 0110), and so does Siege,
- * which was made from it (ADR 0112).
+ * paper. The scene Closed rim moves first, the order in which its values were found (ADR 0110), and so do Siege
+ * and Living dish, which were made from it (ADR 0112, ADR 0133).
  */
 export const STEP_ORDERS = ['move-first', 'sense-first'] as const;
 export type StepOrder = (typeof STEP_ORDERS)[number];
@@ -212,7 +212,7 @@ export type Model = (typeof MODELS)[number];
 export const globalSpec = {
   density: {
     label: 'Agents per cell',
-    help: 'Agents per cell of the grid. In a dish it counts the cells of the square around the dish, as Jones counts his population (%p) over a square lattice. His dish spans 0.945 of its side, and so does this app’s. Jones uses 0.03–0.15 (%p 3–15) with one agent per cell; GPU versions without the rule use 1–5. With One agent per cell, a value near 1 blocks almost every agent. Jones’ networks need free cells: a blocked agent turns, and its turns start new branches. With Growth on, this value sets only the start: Growth then sets the size of the colony, up to Capacity.',
+    help: 'Agents per cell of the grid. In a dish it counts the cells of the square around the dish, as Jones counts his population (%p) over a square lattice. His dish spans 0.945 of its side, and so does this app’s. Jones uses 0.03–0.15 (%p 3–15) with one agent per cell; GPU versions without the rule use 1–5. With One agent per cell, a value near 1 blocks almost every agent. Jones’ networks need free cells: a blocked agent turns, and its turns start new branches. With Growth or Growth on the trail, this value sets only the start: that growth then sets the size of the colony, up to Capacity.',
     min: 0.01,
     max: 8,
     step: 0.01,
@@ -388,18 +388,29 @@ export const globalSpec = {
   slimeLife: {
     label: 'Slime life time',
     unit: 'hours',
-    help: 'Only the extended model has this setting. Slime is the layer that a slime mold leaves on the ground where it was. A cell gets slime in every step in which it holds plasmodium: the trail of a strain there is strong enough for a tube to grow. The slime stays for this many hours of model time after the last such step. An hour is 1,800 steps. At 0 the model has no slime. The picture shows the slime as a wet film on the ground, which gets thinner until this time is over (the switch Show slime). Without the rules of the growth front no rule reads the slime, so the slime changes no run. With the rules, the growth front takes less flux on slime (Weight on slime). With Flow in the tubes the setting does one more thing: it says how long the ground that a starved tube left stays marked. That ground is fresh again after about this time, and children can be born onto it after about six tenths of this time: after 6 days and 3.7 days at the default of 144 hours. At 0 the mark keeps these times. A shorter time lets a colony grow back sooner: Food ring held 2,809 agents at step 20,000 with 12 hours, and 2,085 with 144. The papers report no life time of slime: 144 hours is the longest time for which one of them reports that a slime mold avoids slime.',
+    help: 'Only the extended model has this setting. Slime is the layer that a slime mold leaves on the ground where it was. A cell gets slime in every step in which it holds plasmodium: the trail of a strain there is strong enough for a tube to grow. The slime stays for this many hours of model time after the last such step. An hour is 1,800 steps. At 0 the model has no slime. The picture shows the slime as a wet film on the ground, which gets thinner until this time is over (the switch Show slime). Two rules read the slime, and without them it changes no run. With Slime repels every cell with slime gives off a repellent that the colony flees. With the rules of the growth front, that front takes less flux on slime (Weight on slime). With Flow in the tubes the setting does one more thing: it says how long the ground that a starved tube left stays marked. That ground is fresh again after about this time, and children can be born onto it after about six tenths of this time: after 6 days and 3.7 days at the default of 144 hours. At 0 the mark keeps these times. A shorter time lets a colony grow back sooner: Food ring held 2,809 agents at step 20,000 with 12 hours, and 2,085 with 144. The papers report no life time of slime: 144 hours is the longest time for which one of them reports that a slime mold avoids slime.',
     min: 0,
     max: 240,
     step: 1,
     ref: 'Reid et al. 2012, PNAS 109: 17490; Reid et al. 2013, Behav. Ecol. 24: 812, as Tröger et al. 2024 cite it',
+  },
+  // Slime repels (ADR 0134; engine/repel.ts): with one or several agents per cell, and without the rules of stage 4 too.
+  // 0 is the code before. With slime on both arms of a Y-maze the first food comes 8 % later at 0.08, 5 % later at 0.1 and
+  // 3 % earlier at 0.3 than without slime.
+  slimeRepels: {
+    label: 'Slime repels',
+    help: 'Only the extended model has this setting, and only with a Slime life time above 0. A real slime mold avoids the slime that it left. Here every cell with slime gives off this much of a repellent in each step. It spreads, one hundredth of it decays in each step, and the sensors of every strain flee it. Beside the slime it falls to about a third every 6 cells. Where slime lies everywhere the repellent is even and turns nobody. So the colony turns to fresh ground first, and it still crosses slime when there is no other way. In a Y-maze with slime on one arm, 40 of 40 colonies that shared cells took the other arm first. With slime on both arms the first food came 8 % later than without slime. That slime works through a repellent that spreads is an invention of this app. This is another rule than Weight on slime, which acts only on the growth front. At 0, the default, the setting is off. The scene Living dish has 0.08.',
+    min: 0,
+    max: 0.3,
+    step: 0.01,
+    ref: 'Reid et al. 2012, PNAS 109: 17490',
   },
   // The avoidance of slime of the rules of stage 4 (ADR 0088): the weight of a sink on slime (ADR 0065, decision 5)
   // and the reach of its test for ground without slime (ADR 0067, decision 10), only with the rules. The panel shows
   // both in the Slime section below Slime life time while the rules run. One value for all strains.
   slimeWeight: {
     label: 'Weight on slime',
-    help: 'Only the extended model has this setting, and only with the rules of the growth front. The growth front takes flux from the foods at its parts with free ground beside them. A part near ground without slime (Reach to fresh ground) takes it with the weight 1, and a part with only slime around it with this weight. So at 0.025 a part on slime takes 40 times less flux than a part near fresh ground, and the plasm streams to the fresh ground: the colony avoids slime. In a Y-maze with slime on one arm it takes the other arm. At 1 the slime changes nothing. The weight sets only the shares: where every part of the front lies on slime, as in a dish with slime everywhere, each takes as much as without slime, and the colony grows as fast. 0.025 is the value of the rules.',
+    help: 'Only the extended model has this setting, and only with the rules of the growth front. It is another rule than Slime repels, which acts on the sensors of every agent. The growth front takes flux from the foods at its parts with free ground beside them. A part near ground without slime (Reach to fresh ground) takes it with the weight 1, and a part with only slime around it with this weight. So at 0.025 a part on slime takes 40 times less flux than a part near fresh ground, and the plasm streams to the fresh ground: the colony avoids slime. In a Y-maze with slime on one arm it takes the other arm. At 1 the slime changes nothing. The weight sets only the shares: where every part of the front lies on slime, as in a dish with slime everywhere, each takes as much as without slime, and the colony grows as fast. 0.025 is the value of the rules.',
     min: 0.001,
     max: 1,
     step: 0.001,
@@ -445,14 +456,23 @@ export const globalSpec = {
     step: 0.25,
   },
   // The supply from the foods (ADR 0132; engine/supply.ts), a rule of this app. 0 is the code before. The most is above
-  // the longest way of the scenes, about 600 cells in Adds 0 to 3.
+  // the reach of 2,200 cells of the joined rules (ADR 0133) on a grid of 2,048 in place of 896 cells.
   supplyReach: {
     label: 'Supply reach',
     unit: 'cells',
-    help: 'Only the extended model has this setting, and only with Flow in the tubes. It is an invention of this app: no paper gives such a rule. Plasm that no way of plasm joins to a food within this many cells starves. Each food that the colony covers gives full supply. From there the supply goes through the plasm, 3 cells in each step, and it falls with every step on its way, much faster where the trail is thin. Plasm without supply starves with the full chance, and nothing is born there. After a cut the supply of the part that is cut off runs out in about a third of this many steps, and then its agents die within a few hundred steps. While the colony covers no food, all of its plasm has supply. At 0, the default, the rule is off. The value must be larger than the longest way from a food along the plasm, or the far end of the colony dies too. The scenes with light switches have 900, and with another grid the app sets the value that fits it. A piece of a real slime mold lives much longer: it can go on for days.',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes. It is an invention of this app: no paper gives such a rule. Plasm that no way of plasm joins to a food within this many cells starves. Each food that the colony covers gives full supply. From there the supply goes through the plasm, 3 cells in each step, and it falls with every step on its way, much faster where the trail is thin. Plasm without supply starves with the full chance, and nothing is born there. After a cut the supply of the part that is cut off runs out in about a third of this many steps, and then its agents die within a few hundred steps, at half that speed with Growth on the trail. While the colony covers no food, all of its plasm has supply. At 0, the default, the rule is off. The value must be larger than the longest way from a food along the plasm, or the far end of the colony dies too. The scenes with light switches have 900, the scene Living dish has 2,200, and with another grid the app sets the value that fits it. A piece of a real slime mold lives much longer: it can go on for days.',
     min: 0,
-    max: 4000,
+    max: 6000,
     step: 50,
+  },
+  // The joined rules of the body (ADR 0133; engine/joined.ts): one setting for four rules, because they were measured as one
+  // set. 0 is the code before.
+  trailGrowth: {
+    label: 'Growth on the trail',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes and without One agent per cell. It is an invention of this app: no paper gives such a rule. In each step every dead agent picks a random cell. If plasm of its strain lies there and the ground is not starved, it comes to life with this chance. So the colony grows where it already is, up to its Capacity. Light stops growth makes the chance smaller on a lit cell. The setting turns on three more rules. Plasm starves at half the speed. With a Supply reach, plasm that would starve streams back through its tube toward the food and lives again where flow passes, so a dead end empties from its tip, as in the real slime mold. How it finds its way is an invention too. And while the colony covers fewer than two foods, its tubes recover and do not starve, since no flow then says which ones it needs. That is also an invention. At 0, the default, all four are off. The scene Living dish has 0.01.',
+    min: 0,
+    max: 0.02,
+    step: 0.001,
   },
   // The drift of the rules of stage 4 (ADR 0065, decision 6; ADR 0070): the weight of the pressure of the flow in the
   // sensors of an agent. The panel shows it with the rules (ADR 0087). Whether each strain gets a weight of its own
@@ -608,7 +628,7 @@ export const modelHelp = {
 /** Help for the choice "Step order" (ADR 0027); Learn → Controls lists it with the sliders. */
 export const stepOrderHelp = {
   label: 'Step order',
-  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. A scene from a paper uses the order of its paper. The scenes of Jones 2010 and the scenes Closed rim and Siege of this app move first. All other scenes and the default settings sense first.',
+  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. A scene from a paper uses the order of its paper. The scenes of Jones 2010 and the scenes Closed rim, Siege and Living dish of this app move first. All other scenes and the default settings sense first.',
   ref: 'Jones 2010, p. 133; Jones 2011, p. 1350; Fogleman 2020',
 } as const;
 
@@ -928,6 +948,9 @@ export function defaultSettings(): Settings {
     // The full level of ADR 0029 (engine/flow.ts FLOW.trailFull), and no supply from the foods (ADR 0132).
     flowFull: 1,
     supplyReach: 0,
+    // No joined rules of the body (ADR 0133), and slime that repels nothing (ADR 0134).
+    trailGrowth: 0,
+    slimeRepels: 0,
     // The crown of ADR 0065, decision 6: provisional until the scenes take the rules of stage 4 up (ADR 0070).
     drift: 1.5,
     // The sinks take 2 · I0 together (ADR 0065, decision 1; ADR 0086).
@@ -1216,13 +1239,14 @@ function asJones(s: Settings): Settings {
   // So are the rules of stage 4 (ADR 0068): they need the flow, and a link of the Jones model holds none of them, nor
   // their drift (ADR 0070), nor the flux of their front (ADR 0086), nor their weight on slime and reach to fresh ground
   // (ADR 0088). Nor the neighbours and the base conductance of the flow (ADR 0086), nor the full level of a tube, the
-  // supply and the light that shuts the way (ADR 0132).
+  // supply and the light that shuts the way (ADR 0132), nor the joined rules (ADR 0133) and slime that repels (ADR 0134).
   const slime = s.slimeWeight === d.slimeWeight && s.freshReach === d.freshReach;
   const stage4 = !s.territory && s.drift === d.drift && s.frontFlux === d.frontFlux && slime;
   const own = s.lightGrowth === d.lightGrowth && s.slimeLife === d.slimeLife && stage4;
   const flow = !s.flow && s.flowStrength === d.flowStrength && s.flowEdges === d.flowEdges && s.flowBase === d.flowBase;
   const supply = !s.lightShuts && s.flowFull === d.flowFull && s.supplyReach === d.supplyReach;
-  const ok = strainOk && bound && flow && own && supply;
+  const joined = s.trailGrowth === d.trailGrowth && s.slimeRepels === d.slimeRepels;
+  const ok = strainOk && bound && flow && own && supply && joined;
   if (ok) return s;
   const strain = { ...st, food: self, light: self, share: 1 };
   for (const k of SHARED_CELL_KEYS) strain[k] = plain[k];
@@ -1235,6 +1259,8 @@ function asJones(s: Settings): Settings {
     flowBase: d.flowBase,
     flowFull: d.flowFull,
     supplyReach: d.supplyReach,
+    trailGrowth: d.trailGrowth,
+    slimeRepels: d.slimeRepels,
     lightShuts: false,
     territory: false,
     drift: d.drift,

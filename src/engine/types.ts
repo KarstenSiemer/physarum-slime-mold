@@ -204,6 +204,8 @@ export interface Sim {
    * zeros in the Jones model, which has no slime.
    */
   readSlime(): Promise<Uint32Array>;
+  /** For tests: the repellent of slime, one value per cell (ADR 0134); empty while slime does not repel. */
+  readRepellent(): Promise<Float32Array>;
   /**
    * For tests and measurements: the amount of slime of every cell (ADR 0057), one value per cell, rows from y = 0: a
    * whole number from 0 to SLIME_FULL (slime.ts). The picture alone reads it. Only zeros in the Jones model, which has

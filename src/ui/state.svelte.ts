@@ -414,14 +414,24 @@ export const app = $state<AppState>({
   stats: { fps: 0, stepsPerSecond: 0, step: 0, alive: [], run: -1 },
 });
 
-/** The choices of the view that belong to the user, not to a scene: they stay in `s`, the settings of the next scene. */
-function keepView(s: Settings) {
+/**
+ * What the user last chose for the picture of the tubes and for the film of the slime. A scene can open without them, as
+ * Living dish does (ADR 0133): the choice of the user comes back with the next scene.
+ */
+const ownView = { showTubes: true, showSlime: true };
+
+/** The choices of the view that belong to the user, not to a scene: they stay in `s`, the settings of the next scene `id`. */
+function keepView(s: Settings, id: string) {
+  const [now, next] = [app.scene, id].map((scene) => presetById(scene)?.settings());
   // The scent view is the user's, not the scene's: it stays as it is, so two scenes compare (ADR 0009, 2026-11-11).
   s.showScent = app.settings.showScent;
-  // So is the picture of the tubes (ADR 0034).
-  s.showTubes = app.settings.showTubes;
-  // And the film of the slime (ADR 0055, decision 8).
-  s.showSlime = app.settings.showSlime;
+  // So are the picture of the tubes (ADR 0034) and the film of the slime (ADR 0055, decision 8). While the scene of now has
+  // one of them off, the user did not choose that.
+  for (const key of ['showTubes', 'showSlime'] as const) {
+    if (app.settings[key] || now?.[key] !== false) ownView[key] = app.settings[key];
+    // A scene that has it off by itself keeps what `s` holds: off at its start, and on the way back what the user had there.
+    if (next?.[key] !== false) s[key] = ownView[key];
+  }
   // And the skirt of the growth front (ADR 0060).
   s.showFront = app.settings.showFront;
   // And the colour of the gel: the style is the scene's, the colour of its gel is the user's (ADR 0009).
@@ -435,7 +445,7 @@ function keepView(s: Settings) {
 export function setScene(p: Preset) {
   let s = p.settings();
   s.resolution = Math.min(s.resolution, app.maxResolution);
-  keepView(s);
+  keepView(s, p.id);
   // Without the rule a scene of Jones runs on the extended model: the Jones model always has it (constrain()).
   if (!app.canCollide) s = withoutRule(s);
   const base = structuredClone(s);
@@ -675,7 +685,7 @@ export function keepScene(): Visit {
 /** Loads a scene that keepScene() kept, as a new run. */
 export function returnTo(visit: Visit): Promise<void> | undefined {
   const kept = structuredClone(visit.kept);
-  keepView(kept.settings);
+  keepView(kept.settings, kept.scene);
   // What the app learned about this device since then still holds.
   if (app.maxResolution < visit.most) kept.settings.resolution = Math.min(kept.settings.resolution, app.maxResolution);
   if (!app.canCollide) kept.settings = withoutRule(kept.settings);
@@ -928,6 +938,7 @@ const FLOW_OR_RULES = new Set<string>([
   'flowBase',
   'flowFull',
   'supplyReach',
+  'trailGrowth',
   'drift',
   'frontFlux',
   'slimeWeight',
@@ -1313,12 +1324,12 @@ const longSide = ({ lattice, resolution }: Pick<Settings, 'lattice' | 'resolutio
   lattice ? Math.max(...lattice) : resolution;
 
 /**
- * The Supply reach of a slime circuit after another grid came in place of one with `before` cells on the long side. The
- * plan of a circuit grows with the grid, so its ways get longer in cells, and a reach that is too short keeps every lamp
- * dark (ADR 0132). A reach that the user has set stays.
+ * The Supply reach of a scene that has one, after another grid came in place of one with `before` cells on the long side.
+ * The plan of a scene grows with the grid, so its ways get longer in cells, and a reach that is too short keeps every lamp
+ * of a slime circuit dark (ADR 0132) and starves the far end of a colony (ADR 0133). A reach that the user has set stays.
  */
 function fitReach(before: number) {
-  const own = circuitNow() && presetById(app.scene)?.settings();
+  const own = presetById(app.scene)?.settings();
   if (!own?.supplyReach) return;
   const { min, max, step } = globalSpec.supplyReach;
   const fit = (side: number) =>

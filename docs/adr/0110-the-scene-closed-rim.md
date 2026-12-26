@@ -11,6 +11,8 @@
 - Extended by [ADR 0113](0113-looks-that-keep-the-detail-of-shared-cells.md): Clear thin gel 1 and Bloom 0.3.
 - Extended by [ADR 0116](0116-fine-traces-and-light-and-shade.md): Fine traces 1 and Light and shade 1.
 - Extended by [ADR 0127](0127-the-growing-net-in-the-view-nebula.md) (2026-12-25): its rules in 3D, in the view Nebula.
+- Extended by [ADR 0133](0133-the-joined-rules-and-living-dish.md) (2026-12-26): the scene Living dish has its
+  strain and its look.
 - The study behind the rules is [ADR 0108](0108-rules-by-the-trail-for-a-closed-rim.md).
 
 ## Context

@@ -379,6 +379,18 @@ describe('the picture of the tubes', () => {
   );
 });
 
+describe('the memory of the repellent of slime (ADR 0134)', () => {
+  it('counts 8 B per cell in the fit of the grid while slime repels', async () => {
+    const canvas = { width: 160, height: 100 } as HTMLCanvasElement;
+    const off: Settings = { ...defaultSettings(), resolution: 256, model: 'extended', density: 0.001 };
+    const engine = await Engine.create(canvas, off, undefined, new CpuBackend());
+    const cells = 160 * 100;
+    const at = (patch: Partial<Settings>) => engine.bytesOf({ ...off, lattice: [160, 100], ...patch });
+    expect(at({ slimeRepels: 0.08 }) - at({})).toBe(8 * cells);
+    expect(at({ slimeRepels: 0.08, slimeLife: 0 }) - at({})).toBe(0);
+  });
+});
+
 describe('the memory of the sinks (ADR 0069)', () => {
   it('counts the bytes of the sinks of the backend for every strain while the rules of stage 4 run', async () => {
     const canvas = { width: 160, height: 100 } as HTMLCanvasElement;

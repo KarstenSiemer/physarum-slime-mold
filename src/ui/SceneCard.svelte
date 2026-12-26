@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { flowOn } from '../engine/flow';
+  import { joinedOn } from '../engine/joined';
   import { circuitOf } from '../model/circuits';
   import { figureLead, presetById, sourceKind, sourceText } from '../model/presets';
   import { letter, strainNumbers } from '../model/scene';
@@ -10,9 +11,13 @@
 
   const scene = $derived(presetById(app.scene));
   const changed = $derived(sceneChanged());
-  /** The tests of growth and shrinkage that run (ADR 0025): none while growth is off or both intervals are 0. */
+  /**
+   * The tests of growth and shrinkage that run (ADR 0025): none while growth is off or both intervals are 0. Where agents
+   * share cells, the growth of the joined rules (ADR 0133).
+   */
   const growthChip = $derived.by(() => {
     const s = app.settings;
+    if (joinedOn(s)) return 'Growth on the trail';
     if (!s.growth || !s.collisions) return '';
     const [grow, shrink] = [s.growthEvery > 0, s.shrinkEvery > 0];
     return grow && shrink ? 'Growth and shrinkage' : grow ? 'Growth' : shrink ? 'Shrinkage by crowding' : '';

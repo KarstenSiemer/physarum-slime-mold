@@ -469,6 +469,8 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   var d = m.x;
   if (m.y >= U.c.z) {
     if (fed()) { d = max(U.d.x, d + U.a.z * (mean - d)); }
+    // With the joined rules (ADR 0133) a tube takes back the memory of fresh ground while no flux runs between foods.
+    else if (P.electrode.w > 0.0) { d = max(d, d + U.a.z * (U.c.w - d)); }
   } else {
     d = min(U.c.w, max(d, U.d.x) * (1.0 + U.a.w));
   }

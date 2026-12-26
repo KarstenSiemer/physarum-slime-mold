@@ -126,20 +126,25 @@ export function steerDraws(id: number, step: number, seed: number): () => number
   };
 }
 
-/** The heading after the turn and the random turn (steer() in agents.wgsl), from what the three sensors read. */
+/**
+ * The heading after the turn and the random turn (steer() in agents.wgsl), from what the three sensors read. `slime`: the
+ * repellent of slime at them (better() in agents.wgsl, ADR 0134).
+ */
 export function turned(
   p: Pick<ThickLanes, 'rotationAngle' | 'randomTurn'>,
   heading: number,
   [front, left, right]: readonly [number, number, number],
   draw: () => number,
+  [sf, sl, sr]: readonly [number, number, number] = [0, 0, 0],
 ): number {
+  const better = (a: number, ra: number, b: number, rb: number) => (ra === rb ? a > b : f(a - b) > f(ra - rb));
   const ra = f(p.rotationAngle);
   let h = f(heading);
-  if (front > left && front > right) {
+  if (better(front, sf, left, sl) && better(front, sf, right, sr)) {
     // keep the heading
-  } else if (front < left && front < right) h = f(h + (draw() < 0.5 ? ra : -ra));
-  else if (left < right) h = f(h + ra);
-  else if (right < left) h = f(h - ra);
+  } else if (better(left, sl, front, sf) && better(right, sr, front, sf)) h = f(h + (draw() < 0.5 ? ra : -ra));
+  else if (better(right, sr, left, sl)) h = f(h + ra);
+  else if (better(left, sl, right, sr)) h = f(h - ra);
   if (draw() < f(p.randomTurn)) h = f(draw() * TAU);
   return f(h - f(TAU * Math.floor(f(h / TAU))));
 }

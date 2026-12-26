@@ -366,19 +366,24 @@ function styleReference(
       return (bg[k] ?? 0) * (1 - cover) + lit * cover + spec * body;
     });
   };
-  // The grains of the stream (streaming() in render.wgsl): a pattern of points 2.2 cells apart, shifted along the
-  // stream by up to 10 cells in a period, in two copies that take turns, and by 12 cells to each side in a swing.
-  const grainAt = (i: number, j: number) => {
+  // The grains of the stream (streaming() in render.wgsl): a pattern of squares of 2.2 cells with a round grain in each,
+  // shifted along the stream by up to 10 cells in a period, in two copies that take turns, and by 12 cells to each side in
+  // a swing.
+  const grainBits = (i: number, j: number) => {
     let x = (Math.imul(i, 1664525) + Math.imul(j, 1013904223)) >>> 0;
     x = Math.imul(x ^ (x >>> 16), 0x7feb352d) >>> 0;
     x = Math.imul(x ^ (x >>> 15), 0x846ca68b) >>> 0;
-    return ((x ^ (x >>> 16)) >>> 8) / 16777216;
+    return (x ^ (x >>> 16)) >>> 0;
   };
   const grains = (gx: number, gy: number) => {
-    const [i0, j0] = [Math.floor(gx), Math.floor(gy)];
-    const [ux, uy] = [gx - i0, gy - j0].map((f) => f * f * (3 - 2 * f));
-    const row = (j: number) => grainAt(i0, j0 + j) * (1 - (ux ?? 0)) + grainAt(i0 + 1, j0 + j) * (ux ?? 0);
-    return row(0) * (1 - (uy ?? 0)) + row(1) * (uy ?? 0);
+    let most = 0;
+    for (let j = Math.floor(gy) - 1; j <= Math.floor(gy) + 1; j++)
+      for (let i = Math.floor(gx) - 1; i <= Math.floor(gx) + 1; i++) {
+        const b = grainBits(i, j);
+        const d = Math.hypot(i + (b & 1023) / 1024 - gx, j + ((b >>> 10) & 1023) / 1024 - gy);
+        most = Math.max(most, (1 - 0.9 * d) * (0.55 + (0.45 * (b >>> 20)) / 4096));
+      }
+    return most;
   };
   const streaming = (px: number, py: number) => {
     if (!stream) return 0;
@@ -7609,7 +7614,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
           // with the same mean). SwiftShader (CI) gives 1.
           expect(max, style).toBeLessThanOrEqual(style === 'gel' ? 4 : 3);
           expect(sum / ((ref.length / 4) * 3), style).toBeLessThan(0.75);
-          // The grains are in the frame: without them the reference is another picture in many values, at least 161
+          // The grains are in the frame: without them the reference is another picture in many values, at least 58
           // (the gel zoomed out).
           const plain = styleReference(
             { trail: drawn.trail },
@@ -7621,7 +7626,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
           );
           let apart = 0;
           for (let i = 0; i < ref.length; i++) if (Math.abs((plain[i] ?? 0) - (ref[i] ?? 0)) > 8) apart++;
-          expect(apart, style).toBeGreaterThan(100);
+          expect(apart, style).toBeGreaterThan(40);
         }
       },
     );

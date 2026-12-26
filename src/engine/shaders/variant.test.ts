@@ -215,7 +215,7 @@ describe('the random streams of the agent passes', () => {
 
   it('gives every draw of the flow a stream of its own, in WGSL and in GLSL', () => {
     const wgsl = [
-      ...streams('./agents.wgsl', /^const (STEER|TOOL|SHRINK|BLOCK|STARVE|RESPAWN|PAY_RESPAWN) = (\d+)u;/gm),
+      ...streams('./agents.wgsl', /^const (STEER|TOOL|SHRINK|BLOCK|STARVE|RESPAWN|PAY_RESPAWN|HOMEWARD) = (\d+)u;/gm),
       ...streams('./growth.wgsl', /^const (GROW|BIRTH|PLACE_ORDER|SHADE|PAID_KEY|PAY_JONES) = (\d+)u;/gm),
       ...streams('./territory.wgsl', /^const (PUSH) = (\d+)u;/gm),
     ];
@@ -224,6 +224,7 @@ describe('the random streams of the agent passes', () => {
         'BIRTH',
         'BLOCK',
         'GROW',
+        'HOMEWARD',
         'PAID_KEY',
         'PAY_JONES',
         'PAY_RESPAWN',
@@ -241,7 +242,7 @@ describe('the random streams of the agent passes', () => {
     const glsl = [
       ...streams(
         '../gl/glsl/tools.glsl',
-        /^const uint (STEER|TOOL|SHRINK|BLOCK|STARVE|RESPAWN|PAY_RESPAWN) = (\d+)u;/gm,
+        /^const uint (STEER|TOOL|SHRINK|BLOCK|STARVE|RESPAWN|PAY_RESPAWN|HOMEWARD) = (\d+)u;/gm,
       ),
       ...streams('../gl/glsl/growth.glsl', /^const uint (GROW|BIRTH|PLACE_ORDER|SHADE|PAID_KEY|PAY_JONES) = (\d+)u;/gm),
       ...streams('../gl/glsl/territory.frag', /^const uint (PUSH) = (\d+)u;/gm),
@@ -268,6 +269,7 @@ describe('the random streams of the agent passes', () => {
       'BIRTH',
       'BLOCK',
       'GROW',
+      'HOMEWARD',
       'PAID_KEY',
       'PAY_JONES',
       'PAY_RESPAWN',
@@ -290,10 +292,10 @@ describe('the random streams of the agent passes', () => {
           ),
         );
     const all = [...calls('./'), ...calls('../gl/glsl/')];
-    // Both backends draw in the same places: 18 calls each (agents, growth, the start, the push of the territory, the
+    // Both backends draw in the same places: 19 calls each (agents, growth, the start, the push of the territory, the
     // key and the cell of a child of the births that the flux pays, and the draws of the budget and the test of a dab of
-    // Inoculate for them, ADR 0100).
-    expect(all.length).toBe(36);
+    // Inoculate for them, ADR 0100, and the way back, ADR 0133).
+    expect(all.length).toBe(38);
     for (const [file, stream] of all) {
       if (file.startsWith('init.')) expect(stream, file).toBe('7u + round * 0x10000u');
       else expect(names, `${file}: ${stream}`).toContain(stream);

@@ -297,7 +297,7 @@ describe('the current scene', () => {
     expect(reach()).toBe(3450);
     // The end of the slider.
     pickGrid('2048');
-    expect(reach()).toBe(4000);
+    expect(reach()).toBe(6000);
     useSceneLattice();
     expect([reach(), sceneChanged()]).toEqual([900, false]);
     pickGrid('512');
@@ -310,6 +310,56 @@ describe('the current scene', () => {
     loadPreset('maze');
     pickGrid('1024');
     expect(reach()).toBe(0);
+  });
+
+  it('opens Living dish without the film of the slime and the drawn tubes, and gives the next scene the view of the user (ADR 0133)', async () => {
+    const { app, loadPreset, keepScene, returnTo } = await fresh();
+    const view = () => [app.settings.showTubes, app.settings.showSlime];
+    loadPreset('maze');
+    expect(view()).toEqual([true, true]);
+    loadPreset('living-dish');
+    expect(view()).toEqual([false, false]);
+    loadPreset('living-dish');
+    loadPreset('maze');
+    expect(view()).toEqual([true, true]);
+    // A view that the user turned off stays off after the scene, also when it was on there for a while.
+    app.settings.showSlime = false;
+    loadPreset('living-dish');
+    loadPreset('maze');
+    expect(view()).toEqual([true, false]);
+    loadPreset('living-dish');
+    app.settings.showSlime = true;
+    loadPreset('maze');
+    expect(view()).toEqual([true, true]);
+    // The way back takes the view of now too, not the one of then.
+    app.settings.showTubes = false;
+    const visit = keepScene();
+    loadPreset('living-dish');
+    app.settings.showTubes = true;
+    void returnTo(visit);
+    expect(view()).toEqual([true, true]);
+    // The way back to Living dish keeps what the user turned on there, and a new start of the scene does not.
+    loadPreset('living-dish');
+    app.settings.showSlime = true;
+    const dish = keepScene();
+    loadPreset('maze');
+    void returnTo(dish);
+    expect(view()).toEqual([false, true]);
+    loadPreset('living-dish');
+    expect(view()).toEqual([false, false]);
+  });
+
+  it('fits the Supply reach of Living dish to its grid too (ADR 0133)', async () => {
+    const { app, loadPreset, pickGrid, sceneChanged, useSceneLattice } = await fresh();
+    loadPreset('living-dish');
+    const reach = () => app.settings.supplyReach;
+    expect([app.settings.lattice, reach()]).toEqual([[896, 896], 2200]);
+    pickGrid('2048');
+    expect(reach()).toBe(5050); // 2,200 · 2,048 / 896 = 5,029, up to the next step of the slider
+    pickGrid('512');
+    expect(reach()).toBe(1300);
+    useSceneLattice();
+    expect([reach(), sceneChanged()]).toEqual([2200, false]);
   });
 
   it('opens an old link of a scene of Jones as it was made, on the grid shaped like the screen', async () => {

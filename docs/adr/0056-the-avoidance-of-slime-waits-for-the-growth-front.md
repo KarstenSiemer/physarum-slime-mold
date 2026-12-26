@@ -8,6 +8,7 @@
 - Changed by [ADR 0066](0066-two-scenes-of-reid-and-the-start-spot.md) (2026-11-19): on the owner's wish the Y-maze is a
   scene of the app, Y-maze with slime, which decision 3 kept out. Its layout moved to `src/model/y-maze.ts`, and the
   research code imports it there.
+- Extended by [ADR 0134](0134-slime-repels.md) (2026-12-26): slime turns the agents by a repellent, without the growth front.
 - In short: [`research/flow/README.md`](../../research/flow/README.md), part 20, has the commands and the records.
 
 ## Context

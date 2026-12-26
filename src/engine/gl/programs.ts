@@ -21,6 +21,7 @@ import paintFrag from './glsl/paint.frag?raw';
 import pointsFrag from './glsl/points.frag?raw';
 import pointsVert from './glsl/points.vert?raw';
 import renderFrag from './glsl/render.frag?raw';
+import repelFrag from './glsl/repel.frag?raw';
 import sampleFrag from './glsl/sample.frag?raw';
 import scentDownFrag from './glsl/scent-down.frag?raw';
 import shapeFrag from './glsl/shape.frag?raw';
@@ -38,6 +39,7 @@ import tubesFrag from './glsl/tubes.frag?raw';
 import viewGlsl from './glsl/view.glsl?raw';
 import wallsFrag from './glsl/walls.frag?raw';
 import { FLOW } from '../flow';
+import type { AgentRule } from '../agent-rules';
 import type { DoorRule } from '../supply';
 import { STREAM, TUBE_TILE, TUBE_WINDOW, TUBES } from '../tubes';
 import { bindBlock, program, startProgram, type GL } from './gl';
@@ -251,6 +253,8 @@ export interface Programs {
   slimeAmount: () => Program;
   /** The pass of the front field (PASS 2 of slime.frag, ADR 0060), compiled at its first use. */
   slimeFront: () => Program;
+  /** The pass of the repellent of slime (repel.frag, ADR 0134), compiled at its first use. */
+  repel: () => Program;
   /**
    * The brush on the slime field (slime-paint.frag, ADR 0055, decision 7), compiled at its first use: a stroke of the
    * Slime tool, or an erase or a wall over a field with stamps.
@@ -277,8 +281,9 @@ export interface Programs {
    */
   thick: (senseWalls: boolean, saturate: boolean, flow: boolean) => Program;
   /**
-   * The agent pass with the rules of ADR 0132 (SHUT and SUPPLY in tools.glsl and agents.frag; supply.ts doorRules()), and
-   * with the lines of every other rule that runs beside them, compiled at its first use.
+   * The agent pass with the rules of ADR 0132 (SHUT and SUPPLY in tools.glsl and agents.frag), the joined rules (TRAIL and
+   * BACK, ADR 0133) and slime that repels (REPEL, ADR 0134; agent-rules.ts), and with the lines of every other rule that
+   * runs beside them, compiled at its first use.
    */
   ruled: (...args: RuledKey) => Program;
   /** The claim points (points.vert) with the same rules: they find the spots of the agent pass. */
@@ -383,8 +388,8 @@ const simSource = (frag: string): Source => [V + common + fullscreen, V + common
 /** A program of the view: a full-screen pass without the prelude. */
 const plainSource = (frag: string): Source => [V + 'precision highp float;\n' + fullscreen, V + frag];
 
-/** The defines of the rules of ADR 0132. */
-const defined = (rules: readonly DoorRule[]) => rules.map((name) => `#define ${name} 1\n`).join('');
+/** The defines of the rules of agent-rules.ts. */
+const defined = (rules: readonly AgentRule[]) => rules.map((name) => `#define ${name} 1\n`).join('');
 
 /** Compiles and links a program, waits for it and checks it. */
 const built = (gl: GL, [vertex, fragment]: Source) => wrap(gl, program(gl, vertex, fragment));
@@ -394,8 +399,8 @@ const built = (gl: GL, [vertex, fragment]: Source) => wrap(gl, program(gl, verte
  * `senseWalls`: the sensors check for walls (SENSE_WALLS); `saturate`: the sensors saturate the trail (SATURATE, ADR
  * 0022); `flow`: agents starve and come to life by the flow memory (FLOW, ADR 0029); `territory`: agents move and come
  * to life only onto the territory of their strain (TERRITORY, ADR 0068); `thick`: the sensors and the step follow the
- * trail of the strain, and steps are uneven (THICK, params.ts thickOn()); `rules`: with the lines of the rules of ADR
- * 0132 (SHUT, SUPPLY; supply.ts doorRules()).
+ * trail of the strain, and steps are uneven (THICK, params.ts thickOn()); `rules`: with the lines of the rules of
+ * agent-rules.ts.
  */
 function agentsSource(
   frag: string,
@@ -404,7 +409,7 @@ function agentsSource(
   flow = false,
   territory = false,
   thick = false,
-  rules: readonly DoorRule[] = [],
+  rules: readonly AgentRule[] = [],
 ): Source {
   const defines =
     (senseWalls ? '#define SENSE_WALLS 1\n' : '') +
@@ -577,7 +582,7 @@ export interface FrontPrograms {
 
 /** What names an agent pass with the rules of ADR 0132: the rules, then what agentsSource() takes. */
 type RuledKey = [
-  rules: readonly DoorRule[],
+  rules: readonly AgentRule[],
   senseWalls: boolean,
   saturate: boolean,
   flow: boolean,
@@ -609,6 +614,7 @@ export interface Later {
   slime: Lazy<Program>;
   slimeAmount: Lazy<Program>;
   slimeFront: Lazy<Program>;
+  repel: Lazy<Program>;
   slimeBrush: Lazy<Program>;
   slimeBrushAmount: Lazy<Program>;
   slimeBrushFront: Lazy<Program>;
@@ -708,6 +714,7 @@ export function compile(gl: GL): Programs {
     slime: lazyOne(gl, () => sim(`#define PASS 0\n${slimeFrag}`)),
     slimeAmount: lazyOne(gl, () => sim(`#define PASS 1\n${amountGlsl}${slimeFrag}`)),
     slimeFront: lazyOne(gl, () => sim(`#define PASS 2\n${amountGlsl}${slimeFrag}`)),
+    repel: lazyOne(gl, () => sim(amountGlsl + repelFrag)),
     slimeBrush: lazyOne(gl, () => sim(`#define PASS 0\n${brushGlsl}${slimePaintFrag}`)),
     slimeBrushAmount: lazyOne(gl, () => sim(`#define PASS 1\n${brushGlsl}${amountGlsl}${slimePaintFrag}`)),
     slimeBrushFront: lazyOne(gl, () => sim(`#define PASS 2\n${brushGlsl}${amountGlsl}${slimePaintFrag}`)),
@@ -807,6 +814,7 @@ export function compile(gl: GL): Programs {
     slimeBrush: () => later.slimeBrush(),
     slimeBrushAmount: () => later.slimeBrushAmount(),
     slimeFront: () => later.slimeFront(),
+    repel: () => later.repel(),
     slimeBrushFront: () => later.slimeBrushFront(),
     flowing: (senseWalls, saturate, withTerritory = false) => later.flowing(senseWalls, saturate, withTerritory)(),
     thick: (senseWalls, saturate, withFlow) => later.thick(senseWalls, saturate, withFlow)(),

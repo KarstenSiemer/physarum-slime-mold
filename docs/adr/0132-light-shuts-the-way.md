@@ -7,6 +7,8 @@
 - Extends [ADR 0122](0122-slime-circuits-with-light-as-the-switch.md) (light as the switch),
   [ADR 0050](0050-light-stops-growth.md) (light stops growth), [ADR 0131](0131-a-cut-goes-back-into-the-colony.md) (an
   agent under a new wall) and [ADR 0126](0126-the-show-without-end.md) (a switch of the show turns every 500 steps).
+- Extended by [ADR 0133](0133-the-joined-rules-and-living-dish.md) (2026-12-26): the way back follows the
+  supply. Supply reach goes up to 6,000, and every scene that has one gets the reach that fits its grid.
 - The study and its counts: [research/switches](../../research/switches/README.md).
 
 ## Context

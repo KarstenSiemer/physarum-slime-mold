@@ -38,7 +38,7 @@ project read.
 | #   | Behaviour of the organism                        | Status                                  | Scenes                                |
 | --- | ------------------------------------------------ | --------------------------------------- | ------------------------------------- |
 | 1   | Tokyo network: length, distance, fault tolerance | Matches in numbers (MD, FT); TL fitted  | Tokyo rail network                    |
-| 2   | Dead ends lose their tube                        | Partly                                  | Maze                                  |
+| 2   | Dead ends lose their tube                        | Partly                                  | Maze, Living dish                     |
 | 3   | Tubes with much flow get thicker                 | Partly                                  | Maze, Tokyo rail network              |
 | 4   | Time scales of a tube                            | Fitted                                  | every scene with the flow             |
 | 5   | Shortest path through a maze                     | Partly                                  | Maze, Corn maze                       |
@@ -156,6 +156,15 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   fill for 1,000 to 3,000 steps each and are empty and closed again after it (two seeds to step 220,000). Agents
   still walk off the tube onto closed ground and starve there, as short twigs beside the tube. The experiment of 2000
   had no growth after the food came (row 5), so it does not say what the organism does in either case.
+- **Model, where agents share cells** ([ADR 0133](adr/0133-the-joined-rules-and-living-dish.md); `docs/model.md`, 8.9; the
+  scene Living dish): starved plasm does not die in the dead end. It streams back through its tube toward the food and
+  lives again where flow passes, so the dead end empties from its tip. The organism does this: the wall contracts from
+  the end on, and the plasm goes into the net (Schenz 2019, doctoral thesis, p. 10 to 11 [T]). Invented is the way that
+  it finds, toward the nearest food; in the organism the pressure leads it.
+- **Measured with these rules**: the walls of the Maze, 3 seeds on WebGPU, start full: the dead ends hold 0.042, 0.061 and
+  0.049 of the route's trail at step 14,400, and the way is 1.00 to 1.01 times the shortest.
+- **Limits of that**: about half of the living plasm is gone at step 12,000 of Living dish (below, What the model does
+  not do). Bristles beside thick tubes stay, short twigs that grow and starve again and again.
 
 ### 3. Tubes with much flow get thicker
 
@@ -569,7 +578,7 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Model**: a slime field (ADR 0055; `docs/model.md`, 6.9), which the rules of the growth front read (ADR 0088;
   `docs/model.md`, 6.11): a part of the front with only slime within 6 cells takes 40 times less flux than a part near
   ground without slime (the settings Weight on slime and Reach to fresh ground), and the plasm streams to where the
-  flux goes. Without those rules no rule reads the slime. In the extended model a
+  flux goes. Without those rules only Slime repels reads the slime (below). In the extended model a
   cell gets a stamp in every step in which it holds plasm, and it has slime for the Slime life time after the last
   such step. The field is one for all strains (the owner's decision of 2026-11-16, ADR 0052). A brush paints slime, as
   Reid et al. 2012 coat their agar with it. The picture shows the slime as a wet film on the ground that is thick
@@ -607,6 +616,12 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   and 11,387 without it (1.00 and 1.01 times; p 0.88 and 0.41), as the plasmodia of the paper (n = 13 and 16). The
   prototype of stage 4 gives the same numbers (ADR 0074). Not measured: the positions of the start and of the well in
   the dish of the paper, which this app chose; the trap of the paper; old slime, which the paper used.
+- **A second rule, for agents that share cells** ([ADR 0134](adr/0134-slime-repels.md); `docs/model.md`, 6.13; the scene Living
+  dish): every cell with slime gives off a repellent that spreads beyond the slime, and the sensors of every agent flee it. That a
+  substance spreads from slime is an invention; plasmodia on plain agar do turn away at a distance (Tröger et al. 2024).
+  Measured in the same Y-maze, 7 times as fine, on WebGPU: with slime on one arm the blank arm is first in 40 of 40 runs
+  (the organism: 39 of 40). With slime on both arms 42 right, 29 left and 9 at once (80 runs, p 0.15), and
+  the first food comes 1.08 times as late as without slime.
 
 ### 24. Veins form a tree that follows Murray's law
 
@@ -681,10 +696,18 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - Without the rules of the growth front, the front has no sheet and no zones by age, and no vein forms toward it: the
   flux runs only between foods (rows 6 and 24). With the rules, the Crown of veins has a thick even sheet and a few main
   veins, not the many fine veins of the organism (row 6).
-- The slime acts only through the rules of the growth front, which five scenes run: a part of the front with only
-  slime around it takes less flux (row 23). Without those rules no rule reads it. Moves and births do not read it.
+- The slime acts through two rules (row 23): in the five scenes with the rules of the growth front, a part of the front with
+  only slime around it takes less flux, and in Living dish slime gives off a repellent that the sensors flee. No birth
+  reads it.
+- In Living dish the living plasm falls to 52 to 59 % of its most by step 12,000 (6.7 h of model time) and to 34 to 44 % by step 24,000
+  ([ADR 0133](adr/0133-the-joined-rules-and-living-dish.md)). In the organism the mass read from pictures changes by less than
+  10 % within an hour (Marbach et al. 2023, Appendix 1). The pace of the thinning fits: a net thins over 6 to 13 h
+  (Nakagaki et al. 2004, Fig. 2).
+- Without food, or with one food, the colony of Living dish grows to its Capacity and stays: its flow needs two foods. A real one
+  leaves a place without food, or it shrinks. With two foods close together the full net dissolves within an hour of model time, where
+  the organism takes 6 to 13 h.
 - The rules of shared cells ([ADR 0109](adr/0109-rules-of-agents-that-share-cells.md)): sensors and steps that grow with
-  the trail, uneven steps and the limit of a crowd. Only the scenes Closed rim and Siege run them, for their look: a net
+  the trail, uneven steps and the limit of a crowd. Only the scenes Closed rim, Siege and Living dish run them, for their look: a net
   of thick tubes behind an almost closed rim ([ADR 0110](adr/0110-the-scene-closed-rim.md)), and four rival strains
   ([ADR 0112](adr/0112-the-scene-siege.md)). Nobody measured the rules against the organism. Row 6
   compares one thing of Closed rim, the profile behind its rim, and it does not match

@@ -54,6 +54,11 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   strain cut the fine lines of three others into islands. The switch One agent per cell must be off
   ([ADR 0109](docs/adr/0109-rules-of-agents-that-share-cells.md),
   [ADR 0110](docs/adr/0110-the-scene-closed-rim.md), [ADR 0112](docs/adr/0112-the-scene-siege.md)).
+- Watch a colony that shares cells **grow, join foods and thin out**: the scene Living dish. A drop fills the dish with the net
+  of Closed rim. Then the flow chooses, and a tube without flow empties from its tip toward the food, as in the real slime mold.
+  The colony turns away from its own slime: in a Y-maze it takes the arm without slime first in 40 of 40 runs, as the slime mold
+  of Reid et al. did ([ADR 0133](docs/adr/0133-the-joined-rules-and-living-dish.md),
+  [ADR 0134](docs/adr/0134-slime-repels.md)).
 - See the **slime** that a colony leaves behind: a wet film on the ground shows where the colony
   was. The film is thick where a tube stayed, so you still see the shape of a tube after it is
   gone, and it gets thinner as the slime gets older. A brush coats ground with slime. With the

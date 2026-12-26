@@ -29,6 +29,7 @@ import {
   GROWTH_BYTES_PER_CELL,
   memoryBudget,
   paidBytesPerAgent,
+  repelBytesPerCell,
   slimeBytesPerCell,
   sinkBytesPerCell,
   driftBytesPerCell,
@@ -428,6 +429,7 @@ export class Engine {
       // The slime field by the model that runs (ADR 0055): on a backend without the rule, a scene of the Jones model
       // runs on the extended model (constrain()).
       slimeBytesPerCell(constrain({ ...s, collisions })) +
+      repelBytesPerCell(constrain({ ...s, collisions })) +
       // The rules of stage 4 by the rule that the backend runs: they need growth (ADR 0068).
       territoryBytesPerCell({ ...s, collisions }) +
       sinkBytesPerCell({ ...s, collisions }, this.backend.sinkBytesPerCell) +

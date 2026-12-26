@@ -616,7 +616,7 @@ const CLEAR_EDGE = vec2f(0.06, 0.2);
 // ---- The stream of the plasm (ADR 0034, amendments of 2026-11-14) -----------------------------------------------
 // Grains that move along the flow in each tube, faster where the flow is faster. They go back and forth, as the plasm
 // of the organism does, and go on with the flow a little in each swing. Display only.
-const STREAM_GRAIN = 2.2;  // cells between two points of the pattern of the grains
+const STREAM_GRAIN = 2.2;  // cells of the side of a square of the pattern, which holds one grain
 const STREAM_REACH = 10.0; // cells that a grain goes on in one period of the pattern where the speed is 1
 const STREAM_SWING = 12.0; // cells that a grain goes to each side in a swing where the speed is 1
 const STREAM_GAIN = 1.5;   // how much more trail a grain shows where the speed is 1
@@ -629,21 +629,27 @@ fn streamCell(c: vec2i) -> vec2f {
   return textureLoad(stream, q, 0).xy;
 }
 
-// A number from 0 to 1 for the point i of the pattern: the same in every frame.
-fn grainAt(i: vec2i) -> f32 {
+// 32 random bits for the point i of the pattern: the same in every frame.
+fn grainBits(i: vec2i) -> u32 {
   var x = u32(i.x) * 1664525u + u32(i.y) * 1013904223u;
   x = (x ^ (x >> 16u)) * 0x7feb352du;
   x = (x ^ (x >> 15u)) * 0x846ca68bu;
-  return f32((x ^ (x >> 16u)) >> 8u) * (1.0 / 16777216.0);
+  return x ^ (x >> 16u);
 }
 
-// The pattern at x, in units of STREAM_GRAIN: smooth between its points.
+// The pattern at x, in units of STREAM_GRAIN: the brightest of the round grains near it. Each square of the pattern holds one,
+// at a place of its own (10 bits each way) and with a brightness of its own (12 bits), so no row of squares shows.
 fn grains(x: vec2f) -> f32 {
   let i = vec2i(floor(x));
   let f = x - floor(x);
-  let u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(grainAt(i), grainAt(i + vec2i(1, 0)), u.x),
-             mix(grainAt(i + vec2i(0, 1)), grainAt(i + vec2i(1, 1)), u.x), u.y);
+  var most = 0.0;
+  for (var k = 0; k < 9; k++) {
+    let o = vec2i(k % 3 - 1, k / 3 - 1);
+    let b = grainBits(i + o);
+    let at = vec2f(o) + vec2f(f32(b & 1023u), f32((b >> 10u) & 1023u)) / 1024.0;
+    most = max(most, (1.0 - 0.9 * distance(at, f)) * (0.55 + 0.45 * f32(b >> 20u) / 4096.0));
+  }
+  return most;
 }
 
 // How much of a grain lies at p, 0 to 1. The pattern is shifted along the stream by the phase, so a grain moves with

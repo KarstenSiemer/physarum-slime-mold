@@ -174,7 +174,8 @@ export function flowPorts(grid: FlowGrid, u: Float32Array, cells: Uint32Array, f
  * on them (flowRoles()). `took`: with the rules of stage 4, whether the front of the strain took flux in the step
  * before (FlowSinks); a tube then adapts also without two sites with a role (ADR 0070). `loss`: with a supply from the
  * foods what a hop over thick trail costs (supply.ts supplyLoss(), ADR 0132); 0 without it. `shut`:
- * a lit cell passes no supply on (Light shuts the way).
+ * a lit cell passes no supply on (Light shuts the way). `joined`: with the joined rules (ADR 0133) a tube takes back the
+ * memory of fresh ground while no flux runs between foods.
  */
 export function flowUpdate(
   grid: FlowGrid,
@@ -187,6 +188,7 @@ export function flowUpdate(
   took = false,
   loss = 0,
   shut = false,
+  joined = false,
 ): Float32Array {
   const { width: w, height: h, env } = grid;
   const [gamma, rate, recover] = [u[1] ?? 0, u[2] ?? 0, u[3] ?? 0];
@@ -226,8 +228,10 @@ export function flowUpdate(
       }
       let d = fields.memory[i] ?? 0;
       const bodyOld = fields.memory[i + 1] ?? 0;
-      if (bodyOld >= bodyLow) d = fed ? Math.max(floor, d + rate * (mean - d)) : d;
-      else d = Math.min(fresh, Math.max(d, floor) * (1 + recover));
+      if (bodyOld >= bodyLow) {
+        if (fed) d = Math.max(floor, d + rate * (mean - d));
+        else if (joined) d = Math.max(d, d + rate * (fresh - d));
+      } else d = Math.min(fresh, Math.max(d, floor) * (1 + recover));
       // The trail of the strain of the block alone.
       const own = trail[i + strain] ?? 0;
       const presence = Math.min(1, Math.max(0, (own - trailLow) * trailScale));
@@ -448,7 +452,7 @@ export function flowPressure(
 /**
  * One step of the flow: the ports, the update, then the pressure iterations. `u`: the uniform block; `step` and
  * `seed`: those of the simulation; `cells`: the cells of the sites (sites.ts FlowSites). `sinks`: with the rules of
- * stage 4, what the flow of the strain reads of its sinks (ADR 0070). `loss` and `shut`: as in flowUpdate().
+ * stage 4, what the flow of the strain reads of its sinks (ADR 0070). `loss`, `shut` and `joined`: as in flowUpdate().
  */
 export function flowStep(
   grid: FlowGrid,
@@ -461,9 +465,10 @@ export function flowStep(
   sinks?: FlowSinks,
   loss = 0,
   shut = false,
+  joined = false,
 ): FlowFields {
   const ports = flowPorts(grid, u, cells, fields);
-  const memory = flowUpdate(grid, u, fields, trail, step, seed, ports, sinks?.took, loss, shut);
+  const memory = flowUpdate(grid, u, fields, trail, step, seed, ports, sinks?.took, loss, shut, joined);
   const extra = sinks ? sinksAndSources(u, memory, ports, sinks.rates, sinks.state) : undefined;
   let [pressure, before] = [fields.pressure, fields.before];
   for (let i = 0; i < FLOW_ITERATIONS; i++) {

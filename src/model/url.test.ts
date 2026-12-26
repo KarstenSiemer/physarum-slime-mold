@@ -34,9 +34,9 @@ async function heldBy(s: Settings) {
   return JSON.parse(await new Response(inflated).text()) as { strains: Record<string, unknown>[] };
 }
 
-/** Settings without those of ADR 0132, which a link holds only when they are not at their defaults. */
+/** Settings without those of ADR 0132 to ADR 0134, which a link holds only when they are not at their defaults. */
 const withoutDoors = <T extends Partial<Settings>>(s: T) => {
-  const { lightShuts: _s, flowFull: _f, supplyReach: _r, ...rest } = s;
+  const { lightShuts: _s, flowFull: _f, supplyReach: _r, trailGrowth: _t, slimeRepels: _e, ...rest } = s;
   return rest;
 };
 /** Settings without the looks of ADR 0113 while they are at their defaults, as a link of before them holds them. */
@@ -730,9 +730,35 @@ describe('the rules of the light switches in a link (ADR 0132)', () => {
     const { lightShuts: _s, flowFull: _f, supplyReach: _r, ...old } = on;
     expect(sanitize(old)).toMatchObject({ lightShuts: false, flowFull: 1, supplyReach: 0 });
     for (const junk of [1, 'true', null, {}]) expect(sanitize({ ...on, lightShuts: junk }).lightShuts).toBe(false);
-    expect(sanitize({ ...on, supplyReach: 1e9 }).supplyReach).toBe(4000);
+    expect(sanitize({ ...on, supplyReach: 1e9 }).supplyReach).toBe(6000);
     expect(sanitize({ ...on, supplyReach: -5 }).supplyReach).toBe(0);
     expect(sanitize({ ...on, flowFull: 0 }).flowFull).toBe(0.25);
+  });
+});
+
+// ADR 0133 and ADR 0134: a link holds Growth on the trail only with the flow and above 0, and Slime repels only above 0, so
+// every other link keeps its bytes.
+describe('the joined rules and slime that repels in a link', () => {
+  const on: Settings = { ...defaultSettings(), flow: true, supplyReach: 2200, trailGrowth: 0.01, slimeRepels: 0.08 };
+  const off: Settings = { ...on, trailGrowth: 0, slimeRepels: 0 };
+  it('are in it only while they are on, and round-trip', async () => {
+    const all = [on, { ...on, trailGrowth: 0 }, { ...on, slimeRepels: 0 }, off];
+    for (const s of all) expect(await decodeSettings(await encodeSettings(s))).toEqual(s);
+    expect(new Set(await Promise.all(all.map(encodeSettings))).size).toBe(all.length);
+    // Without the flow Growth on the trail does nothing.
+    const still = await decodeSettings(await encodeSettings({ ...on, flow: false }));
+    expect([still?.trailGrowth, still?.slimeRepels]).toEqual([0, 0.08]);
+  });
+  it('open with the rules off from a link made before them, and stay in their range', () => {
+    const { trailGrowth: _t, slimeRepels: _r, ...old } = on;
+    expect(sanitize(old)).toMatchObject({ trailGrowth: 0, slimeRepels: 0 });
+    for (const junk of ['1', null, {}, Number.NaN])
+      expect(sanitize({ ...on, trailGrowth: junk, slimeRepels: junk })).toMatchObject({
+        trailGrowth: 0,
+        slimeRepels: 0,
+      });
+    expect(sanitize({ ...on, trailGrowth: 9, slimeRepels: 9 })).toMatchObject({ trailGrowth: 0.02, slimeRepels: 0.3 });
+    expect(sanitize({ ...on, trailGrowth: -1, slimeRepels: -1 })).toMatchObject({ trailGrowth: 0, slimeRepels: 0 });
   });
 });
 

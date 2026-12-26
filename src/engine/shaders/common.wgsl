@@ -22,9 +22,9 @@ struct Params {
   growth: vec4u,         // growth test every Gf steps (0 off), window Gw, Gmin, Gmax (ADR 0025)
   shrinkage: vec4u,      // shrinkage test every Sf steps (0 off), window Sw, Smin, Smax (ADR 0025)
   startEnd: vec4u,       // exclusive end index of each strain's agents alive at the start (ADR 0025)
-  electrode: vec4f,      // the source of a cell of an electrode (ADR 0047); y: Light stops growth (ADR 0050); z: the supply that a hop costs (ADR 0132)
+  electrode: vec4f,      // the source of a cell of an electrode (ADR 0047); y: Light stops growth (ADR 0050); z: the supply that a hop costs (ADR 0132); w: Growth on the trail (ADR 0133)
   slimeLow: vec4f,       // per strain the trail from which a cell holds plasm (ADR 0055; flow.ts trailLevels())
-  slime: vec4u,          // the life time of the slime in steps, 0 for no slime (ADR 0055); y, z, w unused
+  slime: vec4u,          // the life time of the slime in steps, 0 for no slime (ADR 0055); y: the repellent of a cell with slime in grains (ADR 0134); z, w unused
   drift: vec4f,          // per strain the weight of the pressure in the sensors, with the rules of stage 4 (ADR 0070)
   // Per strain the rules of agents that share cells; 0 without them (pack.ts, thick-reference.ts).
   sensorAdd: vec4f,      // cells that the sensors lie farther ahead on thick trail
