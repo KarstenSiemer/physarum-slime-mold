@@ -10,7 +10,7 @@
 // forms come from the code of their day, which `git archive` takes out of the history. One of them is not made here: the
 // app wrote it before Tokyo with light got a revision for its shapes of 2026-11-16 (LATE_REVISION in src/model/link.ts).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -49,9 +49,17 @@ const presets = await load<typeof import('../../src/model/presets')>('/src/model
 const { encodeLink } = await load<typeof import('../../src/model/url')>('/src/model/url.ts');
 
 const { strains: _strains, ...base } = params.defaultSettings();
-const fixture: Fixture = existsSync(file)
-  ? (JSON.parse(readFileSync(file, 'utf8')) as Fixture)
-  : { base, baseStrain: params.defaultStrain(0), shapes: {}, links: [] };
+/** The file, or undefined when it does not exist. */
+const read = () => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as Fixture;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw e;
+  }
+};
+const held = read();
+const fixture: Fixture = held ?? { base, baseStrain: params.defaultStrain(0), shapes: {}, links: [] };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -264,7 +272,7 @@ async function firstLinks() {
 
 const before = fixture.links.length;
 const named = process.argv.slice(2);
-if (!existsSync(file)) await firstLinks();
+if (!held) await firstLinks();
 else if (named.length)
   for (const id of named) {
     const p = presets.presetById(id);
