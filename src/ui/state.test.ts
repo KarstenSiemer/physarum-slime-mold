@@ -338,6 +338,15 @@ describe('the current scene', () => {
     app.settings.showTubes = true;
     void returnTo(visit);
     expect(view()).toEqual([true, true]);
+    // The way back to Living dish keeps what the user turned on there, and a new start of the scene does not.
+    loadPreset('living-dish');
+    app.settings.showSlime = true;
+    const dish = keepScene();
+    loadPreset('maze');
+    void returnTo(dish);
+    expect(view()).toEqual([false, true]);
+    loadPreset('living-dish');
+    expect(view()).toEqual([false, false]);
   });
 
   it('fits the Supply reach of Living dish to its grid too (ADR 0133)', async () => {

@@ -395,10 +395,11 @@ export const globalSpec = {
     ref: 'Reid et al. 2012, PNAS 109: 17490; Reid et al. 2013, Behav. Ecol. 24: 812, as Tröger et al. 2024 cite it',
   },
   // Slime repels (ADR 0134; engine/repel.ts): with one or several agents per cell, and without the rules of stage 4 too.
-  // 0 is the code before. Above 0.1 a colony gets slower where slime lies everywhere: 10 % with 0.1, 38 % with 0.3.
+  // 0 is the code before. With slime on both arms of a Y-maze the first food comes 8 % later at 0.08, 5 % later at 0.1 and
+  // 3 % earlier at 0.3 than without slime.
   slimeRepels: {
     label: 'Slime repels',
-    help: 'Only the extended model has this setting, and only with a Slime life time above 0. A real slime mold avoids the slime that it left. Here every cell with slime gives off this much of a repellent in each step. It spreads a few cells far, one hundredth of it decays in each step, and the sensors of every strain flee it. So the colony turns to fresh ground first, and it still crosses slime when there is no other way. In a Y-maze with slime on one arm, 39 of 40 colonies that shared cells took the other arm first. Above 0.1 the colony gets much slower where slime lies everywhere. That slime works through a repellent that spreads is an invention of this app. This is another rule than Weight on slime, which acts only on the growth front. At 0, the default, the setting is off. The scene Living dish has 0.08.',
+    help: 'Only the extended model has this setting, and only with a Slime life time above 0. A real slime mold avoids the slime that it left. Here every cell with slime gives off this much of a repellent in each step. It spreads, one hundredth of it decays in each step, and the sensors of every strain flee it. Beside the slime it falls to about a third every 6 cells. Where slime lies everywhere the repellent is even and turns nobody. So the colony turns to fresh ground first, and it still crosses slime when there is no other way. In a Y-maze with slime on one arm, 40 of 40 colonies that shared cells took the other arm first. With slime on both arms the first food came 8 % later than without slime. That slime works through a repellent that spreads is an invention of this app. This is another rule than Weight on slime, which acts only on the growth front. At 0, the default, the setting is off. The scene Living dish has 0.08.',
     min: 0,
     max: 0.3,
     step: 0.01,
@@ -464,11 +465,11 @@ export const globalSpec = {
     max: 6000,
     step: 50,
   },
-  // The joined rules of the body (ADR 0133; engine/joined.ts): one setting for three rules, because they were measured as one
+  // The joined rules of the body (ADR 0133; engine/joined.ts): one setting for four rules, because they were measured as one
   // set. 0 is the code before.
   trailGrowth: {
     label: 'Growth on the trail',
-    help: 'Only the extended model has this setting, and only with Flow in the tubes and without One agent per cell. It is an invention of this app: no paper gives such a rule. In each step every dead agent picks a random cell. If plasm of its strain lies there and the ground is not starved, it comes to life with this chance. So the colony grows where it already is, up to its Capacity. Light stops growth makes the chance smaller on a lit cell. The setting turns on two more rules. Plasm starves at half the speed. And plasm that would starve streams back through its tube toward the food and lives again where flow passes, so a dead end empties from its tip, as in the real slime mold. While the colony covers no food, nothing starves. Both need Supply reach. How it finds its way is an invention too. At 0, the default, all three are off. The scene Living dish has 0.01.',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes and without One agent per cell. It is an invention of this app: no paper gives such a rule. In each step every dead agent picks a random cell. If plasm of its strain lies there and the ground is not starved, it comes to life with this chance. So the colony grows where it already is, up to its Capacity. Light stops growth makes the chance smaller on a lit cell. The setting turns on three more rules. Plasm starves at half the speed. With a Supply reach, plasm that would starve streams back through its tube toward the food and lives again where flow passes, so a dead end empties from its tip, as in the real slime mold. How it finds its way is an invention too. And while the colony covers fewer than two foods, its tubes recover and do not starve, since no flow then says which ones it needs. That is also an invention. At 0, the default, all four are off. The scene Living dish has 0.01.',
     min: 0,
     max: 0.02,
     step: 0.001,

@@ -684,6 +684,10 @@
         <!-- The joined rules of the body (ADR 0133) run only where agents share cells. -->
         {#if sharesCells(s)}
           <Slider spec={globalSpec.trailGrowth} bind:value={s.trailGrowth} id="trail-growth" />
+          {#if joinedOn(s)}
+            <!-- Growth on the trail reads it too. The Growth section shows it only with one agent per cell. -->
+            <Slider spec={globalSpec.lightGrowth} bind:value={s.lightGrowth} id="light-growth" />
+          {/if}
         {/if}
         <!-- The rules of the growth front run only with growth, and so with one agent per cell, and the flow
         (territoryOn(), ADR 0068); a switch restarts the scene. Their drift and their flux to the front act only with

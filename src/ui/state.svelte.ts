@@ -429,7 +429,8 @@ function keepView(s: Settings, id: string) {
   // one of them off, the user did not choose that.
   for (const key of ['showTubes', 'showSlime'] as const) {
     if (app.settings[key] || now?.[key] !== false) ownView[key] = app.settings[key];
-    s[key] = ownView[key] && next?.[key] !== false;
+    // A scene that has it off by itself keeps what `s` holds: off at its start, and on the way back what the user had there.
+    if (next?.[key] !== false) s[key] = ownView[key];
   }
   // And the skirt of the growth front (ADR 0060).
   s.showFront = app.settings.showFront;

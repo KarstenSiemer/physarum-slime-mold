@@ -853,7 +853,7 @@ describe('presets', () => {
     // Nine foods inside the dish. A start layout in the middle puts the drop beside one of them.
     const env = preset('living-dish').env ?? [];
     expect(env.map((e) => [e.kind, e.r])).toEqual(Array(9).fill(['food', 0.012]));
-    for (const e of env) expect(Math.hypot(...e.at)).toBeLessThan(0.4);
+    for (const e of env) expect(Math.hypot(...e.at)).toBeLessThan(0.45);
   });
 
   // ADR 0112: the owner made Siege in the app from Closed rim and asked for it as a scene. Its values are those of his

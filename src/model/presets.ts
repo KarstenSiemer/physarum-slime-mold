@@ -458,19 +458,19 @@ const RIM: Partial<Strain> = {
  */
 const RIM_LOOK = { clearGel: 1, fineTraces: 1, relief: 1, bloom: 0.3 };
 /**
- * The nine foods of the scene Living dish: not on a grid and not on a ring, so that the net shows which ways the colony
- * finds (ADR 0133).
+ * The nine foods of the scene Living dish (ADR 0133): one beside the drop, and the others at uneven distances around it. No
+ * three neighbours lie in a line, since a net over rows of foods looks like the streets of a town.
  */
 const DISH_FOODS: [number, number][] = [
-  [-0.04, 0.03],
-  [0.17, -0.13],
-  [0.36, 0.06],
-  [0.21, 0.25],
-  [-0.07, 0.36],
-  [-0.27, 0.21],
-  [-0.38, -0.05],
-  [-0.2, -0.2],
-  [0.03, -0.38],
+  [-0.05, 0.02],
+  [0.05, -0.2],
+  [0.3, -0.27],
+  [0.4, 0.02],
+  [0.16, 0.14],
+  [0.1, 0.4],
+  [-0.3, 0.3],
+  [-0.4, -0.08],
+  [-0.17, -0.36],
 ];
 /**
  * The lattice of the scene Siege (ADR 0112): the grid of the owner's run, with one agent per cell, the most agents that
@@ -1529,11 +1529,11 @@ SCENES.push(
     source: 'Made for this app',
     summary: 'A colony grows from a drop, joins nine foods and keeps the tubes that carry flow.',
     watch:
-      'Thick heads push out of the drop. After about 13 seconds one net joins all nine foods, and by step 1,500 it fills the dish. Then the flow chooses: the tubes between the foods stay, and the others draw back over the next 20,000 steps. Fine veins go on branching into the holes.',
+      'Thick heads push out of the drop. By step 1,250 one net joins all nine foods, and by step 1,500 it fills the dish. Then the flow chooses: the tubes between the foods stay, and the others draw back over the next 20,000 steps. Fine veins go on branching into the holes.',
     about:
       'This scene joins the two worlds of the app. Agents share cells as in Closed rim, and the colony grows, has flow in its tubes and avoids its own slime. A tube without flow empties toward the food, as in the real slime mold. That the colony grows on its own trail is an invention of this app, and so is the way that starved plasm takes.',
     strainRoles: ['Runs in thick tubes, starves without flow'],
-    why: 'The strain and the look of Closed rim. A Growth on the trail of 0.01 fills the dish, and the maze still loses its dead ends. With a Slime repels of 0.08, 39 of 40 colonies in a Y-maze took the arm without slime first, as 39 of 40 real ones did. A Supply reach of 2,200 cells is longer than every way in the dish. Capacity 1.68, Flow strength 24 and the grid are those of the runs that chose the rules.',
+    why: 'The strain and the look of Closed rim. A Growth on the trail of 0.01 fills the dish, and the maze still loses its dead ends. With a Slime repels of 0.08, 40 of 40 colonies in a Y-maze took the arm without slime first; of the real ones 39 of 40 did. A Supply reach of 2,200 cells is longer than every way in the dish. Capacity 1.68, Flow strength 24 and the grid are those of the runs that chose the rules.',
     settings: () =>
       settings({
         lattice: L896(),
