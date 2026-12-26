@@ -8,6 +8,8 @@
 //    where flow passes. It needs the supply from the foods (supply.ts).
 // 3. Starvation with half the chance of before (flow.ts packFlow()).
 //
+// With the supply, nothing starves while a strain covers no food (Rest, also `//#if BACK`).
+//
 // flow.ts reads this file, so it imports nothing of the engine.
 import { sharesCells, type Settings } from '../model/params';
 

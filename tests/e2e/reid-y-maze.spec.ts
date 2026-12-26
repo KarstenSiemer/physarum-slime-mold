@@ -66,7 +66,9 @@ test('the Y-maze with slime: the colony grows into the blank arm, and the Slime 
   await page.getByRole('checkbox', { name: 'Rules of the growth front', exact: true }).uncheck();
   await expect(page.getByLabel('Weight on slime value')).toHaveCount(0);
   await expect(page.getByLabel('Reach to fresh ground value')).toHaveCount(0);
-  await expect(page.getByText(/The avoidance of slime needs the switch Rules of the growth front/)).toBeVisible();
+  await expect(
+    page.getByText(/The weight of slime for the growth front needs the switch Rules of the growth front/),
+  ).toBeVisible();
   await expect.poll(async () => (await linked(page))?.slimeWeight).toBe(0.025);
   expect(errors).toEqual([]);
 });

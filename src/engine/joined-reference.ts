@@ -46,6 +46,8 @@ export function starves(g: JoinedGround, a: AgentState, id: number): boolean {
   const draw = draws(g, id, STARVE)();
   const death = f(JOINED.death);
   if (lane(g, a, c, 3) === -1) return draw < death;
+  // Rest: no food is covered, so the supply is full off a food.
+  if (lane(g, a, c, 3) === -2 && (g.grid.env[c * 4 + 1] ?? 0) === 0) return false;
   const [d, half2] = [lane(g, a, c, 0), f(FLOW.half * FLOW.half)];
   return draw < f(f(death * half2) / f(f(d * d) + half2));
 }

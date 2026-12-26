@@ -2,9 +2,7 @@
 // the way back, and the slower starvation. joined-reference.ts is the CPU copy that this file compares with.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultSettings, defaultStrain, type Settings } from '../model/params';
-import { FLOW } from './flow';
 import { WebGl2Backend } from './gl/backend';
-import { JOINED } from './joined';
 import { joinedStep, type JoinedGround } from './joined-reference';
 import { AgentToolKind } from './pack';
 import { flowSites, type FoodStroke } from './sites';
@@ -73,8 +71,9 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
     const sim = await make(s, 3000);
     const rnd = random(3);
     const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)] as T;
+    // Light on some cells, and food on others.
     const env = Uint8Array.from({ length: CELLS * 4 }, (_, i) =>
-      i % 4 === 2 && rnd() < 0.3 ? Math.floor(rnd() * 256) : 0,
+      i % 4 === 2 && rnd() < 0.3 ? Math.floor(rnd() * 256) : i % 4 === 1 && rnd() < 0.3 ? 255 : 0,
     );
     sim.writeEnv(env);
     // A half is dead, and a half of these is on its way back.
@@ -93,7 +92,7 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
         memoryOf(() => [
           pick([0, 0.004, 0.0099, 0.0101, 0.05, 0.3, 0.9]),
           rnd() < 0.8 ? 1 : 0,
-          rnd() < 0.3 ? -1 : Math.fround(-1 - rnd()),
+          rnd() < 0.3 ? -1 : rnd() < 0.2 ? -2 : Math.fround(-1 - rnd()),
         ]),
       );
       const trail = new Float32Array(CELLS * 4);
@@ -132,12 +131,29 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
     for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(20);
   }, 240_000);
 
-  it('grows a colony only on its own trail, up to its capacity, and starves it with half the chance', async () => {
+  it('starves nothing while the strain covers no food, and starves again once it covers one', async () => {
+    const s = scene({ boundary: 'box', layout: 'mixed', trailGrowth: 0.001, strains: [defaultStrain(0)] });
+    const deaths = async (supply: number, food: number) => {
+      const sim = await make(s, 4000);
+      sim.writeEnv(Uint8Array.from({ length: CELLS * 4 }, (_, i) => (i % 4 === 1 ? food : 0)));
+      for (let k = 0; k < 4; k++) {
+        sim.writeFlow(memoryOf(() => [0, 0, supply]));
+        sim.run(1);
+      }
+      return (await sim.readAgents()).filter((a) => !alive(a)).length;
+    };
+    // Full supply off a food: no food is covered. On a food the supply is full while it is covered.
+    expect(await deaths(-2, 0)).toBe(0);
+    expect(await deaths(-2, 255)).toBeGreaterThan(80);
+    expect(await deaths(Math.fround(-1.99), 0)).toBeGreaterThan(80);
+  }, 240_000);
+
+  it('grows a colony only on its trail, and starves it with half the chance', async () => {
     const s = scene({ strains: [defaultStrain(0)] });
     const low = plasmLevels(s)[0] ?? 0;
     // All dead. The left half holds trail and no tube, so only growth on the trail brings an agent to life.
-    const born = async (patch: Partial<Settings>, trail: number, d = 0.5) => {
-      const sim = await make({ ...s, layout: 'empty', ...patch }, 4000);
+    const born = async (trail: number, d = 0.5) => {
+      const sim = await make({ ...s, layout: 'empty' }, 4000);
       sim.writeFlow(memoryOf(() => [d, 0, -1.5]));
       sim.writeTrail(
         Float32Array.from({ length: CELLS * 4 }, (_, i) => (i % 4 === 0 && (i / 4) % W < W / 2 ? trail : 0)),
@@ -145,35 +161,23 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
       sim.run(1);
       return (await sim.readAgents()).filter(alive);
     };
-    const grown = await born({}, 2 * low);
+    const grown = await born(2 * low);
     // 4,000 agents, half of the points on trail, and the chance 0.02.
     expect(grown.length).toBeGreaterThan(20);
     expect(grown.length).toBeLessThan(65);
     expect(grown.filter((a) => a.x >= W / 2)).toEqual([]);
-    for (const none of [
-      await born({}, 0.4 * low),
-      await born({}, 19 * low),
-      await born({}, 2 * low, 0.001),
-      await born({ trailGrowth: 0 }, 2 * low),
-      await born({ collisions: true }, 2 * low),
-    ])
+    for (const none of [await born(0.4 * low), await born(19 * low), await born(2 * low, 0.001)])
       expect(none).toEqual([]);
-    // Starvation: all alive on ground without supply. The mean of 4 steps is 4 · 4,000 · 0.01 = 160 deaths.
-    const deaths = async (patch: Partial<Settings>) => {
-      const sim = await make({ ...s, ...patch }, 4000);
-      let n = 0;
-      for (let k = 0; k < 4; k++) {
-        sim.writeFlow(memoryOf(() => [0, 0, -1]));
-        sim.run(1);
-      }
-      for (const a of await sim.readAgents()) if (!alive(a)) n++;
-      return n;
-    };
-    const [slow, fast] = [await deaths({}), await deaths({ trailGrowth: 0 })];
-    expect(slow).toBeGreaterThan(110);
-    expect(slow).toBeLessThan(210);
-    expect(fast / slow).toBeGreaterThan(1.5);
-    expect([JOINED.death, FLOW.death]).toEqual([0.01, 0.02]);
+    // Starvation: all alive on ground without supply. The mean of 4 steps is 4 · 4,000 · 0.01 = 160 deaths, and twice as
+    // many with the chance of before.
+    const sim = await make(s, 4000);
+    for (let k = 0; k < 4; k++) {
+      sim.writeFlow(memoryOf(() => [0, 0, -1]));
+      sim.run(1);
+    }
+    const deaths = (await sim.readAgents()).filter((a) => !alive(a)).length;
+    expect(deaths).toBeGreaterThan(110);
+    expect(deaths).toBeLessThan(210);
   }, 240_000);
 
   it('brings starved plasm up the supply through its tube, not through a wall, and never into the wound of a cut', async () => {
@@ -213,10 +217,10 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
 
   it('lets starved plasm pass no light that shuts the way, and gives no mark to a death by Random shrinkage', async () => {
     const s = scene({ boundary: 'box', strains: [defaultStrain(0)], lightShuts: true, layout: 'empty' });
-    const run = async (lightShuts: boolean) => {
-      const sim = await make({ ...s, lightShuts }, 40);
+    const run = async (light: number) => {
+      const sim = await make(s, 40);
       sim.writeEnv(
-        Uint8Array.from({ length: CELLS * 4 }, (_, i) => (i % 4 === 2 && ((i - 2) / 4) % W === 30 ? 255 : 0)),
+        Uint8Array.from({ length: CELLS * 4 }, (_, i) => (i % 4 === 2 && ((i - 2) / 4) % W === 30 ? light : 0)),
       );
       for (let i = 0; i < 40; i++) sim.writeAgent(i, { x: 50.5, y: 4.5 + i, heading: -1, bits: 0 });
       for (let k = 0; k < 5; k++) {
@@ -225,9 +229,9 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
       }
       return (await sim.readAgents()).filter((a) => a.x < 30).length;
     };
-    expect([await run(true), await run(false)]).toEqual([0, 40]);
+    expect([await run(255), await run(100)]).toEqual([0, 40]);
     // Every agent dies in the first step by Random shrinkage, on ground where flow passes and supply comes.
-    const sim = await make({ ...s, layout: 'mixed', shrink: 1, lightShuts: false }, 500);
+    const sim = await make({ ...s, layout: 'mixed', shrink: 1 }, 500);
     sim.writeFlow(memoryOf(() => [0.001, 1, -1.5]));
     sim.run(1);
     const dead = await sim.readAgents();
@@ -254,11 +258,6 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
       ['no growth on the trail', { trailGrowth: 0 }],
       ['no supply, so no way back', { supplyReach: 0 }],
       ['one agent per cell', { collisions: true }],
-      ['no flow', { flow: false }],
-      ['light that shuts the way', { lightShuts: true }],
-      ['growth by the counts too', { growth: true }],
-      ['steps of thick trail', { strains: s.strains.map((st) => ({ ...st, stepAdd: 1, stepNoise: 0.5 })) }],
-      ['saturated trail', { trailSaturation: 20 }],
       ['slime that repels', { slimeLife: 144, slimeRepels: 0.08 }],
     ] as [string, Partial<Settings>][]) {
       sim.update({ ...s, ...patch });

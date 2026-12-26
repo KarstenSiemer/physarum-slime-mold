@@ -95,5 +95,7 @@ describe('the joined rules (ADR 0133)', () => {
     expect(deaths(0.9, -1)).toBeCloseTo(JOINED.death, 2);
     expect(deaths(0.9, -1.5)).toBeLessThan(0.0005);
     expect(deaths(0, -1.5)).toBeCloseTo(JOINED.death, 2);
+    // Rest: full supply off a food means that no food is covered.
+    expect(deaths(0, -2)).toBe(0);
   });
 });

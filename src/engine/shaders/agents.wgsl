@@ -378,6 +378,10 @@ fn starved(a: Agent, id: u32) -> bool {
   // Without supply an agent starves with the full chance, whatever the flow memory says (ADR 0132).
   if (cutOff(textureLoad(flowMemory, q, a.bits & 3u, 0).w)) { return rand(&r) < F.e.x; }
 //#endif
+//#if BACK
+  // Rest (ADR 0133): nothing starves while the strain covers no food. Off a food only then the supply is full.
+  if (textureLoad(flowMemory, q, a.bits & 3u, 0).w == -2.0 && envOf(env[indexOf(q)]).y == 0.0) { return false; }
+//#endif
   return rand(&r) < F.e.x * F.e.y / (d * d + F.e.y);
 }
 

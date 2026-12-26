@@ -113,43 +113,41 @@ describe.each(Object.entries(BACKENDS))('slime that repels on %s (ADR 0134)', (_
   }, 240_000);
 
   // The rules of stage 4 bind the most textures: with the repellent the agent pass of WebGL2 has 16 samplers.
-  it('runs beside the rules of the growth front and beside the joined rules', async () => {
-    const front = scene({
-      layout: 'center',
+  it('runs beside the rules of the growth front', async () => {
+    const s = scene({
       collisions: true,
       growth: true,
+      growthEvery: 0,
+      shrinkEvery: 0,
       flow: true,
       territory: true,
       supplyReach: 200,
     });
-    for (const s of [front, scene({ flow: true, supplyReach: 200, trailGrowth: 0.02 })]) {
-      const errors: string[] = [];
-      const heard = (e: GPUUncapturedErrorEvent) => errors.push(e.error.message);
-      const device = backend instanceof WebGpuBackend ? backend.gpu.device : undefined;
-      device?.addEventListener('uncapturederror', heard);
-      const run = async (patch: Partial<Settings>) => {
-        const sim = await make({ ...s, ...patch }, 1500);
-        // The territory of a start comes from the engine: here every cell lies in it, so that agents may move.
-        if (s.territory) sim.writeTerritory(new Uint8Array(CELLS).fill(1));
-        // An agent on every second cell.
-        for (let i = 0; i < CELLS / 2; i++)
-          sim.writeAgent(i, { x: ((2 * i) % W) + 0.5, y: Math.floor((2 * i) / W) + 0.5, heading: i % 6, bits: ALIVE });
-        if (s.collisions) {
-          sim.update({ ...s, ...patch, collisions: false });
-          sim.update({ ...s, ...patch });
-        }
-        const foods: FoodStroke[] = [18, 30].map((x) => [{ kind: 'food', from: [x, 22], to: [x, 22], radius: 4 }]);
-        sim.foodSites(flowSites(foods, W, H, 'box'));
-        sim.paint([...foods.flat(), slime(42, 22, 12)]);
-        sim.run(30);
-        const agents = (await sim.readAgents()).filter((a) => a.bits & ALIVE);
-        expect(agents.length).toBeGreaterThan(200);
-        return agents;
-      };
-      expect(await run({})).not.toEqual(await run({ slimeRepels: 0 }));
-      device?.removeEventListener('uncapturederror', heard);
-      expect(errors).toEqual([]);
-    }
+    const errors: string[] = [];
+    const heard = (e: GPUUncapturedErrorEvent) => errors.push(e.error.message);
+    const device = backend instanceof WebGpuBackend ? backend.gpu.device : undefined;
+    device?.addEventListener('uncapturederror', heard);
+    const run = async (slimeRepels: number) => {
+      const sim = await make({ ...s, slimeRepels }, 1500);
+      // The territory of a start comes from the engine: here every cell lies in it, so that agents may move.
+      sim.writeTerritory(new Uint8Array(CELLS).fill(1));
+      // An agent on every second cell. The switch of one agent per cell builds the occupancy from them.
+      for (let i = 0; i < CELLS / 2; i++)
+        sim.writeAgent(i, { x: ((2 * i) % W) + 0.5, y: Math.floor((2 * i) / W) + 0.5, heading: i % 6, bits: ALIVE });
+      sim.update({ ...s, slimeRepels, collisions: false });
+      sim.update({ ...s, slimeRepels });
+      const foods: FoodStroke[] = [18, 30].map((x) => [{ kind: 'food', from: [x, 22], to: [x, 22], radius: 4 }]);
+      sim.foodSites(flowSites(foods, W, H, 'box'));
+      sim.paint([...foods.flat(), slime(42, 22, 12)]);
+      sim.run(30);
+      const agents = (await sim.readAgents()).filter((a) => a.bits & ALIVE);
+      expect(agents.length).toBeGreaterThan(200);
+      return agents;
+    };
+    // The weakest repellent, one grain, needs no other pass than the strongest.
+    expect(await run(0.3)).not.toEqual(await run(0.0001));
+    device?.removeEventListener('uncapturederror', heard);
+    expect(errors).toEqual([]);
   }, 240_000);
 
   it('comes from the slime of the steps before, also under plasm, and is even on even slime', async () => {

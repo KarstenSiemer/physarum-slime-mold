@@ -292,6 +292,10 @@ bool starved(vec4 a, uint i) {
   // Without supply an agent starves with the full chance, whatever the flow memory says (ADR 0132).
   if (cutOff(flowMemoryOf(bitsOf(a) & 3u, q).w)) return rand(r) < F.e.x;
 #endif
+#if BACK
+  // Rest (agents.wgsl, ADR 0133): nothing starves while the strain covers no food.
+  if (flowMemoryOf(bitsOf(a) & 3u, q).w == -2.0 && texelFetch(env, q, 0).g == 0.0) return false;
+#endif
   return rand(r) < F.e.x * F.e.y / (d * d + F.e.y);
 }
 
