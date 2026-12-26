@@ -161,8 +161,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   lives again where flow passes, so the dead end empties from its tip. The organism does this: the wall contracts from
   the end on, and the plasm goes into the net (Schenz 2019, doctoral thesis, p. 10 to 11 [T]). Invented is the way that
   it finds, toward the nearest food; in the organism the pressure leads it.
-- **Measured with these rules**: the walls of the Maze, 3 seeds on WebGPU, start full: the dead ends hold 0.038, 0.046 and
-  0.048 of the route's trail at step 14,400, and the way is 1.00 to 1.01 times the shortest.
+- **Measured with these rules**: the walls of the Maze, 3 seeds on WebGPU, start full: the dead ends hold 0.042, 0.061 and
+  0.049 of the route's trail at step 14,400, and the way is 1.00 to 1.01 times the shortest.
 - **Limits of that**: about half of the living plasm is gone at step 12,000 of Living dish (below, What the model does
   not do). Bristles beside thick tubes stay, short twigs that grow and starve again and again.
 
@@ -617,11 +617,11 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   prototype of stage 4 gives the same numbers (ADR 0074). Not measured: the positions of the start and of the well in
   the dish of the paper, which this app chose; the trap of the paper; old slime, which the paper used.
 - **A second rule, for agents that share cells** ([ADR 0134](adr/0134-slime-repels.md); `docs/model.md`, 6.13; the scene Living
-  dish): every cell with slime gives off a repellent that spreads a few cells, and the sensors of every agent flee it. That a
+  dish): every cell with slime gives off a repellent that spreads beyond the slime, and the sensors of every agent flee it. That a
   substance spreads from slime is an invention; plasmodia on plain agar do turn away at a distance (Tröger et al. 2024).
-  Measured in the same Y-maze, 7 times as fine, on WebGPU: with slime on one arm the blank arm is first in 39 of 40 runs and
-  the arm with slime in none, one run reaches both at once (the organism: 39 of 40). With slime on both arms 18 : 22, and the
-  first food comes 1.07 times as late as without slime.
+  Measured in the same Y-maze, 7 times as fine, on WebGPU: with slime on one arm the blank arm is first in 40 of 40 runs
+  (the organism: 39 of 40). With slime on both arms 42 right, 29 left and 9 at once (80 runs, p 0.15), and
+  the first food comes 1.08 times as late as without slime.
 
 ### 24. Veins form a tree that follows Murray's law
 
@@ -699,10 +699,13 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - The slime acts through two rules (row 23): in the five scenes with the rules of the growth front, a part of the front with
   only slime around it takes less flux, and in Living dish slime gives off a repellent that the sensors flee. No birth
   reads it.
-- In Living dish the living plasm falls to 50 to 63 % of its most by step 12,000 (6.7 h of model time) and to 35 to 45 % by step 24,000
+- In Living dish the living plasm falls to 52 to 59 % of its most by step 12,000 (6.7 h of model time) and to 34 to 44 % by step 24,000
   ([ADR 0133](adr/0133-the-joined-rules-and-living-dish.md)). In the organism the mass read from pictures changes by less than
   10 % within an hour (Marbach et al. 2023, Appendix 1). The pace of the thinning fits: a net thins over 6 to 13 h
   (Nakagaki et al. 2004, Fig. 2).
+- Without food, or with one food, the colony of Living dish grows to its Capacity and stays: its flow needs two foods. A real one
+  leaves a place without food, or it shrinks. With two foods close together the full net dissolves within an hour of model time, where
+  the organism takes 6 to 13 h.
 - The rules of shared cells ([ADR 0109](adr/0109-rules-of-agents-that-share-cells.md)): sensors and steps that grow with
   the trail, uneven steps and the limit of a crowd. Only the scenes Closed rim, Siege and Living dish run them, for their look: a net
   of thick tubes behind an almost closed rim ([ADR 0110](adr/0110-the-scene-closed-rim.md)), and four rival strains

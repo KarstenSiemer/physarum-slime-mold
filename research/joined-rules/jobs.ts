@@ -20,12 +20,12 @@ const maze = (o: Partial<Plan> = {}): Plan => ({
   patch: { lattice: [1024, 640], boundary: 'box', layout: 'mixed', capacity: 1.2, ...o.patch },
 });
 /** The Y-maze of Reid et al. 2012, 7 times as fine as in the app, until both foods are found or 1,000 steps after the first. */
-const y = (env: EnvShape[]): Plan => ({
+const y = (env: EnvShape[], patch: Plan['patch'] = {}): Plan => ({
   until: 6000,
   every: 1000,
   env,
   reach: 1000,
-  patch: { lattice: [903, 630], boundary: 'box', layout: 'food' },
+  patch: { lattice: [903, 630], boundary: 'box', layout: 'food', ...patch },
 });
 const Y = yMaze();
 const slimeRight: EnvShape[] = [Y.startShape, ...Y.shapes(['right']), ...Y.film(['right'])];
@@ -33,8 +33,9 @@ const slimeRight: EnvShape[] = [Y.startShape, ...Y.shapes(['right']), ...Y.film(
 const foods = envOf('living-dish').map((e) => e.at);
 const all = (step: number, kind: 'erase' | 'food', who = foods) =>
   who.map((at) => ({ step, kind, at, r: kind === 'erase' ? 0.02 : 0.012 }));
-/** Foods taken away at step 6,000 and given back at 9,000. */
-const gone = (who: typeof foods) => dish({ tools: [...all(6000, 'erase', who), ...all(9000, 'food', who)] });
+/** Foods taken away at step 6,000, and those of `back` given back at 9,000. */
+const gone = (who: typeof foods, back = who) =>
+  dish({ every: 100, tools: [...all(6000, 'erase', who), ...all(9000, 'food', back)] });
 const time = (patch: Plan['patch'] = {}, kind: Plan['kind'] = 'webgpu') =>
   dish({ kind, until: 3400, every: 4000, times: [500, 1500, 3000], patch });
 
@@ -42,7 +43,7 @@ const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 },
 const lists: Record<string, { seeds: number[]; jobs: Record<string, Plan> }> = {
   // The scene from the drop to the end of the watch text.
   dish: {
-    seeds: [1, 2],
+    seeds: [1, 2, 3],
     jobs: {
       dish: dish({ until: 24000, maps: [1500, 3000, 6000, 12000, 18000, 24000], pics: [500, 1500, 6000, 24000] }),
     },
@@ -59,8 +60,17 @@ const lists: Record<string, { seeds: number[]; jobs: Record<string, Plan> }> = {
   // Slime on one arm: the left one (y1), then the right one (y1r).
   y: { seeds: upTo(101, 120), jobs: { y1: y(envOf('y-maze')), y1r: y(slimeRight) } },
   // Slime on both arms, and on none.
-  yboth: { seeds: upTo(121, 140), jobs: { y2: y(envOf('y-maze-both')), y0: y(envOf('y-maze-blank')) } },
-  gone: { seeds: [1, 2], jobs: { 'gone-9': gone(foods), 'gone-8': gone(foods.slice(1)) } },
+  yboth: { seeds: upTo(101, 180), jobs: { y2: y(envOf('y-maze-both')), y0: y(envOf('y-maze-blank')) } },
+  // Slime on both arms with a stronger repellent.
+  strong: {
+    seeds: upTo(101, 120),
+    jobs: Object.fromEntries([0.1, 0.3].map((r) => [`y2-${r}`, y(envOf('y-maze-both'), { slimeRepels: r })])),
+  },
+  // All nine foods taken away and given back, or only two of them given back; and one food left.
+  gone: {
+    seeds: [1, 2],
+    jobs: { 'gone-9': gone(foods), 'back-2': gone(foods, foods.slice(3, 5)), 'gone-8': gone(foods.slice(1)) },
+  },
   // The time of a step, alone on the graphics card.
   time: {
     seeds: [1, 2],

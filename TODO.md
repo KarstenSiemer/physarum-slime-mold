@@ -548,10 +548,13 @@ Also open for the owner:
 - [ ] What Living dish still does wrong (ADR 0133):
   - Bristles beside thick tubes from step 6,000 on: twigs that grow and starve again. The owner accepts them for now
     (2026-12-26).
-  - Late crumbs: pieces without a food hold 1.3 to 1.8 % of the tube cells at step 12,000, and up to 2.4 % at 24,000.
+  - Late crumbs: pieces without a food hold 0.9 to 1.5 % of the tube cells at step 12,000, and up to 2.6 % at 24,000.
   - The living plasm falls to about half by step 12,000. The organism keeps its mass. First find where it dies: in fine
     veins, whose supply ends after a few cells, or on the way back.
   - Plasm that is cut off dies within some hundred steps. A real piece lives for days (ADR 0132).
+  - Without food, or with one food, the colony grows to its Capacity and does not thin. A real one leaves or shrinks.
+  - Two foods close together: the full net stands for 1,000 steps and then loses 41 to 48 % of its living plasm within 500, since
+    all weak tubes reach the limit of the flow memory at the same time.
   - The net keeps growing: fine veins go on branching into the holes, and the picture never comes to rest.
   - WebGL2 needs 15 to 19 ms per step. The way back tests 8 directions for each agent on it; look there first.
 - [ ] Not tried with the joined rules: Tokyo, two strains over a whole scene, the U-shaped trap of Reid et al. 2012, and a

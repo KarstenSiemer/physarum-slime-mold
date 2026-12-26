@@ -150,7 +150,7 @@ async function run(j: Job) {
   while (sim.step < j.until) {
     const step = sim.step;
     const first = Math.min(...touched.values());
-    if (touched.size === sites().list.length || (j.reach && step >= first + j.reach)) break;
+    if (j.reach && (touched.size === sites().list.length || step >= first + j.reach)) break;
     if (j.times?.includes(step)) {
       await write({ ms: await time() });
       continue;

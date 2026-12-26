@@ -466,19 +466,25 @@ with one or several agents per cell. Code: `shaders/repel.wgsl`, `gl/glsl/repel.
 `src/engine/repel.ts`, a CPU copy in `src/engine/repel-reference.ts`. That the organism avoids slime is known; that a
 substance which spreads does it is an invention of this app.
 
-R_S is one field for all strains. In each step, after the diffusion and before the new stamps of the slime:
+R_S is one field for all strains, in whole grains of 1/4096. In each step, after the diffusion and before the new stamps of
+the slime, with m the mean of R_S over the open cells of N(x), in grains:
 
-R_S(x) ← [ 0.99 · mean of R_S over the open cells of N(x) ]_g + ρ_g · 1(x has slime), with 1/g = 4096.
+R_S(x) ← min(⌊0.99 · m + ½⌋, ⌈m⌉ − 1), at least 0, plus ρ_g if x has slime.
 
-- **[v]\_g** is v rounded to the next whole multiple of g, and ρ_g is ρ_S rounded in the same way, at least g. So an even
-  field stays even to the last bit, and both backends hold the same field.
+- ρ_g is ρ_S in grains, rounded, at least one. The passes count in whole numbers, so an even field stays even to the last
+  bit, and both backends hold the same field.
+- **It loses a hundredth in each step, and at least one grain.** With the hundredth alone the rounding would hold a field of
+  up to 50 grains for ever, and the sensors would follow it. So the repellent of 0.08 is gone about 700 steps after its
+  slime.
 - **Every cell with slime** gives it off, bare or under plasm (6.9). The stamps are those of the step before. Slime that
   is older than its life time gives off nothing.
 - **Nothing is lost at a wall or at the rim**: the mean counts the open cells only. A wall and a cell outside the arena
   hold 0. The wound of a held cut holds 0 too, and gives off nothing.
 - **One mean per step**, whatever Diffusion passes and the order of a step say.
-- With the decay of 0.01 the field reaches about 6 cells beyond the edge of the slime. Far inside slime it is ρ_S / 0.01:
-  8 at 0.08. A field that is even turns no agent.
+- **How far it goes**: from the edge of a wide piece of slime it falls to about a third every 6 cells, and with 0.08 it ends 36
+  cells beyond the edge. The sensors compare without a threshold, so they notice it up to there. Far inside slime it is
+  100 · ρ_S: 8 at 0.08.
+- **An even field turns no agent**: the agents compare its differences apart from the trail (7.4).
 - **Every strain flees it with the weight 1** (7.3), also one that seeks light, and also from the slime of another strain.
 
 It has a field and a pass of its own. So the scent, the light and covered food (6.4, 6.5) stay as they are. A reset sets
@@ -573,7 +579,7 @@ The agent senses only if the step senses: always sensing first; moving first in 
   (8.7): that of
   its cell if the cell holds a tube of the strain, else that of the agent's cell less the drop that the flux of the
   sink there would have over the sensor offset. An agent on a cell without a tube of its strain reads V alone.
-- While slime repels (6.13), every value has R_S of its cell taken off.
+- While slime repels (6.13), it also reads R_S of its cell, as a number of its own: 0 if it is blocked.
 
 ### 7.4 Turning
 
@@ -587,6 +593,10 @@ With the readings F, L and R (Jones 2010, Fig. 3):
 
 So F = L > R turns by −RA, F = R > L by +RA, F > L = R keeps, F < L = R turns at random, and F = L = R keeps. Then, with
 the chance pCD (Random turn), the heading becomes a uniform random angle. The heading is kept in [0, 2π).
+
+While slime repels (6.13), "F > L" is F − L > R_F − R_L, with R_F and R_L the repellent at the two sensors, and so for the
+other pairs. Where R_F = R_L it is F > L itself. A value V − R_S in one float32 would lose the trail beside a colony, which is more than a
+million times weaker than old slime. Agents there would run straight on (ADR 0134).
 
 ### 7.5 Moving
 
@@ -779,7 +789,8 @@ shifts the whole history and changes no difference.
 - On a tube, while at least 2 sites had a role in the flow of the strain in the last step (at their ports of that step):
   D ← max(1e-4, D + 0.003 · (f − D)), Tero's dD/dt = f(|Q|) − D at a rate of 0.003 per step. While the rules of
   stage 4 run, a tube adapts so also while the front of its strain took flux in the step before (8.7). On a tube
-  without roles, and without that flux, D stays. On ground without a tube: D ← min(0.2, max(D, 1e-4) · (1 + r)). The
+  without roles, and without that flux, D stays; with the joined rules it comes back to that of fresh ground instead (8.9).
+  On ground without a tube: D ← min(0.2, max(D, 1e-4) · (1 + r)). The
   share r follows the setting Slime life time (6.9; ADR 0055, decision 5): r = 0.00002875 · 144 / (the life time in
   hours), and r = 0.00002875 at a life time of 0 (`recoverShare()` in `src/engine/flow.ts`). At the default of 144 hours
   the factor is 1.00002875, so starved ground comes back to 0.2 in about 264,000 steps (ADR 0054). At 18 hours it is
@@ -803,7 +814,7 @@ An agent follows the flow of its own strain: D and B below are those of the agen
   (section 9).
 - The agent and growth passes of step k read D of step k − 1.
 - A strain that covers fewer than 2 sites has no flux, and none of its cells adapts (8.4): its agents follow the memory
-  that its cells hold. While the rules of stage 4 run, its front can take flux all the same (8.7).
+  that its cells hold. With the joined rules its tubes come back to the memory of fresh ground (8.9). While the rules of stage 4 run, its front can take flux all the same (8.7).
 
 ### 8.6 Time scale
 
@@ -917,9 +928,10 @@ The app fits L_R to another grid of a scene: it grows with the long side, if the
 ### 8.9 The joined rules of the body
 
 ADR 0133. The setting `trailGrowth` b_T, with the flow and without one agent per cell, 0 = off by default. It turns on
-three rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
-and `BACK` in `agents.frag` and `tools.glsl`, the numbers in `src/engine/joined.ts`, a CPU copy in
-`src/engine/joined-reference.ts`. s is the strain of the agent, and D, B and R are those of s.
+four rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
+and `BACK` in `agents.frag` and `tools.glsl`, `update` in `flow.wgsl` and `flow.frag`, the numbers in `src/engine/joined.ts`,
+CPU copies in `src/engine/joined-reference.ts` and `flow-reference.ts`. s is the strain of the agent, and D, B and R are
+those of s.
 
 1. **Growth on the trail.** In each step a dead agent draws a point of the grid (the point of the respawn, 7.2). It comes to
    life there, with a random heading, with the chance b_T · (1 − w_G · λ), where w_G is Light stops growth and λ the light
@@ -934,13 +946,19 @@ and `BACK` in `agents.frag` and `tools.glsl`, the numbers in `src/engine/joined.
      with the most supply, if that is more than here and the way is free as for a move (7.5, 7.9).
    - Else, and where its cell has no supply, it joins the other dead agents: heading 0.
 
-**Rest**, also only with a supply: while a strain covers no food, none of its agents starves. There R = 1 on all plasm (8.8),
-and off a food R = 1 at no other time, so the agent reads it from its own cell.
+4. **Rest**: while no flux runs between foods (8.4), so while s covers fewer than two foods, a tube takes back the flow memory
+   of fresh ground: D ← max(D, D + 0.003 · (0.2 − D)). A starved tube has D ≥ 0.01 again after 17 steps. So the plasm of such a
+   colony does not starve in its tubes, and when foods come back, the net thins as slowly as after a start. Without the
+   rule the memory would stand still, and the weak tubes would go on starving.
 
 - Supply rises toward the nearest covered food. So plasm of a dead end streams through its tube to the body, and the dead
   end empties from its tip.
 - An agent that dies by Random shrinkage is not on its way back.
-- With a Supply reach of 0, rules 1 and 2 run, and a starved agent joins the other dead agents at once.
+- A step of the way back checks walls and light on its 6 cells, but not plasm. So it can cross up to 5 cells of bare ground, for
+  example a narrow cut. A hop of the supply crosses 2 (8.8).
+- With a Supply reach of 0, rules 1, 2 and 4 run, and a starved agent joins the other dead agents at once.
+- On trail thinner than 0.45 low levels of a tube there is no supply, also without foods (8.8). An agent there starves with
+  the full chance of 0.01.
 - Growth of section 9 does not run: it needs one agent per cell. The colony grows up to its Capacity.
 
 ## 9. Growth and shrinkage
