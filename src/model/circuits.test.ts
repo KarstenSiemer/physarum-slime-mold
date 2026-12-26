@@ -25,7 +25,7 @@ import {
   type CircuitId,
 } from './circuits';
 import { presetById, shapeRevision, shapesAt } from './presets';
-import { groundOf } from './wire';
+import { groundOf, misfit } from './wire';
 
 const IDS = Object.keys(CIRCUITS) as CircuitId[];
 
@@ -39,14 +39,18 @@ function ground(id: CircuitId, row: string) {
     const stroke = kept[i] && strokeOn(fromShape(shape, 'box'), w, h);
     if (stroke) paintReference(env, w, h, stroke, 'box');
   });
-  return groundOf(env, w, h, discsOf(c, [w, h], 'box'));
+  return groundOf(env, w, h, discsOf(c, [w, h], 'box'), true);
 }
 
 describe.each(IDS)('%s', (id) => {
   const c = circuitOf(id);
 
   it('lets water reach the lamps of its table in every row', () => {
-    for (const row of rowsOf(c)) expect(ground(id, row).reached, row).toEqual(c.table(row));
+    for (const row of rowsOf(c)) {
+      const g = ground(id, row);
+      expect([g.reached, g.fed], row).toEqual([c.table(row), false]);
+      expect(misfit(g, c.table(row)), row).toBeUndefined();
+    }
   });
 
   it('starts with a row that lights a lamp, and with the shapes of its scene', () => {

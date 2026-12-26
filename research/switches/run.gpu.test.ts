@@ -129,7 +129,7 @@ async function run(j: Job) {
               bytes[(y * w + x) * 4 + 2] = 255;
             }
         }
-    const ground = groundOf(bytes, w, h, discs);
+    const ground = groundOf(bytes, w, h, discs, settings.lightShuts);
     const place = new Uint8Array(w * h);
     const size = [0, 0, 0, 0];
     for (let i = 0; i < place.length; i++) {

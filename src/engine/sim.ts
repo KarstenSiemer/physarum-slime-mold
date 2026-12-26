@@ -2455,7 +2455,9 @@ export class Simulation implements Sim {
     // With the rules of ADR 0132 no child in the light, and none far from the supply.
     const rules = doorRules(this.settings);
     const k = this.kernels.growth(flow, territory !== null, rules);
-    const f = flow ? `flow${this.flowM}${territory ? `terr${this.territoryT}${paid ? '-sinks' : ''}` : ''}` : '';
+    // What the pipelines and the resources depend on, for the keys of the groups: a group belongs to its pipeline.
+    const flowKey = flow ? `flow${this.flowM}${territory ? `terr${this.territoryT}${paid ? '-sinks' : ''}` : ''}` : '';
+    const f = `${flowKey}${rules.join('')}`;
     const a = this.agentParity;
     const moved = this.occParity;
     const after = this.ensureCollision().occ[moved];
@@ -2491,7 +2493,7 @@ export class Simulation implements Sim {
       const pipeline = k[name];
       if (!pipeline) throw new Error(`No pass ${name} of growth`);
       pass.setPipeline(pipeline);
-      pass.setBindGroup(0, this.bind(`grow-${name}${a}${moved}${f}${rules.join('')}`, pipeline, used(name)));
+      pass.setBindGroup(0, this.bind(`grow-${name}${a}${moved}${f}`, pipeline, used(name)));
       pass.dispatchWorkgroups(...groups);
     };
     run('rowSums', cellGroups);

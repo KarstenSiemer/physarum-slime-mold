@@ -13,7 +13,7 @@ function ground(lit = true) {
       if (y < 4 || y >= 20) env[(y * W + x) * 4] = 255;
       if (lit && x >= 20 && x < 40) env[(y * W + x) * 4 + 2] = 255;
     }
-  return groundOf(env, W, H, { battery: { x: 4, y: 12, r: 3 }, lamps: [{ x: 56, y: 12, r: 3 }] });
+  return groundOf(env, W, H, { battery: { x: 4, y: 12, r: 3 }, lamps: [{ x: 56, y: 12, r: 3 }] }, true);
 }
 /** The color and the cover of the layer over a cell. */
 const at = (l: TubeLight, x: number, y: number) =>

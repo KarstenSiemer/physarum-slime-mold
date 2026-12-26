@@ -1424,8 +1424,8 @@ const lightCircuit = (id: CircuitId, text: Pick<Preset, 'name' | 'summary' | 'wa
       growthEvery: 1,
       flow: true,
       flowFull: 0.5,
-      supplyReach: 1800,
-      slimeLife: 144,
+      supplyReach: 900,
+      slimeLife: 0,
       bloom: 0,
       // Half the usual speed, so that one sees the tube break and heal.
       speed: 60,
@@ -1454,7 +1454,7 @@ SCENES.push(
     watch:
       'A, B and C are three sensors. With two of them on, the lamp says go. Turn the third one on and off, like a broken sensor: the lamp stays on, since the other two outvote it. With only one yes, the lamp goes out.',
     about:
-      'Real machines use such a vote, so that one broken sensor cannot start or stop them alone. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study the lamp was right within 300 steps after 93 of 96 changes, and within 350 after the others.',
+      'Real machines use such a vote, so that one broken sensor cannot start or stop them alone. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study the lamp was right within 300 steps after 92 of 96 changes: the longest wait was 350 steps, and 3 times the next switch came first.',
     why: CIRCUIT_WHY,
   }),
   lightCircuit('one-plus-one', {
@@ -1463,16 +1463,16 @@ SCENES.push(
     watch:
       'Turn A and B on and off and read the sum from the lamps. With both on, light cuts both ways to the 1, and the tube reaches the 2. A lamp waits until its tube is steady. After a rest it waits longer: the slime behind the light has died and must first grow back.',
     about:
-      'Computers build their adders from this circuit, the half adder. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study both lamps were right within 300 steps after 46 of 48 changes, and within 310 after the others.',
+      'Computers build their adders from this circuit, the half adder. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study both lamps were right within 300 steps after 47 of 48 changes, and within 310 after the other one.',
     why: CIRCUIT_WHY,
   }),
   lightCircuit('adds-0-to-3', {
     name: 'Adds 0 to 3',
     summary: 'A calculator for two numbers from 0 to 3, with lamps worth 4, 2 and 1.',
     watch:
-      'Set A and B with two switches each, worth 2 and 1. Each switch changes the light in 4 to 6 places at the same time. After a quick flip the answer comes in a second or two. After a rest the slime must first grow back through long channels, and that can take up to 9 seconds.',
+      'Set A and B with two switches each, worth 2 and 1. Each switch changes the light in 4 to 6 places at the same time. After a quick flip the answer comes in a second or two. About 5 seconds later the slime behind the light has died and must first grow back, for up to 10 seconds.',
     about:
-      'Each switch lights several places, so no wire has to cross another one. The walls and the light do the computing, and the slime is the wire. Water in the dark channels would give the same table at once. In our study all three lamps were right within 300 steps after 180 of 192 changes, and the longest wait was 510 steps.',
+      'Each switch lights several places, so no wire has to cross another one. The walls and the light do the computing, and the slime is the wire. Water in the dark channels would give the same table at once. In our study all three lamps were right within 300 steps after 135 of 192 changes: the longest wait was 570 steps, and 24 times the next switch came first.',
     why: CIRCUIT_WHY,
   }),
 );

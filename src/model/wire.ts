@@ -111,15 +111,24 @@ export interface Ground {
   size: number;
   /** For each lamp, whether the way reaches it. */
   reached: boolean[];
+  /**
+   * For each lamp, whether slime can never come to it: a wall shuts every way. With Light shuts the way (ADR 0132) light
+   * does it too; without that rule some slime gets through the light.
+   */
+  never: boolean[];
+  /** Whether a food lies in the channels besides the battery: with Supply reach the slime at it lives on when it is cut off. */
+  fed: boolean;
 }
 
 const reaches = (joined: Uint8Array, cells: readonly number[]) => cells.some((c) => joined[c]);
 
+/** `door`: a lit cell is shut (engine/supply.ts lightShutsOn()). */
 export function groundOf(
   env: Uint8Array,
   width: number,
   height: number,
   discs: { battery: Disc; lamps: readonly Disc[] },
+  door: boolean,
 ): Ground {
   const cells = width * height;
   const [open, light, dark] = [new Uint8Array(cells), new Uint8Array(cells), new Uint8Array(cells)];
@@ -134,8 +143,21 @@ export function groundOf(
   const way = flood(width, height, dark, battery);
   for (const cell of way) size += cell;
   const channel = flood(width, height, open, battery);
-  return { width, height, battery, lamps, open, channel, light, way, size, reached: lamps.map((l) => reaches(way, l)) };
+  const [reached, never] = [lamps.map((l) => reaches(way, l)), lamps.map((l) => !reaches(door ? way : channel, l))];
+  // The edge of the food of the battery is a cell wide.
+  const { x, y, r } = discs.battery;
+  const far = (i: number) => Math.hypot((i % width) + 0.5 - x, Math.floor(i / width) + 0.5 - y) > r + 2;
+  const fed = open.some((o, i) => o === 1 && (env[i * 4 + 1] ?? 0) >= 128 && far(i));
+  return { width, height, battery, lamps, open, channel, light, way, size, reached, never, fed };
 }
+
+/**
+ * Why the lamps cannot show `wanted` on this ground: the way to a lamp that should be on is `shut`, or a way without
+ * light or walls leads to a lamp that should be off, `open`. Undefined on the ground of the scene.
+ */
+export type Misfit = 'shut' | 'open' | undefined;
+export const misfit = ({ reached, never }: Pick<Ground, 'reached' | 'never'>, wanted: readonly boolean[]): Misfit =>
+  wanted.some((on, i) => on && never[i]) ? 'shut' : wanted.some((on, i) => !on && reached[i]) ? 'open' : undefined;
 
 export interface Reading {
   /** 1 for every cell of the tube that is joined to the battery. */
@@ -144,6 +166,8 @@ export interface Reading {
   lamps: boolean[];
   /** The share of the open way that holds joined slime. */
   filled: number;
+  /** The number of dark cells with slime that no dark way joins to the battery: the light or a wall cut it off. */
+  apart: number;
 }
 
 /**
@@ -157,9 +181,12 @@ export function read(g: Ground, trail: ArrayLike<number>, level: number): Readin
     good[i] = g.open[i] && t > 0 && t >= level ? 1 : 0;
   }
   const joined = flood(g.width, g.height, good, g.battery);
-  let inside = 0;
-  for (let i = 0; i < joined.length; i++) if (joined[i] && g.way[i]) inside++;
-  return { joined, lamps: g.lamps.map((l) => reaches(joined, l)), filled: inside / Math.max(1, g.size) };
+  let [inside, apart] = [0, 0];
+  for (let i = 0; i < joined.length; i++) {
+    if (joined[i] && g.way[i]) inside++;
+    if (good[i] && !g.way[i] && (g.light[i] ?? 0) < 128) apart++;
+  }
+  return { joined, lamps: g.lamps.map((l) => reaches(joined, l)), filled: inside / Math.max(1, g.size), apart };
 }
 
 /** A lamp as the picture shows it: `on` follows the reading `raw`, which is the same since the step `since`. */
@@ -215,10 +242,23 @@ export const switched = (run: Run, step: number): Run => ({
 });
 
 /**
+ * The run after a change of the ground by hand at `step`. The way is another one, so the best share of the old way says
+ * nothing: slime that grows back over a longer way must not count as standing still.
+ */
+export const regrounded = (run: Run, step: number): Run => ({ ...run, best: 0, grew: step });
+
+/**
  * The run after a reading at `step`. `wanted`: what the lamps should show. An answer is right once the way is filled and
  * every lamp was steady. It stays right until a lamp goes wrong: then the wire broke, or the user changed the ground.
+ * `stuck`: the ground cannot give the answer (misfit()), so there is nothing to wait for.
  */
-export function next(run: Run, { lamps: raw, filled }: Reading, wanted: readonly boolean[], step: number): Run {
+export function next(
+  run: Run,
+  { lamps: raw, filled }: Pick<Reading, 'lamps' | 'filled'>,
+  wanted: readonly boolean[],
+  step: number,
+  stuck = false,
+): Run {
   const rests = (run.phase === 'right' || run.phase === 'healing') && step - run.changed >= SETTLED;
   const wait = rests ? QUICK : STEADY;
   const lamps = run.lamps.map((l, i) => steady(l, raw[i] ?? false, step, wait));
@@ -226,6 +266,7 @@ export function next(run: Run, { lamps: raw, filled }: Reading, wanted: readonly
   const calm = step - run.changed >= STEADY && lamps.every((l) => l.on === l.raw && step - l.since >= wait);
   if (agree && (run.phase === 'right' || (calm && filled >= FILLED)))
     return { ...run, lamps, wait, best: filled, grew: step, last: step, phase: 'right' };
+  if (stuck) return { ...run, lamps, wait, best: 0, grew: step, phase: 'wrong' };
   if (run.phase === 'right') return { ...run, lamps, wait, best: filled, grew: step, phase: 'healing' };
   // Growth of less than a hundredth of the way is the noise of the agents.
   const more = filled > run.best + 0.01;

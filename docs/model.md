@@ -643,6 +643,8 @@ byte of 128 or more is **shut**, the threshold of a wall.
 - **An agent in a shut cell** at the start of its step counts as one under a painted wall: it dies while growth runs
   (7.1), and else it goes back into its colony (7.2). It does so also when the scene starts with light over agents, and
   when the setting comes on.
+- **Without growth an agent can come to the other side of the light** in this way, and with the tool Cut too. The search
+  for its colony looks for plasm of its strain and asks for no way there (ADR 0131). With growth the agent dies.
 - **No tool, no respawn and no birth** puts an agent onto a shut cell. A birth (9) takes a shut neighbour for a wall, also
   beside a corner.
 - **The rest stays.** The sensors read over the light, so it still drives the agents off. The trail spreads onto shut
@@ -849,14 +851,14 @@ which plasm is cut off from every food. Every cell holds a supply R of its strai
 left. The flow, the pressure and D stay as they are. Code: `supply` in `flow.wgsl` and `flow.frag`, a CPU copy in
 `flow-reference.ts`, the numbers in `supply.ts`.
 
-1. **At a food.** R = 1 on a cell of a food that holds a tube.
+1. **At a food.** R = 1 on a cell of a food that holds a tube, also when the cell is lit. This goes before all rules below.
 2. **No covered food.** While the strain covers no food (no site has a port, 8.2), R = 1 on all its plasm. So a young
    colony does not starve before its first food, and nor does a colony that lost its last one.
 3. **One hop per step.** Else R is the most that one of the 8 cells at a distance of 3 cells had in the last step, less
    the loss of the hop, and at least 0. The loss is 3 / L_R. Where the trail is thin it is 0.37.
 4. **Closed ways.** A hop counts only if its target and the two cells between are open. While light shuts the way
    (7.9) they must also be dark.
-5. **No plasm, no supply.** R = 0 where T_s < 0.45 of the low level of a tube, on a wall, and on a
+5. **No plasm, no supply.** Else R = 0 where T_s < 0.45 of the low level of a tube, on a wall, and on a
    lit cell while light shuts the way.
 6. **Thin** means T_s < 0.4 of the full level of a tube (8.1). An abandoned trail fades through this band, so it passes
    nothing on.
@@ -1212,7 +1214,7 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | The flow over 8 neighbours (8.1)        | `flow.gpu.test.ts`: both passes against the CPU copy, base 0.002; a diagonal vein over 8 and 4; no edge past a corner           |
 | Base and flux to the front (8.1, 8.7)   | `flow-sinks.gpu.test.ts`: the flow with the sinks, base 0.002 and k = 2, the drift at k = 2; `sinks.gpu.test.ts`: budget        |
 | The CPU copy over 8 neighbours (8.1)    | `research/front/research.test.ts`: the pressure and Q of the prototype with `stencil=8 solver=app`, to float32                  |
-| Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 5 cases; bytes 127 and 128; under new light; tools; births; the sensors   |
+| Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 7 cases; bytes 127 and 128; under light; tools; births; the sensors       |
 | The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
 | Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link      |
 | The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                  |

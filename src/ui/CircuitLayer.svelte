@@ -9,7 +9,7 @@
   import type { Engine } from '../engine/engine';
   import { circuitOf, planOf, SIZE, toShape, type Circuit } from '../model/circuits';
   import { presetById } from '../model/presets';
-  import { field, flip, patchNow, shown, watchCircuit, wire } from './circuit.svelte';
+  import { beside, field, flip, patchNow, shown, watchCircuit, wire } from './circuit.svelte';
   import Lamp from './Lamp.svelte';
   import { layers, type Layer } from './film/layers';
   import { frameToCanvas, railsKey } from './rails';
@@ -21,10 +21,17 @@
   const plan = $derived(circuit && planOf(circuit));
   const row = $derived(switches()?.row ?? '');
   const now = $derived(shown());
-  /** What to do, until the user has turned a switch: the picture alone does not say it. */
+  /** What happens now, or what to do until the user has turned a switch: the picture alone does not say it. */
   const hint = $derived.by(() => {
-    if (wire.touched || app.hideUi || app.video) return '';
-    if (now.phase === 'growing') return `The slime grows to the lamp${circuit?.lamps.length === 1 ? '' : 's'}`;
+    if (app.hideUi || app.video) return '';
+    const lamps = `lamp${circuit?.lamps.length === 1 ? '' : 's'}`;
+    if (now.phase === 'growing') return `The slime grows to the ${lamps}`;
+    const also = beside();
+    if (also === 'waits') return 'The slime grows back to the lamp';
+    if (also === 'shut') return 'Light or a wall shuts the way to the lamp';
+    if (also === 'open') return 'A dark way leads to a lamp that should be off';
+    if (also === 'dies') return 'Slime that is cut off dies soon';
+    if (wire.touched) return '';
     return app.tool === 'pan' ? 'Flip a switch, or tap a bar of light' : 'Flip a switch';
   });
 

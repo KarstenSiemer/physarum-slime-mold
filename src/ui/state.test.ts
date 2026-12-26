@@ -287,6 +287,31 @@ describe('the current scene', () => {
     expect([app.settings.lattice, latticeLeft(), sceneChanged()]).toEqual([null, undefined, true]);
   });
 
+  it('gives a slime circuit a Supply reach that fits its grid, and keeps one that the user has set (ADR 0132)', async () => {
+    const { app, latticeValue, loadPreset, pickGrid, sceneChanged, useSceneLattice } = await fresh();
+    loadPreset('stair-light');
+    const reach = () => app.settings.supplyReach;
+    expect([app.settings.lattice, reach()]).toEqual([[270, 100], 900]);
+    // 1,024 cells on the long side are 3.8 times as many as 270.
+    pickGrid('1024');
+    expect(reach()).toBe(3450);
+    // The end of the slider.
+    pickGrid('2048');
+    expect(reach()).toBe(4000);
+    useSceneLattice();
+    expect([reach(), sceneChanged()]).toEqual([900, false]);
+    pickGrid('512');
+    pickGrid(latticeValue([270, 100]));
+    expect([reach(), sceneChanged()]).toEqual([900, false]);
+    app.settings.supplyReach = 1500;
+    pickGrid('1024');
+    expect(reach()).toBe(1500);
+    // Another scene keeps what it has.
+    loadPreset('maze');
+    pickGrid('1024');
+    expect(reach()).toBe(0);
+  });
+
   it('opens an old link of a scene of Jones as it was made, on the grid shaped like the screen', async () => {
     const { app, latticeLeft, linkUnchanged, loadPreset, openLink, sceneChanged, useSceneLattice } = await fresh();
     const old = { ...(presetById('steiner')?.settings() ?? defaultSettings()), lattice: null, resolution: 256 };
@@ -1410,8 +1435,8 @@ describe('dead agents for the inoculate tool', () => {
 describe('the model switch', () => {
   const BASE = 'The Jones model has only Jones’ rules.';
   /** The settings that decide the tools: the model and the Slime life time, as a scene has them. */
-  const EXTENDED = { model: 'extended', slimeLife: 144 } as const;
-  const JONES = { model: 'jones', slimeLife: 144 } as const;
+  const EXTENDED = { model: 'extended', slimeLife: 144, flow: true, supplyReach: 0 } as const;
+  const JONES = { ...EXTENDED, model: 'jones' } as const;
 
   // ADR 0044: Jones' papers have repellent sources, and no light that releases a repellent. Both models offer every
   // tool with its key, but for the Slime tool, which the Jones model does not have (ADR 0055). The Jones model names the
@@ -1419,6 +1444,10 @@ describe('the model switch', () => {
   it('offers every tool but Slime in both models, and names light a repellent in the Jones model', async () => {
     const { TOOLS, lightName, toolsFor } = await fresh();
     expect(toolsFor(EXTENDED)).toEqual(TOOLS);
+    // With a supply from the foods the agents that a user puts down far away die (ADR 0132).
+    const inoculate = (s: Parameters<typeof toolsFor>[0]) => toolsFor(s).find((t) => t.id === 'inoculate')?.help;
+    expect(inoculate({ ...EXTENDED, supplyReach: 900 })).toContain('With Supply reach');
+    expect(inoculate({ ...EXTENDED, supplyReach: 900, flow: false })).not.toContain('With Supply reach');
     const jones = toolsFor(JONES);
     const shared = TOOLS.filter((t) => t.id !== 'slime');
     expect(jones.map((t) => [t.id, t.key])).toEqual(shared.map((t) => [t.id, t.key]));

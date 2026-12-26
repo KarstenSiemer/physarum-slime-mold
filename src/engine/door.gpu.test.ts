@@ -93,19 +93,28 @@ describe.each(Object.entries(BACKENDS))('the rules of the light switches on %s (
       i % 4 === lane && off((i / 4 - lane / 4) % W, Math.floor(i / 4 / W)) < 1.5 ? 255 : 0,
     );
   it.each([
-    ['with steps of a cell', {}, {}],
-    ['with steps of 6 cells', {}, { stepSize: 6 }],
-    ['where agents share cells', { collisions: false }, { stepSize: 3 }],
-    ['with growth', GROWS, {}],
-    ['with growth and steps of 6 cells', GROWS, { stepSize: 6 }],
+    ['with steps of a cell', {}, {}, false],
+    ['with steps of 6 cells', {}, { stepSize: 6 }, false],
+    ['where agents share cells', { collisions: false }, { stepSize: 3 }, false],
+    ['with growth', GROWS, {}, false],
+    ['with growth and steps of 6 cells', GROWS, { stepSize: 6 }, false],
+    // A wall on the grid turns the clearance map on, and the map knows nothing of the light.
+    ['with steps of 6 cells and a wall far away', {}, { stepSize: 6 }, true],
+    ['where agents share cells, with a wall far away', { collisions: false }, { stepSize: 6 }, true],
   ])(
     'stops the agents as a wall does, %s',
-    async (_name, patch, strain) => {
+    async (_name, patch, strain, corner) => {
       const s = scene(patch, { ...straight, ...strain });
       const [light, wall] = [await make(s, 1500), await make(s, 1500)];
       for (const sim of [light, wall]) settle(sim, s, 0.25, (x, y) => off(x, y) > 6, 700);
-      light.writeEnv(bytes(2));
-      wall.writeEnv(bytes(0));
+      for (const [sim, lane] of [
+        [light, 2],
+        [wall, 0],
+      ] as const) {
+        const env = bytes(lane);
+        if (corner) env[(W - 1) * 4] = 255;
+        sim.writeEnv(env);
+      }
       const shut = await shutCells(light);
       expect(shut.reduce((sum, v) => sum + v)).toBeGreaterThan(100);
       light.run(40);
@@ -139,6 +148,78 @@ describe.each(Object.entries(BACKENDS))('the rules of the light switches on %s (
       }
       expect(over > 0, `byte ${String(byte)}`).toBe(passed);
     }
+  }, 240_000);
+
+  it('holds an agent that finds no way out of the light still, and it leaves no trail', async () => {
+    // Everything is lit, so no agent finds plasm in the dark. A step is so short that most agents stay in their cell.
+    const s = scene({}, { ...straight, stepSize: 0.2 });
+    const run = async (lit: boolean) => {
+      const sim = await make(s);
+      settle(sim, s, 0.2, () => true);
+      if (lit) sim.writeEnv(Uint8Array.from({ length: W * H * 4 }, (_, i) => (i % 4 === 2 ? 255 : 0)));
+      const before = living(await sim.readAgents());
+      sim.run(1);
+      const places = (agents: readonly AgentState[]) => agents.map(({ x, y }) => [x, y]);
+      return { before: places(before), after: places(living(await sim.readAgents())), counts: await sim.readCounts() };
+    };
+    const lit = await run(true);
+    expect(lit.before.length).toBeGreaterThan(400);
+    expect(lit.after).toEqual(lit.before);
+    expect(Math.max(...lit.counts)).toBe(0);
+    const dark = await run(false);
+    expect(dark.after).not.toEqual(dark.before);
+    expect(Math.max(...dark.counts)).toBeGreaterThan(0);
+  }, 240_000);
+
+  it('keeps the rules of thick trail', async () => {
+    const run = async (lightShuts: boolean, thick: Partial<Settings['strains'][number]>) => {
+      const s = scene({ collisions: false, lightShuts }, { stepSize: 1, sensorOffset: 5, ...thick });
+      const sim = await make(s);
+      settle(sim, s, 0.3, () => true);
+      sim.run(12);
+      return living(await sim.readAgents());
+    };
+    const thick = { sensorAdd: 6, stepAdd: 2, stepNoise: 0.5 };
+    // No cell is lit: the rule changes nothing.
+    expect(await run(true, thick)).toEqual(await run(false, thick));
+    expect(await run(true, thick)).not.toEqual(await run(true, {}));
+  }, 240_000);
+
+  // A user turns the settings in a running scene. A pass and its group of bindings must then fit together: on WebGPU a
+  // group of the pass before makes the device refuse all steps of the frame.
+  it('goes on when the rules, the growth and the flow go off and on in a run', async () => {
+    const s = scene({ ...GROWS, flow: true, supplyReach: 300 }, { stepSize: 1 });
+    const errors: string[] = [];
+    const heard = (e: GPUUncapturedErrorEvent) => errors.push(e.error.message);
+    const device = backend instanceof WebGpuBackend ? backend.gpu.device : undefined;
+    device?.addEventListener('uncapturederror', heard);
+    const sim = await make(s);
+    settle(sim, s, 0.2, () => true, 600);
+    // Two steps each, so that both halves of every pair of buffers have their groups.
+    const go = async (name: string) => {
+      for (let k = 0; k < 2; k++) {
+        const [before, step] = [await sim.readAgents(), sim.step];
+        sim.run(2);
+        await sim.finish();
+        expect([sim.step, errors], name).toEqual([step + 2, []]);
+        expect(await sim.readAgents(), name).not.toEqual(before);
+      }
+    };
+    await go('start');
+    for (const [name, patch] of [
+      ['no supply', { supplyReach: 0 }],
+      ['open light', { lightShuts: false }],
+      ['neither', { supplyReach: 0, lightShuts: false }],
+      ['no flow', { flow: false }],
+      ['no growth', { growth: false }],
+      ['over 8 neighbours', { flowEdges: 8 as const }],
+    ] as const) {
+      sim.update({ ...s, ...patch });
+      await go(name);
+      sim.update(s);
+      await go(`back from ${name}`);
+    }
+    device?.removeEventListener('uncapturederror', heard);
   }, 240_000);
 
   it('takes the agents under new light away with growth, and back into their colony without it', async () => {
@@ -288,48 +369,52 @@ describe.each(Object.entries(BACKENDS))('the rules of the light switches on %s (
     expect(Math.abs(died - share * before)).toBeLessThan(4 * Math.sqrt(before * share * (1 - share)));
   }, 240_000);
 
-  it('leaves the flow of the tubes as it is, bit for bit', async () => {
-    // Three foods, and a seed with which one of them neither gives nor takes in the first steps: it has no role.
-    const three = [true, true, true];
-    const seed = Array.from({ length: 200 }, (_, i) => i).find((i) => flowRoles(three, 1, i).includes(0)) ?? -1;
-    expect(seed).toBeGreaterThanOrEqual(0);
-    const plain = scene({ flow: true, lightShuts: false, seed });
-    const foods = [8, 30, 54].map((x): FoodStroke => [
-      { kind: 'food', from: [x + 0.5, 10.5], to: [x + 0.5, 10.5], radius: 2.5 },
-    ]);
-    const [a, b] = [await make({ ...plain, supplyReach: 90 }, 10), await make(plain, 10)];
-    const trail = Float32Array.from({ length: W * H * 4 }, (_, i) => (i % 4 ? 0 : 20));
-    const roles = (m: Float32Array) => m.map((v, i) => (i % 4 === 3 ? Math.max(0, v) : v));
-    for (const sim of [a, b]) {
-      sim.paint(foods.flat());
-      sim.foodSites(flowSites(foods, W, H, 'box'));
-    }
-    // From the start of a memory in which no site gave or took yet: then the tubes must not adapt in the first step.
-    // From the second time on the sites have their ports already. Pressures up to twice the limit stand on the grid: the
-    // limit of a site lies around the mean of the sites with a role.
-    for (let round = 0; round < 6; round++) {
-      const rnd = random(100 + round);
-      const limit = FLOW.head * plain.flowStrength;
-      const pressure = Float32Array.from({ length: W * H * 4 }, () => (4 * rnd() - 2) * limit);
-      for (const [sim, w] of [
-        [a, -2],
-        [b, 0],
-      ] as const) {
-        sim.writeFlow(Float32Array.from({ length: W * H * 4 }, (_, i) => [0.3, 1, 0, w][i % 4] ?? 0));
-        sim.writePressure(pressure);
+  it.each([4, 8] as const)(
+    'leaves the flow of the tubes over %i neighbours as it is, bit for bit',
+    async (flowEdges) => {
+      // Three foods, and a seed with which one of them neither gives nor takes in the first steps: it has no role.
+      const three = [true, true, true];
+      const seed = Array.from({ length: 200 }, (_, i) => i).find((i) => flowRoles(three, 1, i).includes(0)) ?? -1;
+      expect(seed).toBeGreaterThanOrEqual(0);
+      const plain = scene({ flow: true, lightShuts: false, seed, flowEdges });
+      const foods = [8, 30, 54].map((x): FoodStroke => [
+        { kind: 'food', from: [x + 0.5, 10.5], to: [x + 0.5, 10.5], radius: 2.5 },
+      ]);
+      const [a, b] = [await make({ ...plain, supplyReach: 90 }, 10), await make(plain, 10)];
+      const trail = Float32Array.from({ length: W * H * 4 }, (_, i) => (i % 4 ? 0 : 20));
+      const roles = (m: Float32Array) => m.map((v, i) => (i % 4 === 3 ? Math.max(0, v) : v));
+      for (const sim of [a, b]) {
+        sim.paint(foods.flat());
+        sim.foodSites(flowSites(foods, W, H, 'box'));
       }
-      for (const steps of [1, 2]) {
-        for (const sim of [a, b]) {
-          sim.writeTrail(trail);
-          sim.run(steps);
+      // From the start of a memory in which no site gave or took yet: then the tubes must not adapt in the first step.
+      // From the second time on the sites have their ports already. Pressures up to twice the limit stand on the grid: the
+      // limit of a site lies around the mean of the sites with a role.
+      for (let round = 0; round < 6; round++) {
+        const rnd = random(100 + round);
+        const limit = FLOW.head * plain.flowStrength;
+        const pressure = Float32Array.from({ length: W * H * 4 }, () => (4 * rnd() - 2) * limit);
+        for (const [sim, w] of [
+          [a, -2],
+          [b, 0],
+        ] as const) {
+          sim.writeFlow(Float32Array.from({ length: W * H * 4 }, (_, i) => [0.3, 1, 0, w][i % 4] ?? 0));
+          sim.writePressure(pressure);
         }
-        const [got, want] = [await a.readFlow(), await b.readFlow()];
-        expect(got.some((v, i) => i % 4 === 3 && v < 0)).toBe(true);
-        expect(roles(got)).toEqual(want);
-        expect(await a.readPressure()).toEqual(await b.readPressure());
+        for (const steps of [1, 2]) {
+          for (const sim of [a, b]) {
+            sim.writeTrail(trail);
+            sim.run(steps);
+          }
+          const [got, want] = [await a.readFlow(), await b.readFlow()];
+          expect(got.some((v, i) => i % 4 === 3 && v < 0)).toBe(true);
+          expect(roles(got)).toEqual(want);
+          expect(await a.readPressure()).toEqual(await b.readPressure());
+        }
       }
-    }
-  }, 240_000);
+    },
+    240_000,
+  );
 
   it('spreads the supply as the CPU copy says, around walls and only over plasm', async () => {
     const s = scene({ flow: true, supplyReach: 60, flowFull: 0.5 });

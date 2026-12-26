@@ -8,13 +8,16 @@ import {
   freshRun,
   groundOf,
   LEVEL,
+  misfit,
   next,
   PATIENCE,
   read,
+  regrounded,
   SETTLED,
   STEADY,
   steady,
   switched,
+  type Ground,
   type Run,
 } from './wire';
 
@@ -54,13 +57,14 @@ describe('the distances', () => {
 });
 
 /** One channel of 20 × 3 cells with the battery left and one lamp right. `lit`: the cells with light. */
-function channel(lit: (x: number) => boolean) {
+function channel(lit: (x: number) => boolean, { door = true, wall = -1, food = -1 } = {}) {
   const env = new Uint8Array(20 * 3 * 4);
   for (let i = 0; i < 60; i++) {
-    if (Math.floor(i / 20) !== 1) env[i * 4] = 255;
+    if (Math.floor(i / 20) !== 1 || i % 20 === wall) env[i * 4] = 255;
+    if (i % 20 === food) env[i * 4 + 1] = 255;
     if (lit(i % 20)) env[i * 4 + 2] = 255;
   }
-  return groundOf(env, 20, 3, { battery: { x: 1.5, y: 1.5, r: 0.5 }, lamps: [{ x: 18.5, y: 1.5, r: 0.5 }] });
+  return groundOf(env, 20, 3, { battery: { x: 1.5, y: 1.5, r: 0.5 }, lamps: [{ x: 18.5, y: 1.5, r: 0.5 }] }, door);
 }
 const trail = (f: (x: number) => number) => Float32Array.from({ length: 60 }, (_, i) => f(i % 20));
 
@@ -70,6 +74,44 @@ describe('the reading', () => {
     const cut = channel((x) => x >= 8 && x < 12);
     expect([cut.reached, cut.size]).toEqual([[false], 8]);
     expect(cut.channel.reduce((a, b) => a + b)).toBe(20);
+  });
+  it('knows when the lamps cannot be right: the way is shut, or it is open to a lamp that should be off', () => {
+    const lit = (x: number) => x >= 8 && x < 12;
+    const both = (g: Ground) => [misfit(g, [true]), misfit(g, [false])];
+    expect(both(channel(() => false))).toEqual([undefined, 'open']);
+    expect(both(channel(lit))).toEqual(['shut', undefined]);
+    // Without the rule Light shuts the way some slime gets through the light, but not through a wall.
+    expect(both(channel(lit, { door: false }))).toEqual([undefined, undefined]);
+    expect(both(channel(() => false, { door: false, wall: 10 }))).toEqual(['shut', undefined]);
+  });
+  it('finds a food besides the battery', () => {
+    expect([-1, 1, 3, 18].map((food) => channel(() => false, { food }).fed)).toEqual([false, false, false, true]);
+  });
+  it('counts the slime that the light or a wall cut off, not that in the light', () => {
+    const slime = trail(() => 9);
+    const cut = channel((x) => x >= 8 && x < 12);
+    expect([
+      read(
+        channel(() => false),
+        slime,
+        2,
+      ).apart,
+      read(cut, slime, 2).apart,
+    ]).toEqual([0, 8]);
+    expect(
+      read(
+        cut,
+        trail((x) => (x < 12 ? 9 : 1)),
+        2,
+      ).apart,
+    ).toBe(0);
+    expect(
+      read(
+        channel(() => false, { wall: 10 }),
+        slime,
+        2,
+      ).apart,
+    ).toBe(9);
   });
   it('needs the level on every cell of the tube', () => {
     const g = channel(() => false);
@@ -132,7 +174,7 @@ function through(run: Run, from: number, to: number, wanted: boolean[], at: (ste
   const phases: [number, string][] = [];
   for (let step = from; step <= to; step += EVERY) {
     const [lamp, filled] = at(step);
-    run = next(run, { joined: new Uint8Array(0), lamps: [lamp], filled }, wanted, step);
+    run = next(run, { lamps: [lamp], filled }, wanted, step);
     if (phases.at(-1)?.[1] !== run.phase) phases.push([step, run.phase]);
   }
   return { run, phases };
@@ -145,7 +187,7 @@ describe('the phases of a run', () => {
       ...{ SETTLED: 300, PATIENCE: 500 },
     });
     // The pulse to a lamp takes as long as the lamp waits: short on a wire at rest, long after a switch.
-    const after = (run: Run) => next(run, { joined: new Uint8Array(0), lamps: [false], filled: 1 }, [true], 410).wait;
+    const after = (run: Run) => next(run, { lamps: [false], filled: 1 }, [true], 410).wait;
     expect([after(grown()), after(switched(grown(), 400))]).toEqual([EVERY, STEADY]);
   });
   const grown = () => through(freshRun(1), 0, 400, [true], (s) => [s >= 300, s / 400]).run;
@@ -188,6 +230,30 @@ describe('the phases of a run', () => {
       [910, 'wrong'],
     ]);
     expect(through(freshRun(1), 0, 3000, [true], (s) => [false, s / 3000]).phases).toEqual([[0, 'growing']]);
+  });
+  it('says wrong at once on a ground that cannot give the answer, once a lamp is not right', () => {
+    const at = (run: Run, lamp: boolean, step: number, stuck: boolean) =>
+      next(run, { lamps: [lamp], filled: 0.7 }, [true], step, stuck);
+    // Light over the wire: the lamp shines until its tube breaks.
+    let run = at(grown(), true, 410, true);
+    expect(run.phase).toBe('right');
+    run = at(at(run, false, 420, true), false, 430, true);
+    expect(run.phase).toBe('wrong');
+    // The light is gone again: the slime grows back.
+    expect(at(regrounded(run, 440), false, 440, false).phase).toBe('growing');
+  });
+  it('starts its patience anew when the ground changes by hand: the way is another one', () => {
+    // The lamp waits behind a wall for longer than the patience, with a well filled way.
+    const wrong = through(grown(), 410, 1500, [true], () => [false, 0.74]).run;
+    expect(wrong.phase).toBe('wrong');
+    // The wall is gone. The way is longer now, so its filled share is far below the best one before.
+    const back = (s: number): [boolean, number] => [s >= 2100, Math.min(0.7, 0.35 + (s - 1500) / 1800)];
+    expect(through(regrounded(wrong, 1510), 1510, 2300, [true], back).phases).toEqual([
+      [1510, 'growing'],
+      [2150, 'right'],
+    ]);
+    // Without that the old best share would hold it at Wrong.
+    expect(through(wrong, 1510, 1900, [true], back).phases).toEqual([[1510, 'wrong']]);
   });
   it('goes from wrong to right when the answer comes late', () => {
     const wrong = through(switched(grown(), 400), 410, 1200, [false], () => [true, 1]).run;

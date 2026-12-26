@@ -383,10 +383,10 @@ const simSource = (frag: string): Source => [V + common + fullscreen, V + common
 /** A program of the view: a full-screen pass without the prelude. */
 const plainSource = (frag: string): Source => [V + 'precision highp float;\n' + fullscreen, V + frag];
 
-/** Compiles and links a program, waits for it and checks it. */
 /** The defines of the rules of ADR 0132. */
 const defined = (rules: readonly DoorRule[]) => rules.map((name) => `#define ${name} 1\n`).join('');
 
+/** Compiles and links a program, waits for it and checks it. */
 const built = (gl: GL, [vertex, fragment]: Source) => wrap(gl, program(gl, vertex, fragment));
 
 /**

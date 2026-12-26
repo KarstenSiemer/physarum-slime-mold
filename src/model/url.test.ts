@@ -34,12 +34,12 @@ async function heldBy(s: Settings) {
   return JSON.parse(await new Response(inflated).text()) as { strains: Record<string, unknown>[] };
 }
 
-/** Settings without the looks of ADR 0113 while they are at their defaults, as a link of before them holds them. */
 /** Settings without those of ADR 0132, which a link holds only when they are not at their defaults. */
 const withoutDoors = <T extends Partial<Settings>>(s: T) => {
   const { lightShuts: _s, flowFull: _f, supplyReach: _r, ...rest } = s;
   return rest;
 };
+/** Settings without the looks of ADR 0113 while they are at their defaults, as a link of before them holds them. */
 const withoutLooks = (s: object) =>
   Object.fromEntries(
     Object.entries(s).filter(

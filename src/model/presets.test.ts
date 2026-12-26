@@ -193,10 +193,10 @@ describe('presets', () => {
       // The Maze follows an experiment on the organism, with this app's flow: the extended model.
       if (p.group === 'jones' || p.group === 'papers')
         expect(s.model, p.id).toBe(p.id === 'maze' ? 'extended' : 'jones');
-      // The slime gate has no flow and no slime. The light circuits have both, and grow in each step (ADR 0132).
+      // No circuit has slime. The light circuits have the flow, and grow in each step (ADR 0132).
       const lit = p.circuit !== undefined;
-      if (p.group === 'circuits') expect(rules, p.id).toEqual(['extended', true, true, lit, lit]);
-      if (lit) expect([s.lightShuts, s.growthEvery, s.supplyReach, s.flowFull], p.id).toEqual([true, 1, 1800, 0.5]);
+      if (p.group === 'circuits') expect(rules, p.id).toEqual(['extended', true, true, lit, false]);
+      if (lit) expect([s.lightShuts, s.growthEvery, s.supplyReach, s.flowFull], p.id).toEqual([true, 1, 900, 0.5]);
       else expect([s.lightShuts, s.supplyReach, s.flowFull], p.id).toEqual([false, 0, 1]);
       if (p.group === 'papers') expect(p.figure, p.id).toBeDefined();
       if (p.group === 'shared') expect([s.collisions, s.density >= 1], p.id).toEqual([false, true]);

@@ -6,6 +6,7 @@ import { strainAgents } from '../engine/pack';
 import { foodStrokes } from '../engine/sites';
 import { agentCount, gridOf, gridSize } from '../engine/sizing';
 import { slimeSteps } from '../engine/slime';
+import { supplyOn } from '../engine/supply';
 import {
   circuitOf,
   keptAtStart,
@@ -151,8 +152,10 @@ const JONES_TOOLS: Partial<Record<Tool, { label?: string; help: string }>> = {
   },
 };
 
-/** The settings that decide which tools there are (toolsFor()). */
-type ToolSettings = Pick<Settings, 'model' | 'slimeLife'>;
+const INOCULATE_FAR = 'With Supply reach, slime that has no way of plasm to a food dies soon.';
+
+/** The settings that decide which tools there are, and what they say (toolsFor()). */
+type ToolSettings = Pick<Settings, 'model' | 'slimeLife' | 'flow' | 'supplyReach'>;
 
 /**
  * The tools as the settings have them: the same tools and keys in both models, with the names of JONES_TOOLS in Jones.
@@ -160,7 +163,11 @@ type ToolSettings = Pick<Settings, 'model' | 'slimeLife'>;
  * life time above 0.
  */
 export const toolsFor = (s: ToolSettings): readonly { id: Tool; key: string; label: string; help: string }[] => {
-  const tools = slimeSteps(s) > 0 ? TOOLS : TOOLS.filter((t) => t.id !== 'slime');
+  const there = slimeSteps(s) > 0 ? TOOLS : TOOLS.filter((t) => t.id !== 'slime');
+  // With a supply from the foods the agents of the tool may die at once (ADR 0132).
+  const tools = supplyOn(s)
+    ? there.map((t) => (t.id === 'inoculate' ? { ...t, help: `${t.help} ${INOCULATE_FAR}` } : t))
+    : there;
   return s.model === 'jones' ? tools.map((t) => ({ ...t, ...JONES_TOOLS[t.id] })) : tools;
 };
 
@@ -1297,7 +1304,26 @@ export function latticeLeft(): Lattice | undefined {
 export function useSceneLattice() {
   const lattice = app.sceneBase?.lattice;
   if (!lattice) return;
+  const before = longSide(app.settings);
   app.settings.lattice = [lattice[0], lattice[1]];
+  fitReach(before);
+}
+
+const longSide = ({ lattice, resolution }: Pick<Settings, 'lattice' | 'resolution'>) =>
+  lattice ? Math.max(...lattice) : resolution;
+
+/**
+ * The Supply reach of a slime circuit after another grid came in place of one with `before` cells on the long side. The
+ * plan of a circuit grows with the grid, so its ways get longer in cells, and a reach that is too short keeps every lamp
+ * dark (ADR 0132). A reach that the user has set stays.
+ */
+function fitReach(before: number) {
+  const own = circuitNow() && presetById(app.scene)?.settings();
+  if (!own?.supplyReach) return;
+  const { min, max, step } = globalSpec.supplyReach;
+  const fit = (side: number) =>
+    Math.min(max, Math.max(min + step, Math.ceil((own.supplyReach * side) / longSide(own) / step) * step));
+  if (app.settings.supplyReach === fit(before)) app.settings.supplyReach = fit(longSide(app.settings));
 }
 
 /**
@@ -1307,6 +1333,7 @@ export function useSceneLattice() {
 export function pickGrid(value: string) {
   const match = /^(\d+)x(\d+)$/.exec(value);
   const resolution = Number(value);
+  const before = longSide(app.settings);
   if (match) {
     const lattice: Lattice = [Number(match[1]), Number(match[2])];
     app.settings.lattice = lattice;
@@ -1317,6 +1344,7 @@ export function pickGrid(value: string) {
     app.settings.resolution = resolution;
     app.gridPicked = true;
   }
+  fitReach(before);
 }
 
 /** The value of a lattice in the panel's grid choice (pickGrid()). */

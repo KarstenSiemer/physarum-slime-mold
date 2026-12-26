@@ -90,7 +90,7 @@ describe.each(Object.entries(BACKENDS))('a slime circuit on %s (ADR 0122)', (_ki
     const [w, h] = [sim.width, sim.height];
     /** The lamp, and the living agents on lit cells and on dark cells that no dark way joins to the battery. */
     const look = async () => {
-      const ground = groundOf(await sim.readEnv(), w, h, discsOf(c, [w, h], 'box'));
+      const ground = groundOf(await sim.readEnv(), w, h, discsOf(c, [w, h], 'box'), true);
       const [agents, trail] = [await sim.readAgents(), await sim.strainTrail(0)];
       const on = agents.filter((a) => a.bits & 4).map((a) => Math.floor(a.y) * w + Math.floor(a.x));
       return {
