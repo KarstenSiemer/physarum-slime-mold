@@ -93,16 +93,22 @@ function linkStrain(st: Strain): Partial<Strain> {
  * drift (ADR 0070), the flux of their front (ADR 0086), their weight on slime and their reach to fresh ground (ADR
  * 0088), so a link without them is the link of before them. The neighbours and the base conductance of the flow are
  * in it only while the flow is on (ADR 0086): a link without them runs with 4 neighbours and 0.02, as it was made.
+ * Light shuts the way is in it only when it is on, and the full level of a tube and the supply reach only while the
+ * flow is on and they are not at their defaults (ADR 0132), so a link without them is the link of before them.
  * linkStrain() says what a link holds of each strain. The settings of the looks are in it only when they are not at
  * their defaults (ADR 0113): a link without them draws the picture of before them.
  */
 function linkSettings(s: Settings): Held {
   const held: Held = { ...s, strains: s.strains.map(linkStrain) };
+  const start = defaultSettings();
   if (s.meanWindow === MEAN_WINDOW) delete held.meanWindow;
   if (!s.flow) {
     delete held.flowEdges;
     delete held.flowBase;
   }
+  if (!s.lightShuts) delete held.lightShuts;
+  if (!s.flow || s.flowFull === start.flowFull) delete held.flowFull;
+  if (!s.flow || s.supplyReach === start.supplyReach) delete held.supplyReach;
   if (!s.territory) {
     delete held.territory;
     delete held.drift;
@@ -110,12 +116,11 @@ function linkSettings(s: Settings): Held {
     delete held.slimeWeight;
     delete held.freshReach;
   }
-  if (s.electrodeStrength === defaultSettings().electrodeStrength) delete held.electrodeStrength;
+  if (s.electrodeStrength === start.electrodeStrength) delete held.electrodeStrength;
   if (s.lightGrowth === 0 || s.model === 'jones') delete held.lightGrowth;
   if (s.slimeLife === 0 || s.model === 'jones') delete held.slimeLife;
   // The settings of the looks (LOOK_KEYS) only when they are not at the values that draw the picture of before them.
-  const d = defaultSettings();
-  for (const k of LOOK_KEYS) if (s[k] === d[k]) Reflect.deleteProperty(held, k);
+  for (const k of LOOK_KEYS) if (s[k] === start[k]) Reflect.deleteProperty(held, k);
   return held;
 }
 

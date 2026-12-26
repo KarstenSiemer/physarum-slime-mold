@@ -101,7 +101,7 @@ export const PROGRAM: readonly Entry[] = [
     from: 60,
     best: [800, 4600],
     ends: 4600,
-    flips: { first: 1300, every: 400 },
+    flips: { first: 1300, every: 500 },
   },
 ];
 

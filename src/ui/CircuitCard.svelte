@@ -5,8 +5,9 @@
 <script lang="ts">
   import { rowsOf, type Circuit } from '../model/circuits';
   import { EVERY, STEADY } from '../model/wire';
-  import { flip, shown, spoiled, triedRow } from './circuit.svelte';
-  import { sceneChanged, switches } from './state.svelte';
+  import { lightShutsOn } from '../engine/supply';
+  import { beside, flip, shown, spoiled, starves, triedRow } from './circuit.svelte';
+  import { app, sceneChanged, switches } from './state.svelte';
 
   const { circuit }: { circuit: Circuit } = $props();
 
@@ -21,12 +22,20 @@
   const digits = [0, 1, 2, 3];
   const binary = (n: number) => n.toString(2).padStart(2, '0');
 
+  /** An old link has the scene without the two rules of ADR 0132, and a user can turn each one off. */
+  const [tight, dies] = $derived([lightShutsOn(app.settings), starves()]);
+  const also = $derived(beside());
+
   const explain = $derived(
     {
       growing: 'The slime grows along the open channels.',
-      switching: 'The tube breaks under the new light and grows together where the light went off.',
+      switching: !tight
+        ? 'The tube breaks under the new light and grows together where the light went off.'
+        : also === 'waits'
+          ? 'Where the light went off, the slime grows back. After a rest that takes longer: the channel is empty then.'
+          : `No slime gets through the light. What it cuts off ${dies ? 'dies soon' : 'can live on'}.`,
       healing: 'The wire is broken without a switch. The slime grows together again.',
-      right: 'The lamps show what the table says.',
+      right: `The lamps show what the table says.${also === 'dies' ? ' The slime that is cut off dies soon.' : ''}`,
       wrong: 'The lamps do not show what the table says.',
     }[now.phase],
   );
@@ -60,6 +69,10 @@
     <p class="muted">
       You changed the light of {bad.join(' and ')}. Flip {bad.length === 1 ? 'the switch' : 'these switches'} to set it anew.
     </p>
+  {:else if also === 'shut'}
+    <p class="muted">Light or a wall shuts the way to a lamp that should be on. Erase it, or reload the scene.</p>
+  {:else if also === 'open'}
+    <p class="muted">A dark way leads to a lamp that should be off. Reload the scene to close it.</p>
   {:else if now.phase === 'wrong' && sceneChanged()}
     <p class="muted">You changed the ground or a setting. Reload the scene to get it back.</p>
   {/if}
@@ -129,8 +142,21 @@
       off is dim first.
     </p>
     <p>
-      The battery is the food where the slime starts. It gives no energy, and slime that is cut off lives on. The slime
-      does not decide anything, and no lamp can switch the light of a next circuit yet.
+      The battery is the food where the slime starts.
+      {#if tight}
+        No slime moves through the light: that is a rule of this app, and no study of the living slime mold has shown
+        it.
+      {:else}
+        Some slime gets through the light.
+      {/if}
+      {#if dies}
+        By another rule of this app only slime with a way to the battery lives: what is cut off dies within about 400
+        steps, or 7 seconds. So after a rest a lamp needs longer, since the slime must first grow back through the empty
+        channel.
+      {:else}
+        Slime that is cut off can live on.
+      {/if}
+      The slime does not decide anything, and no lamp can switch the light of a next circuit yet.
     </p>
     <p>
       In the sources that we found, nobody has shown yet that light cuts a tube between two foods of a living slime

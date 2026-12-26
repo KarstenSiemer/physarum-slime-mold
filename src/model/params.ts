@@ -435,6 +435,25 @@ export const globalSpec = {
     step: 0.0001,
     log: true,
   },
+  // The trail of a full tube (ADR 0132; engine/flow.ts trailLevels()), in the unit of FLOW.trailFull, whose value is the
+  // default. Its least value stays above the low level of a tube, 0.2.
+  flowFull: {
+    label: 'Trail of a full tube',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes. A cell holds a full tube from this much trail on. At a decay of 0.1 the unit is the trail that one agent leaves in one step; at another decay it changes with the trail that a cell then holds. A tube begins at 0.2 of this unit. At a low value a thin tube already counts as full, so it conducts well, and Supply reach passes through it without the extra loss of thin trail. At a high value only thick tubes count as full. 1 is the value of the model. The scenes with light switches have 0.5: there the wire comes back a little sooner after a rest.',
+    min: 0.25,
+    max: 12,
+    step: 0.25,
+  },
+  // The supply from the foods (ADR 0132; engine/supply.ts), a rule of this app. 0 is the code before. The most is above
+  // the longest way of the scenes, about 600 cells in Adds 0 to 3.
+  supplyReach: {
+    label: 'Supply reach',
+    unit: 'cells',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes. It is an invention of this app: no paper gives such a rule. Plasm that no way of plasm joins to a food within this many cells starves. Each food that the colony covers gives full supply. From there the supply goes through the plasm, 3 cells in each step, and it falls with every step on its way, much faster where the trail is thin. Plasm without supply starves with the full chance, and nothing is born there. After a cut the supply of the part that is cut off runs out in about a third of this many steps, and then its agents die within a few hundred steps. While the colony covers no food, all of its plasm has supply. At 0, the default, the rule is off. The value must be larger than the longest way from a food along the plasm, or the far end of the colony dies too. The scenes with light switches have 900, and with another grid the app sets the value that fits it. A piece of a real slime mold lives much longer: it can go on for days.',
+    min: 0,
+    max: 4000,
+    step: 50,
+  },
   // The drift of the rules of stage 4 (ADR 0065, decision 6; ADR 0070): the weight of the pressure of the flow in the
   // sensors of an agent. The panel shows it with the rules (ADR 0087). Whether each strain gets a weight of its own
   // stays open (part E4 of the engine, research/front/ENGINE.md). The forms that the help names are those that the
@@ -593,6 +612,16 @@ export const stepOrderHelp = {
   ref: 'Jones 2010, p. 133; Jones 2011, p. 1350; Fogleman 2020',
 } as const;
 
+/**
+ * Help for the switch "Light shuts the way" (`lightShuts`, ADR 0132) below Light strength; Learn → Controls lists it with
+ * the sliders.
+ */
+export const lightShutsHelp = {
+  label: 'Light shuts the way',
+  help: 'Only the extended model has this rule. It is an invention of this app: a lit cell works as a closed door. No agent moves onto a cell that is lit at half brightness or more, none jumps over it, no child is born there, and no tool puts an agent there. When light comes on over agents, they do what agents under a new wall do: with Growth and shrinkage they die, and without it they go back into their own colony. The sensors still read over the light, and the trail still spreads into it. The real slime mold flees light, and strong light harms it, but light is no closed door for it: in one experiment a thick tube between two foods stayed in the light. Without the rule, light only pushes agents away, and some of them walk through it. The scenes with light switches have the rule.',
+  ref: 'Nakagaki et al. 2007, Phys. Rev. Lett. 99: 068104 (a tube that stays in the light)',
+} as const;
+
 /** Help for the switch "Covered food releases less"; Learn → Controls lists it with the sliders. */
 export const coveredFoodHelp = {
   label: 'Covered food releases less',
@@ -721,6 +750,11 @@ export interface Settings extends Record<GlobalKey, number> {
   stepOrder: StepOrder;
   /** Flow in the tubes (flowHelp, ADR 0029), with `flowStrength`. Only in the extended model (constrain()). */
   flow: boolean;
+  /**
+   * A lit cell works as a wall for moves and births (lightShutsHelp, ADR 0132). Only in the extended model
+   * (constrain()).
+   */
+  lightShuts: boolean;
   /**
    * The neighbours of a cell in the flow (flowEdgesHelp, ADR 0086), with `flowBase`: in force while the flow is on.
    * The Jones model binds it to 4 (constrain()).
@@ -851,6 +885,7 @@ export function defaultSettings(): Settings {
     growth: false,
     stepOrder: 'sense-first',
     flow: false,
+    lightShuts: false,
     flowEdges: 4,
     territory: false,
     style: 'gel',
@@ -890,6 +925,9 @@ export function defaultSettings(): Settings {
     flowStrength: 8,
     // The base conductance of ADR 0029 (engine/flow.ts FLOW.base; ADR 0086).
     flowBase: 0.02,
+    // The full level of ADR 0029 (engine/flow.ts FLOW.trailFull), and no supply from the foods (ADR 0132).
+    flowFull: 1,
+    supplyReach: 0,
     // The crown of ADR 0065, decision 6: provisional until the scenes take the rules of stage 4 up (ADR 0070).
     drift: 1.5,
     // The sinks take 2 · I0 together (ADR 0065, decision 1; ADR 0086).
@@ -1016,6 +1054,10 @@ export function sanitize(input: unknown, drawn: Drawn = new Set(), order: StepOr
   out.flow = raw.flow === true;
   // So with the neighbours of the flow (ADR 0086): a link without them runs with 4, as it was made.
   out.flowEdges = raw.flowEdges === 8 ? 8 : 4;
+  // So with the two rules of ADR 0132: a link without them runs without them, and with the full level of a tube of
+  // before. The reach is a whole number of cells: 1e-300 would be a supply that no cell passes on.
+  out.lightShuts = raw.lightShuts === true;
+  out.supplyReach = Math.round(out.supplyReach);
   // So with the rules of stage 4 (ADR 0068): a link without the setting runs without them, as it was made.
   out.territory = raw.territory === true;
   // The reach to fresh ground counts the steps of a path, a whole number (ADR 0088). A link without it, or without the
@@ -1173,12 +1215,14 @@ function asJones(s: Settings): Settings {
   // So is the slime (ADR 0055): the Jones model has none, and packs a life time of 0 (engine/slime.ts slimeSteps()).
   // So are the rules of stage 4 (ADR 0068): they need the flow, and a link of the Jones model holds none of them, nor
   // their drift (ADR 0070), nor the flux of their front (ADR 0086), nor their weight on slime and reach to fresh ground
-  // (ADR 0088). Nor the neighbours and the base conductance of the flow (ADR 0086).
+  // (ADR 0088). Nor the neighbours and the base conductance of the flow (ADR 0086), nor the full level of a tube, the
+  // supply and the light that shuts the way (ADR 0132).
   const slime = s.slimeWeight === d.slimeWeight && s.freshReach === d.freshReach;
   const stage4 = !s.territory && s.drift === d.drift && s.frontFlux === d.frontFlux && slime;
   const own = s.lightGrowth === d.lightGrowth && s.slimeLife === d.slimeLife && stage4;
   const flow = !s.flow && s.flowStrength === d.flowStrength && s.flowEdges === d.flowEdges && s.flowBase === d.flowBase;
-  const ok = strainOk && bound && flow && own;
+  const supply = !s.lightShuts && s.flowFull === d.flowFull && s.supplyReach === d.supplyReach;
+  const ok = strainOk && bound && flow && own && supply;
   if (ok) return s;
   const strain = { ...st, food: self, light: self, share: 1 };
   for (const k of SHARED_CELL_KEYS) strain[k] = plain[k];
@@ -1189,6 +1233,9 @@ function asJones(s: Settings): Settings {
     flow: false,
     flowEdges: d.flowEdges,
     flowBase: d.flowBase,
+    flowFull: d.flowFull,
+    supplyReach: d.supplyReach,
+    lightShuts: false,
     territory: false,
     drift: d.drift,
     frontFlux: d.frontFlux,

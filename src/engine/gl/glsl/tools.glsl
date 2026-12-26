@@ -5,6 +5,15 @@ uniform sampler2D trail; // of the step before, a lane per strain
 uniform sampler2D env;
 uniform sampler2D occ; // agents per cell at the start of the step (collision mode); kind 5: cells taken so far
 
+// The setting Light shuts the way (`//#if SHUT` in ../../shaders/agents.wgsl, ADR 0132) and the supply from the foods
+// (`//#if SUPPLY`): programs.ts compiles the agent pass and the claim points with them only while they are on.
+#ifndef SHUT
+#define SHUT 0
+#endif
+#ifndef SUPPLY
+#define SUPPLY 0
+#endif
+
 // Separate random streams, so a tool or shrinkage never shifts the steering draws.
 const uint STEER = 0u;
 const uint TOOL = 1u;
@@ -20,7 +29,14 @@ bool vacant(int c) { return texelFetch(occ, cellCoord(c), 0).r < 0.5; }
 
 // A cell a tool may put an agent in: habitable, and with the rule empty at the start of the step (ADR 0008). Only
 // the rule reads `occ`.
+#if SHUT
+// With Light shuts the way also not lit (ADR 0132).
+bool openCell(int c) {
+  return habitable(c) && !isShut(texelFetch(env, cellCoord(c), 0)) && (P.cfg.w == 0u || vacant(c));
+}
+#else
 bool openCell(int c) { return habitable(c) && (P.cfg.w == 0u || vacant(c)); }
+#endif
 
 vec2 randomIn(vec2 center, float radius, inout uint rng) {
   float r = radius * sqrt(rand(rng));
@@ -102,6 +118,10 @@ Spot respawn(vec4 a, uint i) {
   if (!inTerritoryAt(q, bitsOf(a) & 3u)) return none;
 #endif
   vec4 m = flowMemoryOf(bitsOf(a) & 3u, q);
+#if SUPPLY
+  // No dead agent comes to life where the supply is out (ADR 0132). No draw.
+  if (cutOff(m.w)) return none;
+#endif
   if (m.y < F.c.z || rand(rng) >= F.e.z * (m.x - F.e.w) / (1.0 - F.e.w)) return none;
   return Spot(wrapPos(p), rand(rng) * TAU, c);
 }
@@ -109,10 +129,19 @@ Spot respawn(vec4 a, uint i) {
 
 // An alive agent whose cell is a wall: a wall was painted onto it (underWall in agents.wgsl, ADR 0038). Only while a
 // wall may lie over an alive agent (P.extra.w above 0, decision 8; gl/sim.ts painted).
+// With Light shuts the way an agent in a lit cell counts as one under a wall, also without P.extra.w (ADR 0132).
 bool underWall(vec4 a) {
+#if SHUT
+  if ((bitsOf(a) & ALIVE) == 0u) return false;
+  ivec2 q = cellXY(ivec2(floor(a.xy)));
+  if (q.x < 0) return false;
+  vec4 e = texelFetch(env, q, 0);
+  return (P.extra.w > 0u && isWall(e)) || isShut(e);
+#else
   if (P.extra.w == 0u || (bitsOf(a) & ALIVE) == 0u) return false;
   ivec2 q = cellXY(ivec2(floor(a.xy)));
   return q.x >= 0 && isWall(texelFetch(env, q, 0));
+#endif
 }
 
 // While growth runs (P.growth.x: Gf, 0 without growth or without its test), an alive agent in the wound of a held cut

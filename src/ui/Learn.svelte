@@ -4,6 +4,7 @@
     coveredFoodHelp,
     flowEdgesHelp,
     flowHelp,
+    lightShutsHelp,
     globalSpec,
     repellentSpec,
     scentReachSpec,
@@ -52,7 +53,7 @@
     'capacity',
   ]);
   // The values below the switch Flow in the tubes, listed after it.
-  const FLOW_KEYS = new Set<string>(['flowStrength', 'flowBase', 'drift', 'frontFlux']);
+  const FLOW_KEYS = new Set<string>(['flowStrength', 'flowBase', 'flowFull', 'supplyReach', 'drift', 'frontFlux']);
   const specs: { label: string; help: string; ref?: string }[] = [
     ...Object.values(strainSpec),
     // The values of the flow and of the rules of the growth front come after their switches, as in the panel.
@@ -61,6 +62,7 @@
       .map(([, v]) => v),
     // Light strength under the name that the Jones model gives it (ADR 0044).
     repellentSpec,
+    lightShutsHelp,
     scentReachSpec(),
     collisionsHelp,
     modelHelp,
@@ -76,6 +78,8 @@
     globalSpec.flowStrength,
     flowEdgesHelp,
     globalSpec.flowBase,
+    globalSpec.flowFull,
+    globalSpec.supplyReach,
     territoryHelp,
     globalSpec.drift,
     globalSpec.frontFlux,

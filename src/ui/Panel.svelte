@@ -9,6 +9,7 @@
     decayForReach,
     flowEdgesHelp,
     flowHelp,
+    lightShutsHelp,
     globalSpec,
     repellentSpec,
     growthHelp,
@@ -167,6 +168,7 @@
   let growthHelpOpen = $state(false);
   let flowHelpOpen = $state(false);
   let edgesHelpOpen = $state(false);
+  let shutsHelpOpen = $state(false);
   let territoryHelpOpen = $state(false);
   let tubeHelpOpen = $state(false);
   let slimeHelpOpen = $state(false);
@@ -483,6 +485,32 @@
     <Slider spec={globalSpec.foodStrength} bind:value={s.foodStrength} id="food" />
     <!-- The Jones model reads drawn light as a repellent source of its trail map, and names it so (ADR 0044). -->
     <Slider spec={extended ? globalSpec.lightStrength : repellentSpec} bind:value={s.lightStrength} id="light" />
+    {#if extended}
+      <!-- A lit cell as a closed door, a rule of the extended model only (ADR 0132). It acts at the next step. -->
+      <div class="check">
+        <label>
+          <input
+            type="checkbox"
+            bind:checked={s.lightShuts}
+            aria-describedby={shutsHelpOpen ? 'shuts-help' : undefined}
+          />
+          <span>{lightShutsHelp.label}</span>
+        </label>
+        <button
+          class="help"
+          type="button"
+          aria-expanded={shutsHelpOpen}
+          aria-controls="shuts-help"
+          aria-label="About {lightShutsHelp.label}"
+          onclick={() => (shutsHelpOpen = !shutsHelpOpen)}
+        >
+          ?
+        </button>
+      </div>
+      {#if shutsHelpOpen}
+        <p class="helptext" id="shuts-help">{lightShutsHelp.help} <cite>{lightShutsHelp.ref}</cite></p>
+      {/if}
+    {/if}
     <!-- The strength of the poles of the Electrode tool, in both models (ADR 0047). -->
     <Slider spec={globalSpec.electrodeStrength} bind:value={s.electrodeStrength} id="electrode" />
     <div class="check">
@@ -646,6 +674,9 @@
           <p class="helptext" id="edges-help">{flowEdgesHelp.help}</p>
         {/if}
         <Slider spec={globalSpec.flowBase} bind:value={s.flowBase} id="flow-base" />
+        <Slider spec={globalSpec.flowFull} bind:value={s.flowFull} id="flow-full" />
+        <!-- The supply from the foods (ADR 0132): plasm that no way of plasm joins to a food starves. -->
+        <Slider spec={globalSpec.supplyReach} bind:value={s.supplyReach} id="supply-reach" />
         <!-- The rules of the growth front run only with growth, and so with one agent per cell, and the flow
         (territoryOn(), ADR 0068); a switch restarts the scene. Their drift and their flux to the front act only with
         them (ADR 0070, ADR 0086). Their switch on also sets the levers of the Crown of veins (setRules(),

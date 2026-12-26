@@ -7,6 +7,7 @@ import { circuitOf, planOf, toShape } from '../model/circuits';
 import { fromFrame } from '../engine/environment';
 import { presetById } from '../model/presets';
 import { decodeLink, encodeLink } from '../model/url';
+import { PATIENCE } from '../model/wire';
 
 /** The modules of the app state, fresh for each test: the state lives in them. */
 async function open(id = 'stair-light') {
@@ -344,6 +345,92 @@ describe('the reading of a circuit', () => {
     expect([o.wire.phase, o.wire.lamps]).toEqual(['switching', [true]]);
     await go(o, engine, 600, () => 10);
     expect([o.wire.phase, o.triedRow('11')]).toEqual(['wrong', false]);
+    o.setEngine(undefined);
+  });
+
+  it('says that a lamp waits for the slime, and that slime which is cut off dies', async () => {
+    const o = await open();
+    o.forgetCircuit(true);
+    const engine = await withEngine(o);
+    await go(o, engine, 160, filled(o));
+    expect([o.shown().phase, o.beside()]).toEqual(['right', undefined]);
+    // B on: the light cuts the lamp off, and slime lives on in every dark cell.
+    o.setSwitches('11');
+    expect([o.shown().phase, o.beside()]).toEqual(['switching', undefined]);
+    const dark = (cell: number) => ((o.field.ground?.light[cell] ?? 0) < 128 ? 10 : 0);
+    await go(o, engine, 160, dark);
+    expect([o.shown().phase, o.beside(), o.starves()]).toEqual(['right', 'dies', true]);
+    await go(o, engine, 20, filled(o));
+    expect([o.shown().phase, o.beside()]).toEqual(['right', undefined]);
+    o.setSwitches('10');
+    // At once, before the first reading of the new row.
+    expect([o.shown().phase, o.beside()]).toEqual(['switching', 'waits']);
+    await go(o, engine, 160, filled(o));
+    expect([o.shown().phase, o.beside()]).toEqual(['right', undefined]);
+    // A food on a lamp feeds the slime there, as in an old link: then the app must not say that it dies.
+    const { width, height } = engine.sim;
+    const lamp = planOf(circuitOf('stair-light')).lamps[0] ?? [0, 0];
+    const at: [number, number] = [(lamp[0] / 270) * width, (lamp[1] / 100) * height];
+    engine.paint({ kind: 'food', from: at, to: at, radius: 5 });
+    engine.frame(performance.now(), 0);
+    o.setSwitches('11');
+    await go(o, engine, 160, dark);
+    expect([o.shown().phase, o.beside(), o.starves()]).toEqual(['right', undefined, false]);
+    o.setEngine(undefined);
+  });
+
+  it('says at once that painted light shuts the way, and that the slime grows once it is erased', async () => {
+    const o = await open();
+    o.forgetCircuit(true);
+    const engine = await withEngine(o);
+    await go(o, engine, 400, filled(o));
+    const { width, height } = engine.sim;
+    // Across the upper channel, between its two patches.
+    const [x, y] = [0.5 * width, 0.15 * height];
+    const stroke = { from: [x, y - 14] as [number, number], to: [x, y + 14] as [number, number], radius: 6 };
+    engine.paint({ kind: 'light', ...stroke });
+    engine.frame(performance.now(), 0);
+    await go(o, engine, 40, filled(o));
+    expect([o.shown().phase, o.beside(), o.spoiled()]).toEqual(['wrong', 'shut', []]);
+    await go(o, engine, 700, filled(o));
+    engine.paint({ kind: 'erase', ...stroke });
+    engine.frame(performance.now(), 0);
+    // The tube is there again, except beside the lamp.
+    const back = (cell: number) => (cell % width < 0.8 * width ? filled(o)(cell) : 0);
+    await go(o, engine, 100, back);
+    expect([o.shown().phase, o.beside()]).toEqual(['growing', undefined]);
+    await go(o, engine, 100, filled(o));
+    expect(o.shown().phase).toBe('right');
+    o.setSwitches('11');
+    await go(o, engine, 160, filled(o));
+    expect(o.shown().phase).toBe('right');
+    // Two holes in the wall beside a lit patch: a dark way leads around it, so the lamp cannot stay off.
+    const p = planOf(circuitOf('stair-light')).patches[1]?.at ?? [0, 0];
+    for (const dx of [-30, 30]) {
+      const hole: [number, number] = [((p[0] + dx) / 270) * width, ((p[1] - 11) / 100) * height];
+      engine.paint({ kind: 'erase', from: hole, to: hole, radius: 6 });
+    }
+    engine.frame(performance.now(), 0);
+    await go(o, engine, 100, filled(o));
+    expect([o.shown().phase, o.beside(), o.spoiled()]).toEqual(['wrong', 'open', []]);
+    o.setEngine(undefined);
+  });
+
+  it('waits anew for the slime after a change of the ground by hand', async () => {
+    const o = await open();
+    const engine = await withEngine(o);
+    const { width } = engine.sim;
+    // The slime stands still before the lamp.
+    const short = (cell: number) => (cell % width < 0.8 * width ? filled(o)(cell) : 0);
+    await go(o, engine, PATIENCE - 100, short);
+    expect(o.shown().phase).toBe('growing');
+    // A dot of wall beside the channels: it changes the ground, but not the way.
+    engine.paint({ kind: 'wall', from: [3, 3], to: [3, 3], radius: 1 });
+    engine.frame(performance.now(), 0);
+    await go(o, engine, 300, short);
+    expect([o.shown().phase, o.beside()]).toEqual(['growing', undefined]);
+    await go(o, engine, PATIENCE, short);
+    expect(o.shown().phase).toBe('wrong');
     o.setEngine(undefined);
   });
 

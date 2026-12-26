@@ -64,8 +64,12 @@ describe('the circuits of the app (src/model/circuits.ts)', () => {
     const { circuit, labels, lights } = made(m);
     const plan = planOf(app);
     expect(plan.lattice).toEqual(circuit.size);
-    // The foods and the walls, in the frame of the app and with the same digits.
-    expect(circuitShapes(app).slice(plan.patches.length)).toEqual(shapesOf(circuit));
+    // The foods and the walls, in the frame of the app and with the same digits. An old link holds the food of each
+    // lamp. Since ADR 0132 a lamp is no food.
+    const counted0122 = shapesOf(circuit);
+    expect(circuitShapes(app, true).slice(plan.patches.length)).toEqual(counted0122);
+    const [battery, ...rest] = counted0122;
+    expect(circuitShapes(app).slice(plan.patches.length)).toEqual([battery, ...rest.filter((e) => e.kind !== 'food')]);
     const six = (v: number[]) => v.map((x) => x.toFixed(6)).join(' ');
     const counted = labels.flatMap((l, i) => circuit.switches[i]!.map((s) => `${l} ${six(s.slice(0, 5))}`));
     const mine = plan.patches.map((p) => {

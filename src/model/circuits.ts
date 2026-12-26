@@ -315,15 +315,18 @@ export const toShape = ({ lattice }: Plan, [x, y]: Point): [number, number] => {
   return [round(u), round(v)];
 };
 
-const shapes = new WeakMap<Circuit, EnvShape[]>();
+/** The lists of a circuit: without and with the foods on the lamps. */
+const shapes = new WeakMap<Circuit, EnvShape[][]>();
 
 /**
- * Every shape of a scene, in the order of its list: the light of all patches, the foods (the battery first, where the
- * slime starts), and the walls. The list of a run keeps only the light of the patches that are lit (keptFor()), so a
+ * Every shape of a scene, in the order of its list: the light of all patches, the food of the battery, where the slime
+ * starts, and the walls. The lamps are no food (ADR 0132): a covered food gives supply, so a lamp would feed the slime
+ * that the light cut off. `fed`: the list before ADR 0132, with a food on every lamp after the battery; it is revision 0
+ * of the scene's shapes, for the links of then. The list of a run keeps only the light of the patches that are lit (keptFor()), so a
  * link holds the switches in the bits of the shapes. The walls come last: they take the light off their own cells.
  */
-export function circuitShapes(c: Circuit): EnvShape[] {
-  const known = shapes.get(c);
+export function circuitShapes(c: Circuit, fed = false): EnvShape[] {
+  const known = shapes.get(c)?.[+fed];
   if (known) return known;
   const plan = planOf(c);
   const size = (cells: number) => round(cells / plan.lattice[1]);
@@ -331,14 +334,16 @@ export function circuitShapes(c: Circuit): EnvShape[] {
     ({ kind, at: toShape(plan, [a, b]), to: toShape(plan, [x, y]), r: size(r) }) satisfies EnvShape;
   const all = [
     ...plan.patches.map((p) => line('light', p.stroke, SIZE.light)),
-    ...[plan.battery, ...plan.lamps].map((p): EnvShape => ({
+    ...[plan.battery, ...(fed ? plan.lamps : [])].map((p): EnvShape => ({
       kind: 'food',
       at: toShape(plan, p),
       r: size(SIZE.food),
     })),
     ...plan.walls.map((w) => line('wall', w, SIZE.wall)),
   ];
-  shapes.set(c, all);
+  const held = shapes.get(c) ?? [];
+  held[+fed] = all;
+  shapes.set(c, held);
   return all;
 }
 

@@ -34,6 +34,11 @@ async function heldBy(s: Settings) {
   return JSON.parse(await new Response(inflated).text()) as { strains: Record<string, unknown>[] };
 }
 
+/** Settings without those of ADR 0132, which a link holds only when they are not at their defaults. */
+const withoutDoors = <T extends Partial<Settings>>(s: T) => {
+  const { lightShuts: _s, flowFull: _f, supplyReach: _r, ...rest } = s;
+  return rest;
+};
 /** Settings without the looks of ADR 0113 while they are at their defaults, as a link of before them holds them. */
 const withoutLooks = (s: object) =>
   Object.fromEntries(
@@ -80,7 +85,7 @@ describe('URL settings', () => {
       const { lightGrowth: _l, slimeLife: _s, ...none } = held;
       // The rules of thick trail and of crowds are in a link only while they are on.
       const strains = s.strains.map(withoutShared);
-      const before = { ...withoutLooks(s.model === 'jones' ? none : held), strains };
+      const before = { ...withoutLooks(withoutDoors(s.model === 'jones' ? none : held)), strains };
       // A link made now also holds the mark `rules` of ADR 0044.
       expect(await encodeSettings(s)).toBe(await hashPart(JSON.stringify({ ...before, rules: LINK_RULES })));
       expect(await decodeSettings(await encodeSettings(s))).toEqual(s);
@@ -124,7 +129,11 @@ describe('URL settings', () => {
     const { frontFlux: _k, flowEdges: _n, flowBase: _b, slimeWeight: _w, freshReach: _r, ...made } = rest;
     expect(await encodeSettings({ ...s, lightGrowth: 0, slimeLife: 0 })).toBe(
       await hashPart(
-        JSON.stringify({ ...withoutLooks(made), strains: s.strains.map(withoutShared), rules: LINK_RULES }),
+        JSON.stringify({
+          ...withoutLooks(withoutDoors(made)),
+          strains: s.strains.map(withoutShared),
+          rules: LINK_RULES,
+        }),
       ),
     );
     expect(sanitize({ lightGrowth: 7 }).lightGrowth).toBe(1);
@@ -154,7 +163,11 @@ describe('URL settings', () => {
     const { frontFlux: _k, flowEdges: _n, flowBase: _b, slimeWeight: _w, freshReach: _r, ...made } = rest;
     expect(await encodeSettings({ ...s, slimeLife: 0 })).toBe(
       await hashPart(
-        JSON.stringify({ ...withoutLooks(made), strains: s.strains.map(withoutShared), rules: LINK_RULES }),
+        JSON.stringify({
+          ...withoutLooks(withoutDoors(made)),
+          strains: s.strains.map(withoutShared),
+          rules: LINK_RULES,
+        }),
       ),
     );
     // Whole hours from 0 to 240, and 0 for anything that is no number.
@@ -694,6 +707,32 @@ describe('the neighbours and the base conductance of the flow in a link (ADR 008
     // A link made before the settings, with the flow on, runs with 4 neighbours and 0.02, as it was made.
     const { flowEdges: _n, flowBase: _b, ...old } = s;
     expect([sanitize(old).flowEdges, sanitize(old).flowBase]).toEqual([4, 0.02]);
+  });
+});
+
+// ADR 0132: a link holds Light shuts the way only when it is on, and the full level of a tube and the supply reach only
+// with the flow and away from their defaults, so every other link keeps its bytes.
+describe('the rules of the light switches in a link (ADR 0132)', () => {
+  const on: Settings = { ...defaultSettings(), flow: true, lightShuts: true, flowFull: 0.5, supplyReach: 1800 };
+  const off: Settings = { ...on, lightShuts: false, flowFull: 1, supplyReach: 0 };
+  it('are in it only while they are on, and round-trip', async () => {
+    expect(await decodeSettings(await encodeSettings(on))).toEqual(on);
+    const links = await Promise.all(
+      [on, { ...on, lightShuts: false }, { ...on, flowFull: 1 }, { ...on, supplyReach: 0 }, off].map(encodeSettings),
+    );
+    expect(new Set(links).size).toBe(links.length);
+    expect(await decodeSettings(links.at(-1) ?? '')).toEqual(off);
+    // Without the flow neither setting of it does anything, and Light shuts the way stays.
+    const still = await decodeSettings(await encodeSettings({ ...on, flow: false }));
+    expect([still?.lightShuts, still?.flowFull, still?.supplyReach]).toEqual([true, 1, 0]);
+  });
+  it('open with the rules off from a link made before them', () => {
+    const { lightShuts: _s, flowFull: _f, supplyReach: _r, ...old } = on;
+    expect(sanitize(old)).toMatchObject({ lightShuts: false, flowFull: 1, supplyReach: 0 });
+    for (const junk of [1, 'true', null, {}]) expect(sanitize({ ...on, lightShuts: junk }).lightShuts).toBe(false);
+    expect(sanitize({ ...on, supplyReach: 1e9 }).supplyReach).toBe(4000);
+    expect(sanitize({ ...on, supplyReach: -5 }).supplyReach).toBe(0);
+    expect(sanitize({ ...on, flowFull: 0 }).flowFull).toBe(0.25);
   });
 });
 

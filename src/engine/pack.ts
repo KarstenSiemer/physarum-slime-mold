@@ -11,6 +11,7 @@ import {
   type Strain,
 } from '../model/params';
 import { plasmLevels, slimeSteps } from './slime';
+import { supplyLoss } from './supply';
 
 // Slot order of `struct Params` in shaders/common.wgsl (16 bytes each); a test checks it.
 export const PARAM_SLOTS = [
@@ -314,7 +315,8 @@ export function packParams(s: Settings, rt: Runtime, buf = new ArrayBuffer(PARAM
   // the strength in Jones' one map (Tsuda, Jones et al. 2011, p. 10).
   // electrode.y: Light stops growth (ADR 0050), a rule of the extended model, so 0 in the Jones model: a birth onto a lit cell fails with the
   // chance of this value times the light byte / 255 (growth.wgsl lightStops()).
-  f.set([255 * s.electrodeStrength * g, jones ? 0 : s.lightGrowth, 0, 0], slot('electrode'));
+  // electrode.z: the part of the full supply that a hop over thick trail costs (ADR 0132), 0 while the rule is off.
+  f.set([255 * s.electrodeStrength * g, jones ? 0 : s.lightGrowth, supplyLoss(s), 0], slot('electrode'));
   // The slime field (ADR 0055). slimeLow: per strain the trail from which a cell holds plasm, the low level of the
   // strain. slime.x: the life time of the slime in steps, 0 in the Jones model and for a life time of 0; then the pass
   // of the stamps does not run (slime.wgsl).

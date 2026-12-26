@@ -2,6 +2,7 @@
 // CircuitLayer.svelte calls watchCircuit() in every animation frame of the scene; the card and the layer show the state.
 import type { Engine } from '../engine/engine';
 import { fromFrame, toFrame } from '../engine/environment';
+import { lightShutsOn, supplyOn } from '../engine/supply';
 import {
   discsOf,
   flipped,
@@ -20,11 +21,14 @@ import {
   freshRun,
   groundOf,
   LEVEL,
+  misfit,
   next,
   read,
+  regrounded,
   switched,
   type Ground,
   type LampState,
+  type Misfit,
   type Phase,
 } from '../model/wire';
 import { PHASES } from './circuit-text';
@@ -40,6 +44,11 @@ interface Wire {
   dim: boolean[];
   /** Whether the run was right once. */
   grown: boolean;
+  /** Why the lamps cannot be right on this ground. */
+  misfit: Misfit;
+  /** Whether a food lies in the channels besides the battery, and whether slime lives apart from the battery. */
+  fed: boolean;
+  apart: boolean;
   /** For each patch the share of its middle that is lit (litOn()); undefined before the first reading. */
   light: number[] | undefined;
   /** The user has turned a switch in this visit of the scene: the hint goes. */
@@ -52,6 +61,9 @@ export const wire = $state<Wire>({
   lamps: [],
   dim: [],
   grown: false,
+  misfit: undefined,
+  fed: false,
+  apart: false,
   light: undefined,
   touched: false,
 });
@@ -75,6 +87,21 @@ export function shown() {
     answer,
     word: app.paused && !app.filming && !answer ? 'Paused' : PHASES[phase],
   };
+}
+
+/** Whether slime with no way to the battery dies (Supply reach, ADR 0132): an old link has foods on the lamps, and they feed it. */
+export const starves = () => supplyOn(app.settings) && !wire.fed;
+
+/**
+ * What happens beside the answer: `shut` or `open`, the ground cannot give it (misfit()); `waits`, a lamp waits for the
+ * slime that grows back; `dies`, slime that is cut off still lives under an answer that is right.
+ */
+export function beside(): 'shut' | 'open' | 'waits' | 'dies' | undefined {
+  const [c, now, row] = [circuitNow(), shown(), switches()?.row];
+  if (!c || row === undefined) return undefined;
+  if (now.phase === 'wrong') return wire.misfit;
+  if (now.phase === 'right') return wire.apart && starves() ? 'dies' : undefined;
+  return now.phase !== 'growing' && c.table(row).some((on, i) => on && !now.lamps[i]) ? 'waits' : undefined;
 }
 
 /** What a patch says of itself, and whether its light is on: from the ground, once it was read. */
@@ -143,7 +170,8 @@ function show() {
 /** Forgets the run, and with `all` the rows of the visit too (tests). */
 export function forgetCircuit(all = false) {
   [restarts, step, row, edits, run] = [-1, undefined, '', '', freshRun(0)];
-  [field.ground, field.joined, wire.light] = [undefined, undefined, undefined];
+  [field.ground, field.joined, wire.light, wire.misfit] = [undefined, undefined, undefined, undefined];
+  [wire.fed, wire.apart] = [false, false];
   field.count++;
   if (all) for (const id of Object.keys(seen)) seen[id as CircuitId] = {};
   show();
@@ -172,11 +200,12 @@ export function watchCircuit(
     show();
   }
   if (reading || !e.allPainted) return reading;
-  const now = String(app.envVersion);
+  const door = lightShutsOn(e.settings);
+  const now = `${String(app.envVersion)}|${String(door)}`;
   const newGround = edits !== now;
   if (newGround) {
     const at = switches()?.row ?? '';
-    if (row !== '' && at !== row) run = switched(run, sim.step);
+    if (row !== '') run = at !== row ? switched(run, sim.step) : regrounded(run, sim.step);
     // The light that was read belongs to the old row.
     if (at !== row) wire.light = undefined;
     row = at;
@@ -194,18 +223,20 @@ export function watchCircuit(
       if (restarts !== mine || e.restarts !== mine) return;
       if (bytes) {
         const arena = app.sceneBase?.boundary ?? 'box';
-        field.ground = groundOf(bytes, w, h, discsOf(c, [w, h], arena));
+        field.ground = groundOf(bytes, w, h, discsOf(c, [w, h], arena), door);
         wire.light = litOn(c, field.ground, arena);
+        [wire.fed, wire.misfit] = [field.ground.fed, misfit(field.ground, c.table(at))];
         edits = now;
       }
       if (!field.ground) return;
       const found = read(field.ground, trail, (LEVEL * strain.deposit) / Math.max(strain.decay, 1e-3));
       field.joined = found.joined;
+      wire.apart = found.apart > 0;
       field.count++;
       // A reading of a paused run says nothing new about its lamps.
       if (step === readAt) return;
       step = readAt;
-      run = next(run, found, c.table(at), readAt);
+      run = next(run, found, c.table(at), readAt, wire.misfit !== undefined);
       show();
       if (run.phase === 'right' && !seen[id]?.[at]) seen[id] = { ...seen[id], [at]: true };
     })

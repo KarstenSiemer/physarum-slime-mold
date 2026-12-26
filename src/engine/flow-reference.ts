@@ -10,6 +10,7 @@ import { dishRadius } from './brush';
 import { FLOW_CONSTANT_SLOTS, FLOW_EIGHT, FLOW_ITERATIONS, FLOW_SITES, FLOW_TAKE_SLOT, flowRoles } from './flow';
 import { RATE_ONE, SINK_STATE_LANES, SUM_ONE } from './sinks';
 import { sumOf } from './sinks-reference';
+import { SUPPLY, supplyOf } from './supply';
 
 /** The grid as the passes see it: 4 bytes per cell as Sim.readEnv() returns them (wall, food, light, unused). */
 export interface FlowGrid {
@@ -171,7 +172,9 @@ export function flowPorts(grid: FlowGrid, u: Float32Array, cells: Uint32Array, f
  * `update`: the memory after a step, from the memory and the pressure before it, the trail after it and the ports of
  * the step (flowPorts()). `step` and `seed` are those of the simulation's parameters: the roles of the sites depend
  * on them (flowRoles()). `took`: with the rules of stage 4, whether the front of the strain took flux in the step
- * before (FlowSinks); a tube then adapts also without two sites with a role (ADR 0070).
+ * before (FlowSinks); a tube then adapts also without two sites with a role (ADR 0070). `loss`: with a supply from the
+ * foods what a hop over thick trail costs (supply.ts supplyLoss(), ADR 0132); 0 without it. `shut`:
+ * a lit cell passes no supply on (Light shuts the way).
  */
 export function flowUpdate(
   grid: FlowGrid,
@@ -182,6 +185,8 @@ export function flowUpdate(
   seed: number,
   ports: Int32Array,
   took = false,
+  loss = 0,
+  shut = false,
 ): Float32Array {
   const { width: w, height: h, env } = grid;
   const [gamma, rate, recover] = [u[1] ?? 0, u[2] ?? 0, u[3] ?? 0];
@@ -197,7 +202,7 @@ export function flowUpdate(
   let roled = 0;
   for (let i = 0; i < FLOW_SITES; i++) {
     const c = ports[i * 2 + 1] ?? -1;
-    if (c >= 0 && (fields.memory[c * 4 + 3] ?? 0) !== 0) roled++;
+    if (c >= 0 && (fields.memory[c * 4 + 3] ?? 0) > 0) roled++;
   }
   const fed = roled >= 2 || took;
   // The sites that the plasmodium covers: those with a port; and their roles.
@@ -210,6 +215,7 @@ export function flowUpdate(
       const i = (y * w + x) * 4;
       if (openCell(grid, x, y) < 0) {
         out[i] = fresh;
+        if (loss > 0) out[i + 3] = -1;
         continue;
       }
       let mean = 0;
@@ -235,9 +241,47 @@ export function flowUpdate(
       // No two sites share a cell (sites.ts), so no two share a port.
       const site = food && bodyOld >= bodyLow ? sites.lastIndexOf(y * w + x) : -1;
       const code = site >= 0 ? (roles[site] ?? 0) : 0;
-      out.set([d, body, g, code], i);
+      const left = () => supply(grid, u, fields.memory, x, y, own, food && bodyOld >= bodyLow, covered, loss, shut);
+      out.set([d, body, g, loss > 0 && code === 0 ? -1 - left() : code], i);
     }
   return out;
+}
+
+/**
+ * The supply of the open cell (x, y) after a step (flow.wgsl supply(), ADR 0132): all of it on a covered food (`fed`),
+ * and on all plasm while the strain covers no food. Else the most that a cell one hop away had before the step
+ * (`memory`), less the loss of the hop. `trail`: the trail of the strain at the cell.
+ */
+function supply(
+  grid: FlowGrid,
+  u: Float32Array,
+  memory: Float32Array,
+  x: number,
+  y: number,
+  trail: number,
+  fed: boolean,
+  covered: readonly boolean[],
+  loss: number,
+  shut: boolean,
+): number {
+  const [low, scale] = [u[13] ?? 0, u[14] ?? 0];
+  const pass = (px: number, py: number) => {
+    const c = openCell(grid, px, py);
+    return c >= 0 && shut && (grid.env[c * 4 + 2] ?? 0) >= 128 ? -1 : c;
+  };
+  if (fed) return 1;
+  if (trail < SUPPLY.noPlasm * low || pass(x, y) < 0) return 0;
+  if (!covered.includes(true)) return 1;
+  let left = 0;
+  for (const dy of [-1, 0, 1])
+    for (const dx of [-1, 0, 1]) {
+      if (dx === 0 && dy === 0) continue;
+      const way = Array.from({ length: SUPPLY.hop }, (_, k) => pass(x + (k + 1) * dx, y + (k + 1) * dy));
+      const from = way.at(-1) ?? -1;
+      if (way.every((c) => c >= 0)) left = Math.max(left, supplyOf(memory[from * 4 + 3] ?? 0));
+    }
+  const thin = trail < SUPPLY.thin * (low + 1 / scale);
+  return Math.max(0, left - (thin ? SUPPLY.thinLoss : loss));
 }
 
 /** The roles of a site's cell as a sign per lane: +1 gives, −1 takes, 0 none. */
@@ -343,7 +387,7 @@ export function flowPressure(
   const { width: w, height: h } = grid;
   const [i0, ghost, omega, weight] = [u[0] ?? 0, u[6] ?? 0, u[7] ?? 0, u[8] ?? 0];
   const [limit, limitScale] = [u[25] ?? 0, u[26] ?? 0];
-  const acting = portsOf(u, ports).filter((c) => c >= 0 && (memory[c * 4 + 3] ?? 0) !== 0);
+  const acting = portsOf(u, ports).filter((c) => c >= 0 && (memory[c * 4 + 3] ?? 0) > 0);
   // The cell that the first two iterations recentre by: the port of the first site that gives or takes, else the
   // cell of the uniform block (referenceCell in flow.wgsl).
   const ref = (acting[0] ?? Math.trunc(u[21] ?? 0) * w + Math.trunc(u[20] ?? 0)) * 4;
@@ -404,7 +448,7 @@ export function flowPressure(
 /**
  * One step of the flow: the ports, the update, then the pressure iterations. `u`: the uniform block; `step` and
  * `seed`: those of the simulation; `cells`: the cells of the sites (sites.ts FlowSites). `sinks`: with the rules of
- * stage 4, what the flow of the strain reads of its sinks (ADR 0070).
+ * stage 4, what the flow of the strain reads of its sinks (ADR 0070). `loss` and `shut`: as in flowUpdate().
  */
 export function flowStep(
   grid: FlowGrid,
@@ -415,9 +459,11 @@ export function flowStep(
   seed: number,
   cells: Uint32Array,
   sinks?: FlowSinks,
+  loss = 0,
+  shut = false,
 ): FlowFields {
   const ports = flowPorts(grid, u, cells, fields);
-  const memory = flowUpdate(grid, u, fields, trail, step, seed, ports, sinks?.took);
+  const memory = flowUpdate(grid, u, fields, trail, step, seed, ports, sinks?.took, loss, shut);
   const extra = sinks ? sinksAndSources(u, memory, ports, sinks.rates, sinks.state) : undefined;
   let [pressure, before] = [fields.pressure, fields.before];
   for (let i = 0; i < FLOW_ITERATIONS; i++) {

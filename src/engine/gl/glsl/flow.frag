@@ -16,6 +16,14 @@
 #ifndef EIGHT
 #define EIGHT 0
 #endif
+// The supply from the foods (`//#if SUPPLY` in ../../shaders/flow.wgsl, ADR 0132): programs.ts compiles the update with
+// it, and gl/sim.ts uses it only while Supply reach is above 0.
+#ifndef SUPPLY
+#define SUPPLY 0
+#endif
+#ifndef SHUT
+#define SHUT 0
+#endif
 layout(std140) uniform Flow {
   vec4 a; // I0, gamma, rate, recover
   vec4 b; // base, food conductivity, ghost conductivity, omega
@@ -35,7 +43,7 @@ layout(std140) uniform Flow {
 } U;
 
 uniform sampler2D env;
-uniform sampler2D memory; // x flow memory, y tube body, z conductivity, w roles of a site that gives or takes
+uniform sampler2D memory; // x flow memory, y tube body, z conductivity, w above 0 the roles of a site that gives or takes
 #if PASS == 0
 uniform sampler2D pressureIn;
 uniform sampler2D trail;
@@ -215,18 +223,64 @@ bool fed() {
   int found = 0;
   for (int i = 0; i < 64; i++) {
     int c = int(texelFetch(ports, ivec2(i, int(U.f.z)), 0).y);
-    if (c >= 0 && texelFetch(memory, cellCoord(c), 0).w != 0.0) {
+    if (c >= 0 && texelFetch(memory, cellCoord(c), 0).w > 0.0) {
       found++;
       if (found == 2) return true;
     }
   }
   return false;
 }
+#if SUPPLY
+
+// The supply from the foods (supply in flow.wgsl, ADR 0132): a hop goes 3 cells far; over thin trail it costs THIN_LOSS in
+// place of P.electrode.z; below NO_PLASM of the low level of a tube lies no plasm, below THIN of the full level it is
+// thin.
+const int HOP = 3;
+const float THIN_LOSS = 0.37;
+const float NO_PLASM = 0.45;
+const float THIN = 0.4;
+
+// The cell at c if the supply can pass it: open, and with Light shuts the way not lit (passXY in flow.wgsl).
+ivec2 passXY(ivec2 c) {
+  ivec2 q = openXY(c);
+#if SHUT
+  if (q.x >= 0 && isShut(texelFetch(env, q, 0))) return ivec2(-1);
+#endif
+  return q;
+}
+
+float supply(ivec2 p, float t, bool fed) {
+  if (fed) return 1.0;
+  if (t < NO_PLASM * U.d.y || passXY(p).x < 0) return 0.0;
+  bool covers = false;
+  int n = int(U.d.w);
+  for (int i = 0; i < 64; i++) {
+    if (i >= n || covers) break;
+    covers = covered(i);
+  }
+  if (!covers) return 1.0;
+  float left = 0.0;
+  for (int k = 0; k < 9; k++) {
+    ivec2 o = ivec2(k % 3 - 1, k / 3 - 1);
+    ivec2 q = passXY(p + HOP * o);
+    if (k == 4 || q.x < 0) continue;
+    bool way = true;
+    for (int j = 1; j < HOP; j++) way = way && passXY(p + j * o).x >= 0;
+    if (way) left = max(left, supplyOf(texelFetch(memory, q, 0).w));
+  }
+  bool thin = t < THIN * (U.d.y + 1.0 / U.d.z);
+  return max(0.0, left - (thin ? THIN_LOSS : P.electrode.z));
+}
+#endif
 
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   if (openXY(p).x < 0) {
+#if SUPPLY
+    result = vec4(U.c.w, 0.0, 0.0, -1.0);
+#else
     result = vec4(U.c.w, 0.0, 0.0, 0.0);
+#endif
     return;
   }
   vec4 m = texelFetch(memory, p, 0);
@@ -279,6 +333,9 @@ void main() {
   // The roles, if this cell is the port of a food site that the plasmodium covers (roleCode()).
   float code = 0.0;
   if (food && m.y >= U.c.z) code = roleCode(p);
+#if SUPPLY
+  if (code == 0.0) code = -1.0 - supply(p, t, food && m.y >= U.c.z);
+#endif
   result = vec4(d, body, g, code);
 }
 #elif PASS == 1
@@ -307,7 +364,7 @@ vec4 headroom(vec4 pc, vec4 signs) {
     int c = port(i);
     if (c < 0) continue;
     ivec2 s = cellCoord(c);
-    if (texelFetch(memory, s, 0).w != 0.0) {
+    if (texelFetch(memory, s, 0).w > 0.0) {
       level += texelFetch(pressureIn, s, 0);
       count += 1.0;
     }
@@ -352,7 +409,7 @@ ivec2 referenceCell() {
     int c = port(i);
     if (c < 0) continue;
     ivec2 s = cellCoord(c);
-    if (texelFetch(memory, s, 0).w != 0.0) return s;
+    if (texelFetch(memory, s, 0).w > 0.0) return s;
   }
   return ivec2(U.f.xy);
 }
@@ -406,7 +463,7 @@ void main() {
 #endif
     // Kirchhoff's law of the cell, with the flux that a site gives or takes.
     vec4 given = vec4(0.0);
-    if (m.w != 0.0) {
+    if (m.w > 0.0) {
       vec4 signs = roleSigns(m.w);
       given = signs * U.a.x * headroom(pc, signs);
     }
