@@ -22,6 +22,7 @@ import {
 } from '../pack';
 import { PAID_COUNT_LANES, PAID_COUNTS } from '../paid';
 import { SINK_STATE_LANES, SINK_SUM_WORDS } from '../sinks';
+import { doorRules, lightShutsOn, supplyOn, supplyRules } from '../supply';
 import { diffusePlanOf, sinkLevels, viewTrailOn } from '../sizing';
 import { packTerritory, territoryOn } from '../territory';
 import { grainsShown, TUBE_TILE, tubesShown } from '../tubes';
@@ -897,6 +898,9 @@ export class GlSim implements Sim {
 
   update(settings: Settings) {
     const switchedOn = settings.collisions && !this.settings.collisions;
+    // Light may lie over agents when it begins to shut the way: they then look for their colony as under a new wall.
+    if (lightShutsOn(settings) && !lightShutsOn(this.settings) && this.sources)
+      this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
     // As sim.ts update().
     if (settings.boundary !== this.settings.boundary) this.trace?.forget();
     if (!traceOn(settings, this.agents, this.width * this.height)) this.dropTrace();
@@ -1180,6 +1184,9 @@ export class GlSim implements Sim {
     this.changed();
     // init.frag starts every alive agent on an open cell, after the walls (ADR 0038, decision 8).
     this.painted = undefined;
+    // With Light shuts the way the light of the scene may lie over the start (ADR 0132).
+    if (this.sources && lightShutsOn(this.settings))
+      this.painted = { step: 0, radius: Math.max(this.width, this.height) };
     // The scent targets are cleared below, and without a food or a light no step adds scent.
     this.scentless = !this.sources;
     this.step = 0;
@@ -1404,6 +1411,9 @@ export class GlSim implements Sim {
         this.walls = true;
         this.painted = paintedWall(this.painted, this.step, stroke.radius);
       }
+      // With Light shuts the way an agent under new light looks for its colony as one under a new wall (ADR 0132).
+      if (k === EnvKind.light && lightShutsOn(this.settings))
+        this.painted = paintedWall(this.painted, this.step, stroke.radius);
       if (releases(stroke.kind)) [this.sources, this.scentless] = [true, false];
       if (k !== EnvKind.erase) this.hasEnvironment = true;
       if (pole) this.hasElectrodes = true;
@@ -1689,8 +1699,9 @@ export class GlSim implements Sim {
     if (!Number.isInteger(index) || index < 0 || index >= this.agents) throw new RangeError(`No agent ${index}.`);
     const x = index % this.agentWidth;
     const y = Math.floor(index / this.agentWidth);
-    // A test can put an agent anywhere, also on a wall.
-    if (this.walls) this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
+    // A test can put an agent anywhere, also on a wall or into light that shuts the way.
+    if (this.walls || (this.sources && lightShutsOn(this.settings)))
+      this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
     this.trace?.forget();
     writeTarget(this.gl, this.agentsTex[this.a], x, y, 1, 1, new Float32Array([a.x, a.y, a.heading, a.bits & 7]));
   }
@@ -1720,7 +1731,6 @@ export class GlSim implements Sim {
     clear(this.gl, this.shape);
     const any = (channel: number) => data.some((v, i) => i % 4 === channel && v > 0);
     this.walls = any(0);
-    this.painted = this.walls ? { step: this.step, radius: Math.max(this.width, this.height) } : undefined;
     [0, 1, 2].forEach((c) => (this.layers[c] = any(c)));
     this.hasElectrodes = any(3);
     this.dropPoles();
@@ -1732,6 +1742,10 @@ export class GlSim implements Sim {
     this.hasEnvironment = this.layers.some(Boolean) || this.hasElectrodes;
     this.sources = any(1) || any(2) || any(3);
     if (this.sources) this.scentless = false;
+    this.painted =
+      this.walls || (this.sources && lightShutsOn(this.settings))
+        ? { step: this.step, radius: Math.max(this.width, this.height) }
+        : undefined;
     this.shapeHeld = undefined;
     if (this.walls) this.clearanceDue = true;
   }
@@ -1848,6 +1862,13 @@ export class GlSim implements Sim {
    */
   private agentProgram(): Program {
     const senseWalls = this.walls && this.settings.model === 'extended';
+    // With the rules of ADR 0132 the pass with their lines, and with those of every other rule of the settings.
+    const rules = doorRules(this.settings);
+    if (rules.length > 0) {
+      const territory = this.settings.collisions && territoryOn(this.settings);
+      const [saturate, thick] = [trailSaturation(this.settings) > 0, thickOn(this.settings)];
+      return this.prog.ruled(rules, senseWalls, saturate, flowOn(this.settings), territory, thick);
+    }
     // With a rule of thick trail or uneven steps, the pass with THICK in place of every other, also with the flow. These
     // rules run only where agents share cells, and there the rules of stage 4 do not run (thickOn(), territoryOn()).
     if (thickOn(this.settings))
@@ -1907,14 +1928,19 @@ export class GlSim implements Sim {
     const territory = s.collisions && territoryOn(s);
     // With walls a step measures their clearance first (updateClearance()), in both models.
     if (this.walls) sets.push(later.clearance);
-    if (thickOn(s)) sets.push(later.thick(senseWalls, saturate, flow));
+    const rules = doorRules(s);
+    if (rules.length > 0) {
+      sets.push(later.ruled(rules, senseWalls, saturate, flow, territory, thickOn(s)));
+      if (s.collisions) sets.push(later.ruledPoints(rules, flow, territory));
+      if (growthOn(s)) sets.push(later.ruledGrowth(rules, flow, territory));
+    } else if (thickOn(s)) sets.push(later.thick(senseWalls, saturate, flow));
     else if (flow) sets.push(later.flowing(senseWalls, saturate, territory));
     else if (saturate) sets.push(later.saturated);
     else if (senseWalls) sets.push(later.walled);
     // The rules of stage 4: the territory, the sinks, and the passes of the flow that take them.
     if (territory) sets.push(later.territory, later.sinks);
     if (growthOn(s)) sets.push(later.growth);
-    if (growthOn(s) && flow && !territory) sets.push(later.growthFlowing);
+    if (growthOn(s) && flow && !territory && rules.length === 0) sets.push(later.growthFlowing);
     const covered = s.coveredFood;
     const senseFirst = s.stepOrder === 'sense-first';
     for (const v of diffusePlanOf(s)) {
@@ -1926,6 +1952,7 @@ export class GlSim implements Sim {
     if (slimeSteps(s) > 0) sets.push(later.slimeAmount, later.slimeFront, later.slime);
     if (flow) sets.push(later.flow);
     if (flow && flowEight(s)) sets.push(later.flowEight(territory));
+    if (supplyOn(s)) sets.push(later.flowSupply(supplyRules(s), territory, flowEight(s)));
     // What a frame draws from the state of a step.
     if (!senseFirst) for (const v of diffusePlanOf(s)) sets.push(v.box ? later.box(false, true) : later.view);
     if (flow && tubesShown(s)) sets.push(later.tubes);
@@ -2000,7 +2027,11 @@ export class GlSim implements Sim {
       clear(gl, col.claims);
       // A tool's spot needs the occupancy and the trail of the agent passes (tools.glsl placement), and a spot of the flow
       // its memory and the territory.
-      const claimPoints = territory ? this.prog.territory().points : flow ? this.prog.flow().points : this.prog.points;
+      const rules = doorRules(this.settings);
+      const plain = () =>
+        territory ? this.prog.territory().points : flow ? this.prog.flow().points : this.prog.points;
+      const claimPoints =
+        rules.length > 0 ? this.prog.ruledPoints(rules, flow !== undefined, territory !== undefined) : plain();
       const spots = { occ: occ.texture, trail: this.trail[this.p].texture, ...flowMemory, ...held };
       this.points(1, col.claims, gl.MAX, claimed, [0, 0, 0, 0], spots, claimPoints);
       if (sinks) {
@@ -2467,7 +2498,11 @@ export class GlSim implements Sim {
     // Over 8 neighbours (EIGHT in flow.frag, ADR 0086), the update and the pressure of that variant, with the sinks or
     // without them.
     const eight = flowEight(this.settings) ? this.prog.flowEight(stage4 !== undefined) : undefined;
-    const update = eight?.update ?? taking?.update ?? programs.update;
+    // With a supply from the foods the update that writes it (SUPPLY in flow.frag, ADR 0132).
+    const supply = supplyOn(this.settings)
+      ? this.prog.flowSupply(supplyRules(this.settings), stage4 !== undefined, eight !== undefined)
+      : undefined;
+    const update = supply ?? eight?.update ?? taking?.update ?? programs.update;
     const iterate = eight?.pressure ?? taking?.pressure ?? programs.pressure;
     const env = this.env.texture;
     const [m, next] = [this.flowM, flip(this.flowM)];
@@ -2566,7 +2601,11 @@ export class GlSim implements Sim {
     // ADR 0068): it reads the territory that the agent pass of the step read. It also marks the agents of the front of
     // the births that the flux pays and writes their keys, from the sink rates of the step before (ADR 0071).
     const paid = territory.territory ? sinks : undefined;
-    const test = paid ? this.prog.territory().test : flow ? this.prog.growthFlowing() : p.test;
+    // With the rules of ADR 0132 no child in the light, and none far from the supply.
+    const rules = doorRules(this.settings);
+    const ruled = rules.length > 0 ? this.prog.ruledGrowth(rules, flow !== undefined, paid !== undefined) : undefined;
+    const plain = () => (paid ? this.prog.territory().test : flow ? this.prog.growthFlowing() : p.test);
+    const test = ruled ? ruled.test : plain();
     this.pass(
       test,
       paid ? this.withKeys(tested, paid) : tested,
@@ -2591,7 +2630,7 @@ export class GlSim implements Sim {
       // points below claim the neighbour for it. It reads the budget of the state of the step before.
       const stage4 = this.prog.territory();
       this.pass(
-        stage4.rank,
+        ruled?.rank ?? stage4.rank,
         this.agentsTex[flip(this.a)],
         {
           agentsIn: this.agentsTex[this.a].texture,

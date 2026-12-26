@@ -51,7 +51,7 @@ test('the stair light: slime lights the lamp, a switch turns it off without a ne
   await expect(toggle(page, 'A')).toBeChecked();
   await expect(toggle(page, 'B')).not.toBeChecked();
 
-  // The lamp was on after 520 to 640 steps, on both backends (2026-12-24). The study had 560 at the longest.
+  // The lamp was on after 370 to 410 steps, on both backends (ADR 0132, research/switches).
   expect(await right(page, 1500)).toBe(true);
   await expect(result(page)).toHaveText('Lamp on');
   await expect(page.locator('.circuit .lamp.on')).toHaveCount(1);

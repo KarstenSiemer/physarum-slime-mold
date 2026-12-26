@@ -142,7 +142,7 @@ describe('the phases of a run', () => {
   it('waits as long as the numbers of the decision say', () => {
     expect({ LEVEL, EVERY, STEADY, SETTLED, PATIENCE }).toEqual({
       ...{ LEVEL: 0.1, EVERY: 10, STEADY: 50 },
-      ...{ SETTLED: 150, PATIENCE: 500 },
+      ...{ SETTLED: 300, PATIENCE: 500 },
     });
     // The pulse to a lamp takes as long as the lamp waits: short on a wire at rest, long after a switch.
     const after = (run: Run) => next(run, { joined: new Uint8Array(0), lamps: [false], filled: 1 }, [true], 410).wait;

@@ -34,12 +34,22 @@ out vec4 result;
 #define THICK 0
 #endif
 
+#if SHUT
+// True while a move walks its way (openWay()), so that wallIn() and clearPath() count the light too (ADR 0132).
+bool moving = false;
+#endif
+
 // A wall at w, a cell that a walk enters, wrapped into the periodic grid; never outside a closed arena (wallIn in
 // agents.wgsl).
 bool wallIn(ivec2 w) {
   ivec2 size = ivec2(W(), H());
   if (any(lessThan(w, ivec2(0))) || any(greaterThanEqual(w, size))) return false;
+#if SHUT
+  vec4 e = texelFetch(env, w, 0);
+  if (!isWall(e) && !(moving && isShut(e))) return false;
+#else
   if (!isWall(texelFetch(env, w, 0))) return false;
+#endif
   return P.cfg.z != 2u || distance(vec2(w) + 0.5, 0.5 * vec2(size)) <= dishRadius();
 }
 
@@ -66,11 +76,20 @@ int clearanceAt(vec2 p) {
 // False if the segment from p to q passes through a wall, for moves and sensors; below the clearance `clear` of the
 // start cell no wall is near enough. Mirrors clearPath in agents.wgsl.
 bool clearPath(vec2 p, vec2 q, int clear) {
+#if SHUT
+  // The clearance counts the walls alone, so a move walks every cell on its way for the light.
+  if (P.extra.y == 0u && !moving) return true;
+#else
   if (P.extra.y == 0u) return true;
+#endif
   ivec2 c = ivec2(floor(p));
   ivec2 end = ivec2(floor(q));
   ivec2 span = abs(end - c);
+#if SHUT
+  if (span.x + span.y < 2 || (!moving && max(span.x, span.y) < clear)) return true;
+#else
   if (span.x + span.y < 2 || max(span.x, span.y) < clear) return true;
+#endif
   vec2 d = q - p;
   ivec2 s = ivec2(sign(d));
   float len = length(d);
@@ -111,6 +130,18 @@ bool clearPath(vec2 p, vec2 q, int clear) {
   }
   return true;
 }
+#if SHUT
+
+// Whether an agent may move from p to q, in the cell c: neither c nor a cell on the way is a wall or shut by light
+// (openWay in agents.wgsl).
+bool openWay(vec2 p, vec2 q, ivec2 c, int clear) {
+  if (!habitable(c) || isShut(texelFetch(env, c, 0))) return false;
+  moving = true;
+  bool clean = clearPath(p, q, clear);
+  moving = false;
+  return clean;
+}
+#endif
 #if TERRITORY
 
 // What the sensors read of the flow of each strain while the rules of stage 4 run, lane s for strain s, from the flow
@@ -242,6 +273,10 @@ bool starved(vec4 a, uint i) {
   if (q.x < 0) return false;
   float d = flowMemoryOf(bitsOf(a) & 3u, q).x;
   uint r = rngSeed(i, STARVE);
+#if SUPPLY
+  // Without supply an agent starves with the full chance, whatever the flow memory says (ADR 0132).
+  if (cutOff(flowMemoryOf(bitsOf(a) & 3u, q).w)) return rand(r) < F.e.x;
+#endif
   return rand(r) < F.e.x * F.e.y / (d * d + F.e.y);
 }
 
@@ -269,7 +304,11 @@ bool canClaim(vec4 a, int c, int clear) {
   // While the rules of stage 4 run, also a cell of the territory of the agent's strain (ADR 0068).
   if (!inTerritory(c, bitsOf(a) & 3u)) return false;
 #endif
+#if SHUT
+  return c >= 0 && c != cellOf(a.xy) && openWay(a.xy, destination(a), cellCoord(c), clear) && vacant(c);
+#else
   return habitable(c) && c != cellOf(a.xy) && vacant(c) && clearPath(a.xy, destination(a), clear);
+#endif
 }
 
 void main() {
@@ -301,7 +340,11 @@ void main() {
 #else
       vec2 p = a.xy + P.stepSize[s] * dir(h);
 #endif
+#if SHUT
+      if (openWay(a.xy, p, cellXY(ivec2(floor(p))), clear)) {
+#else
       if (habitable(cellXY(ivec2(floor(p)))) && clearPath(a.xy, p, clear)) {
+#endif
         a.xy = wrapPos(p);
         a.z = h;
         a.w += float(MOVED);
@@ -364,6 +407,10 @@ void main() {
       int c = cellOf(p);
       // Moving inside the own cell is always allowed; otherwise the claim must have won.
       bool ok = habitable(c) && c == cellOf(a.xy);
+#if SHUT
+      // In a lit cell not even that, as under a wall.
+      ok = ok && !isShut(texelFetch(env, cellCoord(c), 0));
+#endif
       if (!ok && canClaim(a, c, clearanceAt(a.xy))) ok = texelFetch(claims, cellCoord(c), 0).r == claimKey(i);
       if (ok) {
         a.xy = wrapPos(p);

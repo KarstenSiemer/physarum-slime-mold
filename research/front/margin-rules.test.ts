@@ -122,8 +122,9 @@ describe('the levers of rules for the margin study', () => {
     for (const line of [
       'createShaderModule({ code: common + source() })',
       "variant(this.agentsSource, territory ? ['FLOW', 'TERRITORY'] : ['FLOW'])",
-      "this.flowModule([...(sinks ? ['TERRITORY'] : []), ...(eight ? ['EIGHT'] : [])])",
-      "const names = territory ? ['FLOW', 'TERRITORY'] : flow ? ['FLOW'] : [];",
+      "...(sinks ? ['TERRITORY'] : []),",
+      "...(eight ? ['EIGHT'] : []),",
+      "const names = [...(territory ? ['FLOW', 'TERRITORY'] : flow ? ['FLOW'] : []), ...rules];",
       "this.module('territory', () => territoryWgsl)",
       "this.module('sinks', () => sinksWgsl)",
     ]) {

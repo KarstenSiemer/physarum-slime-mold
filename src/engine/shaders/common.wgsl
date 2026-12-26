@@ -22,7 +22,7 @@ struct Params {
   growth: vec4u,         // growth test every Gf steps (0 off), window Gw, Gmin, Gmax (ADR 0025)
   shrinkage: vec4u,      // shrinkage test every Sf steps (0 off), window Sw, Smin, Smax (ADR 0025)
   startEnd: vec4u,       // exclusive end index of each strain's agents alive at the start (ADR 0025)
-  electrode: vec4f,      // the source of a cell of an electrode (ADR 0047); y: Light stops growth (ADR 0050)
+  electrode: vec4f,      // the source of a cell of an electrode (ADR 0047); y: Light stops growth (ADR 0050); z: the supply that a hop costs (ADR 0132)
   slimeLow: vec4f,       // per strain the trail from which a cell holds plasm (ADR 0055; flow.ts trailLevels())
   slime: vec4u,          // the life time of the slime in steps, 0 for no slime (ADR 0055); y, z, w unused
   drift: vec4f,          // per strain the weight of the pressure in the sensors, with the rules of stage 4 (ADR 0070)
@@ -147,6 +147,17 @@ fn envOf(e: u32) -> vec4f { return unpack4x8unorm(e); }
 // A cell is a wall when its wall byte is at least 128 (0.5). isWall in common.glsl uses the same threshold.
 const WALL_BYTE = 128u;
 fn isWall(e: u32) -> bool { return (e & 0xffu) >= WALL_BYTE; }
+
+// With the setting Light shuts the way (ADR 0132) a cell whose light byte is at least 128 is shut: no agent enters it.
+// Only the passes with `//#if SHUT` ask this. isShut in common.glsl uses the same threshold.
+fn isShut(e: u32) -> bool { return ((e >> 16u) & 0xffu) >= WALL_BYTE; }
+
+// The supply of a cell from the foods (ADR 0132), as the lane w of the flow memory holds it while Supply reach is above
+// 0 (`//#if SUPPLY`): −1 − R, R the part of the reach that is left, 0 to 1. A value above 0 is the role of a site at its port, whose supply is
+// full. 0 is a cell that no pass of the rule wrote yet: it has full supply, so that nothing starves at the start or
+// when the rule comes on in a running scene.
+fn supplyOf(w: f32) -> f32 { return select(-1.0 - w, 1.0, w >= 0.0); }
+fn cutOff(w: f32) -> bool { return w == -1.0; }
 
 // Cells per side of a clearance tile (walls.wgsl, ADR 0020); CLEAR_TILE in common.glsl and src/engine/pack.ts is the
 // same.

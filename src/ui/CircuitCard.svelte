@@ -5,8 +5,9 @@
 <script lang="ts">
   import { rowsOf, type Circuit } from '../model/circuits';
   import { EVERY, STEADY } from '../model/wire';
+  import { supplyOn } from '../engine/supply';
   import { flip, shown, spoiled, triedRow } from './circuit.svelte';
-  import { sceneChanged, switches } from './state.svelte';
+  import { app, sceneChanged, switches } from './state.svelte';
 
   const { circuit }: { circuit: Circuit } = $props();
 
@@ -21,10 +22,15 @@
   const digits = [0, 1, 2, 3];
   const binary = (n: number) => n.toString(2).padStart(2, '0');
 
+  /** An old link has the scene without the two rules of ADR 0132: there the slime behind the light lives on. */
+  const dies = $derived(app.settings.lightShuts && supplyOn(app.settings));
+
   const explain = $derived(
     {
       growing: 'The slime grows along the open channels.',
-      switching: 'The tube breaks under the new light and grows together where the light went off.',
+      switching: dies
+        ? 'No slime gets through the light, and what it cuts off dies. Where the light went off, the slime grows back.'
+        : 'The tube breaks under the new light and grows together where the light went off.',
       healing: 'The wire is broken without a switch. The slime grows together again.',
       right: 'The lamps show what the table says.',
       wrong: 'The lamps do not show what the table says.',
@@ -129,8 +135,16 @@
       off is dim first.
     </p>
     <p>
-      The battery is the food where the slime starts. It gives no energy, and slime that is cut off lives on. The slime
-      does not decide anything, and no lamp can switch the light of a next circuit yet.
+      The battery is the food where the slime starts.
+      {#if dies}
+        Two rules of this app make the switch tight, and no study of the living slime mold has shown them. No slime
+        moves through the light. And only slime with a way to the battery lives: what the light cuts off dies within
+        about 700 steps. So after a rest a lamp needs longer, since the slime must first grow back through the empty
+        channel.
+      {:else}
+        It gives no energy, and slime that is cut off lives on. Some slime also gets through the light.
+      {/if}
+      The slime does not decide anything, and no lamp can switch the light of a next circuit yet.
     </p>
     <p>
       In the sources that we found, nobody has shown yet that light cuts a tube between two foods of a living slime

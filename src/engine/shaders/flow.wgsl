@@ -16,7 +16,9 @@
 //
 // `memory` holds per cell, for the strain of the pass: x the flow memory D (Tero's conductivity of a tube, 0.0001 to
 // 1), y the tube body (the trail of the strain smoothed over time, 0 to 1), z the conductivity g, w the roles of a
-// site at its port while the site gives or takes in at least one lane, else 0.
+// site at its port while the site gives or takes in at least one lane, else 0. With a supply from the foods (`//#if
+// SUPPLY`, ADR 0132) w holds the supply of every other cell, as a number below 0 (common.wgsl supplyOf()). So a role is
+// a value above 0.
 //
 // A step runs `blocks` and `sites` once for all strains, then for each strain `update` once and `pressure`
 // FLOW_ITERATIONS times:
@@ -168,7 +170,7 @@ fn fed() -> bool {
   var found = 0;
   for (var i = 0; i < 64; i++) {
     let c = ports[i32(U.f.z) * 64 + i].y;
-    if (c >= 0 && textureLoad(memory, cellCoord(u32(c)), 0).w != 0.0) {
+    if (c >= 0 && textureLoad(memory, cellCoord(u32(c)), 0).w > 0.0) {
       found++;
       if (found == 2) { return true; }
     }
@@ -248,7 +250,7 @@ fn headroom(pc: vec4f, signs: vec4f) -> vec4f {
     let c = port(i);
     if (c < 0) { continue; }
     let s = cellCoord(u32(c));
-    if (textureLoad(memory, s, 0).w != 0.0) {
+    if (textureLoad(memory, s, 0).w > 0.0) {
       level += textureLoad(pressureIn, s, 0);
       count += 1.0;
     }
@@ -310,7 +312,7 @@ fn referenceCell() -> vec2i {
     let c = port(i);
     if (c < 0) { continue; }
     let s = cellCoord(u32(c));
-    if (textureLoad(memory, s, 0).w != 0.0) { return s; }
+    if (textureLoad(memory, s, 0).w > 0.0) { return s; }
   }
   return vec2i(U.f.xy);
 }
@@ -375,12 +377,60 @@ fn sites(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) lane
   }
 }
 
+//#if SUPPLY
+// The supply from the foods (ADR 0132), a rule of this app. The lines between `//#if SUPPLY` and `//#endif` are part of
+// the source only while Supply reach is above 0 (variant.ts). One hop goes 3 cells far in a step.
+const HOP = 3;
+// The part of the full supply that a hop over thin trail costs, in place of P.electrode.z.
+const THIN_LOSS = 0.37;
+// Below this part of the low level of a tube a cell holds no plasm, and below this part of the full level it is thin.
+const NO_PLASM = 0.45;
+const THIN = 0.4;
+
+// The cell at c if the supply can pass it: open, and with Light shuts the way not lit. Else (−1, −1).
+fn passXY(c: vec2i) -> vec2i {
+  let q = openXY(c);
+//#if SHUT
+  if (q.x >= 0 && isShut(env[q.y * i32(W()) + q.x])) { return vec2i(-1); }
+//#endif
+  return q;
+}
+
+// The part of the reach that is left at the open cell p, whose trail of the strain is t, after this step: all of it on
+// a covered food (`fed`), and on all plasm while the strain covers no food. Else the most that one of the 8 cells at a
+// distance of a hop had in the step before, less the loss of the hop, if the cells between are open. Nothing where no
+// plasm lies.
+fn supply(p: vec2i, t: f32, fed: bool) -> f32 {
+  if (fed) { return 1.0; }
+  if (t < NO_PLASM * U.d.y || passXY(p).x < 0) { return 0.0; }
+  var covers = false;
+  for (var i = 0; i < i32(U.d.w) && !covers; i++) { covers = covered(i); }
+  if (!covers) { return 1.0; }
+  var left = 0.0;
+  for (var k = 0; k < 9; k++) {
+    let o = vec2i(k % 3 - 1, k / 3 - 1);
+    let q = passXY(p + HOP * o);
+    if (k == 4 || q.x < 0) { continue; }
+    var way = true;
+    for (var j = 1; j < HOP; j++) { way = way && passXY(p + j * o).x >= 0; }
+    if (way) { left = max(left, supplyOf(textureLoad(memory, q, 0).w)); }
+  }
+  let thin = t < THIN * (U.d.y + 1.0 / U.d.z);
+  return max(0.0, left - select(P.electrode.z, THIN_LOSS, thin));
+}
+
+//#endif
 @compute @workgroup_size(8, 8)
 fn update(@builtin(global_invocation_id) gid: vec3u) {
   let p = vec2i(gid.xy);
   if (p.x >= i32(W()) || p.y >= i32(H())) { return; }
   if (openXY(p).x < 0) {
+//#if SUPPLY
+    // A closed cell has no supply, also not in the step after its wall is erased.
+    textureStore(memoryOut, p, vec4f(U.c.w, 0.0, 0.0, -1.0));
+//#else
     textureStore(memoryOut, p, vec4f(U.c.w, 0.0, 0.0, 0.0));
+//#endif
     return;
   }
   let m = textureLoad(memory, p, 0);
@@ -435,6 +485,9 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   // The roles, if this cell is the port of a food site that the plasmodium covers (roleCode()).
   var code = 0.0;
   if (food && m.y >= U.c.z) { code = roleCode(p); }
+//#if SUPPLY
+  if (code == 0.0) { code = -1.0 - supply(p, t, food && m.y >= U.c.z); }
+//#endif
   textureStore(memoryOut, p, vec4f(d, body, g, code));
 }
 
@@ -490,7 +543,7 @@ fn pressure(@builtin(global_invocation_id) gid: vec3u) {
 //#endif
     // Kirchhoff's law of the cell, with the flux that a site gives or takes.
     var given = vec4f(0.0);
-    if (m.w != 0.0) {
+    if (m.w > 0.0) {
       let signs = roleSigns(m.w);
       given = signs * U.a.x * headroom(pc, signs);
     }

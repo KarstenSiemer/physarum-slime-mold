@@ -44,7 +44,9 @@ const starts = (kept: readonly boolean[], strains = 2) =>
 describe('the scene of the slime gate', () => {
   it('has the settings and the shapes that the study measured', () => {
     const p = scene();
-    expect({ ...p.settings(), seed: study.settings.seed }).toEqual(study.settings);
+    // The settings of ADR 0132 came later. They are at their defaults here.
+    const later = { lightShuts: false, flowFull: 1, supplyReach: 0 };
+    expect({ ...p.settings(), seed: study.settings.seed }).toEqual({ ...study.settings, ...later });
     expect(p.env).toEqual(gateShapes());
     for (const row of ['01', '10', '11'] as const)
       expect([...starts(withInputs(all, row)), ...gateShapes().filter((e) => e.kind !== 'start')], row).toEqual(

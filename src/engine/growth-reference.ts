@@ -7,6 +7,7 @@ import { DISH_FILL } from './brush';
 import { FLOW, pcg } from './flow';
 import { strainEnds } from './pack';
 import { NO_KEY, PAID_KEY, PAY_JONES, SHARE_SPLIT, payChance, paidKey, sharePays, shareSteps, shareSum } from './paid';
+import { lightShutsOn, supplyOn } from './supply';
 import type { AgentState } from './types';
 
 const ALIVE = 4;
@@ -68,6 +69,27 @@ export function grid(w: number, h: number, boundary: Boundary) {
     boundary === 'wrap' ? cellAt(x, y) : x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x;
   return { cellAt, gridCell, cellOf: (a: { x: number; y: number }) => cellAt(Math.floor(a.x), Math.floor(a.y)) };
 }
+
+/**
+ * Whether cell c is closed for a child (closed() of growth.wgsl): a wall, or with Light shuts the way a cell with a
+ * light byte of at least 128 (ADR 0132). A cell outside a closed arena is not.
+ */
+const closedBy = (s: Settings, env: Uint8Array) => (c: number) =>
+  c >= 0 && ((env[c * 4] ?? 0) >= 128 || (lightShutsOn(s) && (env[c * 4 + 2] ?? 0) >= 128));
+
+/**
+ * Whether an agent on cell c may divide by the supply of its strain (supplied() of growth.wgsl, ADR 0132): the cell or
+ * one of its 8 neighbours has a supply above 0 (lane w of the flow memory, not −1). Always without the rule.
+ */
+const suppliedBy =
+  (s: Settings, w: number, cellAt: (x: number, y: number) => number, memory?: readonly Float32Array[]) =>
+  (strain: number, c: number) => {
+    if (!supplyOn(s)) return true;
+    const [x, y] = [c % w, Math.floor(c / w)];
+    return Array.from({ length: 9 }, (_, k) => cellAt(x + (k % 3) - 1, y + Math.floor(k / 3) - 1)).some(
+      (n) => n >= 0 && (memory?.[strain]?.[n * 4 + 3] ?? 0) !== -1,
+    );
+  };
 
 /** The agents per cell of the alive agents. */
 export function occupancy(agents: readonly AgentState[], w: number, h: number, boundary: Boundary) {
@@ -201,9 +223,10 @@ export function growthStep(input: GrowthInput): { agents: AgentState[]; windows:
   const { kind, settings: s, w, h, env, step, counts } = input;
   const seed = s.seed >>> 0;
   const { cellAt, cellOf } = grid(w, h, s.boundary);
-  const habitable = (c: number) => c >= 0 && (env[c * 4] ?? 0) < 128;
   // A cell outside a closed arena is no wall (wallIn in agents.wgsl).
-  const wall = (c: number) => c >= 0 && (env[c * 4] ?? 0) >= 128;
+  const wall = closedBy(s, env);
+  const habitable = (c: number) => c >= 0 && !wall(c);
+  const supplied = suppliedBy(s, w, cellAt, input.memory);
   const occ = occupancy(input.agents, w, h, s.boundary);
   const windows = windowCounts(occ, w, h, s.boundary, s.growthWindow, s.shrinkWindow);
   const agents = input.agents.map((a) => ({ ...a }));
@@ -228,6 +251,7 @@ export function growthStep(input: GrowthInput): { agents: AgentState[]; windows:
     const n = windows[c * 2] ?? 0;
     if (!grow || (counts[c * 4 + (a.bits & 3)] ?? 0) === 0 || n < s.growthMin || n > s.growthMax) return -1;
     if (reads !== 'child' && starved(a.bits & 3, c)) return -1;
+    if (!supplied(a.bits & 3, c)) return -1;
     const [x, y] = [c % w, Math.floor(c / w)];
     const at = (dx: number, dy: number) => cellAt(x + dx, y + dy);
     // A diagonal neighbour only if the two cells beside the corner between it and c are not both walls (ADR 0025,
@@ -335,7 +359,8 @@ function paidClaims(
   const counted = Array.from({ length: strains }, () => 0);
   const parents = new Map<number, number>();
   // A cell outside a closed arena is no wall (wallIn in agents.wgsl).
-  const wall = (c: number) => c >= 0 && (env[c * 4] ?? 0) >= 128;
+  const wall = closedBy(s, env);
+  const supplied = suppliedBy(s, w, cellAt, memory);
   const half2 = Math.fround(FLOW.half * FLOW.half);
   const low = Math.fround(FLOW.bodyLow);
   const starved = (strain: number, c: number) => {
@@ -377,7 +402,7 @@ function paidClaims(
     if (!(a.bits & ALIVE) || c < 0) return;
     const strain = a.bits & 3;
     const rate = Math.abs(paid.rates[strain]?.[c] ?? 0);
-    if (rate === 0 || starved(strain, c) || !atRim(strain, c)) return;
+    if (rate === 0 || starved(strain, c) || !atRim(strain, c) || !supplied(strain, c)) return;
     front[strain] = (front[strain] ?? 0) + 1;
     if (free(strain, c).length === 0 || claimKey(kind, id, step, seed) === 0) return;
     keys[id] = paidKey(stream(rngSeed(id, PAID_KEY, step, seed))(), rate);

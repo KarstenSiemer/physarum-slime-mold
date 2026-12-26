@@ -15,14 +15,17 @@ export const EVERY = 10;
 export const STEADY = 50;
 /**
  * A wire at rest does not flash, so a lamp then follows a cut by hand after two readings that agree. A wire is at rest
- * once its answer was right and the last switch is SETTLED steps ago, the longest change of the study.
+ * once its answer was right and the last switch is SETTLED steps ago: most changes take less (ADR 0132).
  */
 export const QUICK = EVERY;
-export const SETTLED = 150;
+export const SETTLED = 300;
 /** An answer counts as wrong when it is not right so many steps after the last switch, break or growth. */
 export const PATIENCE = 500;
-/** The share of the open way that must hold joined slime before an answer counts: a dark lamp proves nothing before. */
-export const FILLED = 0.7;
+/**
+ * The share of the open way that must hold joined slime before an answer counts: a dark lamp proves nothing before. A
+ * wire at rest fills 0.70 to 0.75 of its way (ADR 0132).
+ */
+export const FILLED = 0.6;
 
 /** The cells whose centre lies on a disc of a `w` × `h` grid. */
 export function cellsOn({ x, y, r }: Disc, w: number, h: number): number[] {

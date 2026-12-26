@@ -396,7 +396,7 @@ describe('flow in the tubes (ADR 0029)', () => {
     expect(globalSpec.flowStrength).toMatchObject({ min: 0.1, max: 32, log: true });
   });
 
-  it('is on in every scene of Start here, Experiments, Cities and Countries, and in the Maze (ADR 0029, 0064, 0104)', () => {
+  it('is on in every scene of Start here, Experiments, Cities and Countries, in the Maze and in the light circuits (ADR 0029, 0064, 0104, 0132)', () => {
     const flowing = [
       'three-networks',
       'two-networks',
@@ -414,6 +414,10 @@ describe('flow in the tubes (ADR 0029)', () => {
       'y-maze-blank',
       'slime-everywhere',
       'crown',
+      'stair-light',
+      'two-of-three',
+      'one-plus-one',
+      'adds-0-to-3',
       'city-london',
       'city-paris',
       'city-berlin',
@@ -488,20 +492,11 @@ describe('Slime life time (ADR 0055)', () => {
     expect(globalSpec.slimeLife.help).toContain('With Flow in the tubes');
   });
 
-  it('is the default in every scene but Closed rim, Siege, Wide weave and the slime circuits, so a scene keeps the time of its starved ground', () => {
+  it('is the default in every scene but Closed rim, Siege, Wide weave and the slime gate, so a scene keeps the time of its starved ground', () => {
     // Closed rim has no slime: over a long run its film turns the holes of the net grey (ADR 0110). Siege was made
     // from it (ADR 0112). Wide weave has none for the same reason (ADR 0124).
-    // The slime circuits were measured without the slime (ADR 0121, ADR 0122).
-    const none = [
-      'closed-rim',
-      'siege',
-      'wide-weave',
-      'gate-or-and',
-      'stair-light',
-      'two-of-three',
-      'one-plus-one',
-      'adds-0-to-3',
-    ];
+    // The slime gate was measured without the slime (ADR 0121).
+    const none = ['closed-rim', 'siege', 'wide-weave', 'gate-or-and'];
     for (const p of PRESETS) expect(p.settings().slimeLife, p.id).toBe(none.includes(p.id) ? 0 : 144);
   });
 
@@ -1180,5 +1175,14 @@ describe('the neighbours and the base conductance of the flow (ADR 0086)', () =>
     if (!maze) throw new Error('no Maze');
     expect(toJones({ ...maze, flowEdges: 8, flowBase: 0.002 })).toMatchObject({ flow: false, flowEdges: 4 });
     expect(toJones({ ...maze, flowEdges: 8, flowBase: 0.002 }).flowBase).toBe(0.02);
+  });
+
+  it('go with the rules of the light switches in a switch to Jones (ADR 0132)', () => {
+    const stairs = presetById('stair-light')?.settings();
+    if (!stairs) throw new Error('no Stair light');
+    const off = { lightShuts: false, flowFull: 1, supplyReach: 0 };
+    expect(toJones(stairs)).toMatchObject({ model: 'jones', ...off });
+    expect(constrain({ ...toJones(stairs), lightShuts: true, flowFull: 0.5, supplyReach: 1800 })).toMatchObject(off);
+    expect(defaultSettings()).toMatchObject(off);
   });
 });

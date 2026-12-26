@@ -25,6 +25,14 @@ override SENSE_WALLS: bool = false;
 // t / (1 + t / K), K = P.model.x. sim.ts builds `advance` and `claim` with it only while K > 0, so the passes without
 // it keep the agents and trail of the code before it, bit for bit (sim.gpu.test.ts).
 override SATURATE: bool = false;
+//#if SHUT
+
+// Light shuts the way (ADR 0132). The lines between `//#if SHUT` and `//#endif` are part of the source only while the
+// setting is on (variant.ts). A lit cell (isShut()) then works as a wall for every move and for every spot of a tool or
+// a respawn. The sensors still read over it. This is true while a move walks its way (openWay()), so that wallIn() and
+// clearPath() count the light too.
+var<private> moving: bool = false;
+//#endif
 //#if FLOW
 
 // Flow in the tubes (ADR 0029, flow.wgsl). The lines between `//#if FLOW` and `//#endif` are part of the source only
@@ -98,7 +106,12 @@ fn habitable(c: i32) -> bool { return c >= 0 && !isWall(env[c]); }
 fn wallIn(w: vec2i) -> bool {
   let size = vec2i(i32(W()), i32(H()));
   if (any(w < vec2i(0)) || any(w >= size)) { return false; }
+//#if SHUT
+  let e = env[w.y * size.x + w.x];
+  if (!isWall(e) && !(moving && isShut(e))) { return false; }
+//#else
   if (!isWall(env[w.y * size.x + w.x])) { return false; }
+//#endif
   return P.cfg.z != 2u || distance(vec2f(w) + 0.5, 0.5 * vec2f(size)) <= dishRadius();
 }
 
@@ -133,12 +146,21 @@ fn clearanceAt(p: vec2f) -> i32 {
 // cell of the walk lies at most max(|Δx|, |Δy|) cells from the start cell (Chebyshev distance), so below `clear`, the
 // start cell's clearance (clearanceAt()), the walk cannot meet a wall. Skipped while the environment holds no walls.
 fn clearPath(p: vec2f, q: vec2f, clear: i32) -> bool {
+//#if SHUT
+  // The clearance counts the walls alone, so a move walks every cell on its way for the light.
+  if (P.extra.y == 0u && !moving) { return true; }
+//#else
   if (P.extra.y == 0u) { return true; }
+//#endif
   var c = vec2i(floor(p));
   let end = vec2i(floor(q));
   let span = abs(end - c);
   // The end cell is the start cell or beside it, so there is no cell in between, or no wall is near enough.
+//#if SHUT
+  if (span.x + span.y < 2 || (!moving && max(span.x, span.y) < clear)) { return true; }
+//#else
   if (span.x + span.y < 2 || max(span.x, span.y) < clear) { return true; }
+//#endif
   let d = q - p;
   let s = vec2i(sign(d));
   let len = length(d);
@@ -176,6 +198,17 @@ fn clearPath(p: vec2f, q: vec2f, clear: i32) -> bool {
   }
   return true;
 }
+//#if SHUT
+
+// Whether an agent may move from p to q, in the cell c: neither c nor a cell on the way is a wall or shut by light.
+fn openWay(p: vec2f, q: vec2f, c: i32, clear: i32) -> bool {
+  if (!habitable(c) || isShut(env[c])) { return false; }
+  moving = true;
+  let clean = clearPath(p, q, clear);
+  moving = false;
+  return clean;
+}
+//#endif
 
 // What the sensor at p of an agent at pos reads for strain s. A wall, a cell outside a closed arena and a wall
 // between the agent and the sensor read BLOCKED (ADR 0020). `clear` is the agent's clearance (clearPath).
@@ -314,6 +347,10 @@ fn starved(a: Agent, id: u32) -> bool {
   if (q.x < 0) { return false; }
   let d = textureLoad(flowMemory, q, a.bits & 3u, 0).x;
   var r = rngSeed(id, STARVE);
+//#if SUPPLY
+  // Without supply an agent starves with the full chance, whatever the flow memory says (ADR 0132).
+  if (cutOff(textureLoad(flowMemory, q, a.bits & 3u, 0).w)) { return rand(&r) < F.e.x; }
+//#endif
   return rand(&r) < F.e.x * F.e.y / (d * d + F.e.y);
 }
 
@@ -351,7 +388,12 @@ struct Spot {
 
 // A cell a tool may put an agent in: habitable, and with the rule empty at the start of the step (ADR 0008). Only
 // the rule reads `occ`, which `advance` binds but never reads.
+//#if SHUT
+// With Light shuts the way also not lit: no tool and no respawn puts an agent into the light (ADR 0132).
+fn openCell(c: i32) -> bool { return habitable(c) && !isShut(env[c]) && (P.cfg.w == 0u || occ[c] == 0u); }
+//#else
 fn openCell(c: i32) -> bool { return habitable(c) && (P.cfg.w == 0u || occ[c] == 0u); }
+//#endif
 
 //#if FLOW
 // Where the flow brings a dead agent to life (ADR 0029), or cell −1: the agent draws one random point of the grid. If
@@ -376,6 +418,10 @@ fn respawn(a: Agent, id: u32) -> Spot {
   if (!inTerritoryAt(q, a.bits & 3u)) { return none; }
 //#endif
   let m = textureLoad(flowMemory, q, a.bits & 3u, 0);
+//#if SUPPLY
+  // No dead agent comes to life where the supply is out (ADR 0132). No draw.
+  if (cutOff(m.w)) { return none; }
+//#endif
   if (m.y < F.c.z || rand(&rng) >= F.e.z * (m.x - F.e.w) / (1.0 - F.e.w)) { return none; }
   return Spot(wrapPos(p), rand(&rng) * TAU, c);
 }
@@ -384,10 +430,18 @@ fn respawn(a: Agent, id: u32) -> Spot {
 // An alive agent whose cell is a wall: a wall was painted onto it (ADR 0038). Only while a wall may lie over an alive
 // agent (P.extra.w above 0, decision 8): a wall painted, or bytes or an agent written, since the agents were placed on open
 // cells (sim.ts reset()). So a scene with its own walls reads nothing more.
+// With Light shuts the way an agent in a lit cell counts as one under a wall (ADR 0132). This needs no P.extra.w: the
+// light of a scene may lie over the start of the agents.
 fn underWall(a: Agent) -> bool {
+//#if SHUT
+  if ((a.bits & ALIVE) == 0u) { return false; }
+  let c = cellOf(a.pos);
+  return c >= 0 && ((P.extra.w > 0u && isWall(env[c])) || isShut(env[c]));
+//#else
   if (P.extra.w == 0u || (a.bits & ALIVE) == 0u) { return false; }
   let c = cellOf(a.pos);
   return c >= 0 && isWall(env[c]);
+//#endif
 }
 
 // Whether the cell c of the grid holds plasm of strain s: its trail at the start of the step is at least the low
@@ -488,7 +542,11 @@ fn advance(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) g
       let p = a.pos + P.stepSize[s] * dir(h);
 //#endif
       let c = cellOf(p);
+//#if SHUT
+      if (openWay(a.pos, p, c, clear)) {
+//#else
       if (habitable(c) && clearPath(a.pos, p, clear)) {
+//#endif
         a.pos = wrapPos(p);
         a.heading = h;
         atomicAdd(&counts[u32(c) * 4u + s], 1u);
@@ -514,7 +572,11 @@ fn canClaim(a: Agent, c: i32, clear: i32) -> bool {
   // While the rules of stage 4 run, also a cell of the territory of the agent's strain (ADR 0068).
   if (!inTerritory(c, a.bits & 3u)) { return false; }
 //#endif
+//#if SHUT
+  return c != cellOf(a.pos) && openWay(a.pos, destination(a), c, clear) && occ[c] == 0u;
+//#else
   return habitable(c) && c != cellOf(a.pos) && occ[c] == 0u && clearPath(a.pos, destination(a), clear);
+//#endif
 }
 
 @compute @workgroup_size(256)
@@ -581,6 +643,10 @@ fn settle(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) gr
       let c = cellOf(p);
       // Moving inside the own cell is always allowed; otherwise the claim must have won.
       var ok = habitable(c) && c == cellOf(a.pos);
+//#if SHUT
+      // In a lit cell not even that, as under a wall.
+      ok = ok && !isShut(env[c]);
+//#endif
       if (!ok && canClaim(a, c, clearanceAt(a.pos))) { ok = atomicLoad(&claims[c]) == key(id); }
       if (ok) {
         a.pos = wrapPos(p);

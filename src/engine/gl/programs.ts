@@ -38,6 +38,7 @@ import tubesFrag from './glsl/tubes.frag?raw';
 import viewGlsl from './glsl/view.glsl?raw';
 import wallsFrag from './glsl/walls.frag?raw';
 import { FLOW } from '../flow';
+import type { DoorRule } from '../supply';
 import { STREAM, TUBE_TILE, TUBE_WINDOW, TUBES } from '../tubes';
 import { bindBlock, program, startProgram, type GL } from './gl';
 
@@ -275,6 +276,17 @@ export interface Programs {
    * the sensors, the trail saturation and the flow, compiled at its first use. Only its mode 0 runs: agents share cells.
    */
   thick: (senseWalls: boolean, saturate: boolean, flow: boolean) => Program;
+  /**
+   * The agent pass with the rules of ADR 0132 (SHUT and SUPPLY in tools.glsl and agents.frag; supply.ts doorRules()), and
+   * with the lines of every other rule that runs beside them, compiled at its first use.
+   */
+  ruled: (...args: RuledKey) => Program;
+  /** The claim points (points.vert) with the same rules: they find the spots of the agent pass. */
+  ruledPoints: (rules: readonly DoorRule[], flow: boolean, territory: boolean) => Program;
+  /** PASS 2 of growth.frag, and with the rules of stage 4 PASS 5, with the same rules. */
+  ruledGrowth: (rules: readonly DoorRule[], flow: boolean, territory: boolean) => RuledGrowth;
+  /** PASS 0 of flow.frag with the supply from the foods (`rules`: supply.ts supplyRules(), ADR 0132), by the sinks and the 8 neighbours. */
+  flowSupply: (rules: readonly DoorRule[], sinks: boolean, eight: boolean) => Program;
   /** The passes of the territory (ADR 0068), compiled at their first use: one scene has them (ADR 0087). */
   territory: () => TerritoryPrograms;
   /**
@@ -372,6 +384,9 @@ const simSource = (frag: string): Source => [V + common + fullscreen, V + common
 const plainSource = (frag: string): Source => [V + 'precision highp float;\n' + fullscreen, V + frag];
 
 /** Compiles and links a program, waits for it and checks it. */
+/** The defines of the rules of ADR 0132. */
+const defined = (rules: readonly DoorRule[]) => rules.map((name) => `#define ${name} 1\n`).join('');
+
 const built = (gl: GL, [vertex, fragment]: Source) => wrap(gl, program(gl, vertex, fragment));
 
 /**
@@ -379,7 +394,8 @@ const built = (gl: GL, [vertex, fragment]: Source) => wrap(gl, program(gl, verte
  * `senseWalls`: the sensors check for walls (SENSE_WALLS); `saturate`: the sensors saturate the trail (SATURATE, ADR
  * 0022); `flow`: agents starve and come to life by the flow memory (FLOW, ADR 0029); `territory`: agents move and come
  * to life only onto the territory of their strain (TERRITORY, ADR 0068); `thick`: the sensors and the step follow the
- * trail of the strain, and steps are uneven (THICK, params.ts thickOn()).
+ * trail of the strain, and steps are uneven (THICK, params.ts thickOn()); `rules`: with the lines of the rules of ADR
+ * 0132 (SHUT, SUPPLY; supply.ts doorRules()).
  */
 function agentsSource(
   frag: string,
@@ -388,13 +404,15 @@ function agentsSource(
   flow = false,
   territory = false,
   thick = false,
+  rules: readonly DoorRule[] = [],
 ): Source {
   const defines =
     (senseWalls ? '#define SENSE_WALLS 1\n' : '') +
     (saturate ? '#define SATURATE 1\n' : '') +
     (flow ? '#define FLOW 1\n' : '') +
     (territory ? '#define TERRITORY 1\n' : '') +
-    (thick ? '#define THICK 1\n' : '');
+    (thick ? '#define THICK 1\n' : '') +
+    defined(rules);
   return simSource(defines + toolsGlsl + frag);
 }
 
@@ -557,6 +575,22 @@ export interface FrontPrograms {
   map: Program;
 }
 
+/** What names an agent pass with the rules of ADR 0132: the rules, then what agentsSource() takes. */
+type RuledKey = [
+  rules: readonly DoorRule[],
+  senseWalls: boolean,
+  saturate: boolean,
+  flow: boolean,
+  territory: boolean,
+  thick: boolean,
+];
+
+/** The test of growth with the rules of ADR 0132; `rank`: with the rules of stage 4 too. */
+interface RuledGrowth {
+  test: Program;
+  rank?: Program;
+}
+
 /**
  * The programs that a step builds at their first use (Programs), as Lazy sets: GlSim.prepare() starts those of its
  * settings ahead of their use (ADR 0105).
@@ -580,6 +614,10 @@ export interface Later {
   slimeBrushFront: Lazy<Program>;
   flowing: (senseWalls: boolean, saturate: boolean, territory: boolean) => Lazy<Program>;
   thick: (senseWalls: boolean, saturate: boolean, flow: boolean) => Lazy<Program>;
+  ruled: (...args: RuledKey) => Lazy<Program>;
+  ruledPoints: (rules: readonly DoorRule[], flow: boolean, territory: boolean) => Lazy<Program>;
+  ruledGrowth: (rules: readonly DoorRule[], flow: boolean, territory: boolean) => Lazy<RuledGrowth>;
+  flowSupply: (rules: readonly DoorRule[], sinks: boolean, eight: boolean) => Lazy<Program>;
   territory: Lazy<TerritoryPrograms>;
   sinks: Lazy<SinkPrograms>;
   flowEight: (sinks: boolean) => Lazy<{ update: Program; pressure: Program }>;
@@ -679,6 +717,26 @@ export function compile(gl: GL): Programs {
     thick: keyed((senseWalls: boolean, saturate: boolean, withFlow: boolean) =>
       lazyOne(gl, () => agentsSource(agentsFrag, senseWalls, saturate, withFlow, false, true)),
     ),
+    ruled: keyed((rules, senseWalls, saturate, withFlow, withTerritory, withThick) =>
+      lazyOne(gl, () => agentsSource(agentsFrag, senseWalls, saturate, withFlow, withTerritory, withThick, rules)),
+    ),
+    ruledPoints: keyed((rules, withFlow, withTerritory) =>
+      lazyOne(gl, () => {
+        const lines = `${withFlow ? '#define FLOW 1\n' : ''}${withTerritory ? '#define TERRITORY 1\n' : ''}`;
+        return [V + common + lines + defined(rules) + toolsGlsl + pointsVert, V + common + pointsFrag];
+      }),
+    ),
+    ruledGrowth: keyed((rules, withFlow, withTerritory) => {
+      const lines = `${withFlow ? '#define FLOW 1\n' : ''}${withTerritory ? '#define TERRITORY 1\n' : ''}`;
+      const pass = (k: number) => sim(`#define PASS ${String(k)}\n${lines}${defined(rules)}${growthGlsl}${growthFrag}`);
+      return lazy<RuledGrowth>(gl, () => (withTerritory ? { test: pass(2), rank: pass(5) } : { test: pass(2) }));
+    }),
+    flowSupply: keyed((rules, withSinks, eight) =>
+      lazyOne(gl, () => {
+        const lines = `${withSinks ? '#define TERRITORY 1\n' : ''}${eight ? '#define EIGHT 1\n' : ''}`;
+        return sim(`#define PASS 0\n${lines}${defined(rules)}${flowFrag}`);
+      }),
+    ),
     territory: lazy<TerritoryPrograms>(gl, () => ({
       push: sim('#define PASS 0\n' + territoryFrag),
       disc: sim('#define PASS 1\n' + territoryFrag),
@@ -752,6 +810,10 @@ export function compile(gl: GL): Programs {
     slimeBrushFront: () => later.slimeBrushFront(),
     flowing: (senseWalls, saturate, withTerritory = false) => later.flowing(senseWalls, saturate, withTerritory)(),
     thick: (senseWalls, saturate, withFlow) => later.thick(senseWalls, saturate, withFlow)(),
+    ruled: (...args) => later.ruled(...args)(),
+    ruledPoints: (rules, flow, territory) => later.ruledPoints(rules, flow, territory)(),
+    ruledGrowth: (rules, flow, territory) => later.ruledGrowth(rules, flow, territory)(),
+    flowSupply: (rules, sinks, eight) => later.flowSupply(rules, sinks, eight)(),
     territory: () => later.territory(),
     sinks: () => later.sinks(),
     flowEight: (withSinks) => later.flowEight(withSinks)(),

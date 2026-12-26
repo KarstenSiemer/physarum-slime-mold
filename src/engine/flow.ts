@@ -172,15 +172,17 @@ export function heldTrail(decay: number, order: StepOrder): number {
  * The trail of a strain below which a cell holds no tube of it, and from which it holds a full tube (ADR 0032): 0.2
  * and 1 deposits at Jones' decay, and in the same ratio to the trail that a cell holds at the decay of the strain. A
  * trail that decays fast stays weak: a strain with a decay of 0.6 holds a thirteenth of the trail, so its levels are
- * a thirteenth too. At a decay of 0.1 the factor is 1, and the levels are those of ADR 0029, bit for bit.
+ * a thirteenth too. At a decay of 0.1 the factor is 1, and the levels are those of ADR 0029, bit for bit. `full`: the
+ * setting Trail of a full tube (`flowFull`, ADR 0132), whose default is the 1 of ADR 0029. Only the flow reads it.
  */
 export function trailLevels(
   strain: Pick<Settings['strains'][number], 'deposit' | 'decay'>,
   order: StepOrder,
+  full: number = FLOW.trailFull,
 ): [low: number, full: number] {
   const deposit = Math.max(strain.deposit, 1e-6);
   const scale = heldTrail(strain.decay, order) / heldTrail(JONES_DECAY, order);
-  return [FLOW.trailLow * deposit * scale, FLOW.trailFull * deposit * scale];
+  return [FLOW.trailLow * deposit * scale, full * deposit * scale];
 }
 
 /**
@@ -214,14 +216,14 @@ export function recoverShare(s: Pick<Settings, 'slimeLife'>): number {
  * (flow-reference.ts) reads it here.
  */
 export function packFlow(
-  s: Pick<Settings, 'flowStrength' | 'strains' | 'stepOrder' | 'slimeLife' | 'flowEdges' | 'flowBase'>,
+  s: Pick<Settings, 'flowStrength' | 'strains' | 'stepOrder' | 'slimeLife' | 'flowEdges' | 'flowBase' | 'flowFull'>,
   sites: FlowSites,
   buf = new ArrayBuffer(FLOW_BYTES),
   strain = 0,
 ): ArrayBuffer {
   const f = new Float32Array(buf);
   f.fill(0);
-  const [low, full] = trailLevels(s.strains[strain] ?? { deposit: 5, decay: JONES_DECAY }, s.stepOrder);
+  const [low, full] = trailLevels(s.strains[strain] ?? { deposit: 5, decay: JONES_DECAY }, s.stepOrder, s.flowFull);
   const omega = 2 / (1 + Math.sqrt(1 - FLOW.radius * FLOW.radius));
   const n = Math.min(sites.list.length, FLOW_SITES);
   const limit = FLOW.head * s.flowStrength;

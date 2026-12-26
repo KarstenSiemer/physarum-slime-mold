@@ -177,7 +177,7 @@ describe('presets', () => {
       // One agent per cell, growth and shrinkage, the flow in the tubes and the slime, in the extended model.
       const rules = [s.model, s.collisions, s.growth, s.flow, s.slimeLife > 0];
       if (organism) expect(rules, p.id).toEqual(['extended', true, true, true, true]);
-      else expect(rules, p.id).not.toEqual(['extended', true, true, true, true]);
+      else if (!p.circuit) expect(rules, p.id).not.toEqual(['extended', true, true, true, true]);
       if (organism) {
         // Jones' values of 2011 for growth and shrinkage, and room for the colony.
         expect([s.growthEvery, s.growthWindow, s.growthMin, s.growthMax], p.id).toEqual([3, 9, 1, 10]);
@@ -193,7 +193,11 @@ describe('presets', () => {
       // The Maze follows an experiment on the organism, with this app's flow: the extended model.
       if (p.group === 'jones' || p.group === 'papers')
         expect(s.model, p.id).toBe(p.id === 'maze' ? 'extended' : 'jones');
-      if (p.group === 'circuits') expect(rules, p.id).toEqual(['extended', true, true, false, false]);
+      // The slime gate has no flow and no slime. The light circuits have both, and grow in each step (ADR 0132).
+      const lit = p.circuit !== undefined;
+      if (p.group === 'circuits') expect(rules, p.id).toEqual(['extended', true, true, lit, lit]);
+      if (lit) expect([s.lightShuts, s.growthEvery, s.supplyReach, s.flowFull], p.id).toEqual([true, 1, 1800, 0.5]);
+      else expect([s.lightShuts, s.supplyReach, s.flowFull], p.id).toEqual([false, 0, 1]);
       if (p.group === 'papers') expect(p.figure, p.id).toBeDefined();
       if (p.group === 'shared') expect([s.collisions, s.density >= 1], p.id).toEqual([false, true]);
     }

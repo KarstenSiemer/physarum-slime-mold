@@ -469,10 +469,12 @@ The agent pass runs these parts in order for each agent.
    Jones 2010, Fig. 21 uses 0.00025).
 2. **Starvation** (flow on): a survivor of strain s dies if u < 0.02 · h² / (D_s² + h²), with h = 0.01 and D_s the flow
    memory of its own strain on its cell from the last step (section 8.5).
+   With a supply from the foods (8.8) the chance is the full 0.02 where the supply is out.
 3. **The cut and a wall** (while growth runs; ADR 0039): a survivor dies if its position lies within the radius of a
    held cut (the wound of 7.2), or if its cell is a wall at the start of its step (a wall was painted onto it). Growth
    runs while it is on with one agent per cell and Gf > 0 (`P.growth.x` > 0, `packParams()` in `src/engine/pack.ts`).
-   Without growth these agents are placed instead (7.2). This test draws no random number.
+   Without growth these agents are placed instead (7.2). This test draws no random number. While light shuts the way
+   (7.9), a lit cell counts as a wall here.
 
 A dead agent neither moves nor deposits in this step. Whatever killed it, it is a dead agent like any other:
 inoculate, respawn (7.2) and a birth (section 9) can bring it back to life, also in the step in which it died, and no
@@ -629,6 +631,22 @@ k(θ) = min(T_s(p + LA · d(θ)) / T⁺, 1).
 
 The rules serve a look, a closed rim of fans with thick tubes behind it. They are no claim about the organism
 ([fidelity.md](fidelity.md), What the model does not do).
+
+### 7.9 Light shuts the way
+
+ADR 0132, an invention of this app. The setting `lightShuts`, in the extended model, off by default. A cell with a light
+byte of 128 or more is **shut**, the threshold of a wall.
+
+- **No agent enters a shut cell.** A move (7.5) walks every cell on its way, both cells beside a corner too, and is
+  blocked by a shut cell as by a wall. So a long step cannot jump over the light. The clearance map (7.5) holds
+  walls only, so a move skips no cell while the rule is on.
+- **An agent in a shut cell** at the start of its step counts as one under a painted wall: it dies while growth runs
+  (7.1), and else it goes back into its colony (7.2). It does so also when the scene starts with light over agents, and
+  when the setting comes on.
+- **No tool, no respawn and no birth** puts an agent onto a shut cell. A birth (9) takes a shut neighbour for a wall, also
+  beside a corner.
+- **The rest stays.** The sensors read over the light, so it still drives the agents off. The trail spreads onto shut
+  cells and decays there.
 
 ## 8. Flow in the tubes
 
@@ -824,6 +842,41 @@ passes have the source of the code before, character for character.
   t / G of a layer per strain, 4 B per cell and strain; on WebGL2 P̄ and t / G in two targets of a lane per strain,
   32 B per cell (`sizing.ts` SINK_BYTES_PER_CELL, DRIFT_BYTES_PER_CELL_GL).
 
+### 8.8 The supply from the foods
+
+ADR 0132, an invention of this app. The setting `supplyReach` L_R in cells, with the flow, 0 = off by default. It says
+which plasm is cut off from every food. Every cell holds a supply R of its strain, 0 to 1: the part of the reach that is
+left. The flow, the pressure and D stay as they are. Code: `supply` in `flow.wgsl` and `flow.frag`, a CPU copy in
+`flow-reference.ts`, the numbers in `supply.ts`.
+
+1. **At a food.** R = 1 on a cell of a food that holds a tube.
+2. **No covered food.** While the strain covers no food (no site has a port, 8.2), R = 1 on all its plasm. So a young
+   colony does not starve before its first food, and nor does a colony that lost its last one.
+3. **One hop per step.** Else R is the most that one of the 8 cells at a distance of 3 cells had in the last step, less
+   the loss of the hop, and at least 0. The loss is 3 / L_R. Where the trail is thin it is 0.37.
+4. **Closed ways.** A hop counts only if its target and the two cells between are open. While light shuts the way
+   (7.9) they must also be dark.
+5. **No plasm, no supply.** R = 0 where T_s < 0.45 of the low level of a tube, on a wall, and on a
+   lit cell while light shuts the way.
+6. **Thin** means T_s < 0.4 of the full level of a tube (8.1). An abandoned trail fades through this band, so it passes
+   nothing on.
+
+What R = 0 does, for an agent of the strain:
+
+- It starves with the full chance of 0.02 per step, whatever D says (7.1).
+- No dead agent comes to life there (7.2).
+- An agent divides only if its own cell or one of its 8 neighbours has supply (9), and the births that the flux pays ask
+  the same (9.1). The own cell alone would stop the front: a front agent often stands on bare ground.
+- Starving in this way leaves no mark: the ground of a dead branch is free again at once, if D left none (8.4).
+
+Where a way to the food is open, R falls by 3 / L_R per hop. So L_R must be longer than the longest way through the plasm
+from a food. After a cut, R falls everywhere behind it by one hop per step, so the plasm there starts to starve after
+about L_R / 3 steps. R lies in the lane w of the flow memory as −1 − R. A value above 0 there is the role of a site
+(8.2), which has R = 1. The value 0 means that the rule has not written the cell yet, and also counts as R = 1.
+
+**The trail of a full tube** (`flowFull`, ADR 0132) is the full level of 8.1 in deposits of the strain at a decay of 0.1.
+The default 1 is the level of ADR 0029. With a lower level a wire of few agents counts as a full tube.
+
 ## 9. Growth and shrinkage
 
 Jones 2011, Sec. 5.1; ADR 0025. Only with one agent per cell. Code: `shaders/growth.wgsl`, `gl/glsl/growth.frag`, a CPU
@@ -835,7 +888,8 @@ copy in `src/engine/growth-reference.ts`.
   the moves and with the agent's own cell. Wrap wraps; in a box and a dish, cells outside count 0.
 - **Shrinkage**: an agent dies if n_S < Smin or n_S > Smax.
 - **Growth**: a survivor divides if it moved in this step, Gmin ≤ n_G ≤ Gmax, at least one of its 8 neighbours is
-  free, and (flow on) D_s ≥ 0.01 for its strain s on its cell after the moves, from the last step. A neighbour is free
+  free, and (flow on) D_s ≥ 0.01 for its strain s on its cell after the moves, from the last step. With a supply from the
+  foods it also needs supply on its cell or beside it (8.8). A neighbour is free
   if it is open and was empty after the moves. A diagonal neighbour is free only if the two cells beside the corner
   between it and the agent's cell are not both walls: with one wall a move from the agent's cell can reach it through
   the other cell, with two walls no move can (7.5). A cell outside a box or the dish is no wall here, as for a move.
@@ -1006,6 +1060,7 @@ checks that this table names every key.
 | `lightStrength`     | wLight   | 0 to 0.5; Jones: the strength of the repellent                       | 0.05              | both     | 6.4     |
 | `electrodeStrength` | wElec    | 0 to 1; 1 is the ±255 of Tsuda, Jones et al. 2011                    | 1                 | both     | 6.4     |
 | `lightGrowth`       | G_L      | 0 to 1; 0 is off                                                     | 1                 | extended | 9       |
+| `lightShuts`        |          | on or off: a lit cell is a closed door                               | off               | extended | 7.9     |
 | `scentDecay`        | d_C      | fraction lost per step, 0.0001 to 0.9                                | 0.1               | extended | 6.4     |
 | `coveredFoodFactor` | φ        | 0.0001 to 1                                                          | 0.001             | both     | 6.5     |
 | `trailSaturation`   | K        | trail units, 0 to 1000; 0 is off                                     | 0                 | extended | 6.8     |
@@ -1020,6 +1075,8 @@ checks that this table names every key.
 | `shrinkMax`         | Smax     | agents, 1 to 225                                                     | 20                | both     | 9       |
 | `flowStrength`      | I0       | the flux of each strain at a site, 0.1 to 32                         | 8                 | extended | 8.2     |
 | `flowBase`          | g0       | conductivity of a tube without flow memory, 0.001 to 0.1             | 0.02              | extended | 8.1     |
+| `flowFull`          |          | the trail of a full tube, 0.25 to 12 deposits                        | 1                 | extended | 8.1     |
+| `supplyReach`       | L_R      | cells, 0 to 4000; 0 is off                                           | 0                 | extended | 8.8     |
 | `drift`             | δ        | weight of the pressure in a sensor, 0 to 5 (the rules of stage 4)    | 1.5               | extended | 8.7     |
 | `frontFlux`         | k        | the sinks take S = 2 k · I0, 0.25 to 16 (the rules of stage 4)       | 1                 | extended | 8.7     |
 | `slimeLife`         | L        | hours of model time, 0 to 240; 0 is no slime                         | 144               | extended | 6.9     |
@@ -1155,6 +1212,8 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | The flow over 8 neighbours (8.1)        | `flow.gpu.test.ts`: both passes against the CPU copy, base 0.002; a diagonal vein over 8 and 4; no edge past a corner           |
 | Base and flux to the front (8.1, 8.7)   | `flow-sinks.gpu.test.ts`: the flow with the sinks, base 0.002 and k = 2, the drift at k = 2; `sinks.gpu.test.ts`: budget        |
 | The CPU copy over 8 neighbours (8.1)    | `research/front/research.test.ts`: the pressure and Q of the prototype with `stencil=8 solver=app`, to float32                  |
+| Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 5 cases; bytes 127 and 128; under new light; tools; births; the sensors   |
+| The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
 | Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link      |
 | The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                  |
 | A colony for each strain (10)           | `engine.gpu.test.ts`: three strains in the Foraging maze start two colonies on the two foods                                    |

@@ -24,7 +24,7 @@ import {
   strokesFor,
   type CircuitId,
 } from './circuits';
-import { presetById } from './presets';
+import { presetById, shapeRevision, shapesAt } from './presets';
 import { groundOf } from './wire';
 
 const IDS = Object.keys(CIRCUITS) as CircuitId[];
@@ -54,6 +54,24 @@ describe.each(IDS)('%s', (id) => {
     expect(rowOf(c, keptAtStart(c))).toEqual({ row: c.start, whole: true });
     expect(presetById(id)?.env).toEqual(startShapes(c));
     expect(presetById(id)?.settings().lattice).toEqual(planOf(c).lattice);
+  });
+
+  it('has one food, the battery, and keeps the old list with a food on every lamp for old links (ADR 0132)', () => {
+    const p = presetById(id);
+    if (!p) throw new Error('no scene');
+    const foods = (list: readonly { kind: string }[] = []) => list.filter((e) => e.kind === 'food').length;
+    expect([shapeRevision(p), foods(p.env), foods(shapesAt(p, 1))]).toEqual([1, 1, 1]);
+    const [old, now] = [shapesAt(p, 0) ?? [], shapesAt(p, 1) ?? []];
+    expect(foods(old)).toBe(1 + c.lamps.length);
+    // All else is the same, in the same order: the switches read the light of the patches, which comes first.
+    const lamps = old.filter((e) => e.kind === 'food').slice(1);
+    expect(old.filter((e) => !lamps.includes(e))).toEqual(now);
+    const kept = keptFor(
+      c,
+      old.map(() => true),
+      c.start,
+    );
+    expect([rowOf(c, kept), onlySwitches(c, kept)]).toEqual([{ row: c.start, whole: true }, true]);
   });
 
   it('reads every row back from the light that it puts on', () => {

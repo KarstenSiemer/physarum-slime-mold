@@ -1384,7 +1384,7 @@ SCENES.push({
 
 /** Why the circuits with light have their settings: one text, since they share them. */
 const CIRCUIT_WHY =
-  'We searched the settings for a tube that fills a channel, breaks under light and heals. Two rules are needed: light stops growth, and the slime flees it. Without the first one the tube never broke, without the second one late or not at all. A channel is 22 cells wide and a patch of light 44 long, so few thin threads stay, and the app counts none as a tube. The flow in the tubes and the slime on the ground are off.';
+  'Light stops growth, and the slime flees it. But some slime still got through the light, and the slime behind it lived for ever. So these scenes have two more rules, both inventions of this app. Light shuts the way: no slime moves through the light. Supply reach: slime with no way to the battery dies. The lamps are no food, or the slime at them would live on. A channel is 22 cells wide and a patch of light 44 long.';
 
 /**
  * A slime circuit with light as the switch (ADR 0122). The settings and the counts in the texts come from
@@ -1418,14 +1418,22 @@ const lightCircuit = (id: CircuitId, text: Pick<Preset, 'name' | 'summary' | 'wa
       shrinkMin: 2,
       shrinkMax: 9,
       shrink: 0.002,
-      flow: false,
-      slimeLife: 0,
+      // Light is a closed door, and what it cuts off loses its supply and starves (ADR 0132). The growth in every step
+      // brings the wire back in time.
+      lightShuts: true,
+      growthEvery: 1,
+      flow: true,
+      flowFull: 0.5,
+      supplyReach: 1800,
+      slimeLife: 144,
       bloom: 0,
       // Half the usual speed, so that one sees the tube break and heal.
       speed: 60,
       strains: strains([{ sensorAngle: 30, sensorOffset: 10, rotationAngle: 45, deposit: 1, decay: 0.05, light: 2 }]),
     }),
   env: startShapes(CIRCUITS[id]),
+  // Until ADR 0132 every lamp was a food.
+  envHistory: [circuitShapes(CIRCUITS[id], true)],
   circuit: id,
   ...text,
 });
@@ -1435,9 +1443,9 @@ SCENES.push(
     name: 'Stair light',
     summary: 'Two switches and one lamp: each flip turns the lamp on or off, as on a staircase.',
     watch:
-      'Flip A or B. Light breaks the tube, and in the dark it grows together again. The lamp is on when an unbroken tube joins it to the battery. Then draw over the bright tube with the tool Cut and Brush at 40 or more: the lamp goes out, and it comes back when the tube has healed.',
+      'Flip A or B. No slime gets through the light, and what it cuts off dies. In the dark the slime grows back: a lamp waits longer after a rest. Then draw over the bright tube with the tool Cut and Brush at 40 or more: the lamp goes out, and it comes back when the tube has healed.',
     about:
-      'The slime is the wire: it grows, breaks and heals by itself. The walls and the light do the computing: water in the dark channels would give the same table at once. In our study the lamp was right 100 steps after a change in 128 of 128 runs. After a cut across the tube it was on again within about 80 steps.',
+      'The slime is the wire: it grows, breaks and heals by itself. The walls and the light do the computing: water in the dark channels would give the same table at once. In our study the lamp was right within 300 steps after 108 of 108 changes. After a cut across the tube it was on again within about 80 steps.',
     why: CIRCUIT_WHY,
   }),
   lightCircuit('two-of-three', {
@@ -1446,25 +1454,25 @@ SCENES.push(
     watch:
       'A, B and C are three sensors. With two of them on, the lamp says go. Turn the third one on and off, like a broken sensor: the lamp stays on, since the other two outvote it. With only one yes, the lamp goes out.',
     about:
-      'Real machines use such a vote, so that one broken sensor cannot start or stop them alone. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study the lamp was right 100 steps after a change in 256 of 256 runs.',
+      'Real machines use such a vote, so that one broken sensor cannot start or stop them alone. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study the lamp was right within 300 steps after 93 of 96 changes, and within 350 after the others.',
     why: CIRCUIT_WHY,
   }),
   lightCircuit('one-plus-one', {
     name: 'One plus one',
     summary: 'A circuit that adds two digits: its lamps are worth 2 and 1.',
     watch:
-      'Turn A and B on and off and read the sum from the lamps. With both on, light cuts both ways to the 1, and the tube reaches the 2. A lamp waits until its tube is steady, so it does not flash while one tube breaks and another one heals.',
+      'Turn A and B on and off and read the sum from the lamps. With both on, light cuts both ways to the 1, and the tube reaches the 2. A lamp waits until its tube is steady. After a rest it waits longer: the slime behind the light has died and must first grow back.',
     about:
-      'Computers build their adders from this circuit, the half adder. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study both lamps were right 100 steps after a change in 127 of 128 runs, and in the other one a tube broke late.',
+      'Computers build their adders from this circuit, the half adder. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study both lamps were right within 300 steps after 46 of 48 changes, and within 310 after the others.',
     why: CIRCUIT_WHY,
   }),
   lightCircuit('adds-0-to-3', {
     name: 'Adds 0 to 3',
     summary: 'A calculator for two numbers from 0 to 3, with lamps worth 4, 2 and 1.',
     watch:
-      'Set A and B with two switches each, worth 2 and 1. Each switch changes the light in 4 to 6 places at the same time, so the answer comes about as fast as in the small circuits. Only the first growth takes longer.',
+      'Set A and B with two switches each, worth 2 and 1. Each switch changes the light in 4 to 6 places at the same time. After a quick flip the answer comes in a second or two. After a rest the slime must first grow back through long channels, and that can take up to 9 seconds.',
     about:
-      'Each switch lights several places, so no wire has to cross another one. The walls and the light do the computing, and the slime is the wire. Water in the dark channels would give the same table at once. In our study all three lamps were right 100 steps after a change in 511 of 512 runs.',
+      'Each switch lights several places, so no wire has to cross another one. The walls and the light do the computing, and the slime is the wire. Water in the dark channels would give the same table at once. In our study all three lamps were right within 300 steps after 180 of 192 changes, and the longest wait was 510 steps.',
     why: CIRCUIT_WHY,
   }),
 );

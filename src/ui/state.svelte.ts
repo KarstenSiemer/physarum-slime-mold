@@ -916,7 +916,16 @@ export function setModel(model: Model) {
 }
 
 /** The settings that a notice of a switch to Jones skips with the flow or the rules (jonesChanges()). */
-const FLOW_OR_RULES = new Set<string>(['flowStrength', 'flowBase', 'drift', 'frontFlux', 'slimeWeight', 'freshReach']);
+const FLOW_OR_RULES = new Set<string>([
+  'flowStrength',
+  'flowBase',
+  'flowFull',
+  'supplyReach',
+  'drift',
+  'frontFlux',
+  'slimeWeight',
+  'freshReach',
+]);
 
 /**
  * The rules of strain A for agents that share a cell, which a switch to Jones turns off (jonesChanges()). Thick trail
@@ -938,6 +947,8 @@ function jonesChanges(s: Settings, next: Settings): string {
     s.flow && 'the flow in the tubes',
     // Nor the rules of the growth front (ADR 0068), which the panel switches since ADR 0087.
     s.territory && 'the rules of the growth front',
+    // Nor the light that shuts the way (ADR 0132). The supply goes with the flow.
+    s.lightShuts && 'the rule Light shuts the way',
   ].filter((v): v is string => typeof v === 'string');
   const changed: string[] = [];
   for (const k of Object.keys(globalSpec) as (keyof typeof globalSpec)[]) {
