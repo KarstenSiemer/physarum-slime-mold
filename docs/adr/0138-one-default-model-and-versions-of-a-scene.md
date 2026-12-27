@@ -52,13 +52,17 @@ A scene of Jones with a mere switch of its values is also no longer the figure o
     fixes, the values that it starts with and its agent. The scene Living dish reads it too. The panel hides what it
     fixes (design.md, part 4).
 11. **Extended has every other rule as a switch, but not Growth on the trail.** That rule makes the joined model, so a slider for it
-    under Extended would change the choice while the user drags it. Under Slime mold the slider ends one step above 0.
+    under Extended would change the choice while the user drags it. Under Slime mold the slider ends one step above 0. An old
+    link can hold the growth behind One agent per cell or without the flow, where it has no effect. It opens as Extended, and a
+    switch that would wake the growth turns it off and says so.
 12. **One agent per cell is a control of Extended only.** Slime mold and Jones fix it, and the panel says no word about it there. This
     closes the open name of the switch in ADR 0115 (Open, 2): most users no longer meet the question.
-13. **The choice loads the version of the scene**, if the scene moved. A scene of today that did not move loads its own settings on the
-    way back from Slime mold, and Living dish also from Jones. The drawing of the user stays. Without a version, `toJoined()`
-    sets the rules, the values and the agent of the model, `toJones()` does what it did, and Extended turns only Growth on the
-    trail off. A notice says what changed. Between Jones and Extended nothing changes for a scene that did not move.
+13. **The choice loads the version of the scene**, if the scene moved. A scene of today that did not move loads its own
+    settings on the way back from Slime mold. Living dish, which has that model, loads them on the way to it, from Jones and
+    from Extended. The drawing of the user stays. Without a version, `toJoined()` sets the rules, the values and the agent
+    of the model, `toJones()` does what it did, and Extended turns only Growth on the trail off. A notice says what changed.
+    The way back loads the scene, so Back in the browser keeps the settings that the user changed, or those of a link
+    without a scene. Between Jones and Extended nothing changes for a scene that did not move.
 14. **A link from before can fix the rules in another way**, since the panel of that day had all switches beside Growth on the trail. It
     runs as it did (ADR 0136). The panel names the rules that differ, with a button that sets those of the model.
 15. **Several strains**: Add strain stays under Slime mold and says that two strains break into fine threads where they meet. To hide it
@@ -74,6 +78,6 @@ A scene of Jones with a mere switch of its values is also no longer the figure o
   scene of today, and it says so. A move that changes the numbers in these texts makes them wrong for the old link.
 - **Limit:** a scene that did not move can run badly on Slime mold: its grid, its start and its foods were chosen for another model.
   The help and the notice say so. Nobody measured it.
-- **Limit:** Living dish on Jones makes only small grains, as the agent keeps its steps of 0.3 cells. The notice says so. A version of
-  the scene on Jones would solve it.
+- **Limit:** Living dish on Jones makes only small grains, as the agent keeps its steps of 0.3 cells. The notice says so for
+  every agent with steps shorter than a cell. A version of the scene on Jones would solve it.
 - In a browser without one agent per cell, Slime mold can be chosen and Jones cannot.

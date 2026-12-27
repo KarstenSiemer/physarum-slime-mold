@@ -155,6 +155,44 @@ test('a link with other rules than Slime mold keeps them, and the panel names th
   await expect(page.getByRole('combobox', { name: 'Model' })).toBeFocused();
 });
 
+// The growth can rest behind One agent per cell in an old link. The switch must not change the model under the pointer.
+test('a link with growth behind One agent per cell stays on Extended when the switch goes off', async ({ page }) => {
+  const dish = presetById('living-dish');
+  if (!dish?.env) throw new Error('no scene');
+  const drawing = { scene: dish.id, revision: 0, origins: [0], shapes: dish.env.map(() => true), strokes: [] };
+  const old = { ...dish.settings(), lattice: [160, 160] as [number, number], collisions: true, density: 0.15 };
+  await page.goto(`/#${(await encodeLink(old, drawing)).hash}`);
+  await page.waitForFunction(() => globalThis.physarum?.sim.width === 160);
+  const rule = page.getByRole('checkbox', { name: /^One agent per cell/ });
+  await rule.focus();
+  await rule.uncheck();
+  await page.waitForFunction(() => {
+    const s = globalThis.physarum?.settings;
+    return s && !s.collisions && s.trailGrowth === 0;
+  });
+  await expect(page.getByRole('combobox', { name: 'Model' })).toHaveValue('extended');
+  await expect(rule).toBeFocused();
+  await expect(page.getByRole('status')).toContainText('only Slime mold has it');
+});
+
+// The way back loads the scene: Back in the browser has the settings that the user changed.
+test('Back brings back the settings that the choice Slime mold replaced', async ({ page }) => {
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('network');
+  await page.waitForFunction(() => globalThis.physarum?.settings.model === 'jones');
+  const angle = () => page.evaluate(() => globalThis.physarum?.settings.strains[0]?.sensorAngle);
+  const field = page.getByRole('article', { name: 'Strain A' }).getByLabel('Sensor angle value');
+  await field.fill('61');
+  await field.press('Enter');
+  await expect.poll(angle).toBe(61);
+  const model = page.getByRole('combobox', { name: 'Model' });
+  await model.selectOption('joined');
+  await expect.poll(angle).toBe(37);
+  await expect(page.getByRole('status')).toContainText('Back in the browser brings back the settings of before.');
+  await page.goBack();
+  await expect.poll(angle).toBe(61);
+  await expect(model).toHaveValue('jones');
+});
+
 // ADR 0036: Scent reach is Scent decay in cells, and no setting of its own.
 test('Scent reach sets Scent decay, and follows it', async ({ page }) => {
   const reach = page.getByLabel('Scent reach value');

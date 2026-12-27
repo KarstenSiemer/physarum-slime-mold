@@ -629,10 +629,14 @@ function guessPresets(s: Settings, base: Settings) {
     if (!sameBehaviour(st, first)) return p === undefined;
     return p === undefined || Math.abs((agents[i] ?? 0) - p.agents) > 0.05 * p.agents;
   };
+  // The switch to Slime mold gives a strain the numbers of a preset, and no preset brought its agents (setModel()). The
+  // choice Extended keeps them. Only that switch and the scenes of the model have slime that repels.
+  const byModel = (st: Strain) => s.slimeRepels > 0 && sameBehaviour(st, { ...st, ...JOINED_MODEL.agent });
   app.strainBrought = s.strains.map((st, i) => {
     const from = base.strains[app.strainOrigin[i] ?? -1];
-    if (grows(s)) return false;
-    return from ? presetOf(s, i) !== undefined && !sameBehaviour(st, from) : !copy(st, i);
+    if (grows(s) || ruleSet(s) === 'joined') return false;
+    if (!from) return !copy(st, i);
+    return presetOf(s, i) !== undefined && !sameBehaviour(st, from) && !byModel(st);
   });
   app.strainRelation = s.strains.map((_, i) => {
     if (i === 0 || (app.strainOrigin[i] ?? -1) >= 0) return undefined;
@@ -913,14 +917,32 @@ export function setRule(on: boolean) {
   }
   const growing = s.growth;
   s.collisions = false;
+  const trail = stayExtended();
   if (app.densityBeforeRule !== undefined && (s.density === JONES_DENSITY || wantsHold(before)))
     s.density = app.densityBeforeRule;
   app.densityBeforeRule = undefined;
   const scene = sceneNow();
   const others = otherWorldNotice(before, s);
-  const growth = growing ? ` ${GROWTH_OFF}` : '';
+  const growth = (growing ? ` ${GROWTH_OFF}` : '') + trail;
   if (scene && usesRule(scene)) showNotice(ruleOffNotice(scene) + growth + others, 15_000);
-  else if (growing || others) showNotice((growth + others).trim(), 12_000);
+  else if (growth || others) showNotice((growth + others).trim(), 12_000);
+}
+
+/** The panel's switch of the flow in the tubes, in Extended (ADR 0029). */
+export function setFlow(on: boolean) {
+  app.settings.flow = on;
+  const trail = stayExtended();
+  if (trail) showNotice(trail.trim(), 10_000);
+}
+
+/**
+ * A switch of Extended never changes the choice of the model (ADR 0138). An old link can hold Growth on the trail that
+ * rests behind another rule: a switch that would wake it turns it off, and this text for the notice says so.
+ */
+function stayExtended(): string {
+  if (ruleSet(app.settings) !== 'joined') return '';
+  app.settings.trailGrowth = 0;
+  return ' This link held Growth on the trail, which had no effect here. It is off now, since only Slime mold has it.';
 }
 
 /**
@@ -940,10 +962,18 @@ export function setRules(on: boolean) {
  * or an earlier one. Undefined for a scene that has no settings for the model.
  */
 function versionOn(p: Preset, to: RuleSet): { version: Model | undefined } | undefined {
-  const today = p.settings();
-  if (ruleSet(app.canCollide ? today : withoutRule(today)) === to) return { version: undefined };
-  return to !== 'joined' && p.earlier?.[to] ? { version: to } : undefined;
+  const runsOn = (version?: Model) => {
+    const s = versionOf(p, version).settings();
+    return ruleSet(app.canCollide ? s : withoutRule(s)) === to;
+  };
+  if (runsOn()) return { version: undefined };
+  // Without one agent per cell the version on Jones runs on Extended: the one made for Extended goes first.
+  const version = (['extended', 'jones'] as const).find((m) => p.earlier?.[m] && runsOn(m));
+  return version && { version };
 }
+
+/** Said after leaving.keep() kept settings that a choice of the model replaces. */
+const BACK_BRINGS = 'Back in the browser brings back the settings of before.';
 
 /**
  * Loads the scene in its version for a model (ADR 0138), as a new run. What the user drew stays: it lies in the frame of
@@ -965,7 +995,7 @@ function changeVersion(p: Preset, version: Model | undefined, to: RuleSet) {
   const text = [
     `${p.name} runs on ${RULE_SET_NAME[to]} now, with the settings that the scene has for this model.`,
     ...(own ? ['Your drawing stays.'] : []),
-    ...(lost ? ['Back in the browser brings back the settings of before.'] : []),
+    ...(lost ? [BACK_BRINGS] : []),
   ].join(' ');
   showNotice(text + (to === 'jones' ? drawnInJones() : ''), 10_000);
   if (engine) void startScene(engine);
@@ -977,7 +1007,8 @@ function changeVersion(p: Preset, version: Model | undefined, to: RuleSet) {
  *
  * A scene without settings for the choice keeps its own as far as the model allows. A switch to Jones keeps only what
  * Jones' model has (toJones()): strain A, one agent per cell, one diffusion pass, and the scent bound to the trail. A
- * switch to Slime mold sets the rules, the values and the agent of the model (toJoined()). A notice says what changed.
+ * switch to Slime mold sets the rules, the values and the agent of the model (toJoined()), and Back in the browser brings
+ * back the settings that no scene has. A notice says what changed.
  * Extended takes the settings as they are, but Growth on the trail goes off, since that rule makes the joined model. With
  * a scent decay of 0.1 it then runs a scene of Jones as Jones does, until a setting of its own changes, a wall is drawn or
  * the Cut tool acts: its sensors check walls on their way, and its cut clears the chemicals.
@@ -997,6 +1028,9 @@ export function setModel(to: RuleSet) {
     return;
   }
   if (to === 'joined') {
+    // The way back loads the scene: only Back has the user's own settings, or those of a link without a scene.
+    const lost = leaving.keep !== undefined && (!p || sceneChanged());
+    if (lost) leaving.keep?.();
     const next = toJoined(s);
     app.settings = next;
     app.densityBeforeRule = undefined;
@@ -1004,7 +1038,7 @@ export function setModel(to: RuleSet) {
     app.strainBrought = next.strains.map(() => false);
     app.wants = undefined;
     forgetStrainNotice();
-    showLong(joinedNotice(s, next));
+    showLong(joinedNotice(s, next) + (lost ? ` ${BACK_BRINGS}` : ''));
     return;
   }
   if (to === 'extended') {
@@ -1032,9 +1066,10 @@ export function setModel(to: RuleSet) {
   app.strainBrought = app.strainBrought.slice(0, 1);
   app.strainRelation = app.strainRelation.slice(0, 1);
   app.strain = 0;
+  const step = next.strains[0]?.stepSize ?? 1;
   const grains =
-    from === 'joined'
-      ? ' The agents keep the short steps of Slime mold, and here they make only small grains: load a scene of Jones to see his model.'
+    step < 1
+      ? ` The agents keep their steps of ${fmt(step)} cells. Steps shorter than a cell make only small grains here: load a scene of Jones to see his model.`
       : '';
   showLong(`The Jones model has only Jones’ rules.${drawnInJones()}${jonesChanges(s, next)}${grains}`);
 }
@@ -1068,8 +1103,15 @@ function joinedNotice(s: Settings, next: Settings): string {
     s.territory && 'Rules of the growth front',
     s.coveredFood && 'Covered food releases less',
   ].filter((v): v is string => typeof v === 'string');
-  const on = [!s.flow && 'Flow in the tubes', globalSpec.trailGrowth.label].filter((v) => typeof v === 'string');
-  const changed = numbersChanged(s, next, new Set(s.flow ? ['trailGrowth'] : FLOW_NUMBERS));
+  // At 0 the supply is no number of the flow but a rule that is off (ADR 0132), and it starves plasm.
+  const supplied = s.flow && s.supplyReach > 0;
+  const on = [
+    !s.flow && 'Flow in the tubes',
+    !supplied && globalSpec.supplyReach.label,
+    globalSpec.trailGrowth.label,
+  ].filter((v) => typeof v === 'string');
+  const skip = s.flow ? ['trailGrowth', ...(supplied ? [] : ['supplyReach'])] : FLOW_NUMBERS;
+  const changed = numbersChanged(s, next, new Set(skip));
   const order = s.stepOrder === next.stepOrder ? [] : ['Step order to Move first'];
   const every = s.strains.length > 1 ? 'Every strain has' : 'The strain has';
   return [
@@ -1077,6 +1119,7 @@ function joinedNotice(s: Settings, next: Settings): string {
     `${every} the agents of the model.`,
     ...(off.length ? [`Off: ${list(off)}.`] : []),
     `On: ${list(on)}.`,
+    ...(supplied ? [] : ['Plasm without a way to a food starves now.']),
     ...(changed.length + order.length ? [`Changed: ${list([...order, ...changed])}.`] : []),
   ].join(' ');
 }

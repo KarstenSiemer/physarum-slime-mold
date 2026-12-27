@@ -199,13 +199,13 @@ network forms.
 
 - Simulation: WebGPU compute shaders (WGSL) with integer atomics; deterministic for a seed.
   Optional one-agent-per-cell rule as in the paper, with a deterministic GPU claim method.
-- Flow in the tubes (optional, extended model): a pressure field on the grid after Tero,
-  Kobayashi and Nakagaki (2007), solved by 16 local passes per step
+- Flow in the tubes (always in Slime mold, a switch in Extended): a pressure field on the grid
+  after Tero, Kobayashi and Nakagaki (2007), solved by 16 local passes per step
   ([ADR 0029](docs/adr/0029-flow-in-the-tubes.md)).
 - Growth front (optional, extended model with growth and the flow): a territory for each strain,
   sinks of the flow at its edge, and births that the flux pays
   ([model, 6.10, 6.11, 8.7 and 9.1](docs/model.md#610-the-territory-of-each-strain)).
-- Thick trail and crowds (optional, extended model without one agent per cell): sensors and steps
+- Thick trail and crowds (in Slime mold, and in Extended without one agent per cell): sensors and steps
   that grow with the trail ahead of the agent, and a deposit by the root of the agents in a cell
   ([model, 6.12 and 7.8](docs/model.md#78-thick-trail-and-uneven-steps)).
 - Fallback: a WebGL2 backend with the same model for browsers without WebGPU.

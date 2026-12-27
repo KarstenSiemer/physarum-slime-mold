@@ -74,6 +74,7 @@
     sceneNow,
     setFullPower,
     setModel,
+    setFlow,
     setRule,
     setRules,
     useSceneLattice,
@@ -372,7 +373,8 @@
     {/if}
     {#if off.length}
       <p class="hint">
-        Some rules differ from those of Slime mold here: {list(off)}. The panel shows them only under Extended.
+        Some rules differ from those of Slime mold here: {list(off)}. The panel has no control for them under Slime
+        mold.
         <button type="button" class="action" onclick={fixRules}>Use the rules of Slime mold</button>
       </p>
     {/if}
@@ -669,7 +671,14 @@
       {#if extended}
         <div class="check">
           <label>
-            <input type="checkbox" bind:checked={s.flow} aria-describedby={flowHelpOpen ? 'flow-help' : undefined} />
+            <input
+              type="checkbox"
+              checked={s.flow}
+              aria-describedby={flowHelpOpen ? 'flow-help' : undefined}
+              onchange={(e) => {
+                setFlow(e.currentTarget.checked);
+              }}
+            />
             <span>{flowHelp.label}</span>
           </label>
           <button
