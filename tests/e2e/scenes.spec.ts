@@ -410,8 +410,8 @@ test('switching the rule off in a Jones scene explains the collapse', async ({ p
   await openSmallScene(page);
   await preset(page).selectOption('spots');
   await page.waitForFunction(() => globalThis.physarum?.settings.collisions === true);
-  // The Jones model always has the rule: only the extended model can switch it off (ADR 0022).
-  await expect(page.getByRole('checkbox', { name: /^One agent per cell/ })).toBeDisabled();
+  // The Jones model always has the rule, so its panel says nothing about it: only Extended has the switch (ADR 0138).
+  await expect(page.getByRole('checkbox', { name: /^One agent per cell/ })).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Model' }).selectOption('extended');
   await page.getByRole('checkbox', { name: 'One agent per cell (Jones 2010)' }).uncheck();
   await expect(page.getByRole('status')).toContainText('Without one agent per cell');
@@ -617,7 +617,7 @@ test.describe('on a 375 × 812 phone', () => {
     await card(page).getByText('About this scene').click();
     await card(page).getByRole('button', { name: 'Jones 2010, Fig. 18' }).click();
     await expect(card(page).getByText('Why these settings')).toBeVisible();
-    await page.getByRole('button', { name: 'About One agent per cell' }).click();
+    await page.getByRole('button', { name: 'About Model' }).click();
     expect(await noSideways(page, '.panel')).toEqual({ page: true, inside: true, scroll: true });
     await page.getByRole('button', { name: 'Learn', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Learn' });
@@ -642,9 +642,11 @@ test('Living dish grows on its trail and joins foods, and its two rules have a s
   await page.waitForFunction(() => globalThis.physarum?.sim.width === 160, undefined, { timeout: 150_000 });
   await expect(card(page).getByRole('heading', { name: 'Living dish' })).toBeVisible();
   await card(page).getByText('About this scene').click();
-  for (const chip of ['Growth on the trail', 'Flow in the tubes'])
+  for (const chip of ['Model: Slime mold', 'Growth on the trail', 'Flow in the tubes'])
     await expect(card(page).getByText(chip, { exact: true })).toBeVisible();
-  await page.locator('summary', { hasText: 'Flow' }).click();
+  const model = page.getByRole('combobox', { name: 'Model' });
+  await expect(model).toHaveValue('joined');
+  await page.locator('summary', { hasText: 'Growth' }).click();
   await expect(page.getByLabel('Growth on the trail value')).toHaveValue('0.010');
   await page.locator('summary', { hasText: 'Slime' }).click();
   await expect(page.getByLabel('Slime repels value')).toHaveValue('0.08');
@@ -672,10 +674,14 @@ test('Living dish grows on its trail and joins foods, and its two rules have a s
   expect(grown?.bare).toBe(0);
   expect(grown?.share).toBeGreaterThan(1.02);
 
-  // At 0 the rule is off, and the link holds it no more.
+  // The slider ends above 0: without the growth it is another model. Extended turns it off.
   const slider = page.getByLabel('Growth on the trail value');
   await slider.fill('0');
   await slider.press('Enter');
+  await expect(slider).toHaveValue('0.001');
+  await model.selectOption('extended');
+  await expect(slider).toHaveCount(0);
+  await expect(card(page).getByText('Model: Extended', { exact: true })).toBeVisible();
   await expect(card(page).getByText('Growth on the trail', { exact: true })).toHaveCount(0);
   await expect(card(page).getByText('changed', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);

@@ -12,6 +12,7 @@
 - Extended by [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (2026-12-25): another scene sets the steps per picture again.
 - Extended by [ADR 0126](0126-the-show-without-end.md) (2026-12-25): the show without end, and a fade for the export.
 - Extended by [ADR 0129](0129-films-of-the-nebula.md) (2026-12-25): films of the Nebula, and 1440p for every film.
+- Extended by [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (2026-12-27): the text for YouTube reads the model and the group.
 
 ## Context
 

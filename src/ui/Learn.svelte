@@ -156,10 +156,10 @@
         Still, it finds food and connects food sources with an efficient network of tubes. Inside, the cell squeezes its
         liquid back and forth about every two minutes (shuttle streaming). Tubes that carry much flow grow thicker;
         tubes with little flow fade. In experiments it kept tubes on short ways through a maze (Nakagaki 2000) and built
-        a network like the Tokyo rail system (Tero 2010). Jones’ model has no flow. The extended model of this app can
-        add one: with Flow in the tubes, a tube that carries flow between foods stays, and the others starve. The scenes
-        Maze, Snail maze, Corn maze, Tokyo rail network, Tokyo with light and Food ring use it. In Rival networks and
-        Tokyo, two networks, two strains each have a flow of their own.
+        a network like the Tokyo rail system (Tero 2010). Jones’ model has no flow. The models Slime mold and Extended
+        can have one: with Flow in the tubes, a tube that carries flow between foods stays, and the others starve. The
+        scenes Maze, Snail maze, Corn maze, Tokyo rail network, Tokyo with light and Food ring use it. In Rival networks
+        and Tokyo, two networks, two strains each have a flow of their own.
       </p>
       <p>
         It moves toward food by chemotaxis: it follows chemical gradients. It avoids bright light: Tero and colleagues
@@ -234,9 +234,14 @@
         it. Other scenes have a grid of their own or use one shaped like your screen.
       </p>
       <p>
-        The setting Model chooses the rules. <strong>Jones</strong> has only the rules that Jeff Jones published.
-        <strong>Extended</strong> has Jones’ rules and the additions of this app. The scenes from Jones’ papers start with
-        Jones, and all other scenes and the default settings start with Extended.
+        The setting Model chooses the rules. <strong>Slime mold</strong> is this app’s own model of the organism, with
+        one fixed set of rules: agents share cells, the colony grows on its trail, flow in the tubes decides which of
+        them stay, and the colony turns away from its own slime. The growth on the trail is an invention of this app.
+        The model is new: only the scene Living dish starts with it. It passes the experiment with the Y-maze, and many
+        others are not done with it yet. <strong>Extended</strong> has every other rule as a switch, to try things:
+        Jones’ rules and the additions of this app. <strong>Jones</strong> has only the rules that Jeff Jones published. The
+        scenes from Jones’ papers start with Jones, and all other scenes start with Extended. You can change the model in
+        every scene. A scene has settings for its own model. On another one it can run worse, and a notice says what changed.
       </p>
       <p>
         In the Jones model, one strain follows its own trail, or flees it as in Jones’ Turing patterns. One agent fits
@@ -261,8 +266,8 @@
         layout Empty and use Inoculate.
       </p>
       <p>
-        The extended model adds what Jones did not publish. Several strains can share the dish, each with its own trail.
-        A table sets how strongly each strain follows or flees the trails of the others, an idea from Michael Fogleman’s
+        Extended adds what Jones did not publish. Several strains can share the dish, each with its own trail. A table
+        sets how strongly each strain follows or flees the trails of the others, an idea from Michael Fogleman’s
         version. Light releases a repellent that spreads like the food scent: the rule of Jones’ repellent sources, used
         for light. The field of a cathode spreads with the food scent and that of an anode with the repellent. The scent
         has a decay of its own, and a strain has its own weight for food and light. Agents can share cells, the trail
@@ -285,28 +290,28 @@
         Shortest path and Steiner tree. It also does when agents die off, as in Shrinking plasmodium.
       </p>
       <p>
-        In the extended model, a lower Scent decay spreads the food scent farther. Food then releases less scent, so the
-        scent reaches farther, but it does not become stronger. Trail saturation makes a dense trail count less, so a
-        weak scent can still turn an agent on it. With Scent decay 0.1, a strain decay of 0.1 and Trail saturation 0,
-        the extended model runs a scene of Jones as Jones does, until you paint a wall or use the Cut tool.
+        In Slime mold and in Extended, a lower Scent decay spreads the food scent farther. Food then releases less
+        scent, so the scent reaches farther, but it does not become stronger. Trail saturation makes a dense trail count
+        less, so a weak scent can still turn an agent on it. With Scent decay 0.1, a strain decay of 0.1 and Trail
+        saturation 0, Extended runs a scene of Jones as Jones does, until you paint a wall or use the Cut tool.
       </p>
       <p>
         To see the scent, select Scent in the toolbar or press S. A green glow shows the scent of food, and a pink glow
         the repellent. The glow fades out as the scent gets weaker, down to 0.01 per cell. The scale is the same in
-        every scene and in both models. An agent steers by the difference between its left and right sensors. A thin
+        every scene and in every model. An agent steers by the difference between its left and right sensors. A thin
         green line shows where food steers an agent as strongly as a strand of trail holds it. Inside the line, food
         steers it more. Compare a scene in Jones with the same scene in Extended at a low Scent decay: the glow reaches
-        much farther, but the line stays about 12 to 14 cells from a food in both models. The wider scent does not steer
-        from farther away. The view changes only the picture, not the simulation.
+        much farther, but the line stays about 12 to 14 cells from a food in both. The wider scent does not steer from
+        farther away. The view changes only the picture, not the simulation.
       </p>
       <p>
-        The wet film on the ground is slime. A slime mold leaves slime where it was, and the extended model marks that
-        ground. The film is thick where a tube stayed for a long time, so you still see where a tube ran after it is
-        gone. The film gets thinner as the slime gets older, and it is gone after the Slime life time. While the Rules
-        of the growth front run, a colony grows away from slime: its rim takes less flux on slime than near fresh
-        ground. With Slime repels above 0, every cell with slime gives off a repellent, and the agents of every strain
-        turn away from it. No other rule reads the slime. The switch Show slime, in the panel under Slime, hides the
-        film.
+        The wet film on the ground is slime. A slime mold leaves slime where it was, and the models Slime mold and
+        Extended mark that ground. The film is thick where a tube stayed for a long time, so you still see where a tube
+        ran after it is gone. The film gets thinner as the slime gets older, and it is gone after the Slime life time.
+        While the Rules of the growth front run, a colony grows away from slime: its rim takes less flux on slime than
+        near fresh ground. With Slime repels above 0, every cell with slime gives off a repellent, and the agents of
+        every strain turn away from it. No other rule reads the slime. The switch Show slime, in the panel under Slime,
+        hides the film.
       </p>
     {:else if app.learnTab === 'Controls'}
       <dl>
@@ -323,11 +328,11 @@
         a number or a text keeps them.
       </p>
       <p>
-        Food, Light, Wall, Erase, Electrode and Slime paint where you drag. The Slime tool is there in the extended
-        model while Slime life time is above 0. For a straight line, hold Shift, click the start and then click the end.
-        A preview shows the line as wide as the brush until the second click. While you hold Shift, each further click
-        adds a line from the last end, so you can draw a wall with corners. Press Escape or let go of Shift to stop. A
-        touch screen without a keyboard has no straight lines.
+        Food, Light, Wall, Erase, Electrode and Slime paint where you drag. The Slime tool is there in Slime mold and in
+        Extended while Slime life time is above 0. For a straight line, hold Shift, click the start and then click the
+        end. A preview shows the line as wide as the brush until the second click. While you hold Shift, each further
+        click adds a line from the last end, so you can draw a wall with corners. Press Escape or let go of Shift to
+        stop. A touch screen without a keyboard has no straight lines.
       </p>
       <p>
         Back in the browser returns to the scene before, with its settings and your drawing, and starts it again. Agents
@@ -342,14 +347,14 @@
         Each scene loads its settings with its food, light and walls. Mazes, Networks and Light, slime and current are
         experiments, sorted by what they ask. Most of them run this app’s rules for the organism: one agent per cell,
         growth and shrinkage, the flow in the tubes and the slime. An experiment from a paper on Jones’ model keeps the
-        model and the values of its paper. Living dish runs the newest rules, where several agents share a cell. Cities
-        and Countries ask the question of the Tokyo experiment of other maps, and each can draw the real rail network
-        over the colony. Patterns of Jones show what his model does by itself, on the grid of the figure in his paper.
-        Looks are made to be looked at and copy no experiment: Fogleman 2020 scenes are his saved settings, and the
-        weaves, Closed rim and Siege were made for this app. Most scenes have a grid of their own on every screen, so a
-        dish stays round, a corridor keeps its width and north stays up on the map of Tokyo. Maze, Foraging maze and the
-        other scenes where agents share cells, but for Wide weave, Living dish, Closed rim and Siege, use a grid shaped
-        like your screen.
+        model and the values of its paper. Living dish is the first scene on the model Slime mold, where several agents
+        share a cell. Cities and Countries ask the question of the Tokyo experiment of other maps, and each can draw the
+        real rail network over the colony. Patterns of Jones show what his model does by itself, on the grid of the
+        figure in his paper. Looks are made to be looked at and copy no experiment: Fogleman 2020 scenes are his saved
+        settings, and the weaves, Closed rim and Siege were made for this app. Most scenes have a grid of their own on
+        every screen, so a dish stays round, a corridor keeps its width and north stays up on the map of Tokyo. Maze,
+        Foraging maze and the other scenes where agents share cells, but for Wide weave, Living dish, Closed rim and
+        Siege, use a grid shaped like your screen.
       </p>
       {#each GROUPS as g (g.id)}
         <h3>{g.label}</h3>

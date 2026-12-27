@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { decodeLink } from '../../src/model/url';
+import { presetById } from '../../src/model/presets';
+import { decodeLink, encodeLink } from '../../src/model/url';
 import { openSmallScene, smallScene, strokesPainted, watchErrors } from './helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -58,8 +59,8 @@ test('the Jones model offers only Jones’ settings, and a switch back to it dro
   await expect(light).toHaveCount(0);
   await expect(page.getByRole('radio', { name: 'Repellent' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add strain' })).toHaveCount(0);
-  await expect(rule).toBeChecked();
-  await expect(rule).toBeDisabled();
+  // Jones always has the rule: only Extended has the switch (ADR 0138).
+  await expect(rule).toHaveCount(0);
   await page.locator('summary', { hasText: 'Environment' }).click();
   await expect(covered).toBeVisible();
   // Extended shows its settings beside the choice.
@@ -93,6 +94,65 @@ test('the Jones model offers only Jones’ settings, and a switch back to it dro
   await expect(changed).toBeHidden();
   await expect.poll(link).toEqual(['jones', 0, false]);
   expect(errors).toEqual([]);
+});
+
+// ADR 0138: the third choice. Slime mold has sliders and no switch for a rule, and the scene comes back on its own model.
+test('Slime mold sets the values of the model, hides what it fixes, and Jones brings the scene back', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('network');
+  await page.waitForFunction(() => globalThis.physarum?.settings.model === 'jones');
+  const model = page.getByRole('combobox', { name: 'Model' });
+  const scene = page.getByRole('region', { name: 'Scene', exact: true });
+  await expect(model.getByRole('option')).toHaveText([/^Slime mold /, /^Extended /, /^Jones /]);
+  for (const name of ['Growth', 'Environment']) await page.locator('summary', { hasText: name }).click();
+  await model.selectOption('joined');
+  await expect(page.getByRole('status')).toContainText('This scene has no settings for Slime mold');
+  await page.waitForFunction(() => {
+    const s = globalThis.physarum?.settings;
+    return s?.trailGrowth === 0.01 && s.flow && !s.collisions && s.stepOrder === 'move-first';
+  });
+  await expect(model).toHaveValue('joined');
+  await expect(scene.getByText('changed', { exact: true })).toBeVisible();
+  await page.locator('summary', { hasText: 'Flow' }).click();
+  for (const name of ['Growth on the trail', 'Light stops growth', 'Capacity', 'Flow strength', 'Supply reach'])
+    await expect(page.getByLabel(name, { exact: true })).toBeVisible();
+  for (const name of ['Trail saturation', 'Diffusion passes', 'Random shrinkage', 'Base conductance', 'Mean window'])
+    await expect(page.getByLabel(name, { exact: true })).toHaveCount(0);
+  for (const name of [/^One agent per cell/, /^Growth and shrinkage/, /^Flow/, /^Covered food/])
+    await expect(page.getByRole('checkbox', { name })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Step order' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add strain' }).click();
+  await expect(page.getByText('Two strains break into fine threads where they meet.')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Presets for the new strain' }).getByRole('button')).toHaveCount(1);
+  // The way back is the scene of the paper again.
+  await model.selectOption('jones');
+  await page.waitForFunction(() => globalThis.physarum?.settings.model === 'jones');
+  await expect(scene.getByText('changed', { exact: true })).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+// A link of the day before the three choices can hold Growth on the trail beside other rules than those of the model.
+test('a link with other rules than Slime mold keeps them, and the panel names them', async ({ page }) => {
+  const dish = presetById('living-dish');
+  if (!dish?.env) throw new Error('no scene');
+  const drawing = { scene: dish.id, revision: 0, origins: [0], shapes: dish.env.map(() => true), strokes: [] };
+  const old = { ...dish.settings(), lattice: [160, 160] as [number, number], diffusion: 2, flowEdges: 4 as const };
+  await page.goto(`/#${(await encodeLink(old, drawing)).hash}`);
+  await page.waitForFunction(() => globalThis.physarum?.sim.width === 160);
+  const rules = () =>
+    page.evaluate(() => {
+      const s = globalThis.physarum?.settings;
+      return [s?.diffusion, s?.flowEdges, s?.trailGrowth];
+    });
+  expect(await rules()).toEqual([2, 4, 0.01]);
+  await expect(page.getByText('here: Diffusion passes and Flow over 8 neighbours.')).toBeVisible();
+  const fix = page.getByRole('button', { name: 'Use the rules of Slime mold' });
+  await fix.click();
+  await expect.poll(rules).toEqual([1, 8, 0.01]);
+  await expect(fix).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Model' })).toBeFocused();
 });
 
 // ADR 0036: Scent reach is Scent decay in cells, and no setting of its own.

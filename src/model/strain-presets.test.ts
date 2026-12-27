@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   attractionSpec,
+  defaultSettings,
   defaultStrain,
   SHARED_CELL_KEYS,
   snap,
@@ -77,6 +78,13 @@ describe('the choice for a scene', () => {
     expect(ids(network())).toHaveLength(11);
     expect(presetsFor(network()).every((p) => p.world === 'one')).toBe(true);
     expect(ids(scene('network'))).toEqual([]);
+  });
+
+  // ADR 0138: no preset was tried with the growth on the trail.
+  it('has none in the joined model, also not the one whose numbers the strain has', () => {
+    const s = presetById('living-dish')?.settings() ?? defaultSettings();
+    expect([presetsFor(s), presetsFor(s, 0)]).toEqual([[], []]);
+    expect(presetsFor({ ...s, trailGrowth: 0 }).length).toBeGreaterThan(0);
   });
 
   it('leaves Thick star out for the only strain', () => {

@@ -66,6 +66,16 @@ it('claims no slime mold for a look, and names its source', async () => {
   loadPreset('closed-rim');
   expect(youTubeText()).toMatch(/^Closed rim, made with a simulation inspired by the slime mold/);
   expect(youTubeText()).toContain('Source of the scene: made for this app\n');
+  // It stays a look with one agent per cell, and with the rules of the joined model.
+  app.settings.collisions = true;
+  expect(youTubeText()).toContain('inspired by');
+  Object.assign(app.settings, { collisions: false, flow: true, trailGrowth: 0.01 });
+  expect(youTubeText()).toContain('inspired by');
+  // Agents share cells in the joined model too, and there they are the model of the organism (ADR 0138).
+  loadPreset('living-dish');
+  expect(youTubeText()).toMatch(/^Living dish, a simulation of the slime mold/);
+  app.settings.trailGrowth = 0;
+  expect(youTubeText()).toContain('inspired by');
   loadPreset('dunes');
   expect(youTubeText()).toContain('Source of the scene: Fogleman 2020\n');
   app.settings.density /= 2;

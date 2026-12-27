@@ -7,8 +7,9 @@ are in the ADRs it names.
 ## Aims of the owner
 
 - The model behaves like the real slime mold _Physarum polycephalum_ (`docs/fidelity.md` compares the two).
-- Two models: `jones` follows the papers of Jones; `extended` adds growth, the flow in the tubes and more (ADR 0022).
-  The Jones scenes follow their papers.
+- Three models in the panel (ADR 0138): Slime mold, the joined rules and the default for new work; Extended, every other
+  rule as a switch; Jones, only his papers. A setting stores two (`jones`, `extended`, ADR 0022), and `ruleSet()` works
+  out the third. The Jones scenes follow their papers.
 - Every decision is recorded with its date and its reason (ADR 0001, ADR 0040).
 
 ## Where things are

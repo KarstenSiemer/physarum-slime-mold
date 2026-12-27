@@ -10,6 +10,8 @@
 - Extended by [ADR 0118](0118-presets-of-single-strains.md) (2026-12-24): each world has presets of strains.
 - Extended by [ADR 0119](0119-the-two-worlds-are-joined-only-in-part.md) (2026-12-24): the next experiment (Open,
   1), and growth and mazes in shared cells.
+- Extended by [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (2026-12-27): the switch One agent per cell shows only under Extended,
+  which closes the second open point.
 - The story, the commands and all tables: [research/worlds](../../research/worlds/README.md). The logs are in the
   research archive, `logs/engine/worlds-0115/`.
 

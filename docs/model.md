@@ -26,9 +26,23 @@ same pull request.
 - **Strains** s = 0 … 3, with the trail lane of the same number. **u** is a uniform random number in [0, 1).
 - Angles are degrees in the panel and radians in the shaders. d(a) = (cos a, sin a) is the unit vector of a heading.
 
-## 2. The two models
+## 2. The models
 
-The setting Model picks the rule set (ADR 0022, ADR 0044). `jonesFits()`, `asJones()` and `constrain()` in
+The panel offers three (ADR 0138): Slime mold, Extended and Jones. A setting stores only two, `jones` and `extended`
+(ADR 0022, ADR 0044). Slime mold is `extended` with the joined rules on (8.9): `ruleSet()` in `src/model/params.ts` works
+it out from the settings. The table `JOINED_MODEL` there holds what it fixes, and `toJoined()` sets it:
+
+- fixed: agents share cells, the flow over 8 neighbours with the base conductance 0.02 and the full level 1, move
+  first, one diffusion pass; no growth by windows, no rules of stage 4, no trail saturation, no random shrinkage, and
+  covered food releases as much as other food.
+- free, with these values at the start: 1.2 agents per cell, Capacity 1.68, food strength 0.03, scent decay 0.1, Flow
+  strength 24, Supply reach 2,200 cells on a grid of 896 (8.8), Growth on the trail 0.01, Slime life time 144 h, Slime
+  repels 0.08, and the agent of the scene Closed rim.
+
+A link from before these three choices can hold other values of the fixed ones. They run as the link says, and the panel
+names them.
+
+The two stored models differ in this. `jonesFits()`, `asJones()` and `constrain()` in
 `src/model/params.ts` and `packParams()` in `src/engine/pack.ts` hold the differences.
 
 | Rule                     | Jones                                            | Extended                                               |

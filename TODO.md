@@ -559,7 +559,10 @@ Also open for the owner:
   - WebGL2 needs 15 to 19 ms per step. The way back tests 8 directions for each agent on it; look there first.
 - [ ] Not tried with the joined rules: Tokyo, two strains over a whole scene, the U-shaped trap of Reid et al. 2012, and a
       Flow strength that fits every grid.
-- [ ] The next step: the joined rules as the rules of the other scenes. Each scene needs its own campaign.
+- [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
+- [ ] The next step: the joined rules as the rules of the other scenes. Each scene needs its own campaign. A scene that
+      moves keeps its settings of before in `earlier` (ADR 0138).
+- [ ] Living dish on Jones makes only small grains. It needs a version of its own for Jones, or an agent of Jones (ADR 0138).
 - [ ] The research goes on, in this order (ADR 0119). First the Flow strength. We set 24 in the mazes and 90 in a dish of
       1,536 cells, where 24 is too weak. The mazes also hold at 48 (one seed each). Try one value from 48 to 90 in all
       scenes; if none holds, find a rule that follows the open ground. Second the trace of the grid in the outline: flat
@@ -567,7 +570,8 @@ Also open for the owner:
       growth alone too. Then Tokyo. The Y-maze works since ADR 0134.
 - [x] Growth and flow in shared cells as a stage of their own in the app: built as ADR 0133 (2026-12-26). Open from its
       list: the diamond of a colony in the open, and the Flow strength.
-- [ ] Name the setting by what an agent stands for (owner decision): a choice "What an agent stands for", a piece of
+- [x] Closed by ADR 0138 (2026-12-27): the panel has three models, and the switch One agent per cell shows only under Extended.
+      Before: name the setting by what an agent stands for (owner decision): a choice "What an agent stands for", a piece of
       area or an amount of plasm, in place of the switch One agent per cell. Texts and panel only; no stored value and
       no link changes (ADR 0115).
 - [x] A notice when the app runs fewer agents than a scene asks for, on both backends (ADR 0124, 2026-12-24). WebGL2

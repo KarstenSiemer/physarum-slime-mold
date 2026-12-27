@@ -25,6 +25,11 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   how strongly each strain follows or flees the others. **Add strain** offers presets of single
   strains, such as Honeycomb, Soft net or Labyrinth: each brings its agents and fits its trail to
   the scene ([ADR 0118](docs/adr/0118-presets-of-single-strains.md)).
+- Choose one of **three models** in every scene. **Slime mold** is this app's own model of the
+  organism: agents share cells, the colony grows on its trail (an invention of this app), the flow
+  chooses its tubes, and it turns away from its own slime. It is new, and only the scene Living dish
+  starts with it. **Extended** has every other rule as a switch. **Jones** has only the rules that Jeff Jones
+  published ([ADR 0138](docs/adr/0138-one-default-model-and-versions-of-a-scene.md)).
 - Change every parameter of the Jones (2010) model live: sensor angle, sensor distance,
   rotation angle, step size, deposit, decay, random turns, population, diffusion.
 - Paint **food** (attracts), **light** (repels), **walls**, **slime**, inoculate agents, or **cut**
@@ -51,7 +56,7 @@ the Gel style, Show slime, and the tubes drawn by their flow._
 - Let agents that share cells follow **thick trail**: they look and step farther on it, make uneven
   steps, and leave less trail each in a crowd. The scene Closed rim runs these rules: thick tubes
   with round holes grow behind an almost closed rim. In the scene Siege, thick red tubes of one
-  strain cut the fine lines of three others into islands. The switch One agent per cell must be off
+  strain cut the fine lines of three others into islands. The model is Extended, with the switch One agent per cell off
   ([ADR 0109](docs/adr/0109-rules-of-agents-that-share-cells.md),
   [ADR 0110](docs/adr/0110-the-scene-closed-rim.md), [ADR 0112](docs/adr/0112-the-scene-siege.md)).
 - Watch a colony that shares cells **grow, join foods and thin out**: the scene Living dish. A drop fills the dish with the net

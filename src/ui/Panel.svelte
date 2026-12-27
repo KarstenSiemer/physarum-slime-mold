@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { joinedOn } from '../engine/joined';
   import { slimeSteps } from '../engine/slime';
   import {
     BOUNDARIES,
@@ -14,11 +13,14 @@
     globalSpec,
     repellentSpec,
     growthHelp,
+    JOINED_MODEL,
     LAYOUTS,
     MAX_STRAINS,
     modelHelp,
-    MODELS,
+    offJoined,
     RESOLUTIONS,
+    RULE_SET_NAME,
+    ruleSet,
     sameLattice,
     scentReach,
     scentReachSpec,
@@ -33,6 +35,7 @@
     territoryHelp,
     tubeViewHelp,
     type Lattice,
+    type RuleSet,
     type Spec,
     type Strain,
   } from '../model/params';
@@ -78,8 +81,15 @@
   import StrainCard from './StrainCard.svelte';
 
   const s = $derived(app.settings);
-  /** The Jones model offers only Jones' settings (ADR 0022). */
-  const extended = $derived(s.model === 'extended');
+  /** The choice of the model decides which settings the panel offers (ADR 0138): Jones only his own (ADR 0022). */
+  const choice = $derived(ruleSet(s));
+  const jones = $derived(choice === 'jones');
+  /** Slime mold fixes its rules: the panel has sliders for its values and no switch for a rule (JOINED_MODEL). */
+  const joined = $derived(choice === 'joined');
+  /** Extended has every rule as a switch, but for Growth on the trail: that one makes the choice Slime mold. */
+  const extended = $derived(choice === 'extended');
+  /** The rules that a link holds in another way than Slime mold fixes them. The panel shows no control for them. */
+  const off = $derived(offJoined(s));
   /** The scene's lattice while the grid is another one: the panel says why the result differs (ADR 0026). */
   const left = $derived(latticeLeft());
   /** The scene's lattice that this device could not hold, while it runs on another grid (ADR 0026). */
@@ -101,6 +111,7 @@
   };
   let powerHelp = $state(false);
   let gridSelect = $state<HTMLSelectElement>();
+  let modelSelect = $state<HTMLSelectElement>();
 
   // The button removes itself with the hint: the focus goes to the grid choice it changed, not to the page.
   async function useLattice() {
@@ -120,10 +131,12 @@
     box: 'Closed box',
     dish: 'Petri dish',
   };
-  const MODEL_LABEL: Record<(typeof MODELS)[number], string> = {
-    jones: 'Jones (only Jones’ published rules)',
-    extended: 'Extended (Jones plus this app’s rules)',
-  };
+  /** In the order of the choice: the model for new work comes first. */
+  const MODEL_CHOICE: [RuleSet, string][] = [
+    ['joined', 'this app’s own model'],
+    ['extended', 'rules as switches'],
+    ['jones', 'only Jones’ published rules'],
+  ];
   const GEL_COLOR_LABEL: Record<(typeof GEL_COLORS)[number], string> = {
     mild: 'Mild: thin gel a little pale',
     strong: 'Strong: thin gel nearly white',
@@ -197,6 +210,12 @@
   });
   /** The Capacity that the hint offers: room for an agent in every cell (growth runs only with the rule). */
   const roomy = $derived(capacityMax);
+  // The button goes with the hint: the focus goes to the choice of the model above it.
+  async function fixRules() {
+    Object.assign(s, JOINED_MODEL.fixed);
+    await tick();
+    modelSelect?.focus();
+  }
   // The button removes itself at once: the focus goes to the Capacity it changed, not to the page.
   async function raiseCapacity() {
     s.capacity = roomy;
@@ -314,62 +333,26 @@
       <p class="helptext" id="power-help">
         For a computer with a strong graphics card, such as an RTX 4080. The app may use up to 4 GB of memory in place
         of 1, so finer grids and more agents fit. Try Closed rim, then Video, New run, sharpest in 4K: 10 million
-        agents. The Nebula then starts with 7.5 million, but not on a phone or tablet. Best with the scenes under Agents
-        share cells. Scenes with flow get very slow on a large grid, and a weak graphics card can stop. The app never
-        lowers the grid for speed: the run gets slower. If the memory does not suffice, the grid still gets smaller, and
-        a notice says so. This browser keeps the switch. A link does not hold it.
+        agents. The Nebula then starts with 7.5 million, but not on a phone or tablet. Best with the scenes under Looks.
+        Scenes with flow get very slow on a large grid, and a weak graphics card can stop. The app never lowers the grid
+        for speed: the run gets slower. If the memory does not suffice, the grid still gets smaller, and a notice says
+        so. This browser keeps the switch. A link does not hold it.
       </p>
     {/if}
     <Bench />
     <div class="check">
-      <label>
-        <input
-          type="checkbox"
-          checked={s.collisions && app.canCollide}
-          disabled={!app.canCollide || !extended}
-          aria-describedby={ruleHelp ? 'rule-help' : undefined}
-          onchange={(e) => {
-            setRule(e.currentTarget.checked);
-          }}
-        />
-        <span>
-          One agent per cell (Jones 2010){app.canCollide
-            ? extended
-              ? ''
-              : ': always on in the Jones model'
-            : ': not available here'}
-        </span>
-      </label>
-      <button
-        class="help"
-        type="button"
-        aria-expanded={ruleHelp}
-        aria-controls="rule-help"
-        aria-label="About {collisionsHelp.label}"
-        onclick={() => (ruleHelp = !ruleHelp)}
-      >
-        ?
-      </button>
-    </div>
-    {#if ruleHelp}
-      <p class="helptext" id="rule-help">
-        {collisionsHelp.help}
-        {#if !app.canCollide}Not available in this browser: it lacks the GPU feature EXT_float_blend.{/if}
-        <cite>{collisionsHelp.ref}</cite>
-      </p>
-    {/if}
-    <div class="check">
       <label class="field model">
         <span>{modelHelp.label}</span>
         <select
-          value={s.model}
+          bind:this={modelSelect}
+          value={choice}
           aria-describedby={modelHelpOpen ? 'model-help' : undefined}
           onchange={(e) => {
-            setModel(e.currentTarget.value as (typeof MODELS)[number]);
+            setModel(e.currentTarget.value as RuleSet);
           }}
         >
-          {#each MODELS as m (m)}
-            <option value={m} disabled={m === 'jones' && !app.canCollide}>{MODEL_LABEL[m]}</option>
+          {#each MODEL_CHOICE as [m, what] (m)}
+            <option value={m} disabled={m === 'jones' && !app.canCollide}>{RULE_SET_NAME[m]} ({what})</option>
           {/each}
         </select>
       </label>
@@ -387,32 +370,73 @@
     {#if modelHelpOpen}
       <p class="helptext" id="model-help">{modelHelp.help} <cite>{modelHelp.ref}</cite></p>
     {/if}
-    <!-- The order of a step, in both models: each scene sets its own (ADR 0027). -->
-    <div class="check">
-      <label class="field model">
-        <span>{stepOrderHelp.label}</span>
-        <select bind:value={s.stepOrder} aria-describedby={orderHelpOpen ? 'order-help' : undefined}>
-          {#each STEP_ORDERS as o (o)}
-            <option value={o}>{ORDER_LABEL[o]}</option>
-          {/each}
-        </select>
-      </label>
-      <button
-        class="help"
-        type="button"
-        aria-expanded={orderHelpOpen}
-        aria-controls="order-help"
-        aria-label="About {stepOrderHelp.label}"
-        onclick={() => (orderHelpOpen = !orderHelpOpen)}
-      >
-        ?
-      </button>
-    </div>
-    {#if orderHelpOpen}
-      <p class="helptext" id="order-help">{stepOrderHelp.help} <cite>{stepOrderHelp.ref}</cite></p>
+    {#if off.length}
+      <p class="hint">
+        Some rules differ from those of Slime mold here: {list(off)}. The panel shows them only under Extended.
+        <button type="button" class="action" onclick={fixRules}>Use the rules of Slime mold</button>
+      </p>
     {/if}
     {#if extended}
-      <!-- The extended model's own settings, where the choice of the model is. -->
+      <div class="check">
+        <label>
+          <input
+            type="checkbox"
+            checked={s.collisions && app.canCollide}
+            disabled={!app.canCollide}
+            aria-describedby={ruleHelp ? 'rule-help' : undefined}
+            onchange={(e) => {
+              setRule(e.currentTarget.checked);
+            }}
+          />
+          <span>One agent per cell (Jones 2010){app.canCollide ? '' : ': not available here'}</span>
+        </label>
+        <button
+          class="help"
+          type="button"
+          aria-expanded={ruleHelp}
+          aria-controls="rule-help"
+          aria-label="About {collisionsHelp.label}"
+          onclick={() => (ruleHelp = !ruleHelp)}
+        >
+          ?
+        </button>
+      </div>
+      {#if ruleHelp}
+        <p class="helptext" id="rule-help">
+          {collisionsHelp.help}
+          {#if !app.canCollide}Not available in this browser: it lacks the GPU feature EXT_float_blend.{/if}
+          <cite>{collisionsHelp.ref}</cite>
+        </p>
+      {/if}
+    {/if}
+    {#if !joined}
+      <!-- The order of a step, in Extended and in Jones: each scene sets its own (ADR 0027). -->
+      <div class="check">
+        <label class="field model">
+          <span>{stepOrderHelp.label}</span>
+          <select bind:value={s.stepOrder} aria-describedby={orderHelpOpen ? 'order-help' : undefined}>
+            {#each STEP_ORDERS as o (o)}
+              <option value={o}>{ORDER_LABEL[o]}</option>
+            {/each}
+          </select>
+        </label>
+        <button
+          class="help"
+          type="button"
+          aria-expanded={orderHelpOpen}
+          aria-controls="order-help"
+          aria-label="About {stepOrderHelp.label}"
+          onclick={() => (orderHelpOpen = !orderHelpOpen)}
+        >
+          ?
+        </button>
+      </div>
+      {#if orderHelpOpen}
+        <p class="helptext" id="order-help">{stepOrderHelp.help} <cite>{stepOrderHelp.ref}</cite></p>
+      {/if}
+    {/if}
+    {#if !jones}
+      <!-- What Jones does not have, where the choice of the model is. -->
       <Slider spec={globalSpec.scentDecay} bind:value={s.scentDecay} id="scent" />
       <!-- Scent decay in cells (ADR 0036): no setting of its own. Without diffusion the scent does not spread. -->
       {#if s.diffusion > 0}
@@ -425,7 +449,9 @@
           id="scent-reach"
         />
       {/if}
-      <Slider spec={globalSpec.trailSaturation} bind:value={s.trailSaturation} id="saturation" />
+      {#if extended}
+        <Slider spec={globalSpec.trailSaturation} bind:value={s.trailSaturation} id="saturation" />
+      {/if}
     {/if}
   </Section>
 
@@ -435,7 +461,7 @@
         bind:strain={() => strain, (v: Strain) => (s.strains[i] = v)}
         index={i}
         removable={s.strains.length > 1}
-        jones={!extended}
+        {jones}
         shares={sharesCells(s)}
         {...offered(i)}
         preset={presetOf(s, i)}
@@ -447,7 +473,7 @@
         }}
       />
     {/each}
-    {#if extended && s.strains.length < MAX_STRAINS}
+    {#if !jones && s.strains.length < MAX_STRAINS}
       <PresetList
         id="add-preset"
         title="Add strain"
@@ -459,9 +485,11 @@
         {#snippet intro(open)}
           {#if open}
             <p class="helptext adding">
-              {grows(s)
-                ? 'Only the presets that grow well in a scene with growth.'
-                : 'A preset brings its own agents, so a step can take longer.'}
+              {joined
+                ? 'Two strains break into fine threads where they meet. There are no presets for this model yet.'
+                : grows(s)
+                  ? 'Only the presets that grow well in a scene with growth.'
+                  : 'A preset brings its own agents, so a step can take longer.'}
               The run starts again.
               {restingHint}
             </p>
@@ -480,15 +508,15 @@
   <Section title="Environment">
     {#if extended}
       <Slider spec={globalSpec.diffusion} bind:value={s.diffusion} id="diffusion" />
-    {:else}
+    {:else if jones}
       <!-- The window of the one mean of the Jones model (ADR 0046); the extended model has passes of 3 × 3. -->
       <Slider spec={globalSpec.meanWindow} bind:value={s.meanWindow} id="mean-window" />
     {/if}
     <Slider spec={globalSpec.foodStrength} bind:value={s.foodStrength} id="food" />
     <!-- The Jones model reads drawn light as a repellent source of its trail map, and names it so (ADR 0044). -->
-    <Slider spec={extended ? globalSpec.lightStrength : repellentSpec} bind:value={s.lightStrength} id="light" />
-    {#if extended}
-      <!-- A lit cell as a closed door, a rule of the extended model only (ADR 0132). It acts at the next step. -->
+    <Slider spec={jones ? repellentSpec : globalSpec.lightStrength} bind:value={s.lightStrength} id="light" />
+    {#if !jones}
+      <!-- A lit cell as a closed door, a rule that Jones does not have (ADR 0132). It acts at the next step. -->
       <div class="check">
         <label>
           <input
@@ -515,105 +543,114 @@
     {/if}
     <!-- The strength of the poles of the Electrode tool, in both models (ADR 0047). -->
     <Slider spec={globalSpec.electrodeStrength} bind:value={s.electrodeStrength} id="electrode" />
-    <div class="check">
-      <label>
-        <input
-          type="checkbox"
-          bind:checked={s.coveredFood}
-          aria-describedby={coveredHelp ? 'covered-help' : undefined}
-        />
-        <span>{coveredFoodHelp.label}</span>
-      </label>
-      <button
-        class="help"
-        type="button"
-        aria-expanded={coveredHelp}
-        aria-controls="covered-help"
-        aria-label="About {coveredFoodHelp.label}"
-        onclick={() => (coveredHelp = !coveredHelp)}
-      >
-        ?
-      </button>
-    </div>
-    {#if coveredHelp}
-      <p class="helptext" id="covered-help">{coveredFoodHelp.help} <cite>{coveredFoodHelp.ref}</cite></p>
+    {#if !joined}
+      <div class="check">
+        <label>
+          <input
+            type="checkbox"
+            bind:checked={s.coveredFood}
+            aria-describedby={coveredHelp ? 'covered-help' : undefined}
+          />
+          <span>{coveredFoodHelp.label}</span>
+        </label>
+        <button
+          class="help"
+          type="button"
+          aria-expanded={coveredHelp}
+          aria-controls="covered-help"
+          aria-label="About {coveredFoodHelp.label}"
+          onclick={() => (coveredHelp = !coveredHelp)}
+        >
+          ?
+        </button>
+      </div>
+      {#if coveredHelp}
+        <p class="helptext" id="covered-help">{coveredFoodHelp.help} <cite>{coveredFoodHelp.ref}</cite></p>
+      {/if}
+      {#if s.coveredFood}
+        <Slider spec={globalSpec.coveredFoodFactor} bind:value={s.coveredFoodFactor} id="covered-factor" />
+      {/if}
+      <Slider spec={globalSpec.shrink} bind:value={s.shrink} id="shrink" />
     {/if}
-    {#if s.coveredFood}
-      <Slider spec={globalSpec.coveredFoodFactor} bind:value={s.coveredFoodFactor} id="covered-factor" />
-    {/if}
-    <Slider spec={globalSpec.shrink} bind:value={s.shrink} id="shrink" />
     <button type="button" onclick={clearEnvironment}>{clearLabel(s)}</button>
   </Section>
 
   <Section title="Growth">
-    <div class="check">
-      <label>
-        <input
-          type="checkbox"
-          checked={s.growth && canGrow}
-          disabled={!canGrow}
-          aria-describedby={growthHelpOpen ? 'growth-help' : undefined}
-          onchange={(e) => {
-            s.growth = e.currentTarget.checked;
-          }}
+    {#if joined}
+      <!-- The growth of the joined rules (ADR 0133). At 0 it is another model, so the slider ends above it. -->
+      <Slider
+        spec={{ ...globalSpec.trailGrowth, min: globalSpec.trailGrowth.step }}
+        bind:value={s.trailGrowth}
+        id="trail-growth"
+      />
+      <Slider spec={globalSpec.lightGrowth} bind:value={s.lightGrowth} id="light-growth" />
+    {:else}
+      <div class="check">
+        <label>
+          <input
+            type="checkbox"
+            checked={s.growth && canGrow}
+            disabled={!canGrow}
+            aria-describedby={growthHelpOpen ? 'growth-help' : undefined}
+            onchange={(e) => {
+              s.growth = e.currentTarget.checked;
+            }}
+          />
+          <span>
+            {growthHelp.label} (Jones 2011){app.canCollide
+              ? s.collisions
+                ? ''
+                : ': needs one agent per cell'
+              : ': not available here'}
+          </span>
+        </label>
+        <button
+          class="help"
+          type="button"
+          aria-expanded={growthHelpOpen}
+          aria-controls="growth-help"
+          aria-label="About {growthHelp.label}"
+          onclick={() => (growthHelpOpen = !growthHelpOpen)}
+        >
+          ?
+        </button>
+      </div>
+      {#if growthHelpOpen}
+        <p class="helptext" id="growth-help">{growthHelp.help} <cite>{growthHelp.ref}</cite></p>
+      {/if}
+      {#if s.growth && canGrow}
+        {#if s.growthEvery === 0 && s.shrinkEvery === 0}
+          <p class="hint">Both tests are off, so growth and shrinkage do nothing.</p>
+        {/if}
+        {#if noRoom}
+          <p class="hint">
+            Growth has no room: every agent that the simulation holds is alive, and a child needs a dead agent.
+            {#if roomy > capacityOf(s)}
+              Raise Capacity to make room. This restarts the scene.
+              <button type="button" class="action" onclick={raiseCapacity}>Set Capacity to {roomy}</button>
+            {/if}
+          </p>
+        {/if}
+        <Slider spec={globalSpec.growthEvery} bind:value={s.growthEvery} id="growth-every" />
+        <Slider spec={globalSpec.growthWindow} bind:value={s.growthWindow} id="growth-window" />
+        <!-- Each minimum stays at most its maximum, and each maximum within its window (constrain()). -->
+        <Slider spec={{ ...globalSpec.growthMin, max: s.growthMax }} bind:value={s.growthMin} id="growth-min" />
+        <Slider
+          spec={{ ...globalSpec.growthMax, min: Math.max(1, s.growthMin), max: s.growthWindow ** 2 }}
+          bind:value={s.growthMax}
+          id="growth-max"
         />
-        <span>
-          {growthHelp.label} (Jones 2011){app.canCollide
-            ? s.collisions
-              ? ''
-              : ': needs one agent per cell'
-            : ': not available here'}
-        </span>
-      </label>
-      <button
-        class="help"
-        type="button"
-        aria-expanded={growthHelpOpen}
-        aria-controls="growth-help"
-        aria-label="About {growthHelp.label}"
-        onclick={() => (growthHelpOpen = !growthHelpOpen)}
-      >
-        ?
-      </button>
-    </div>
-    {#if growthHelpOpen}
-      <p class="helptext" id="growth-help">{growthHelp.help} <cite>{growthHelp.ref}</cite></p>
-    {/if}
-    {#if joinedOn(s)}
-      <p class="hint">This colony grows by another rule: Growth on the trail in the Flow section.</p>
-    {/if}
-    {#if s.growth && canGrow}
-      {#if s.growthEvery === 0 && s.shrinkEvery === 0}
-        <p class="hint">Both tests are off, so growth and shrinkage do nothing.</p>
-      {/if}
-      {#if noRoom}
-        <p class="hint">
-          Growth has no room: every agent that the simulation holds is alive, and a child needs a dead agent.
-          {#if roomy > capacityOf(s)}
-            Raise Capacity to make room. This restarts the scene.
-            <button type="button" class="action" onclick={raiseCapacity}>Set Capacity to {roomy}</button>
-          {/if}
-        </p>
-      {/if}
-      <Slider spec={globalSpec.growthEvery} bind:value={s.growthEvery} id="growth-every" />
-      <Slider spec={globalSpec.growthWindow} bind:value={s.growthWindow} id="growth-window" />
-      <!-- Each minimum stays at most its maximum, and each maximum within its window (constrain()). -->
-      <Slider spec={{ ...globalSpec.growthMin, max: s.growthMax }} bind:value={s.growthMin} id="growth-min" />
-      <Slider
-        spec={{ ...globalSpec.growthMax, min: Math.max(1, s.growthMin), max: s.growthWindow ** 2 }}
-        bind:value={s.growthMax}
-        id="growth-max"
-      />
-      <Slider spec={globalSpec.shrinkEvery} bind:value={s.shrinkEvery} id="shrink-every" />
-      <Slider spec={globalSpec.shrinkWindow} bind:value={s.shrinkWindow} id="shrink-window" />
-      <Slider spec={{ ...globalSpec.shrinkMin, max: s.shrinkMax }} bind:value={s.shrinkMin} id="shrink-min" />
-      <Slider
-        spec={{ ...globalSpec.shrinkMax, min: Math.max(1, s.shrinkMin), max: s.shrinkWindow ** 2 }}
-        bind:value={s.shrinkMax}
-        id="shrink-max"
-      />
-      {#if extended}
-        <Slider spec={globalSpec.lightGrowth} bind:value={s.lightGrowth} id="light-growth" />
+        <Slider spec={globalSpec.shrinkEvery} bind:value={s.shrinkEvery} id="shrink-every" />
+        <Slider spec={globalSpec.shrinkWindow} bind:value={s.shrinkWindow} id="shrink-window" />
+        <Slider spec={{ ...globalSpec.shrinkMin, max: s.shrinkMax }} bind:value={s.shrinkMin} id="shrink-min" />
+        <Slider
+          spec={{ ...globalSpec.shrinkMax, min: Math.max(1, s.shrinkMin), max: s.shrinkWindow ** 2 }}
+          bind:value={s.shrinkMax}
+          id="shrink-max"
+        />
+        {#if extended}
+          <Slider spec={globalSpec.lightGrowth} bind:value={s.lightGrowth} id="light-growth" />
+        {/if}
       {/if}
     {/if}
     <!-- Capacity is at least Agents per cell and at most 1 with the rule: the slider shows what the simulation holds
@@ -626,70 +663,66 @@
     />
   </Section>
 
-  {#if extended}
-    <!-- The flow in the tubes is a rule of the extended model only (ADR 0029). -->
+  {#if !jones}
+    <!-- Jones has no flow in the tubes (ADR 0029). In Slime mold it always runs. -->
     <Section title="Flow">
-      <div class="check">
-        <label>
-          <input type="checkbox" bind:checked={s.flow} aria-describedby={flowHelpOpen ? 'flow-help' : undefined} />
-          <span>{flowHelp.label}</span>
-        </label>
-        <button
-          class="help"
-          type="button"
-          aria-expanded={flowHelpOpen}
-          aria-controls="flow-help"
-          aria-label="About {flowHelp.label}"
-          onclick={() => (flowHelpOpen = !flowHelpOpen)}
-        >
-          ?
-        </button>
-      </div>
-      {#if flowHelpOpen}
-        <p class="helptext" id="flow-help">{flowHelp.help} <cite>{flowHelp.ref}</cite></p>
-      {/if}
-      {#if s.flow}
-        <Slider spec={globalSpec.flowStrength} bind:value={s.flowStrength} id="flow-strength" />
-        <!-- The neighbours and the base conductance of the flow act in every scene with the flow (ADR 0086); a change
-        acts at the next step. -->
+      {#if extended}
         <div class="check">
           <label>
-            <input
-              type="checkbox"
-              checked={s.flowEdges === 8}
-              aria-describedby={edgesHelpOpen ? 'edges-help' : undefined}
-              onchange={(e) => {
-                s.flowEdges = e.currentTarget.checked ? 8 : 4;
-              }}
-            />
-            <span>{flowEdgesHelp.label}</span>
+            <input type="checkbox" bind:checked={s.flow} aria-describedby={flowHelpOpen ? 'flow-help' : undefined} />
+            <span>{flowHelp.label}</span>
           </label>
           <button
             class="help"
             type="button"
-            aria-expanded={edgesHelpOpen}
-            aria-controls="edges-help"
-            aria-label="About {flowEdgesHelp.label}"
-            onclick={() => (edgesHelpOpen = !edgesHelpOpen)}
+            aria-expanded={flowHelpOpen}
+            aria-controls="flow-help"
+            aria-label="About {flowHelp.label}"
+            onclick={() => (flowHelpOpen = !flowHelpOpen)}
           >
             ?
           </button>
         </div>
-        {#if edgesHelpOpen}
-          <p class="helptext" id="edges-help">{flowEdgesHelp.help}</p>
+        {#if flowHelpOpen}
+          <p class="helptext" id="flow-help">{flowHelp.help} <cite>{flowHelp.ref}</cite></p>
         {/if}
-        <Slider spec={globalSpec.flowBase} bind:value={s.flowBase} id="flow-base" />
-        <Slider spec={globalSpec.flowFull} bind:value={s.flowFull} id="flow-full" />
+      {/if}
+      {#if s.flow}
+        <Slider spec={globalSpec.flowStrength} bind:value={s.flowStrength} id="flow-strength" />
+        {#if extended}
+          <!-- The neighbours and the base conductance of the flow act in every scene with the flow (ADR 0086); a change
+          acts at the next step. -->
+          <div class="check">
+            <label>
+              <input
+                type="checkbox"
+                checked={s.flowEdges === 8}
+                aria-describedby={edgesHelpOpen ? 'edges-help' : undefined}
+                onchange={(e) => {
+                  s.flowEdges = e.currentTarget.checked ? 8 : 4;
+                }}
+              />
+              <span>{flowEdgesHelp.label}</span>
+            </label>
+            <button
+              class="help"
+              type="button"
+              aria-expanded={edgesHelpOpen}
+              aria-controls="edges-help"
+              aria-label="About {flowEdgesHelp.label}"
+              onclick={() => (edgesHelpOpen = !edgesHelpOpen)}
+            >
+              ?
+            </button>
+          </div>
+          {#if edgesHelpOpen}
+            <p class="helptext" id="edges-help">{flowEdgesHelp.help}</p>
+          {/if}
+          <Slider spec={globalSpec.flowBase} bind:value={s.flowBase} id="flow-base" />
+          <Slider spec={globalSpec.flowFull} bind:value={s.flowFull} id="flow-full" />
+        {/if}
         <!-- The supply from the foods (ADR 0132): plasm that no way of plasm joins to a food starves. -->
         <Slider spec={globalSpec.supplyReach} bind:value={s.supplyReach} id="supply-reach" />
-        <!-- The joined rules of the body (ADR 0133) run only where agents share cells. -->
-        {#if sharesCells(s)}
-          <Slider spec={globalSpec.trailGrowth} bind:value={s.trailGrowth} id="trail-growth" />
-          {#if joinedOn(s)}
-            <!-- Growth on the trail reads it too. The Growth section shows it only with one agent per cell. -->
-            <Slider spec={globalSpec.lightGrowth} bind:value={s.lightGrowth} id="light-growth" />
-          {/if}
-        {/if}
         <!-- The rules of the growth front run only with growth, and so with one agent per cell, and the flow
         (territoryOn(), ADR 0068); a switch restarts the scene. Their drift and their flux to the front act only with
         them (ADR 0070, ADR 0086). Their switch on also sets the levers of the Crown of veins (setRules(),
@@ -753,7 +786,7 @@
       {/if}
     </Section>
 
-    <!-- The slime is a part of the extended model only (ADR 0055). It needs no flow, so it has a section of its own. -->
+    <!-- Jones has no slime (ADR 0055). It needs no flow, so it has a section of its own. -->
     <Section title="Slime">
       <!-- How long the slime stays where the colony was. At 0 the model has no slime, and the switch below goes. -->
       <Slider spec={globalSpec.slimeLife} bind:value={s.slimeLife} id="slime-life" />
@@ -767,7 +800,7 @@
       {#if slimy && rules}
         <Slider spec={globalSpec.slimeWeight} bind:value={s.slimeWeight} id="slime-weight" />
         <Slider spec={globalSpec.freshReach} bind:value={s.freshReach} id="fresh-reach" />
-      {:else if slimy}
+      {:else if slimy && extended}
         <p class="hint">
           The weight of slime for the growth front needs the switch Rules of the growth front in the Flow section, which
           shows with Flow in the tubes and Growth and shrinkage.
@@ -892,6 +925,9 @@
   }
   .check label.model {
     display: grid;
+    /* A long name in the choice does not push the button for help out of the panel. */
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 4px;
     margin: 0;
   }

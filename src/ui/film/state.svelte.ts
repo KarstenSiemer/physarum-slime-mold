@@ -1,6 +1,6 @@
 // The state of the card Video and its export (ADR 0123).
 import { capacityCount, gridSize } from '../../engine/sizing';
-import { RESOLUTIONS, type Lattice } from '../../model/params';
+import { RESOLUTIONS, ruleSet, type Lattice } from '../../model/params';
 import { figureLattice, presetById } from '../../model/presets';
 import { app, getEngine, latticeValue, pickGrid, sceneChanged, sceneShapes, showControls } from '../state.svelte';
 import { creditOf } from '../rails';
@@ -216,12 +216,13 @@ export function shapeGrid(finer?: Lattice) {
 export const fileName = () => `physarum-${app.scene || 'custom'}-seed${app.settings.seed}-${SIZES[film.size].file}.mp4`;
 
 /**
- * For the description of the film on YouTube, with the credit of the map and the rails (ADR 0104). Where agents share
- * cells, a scene is a look and no claim about the slime mold.
+ * For the description of the film on YouTube, with the credit of the map and the rails (ADR 0104). A scene of the group
+ * Looks makes no claim about the slime mold, and neither do agents that share cells outside the joined model (ADR 0138).
  */
 export function youTubeText(): string {
   const scene = presetById(app.scene);
-  const kind = app.settings.collisions ? 'a simulation of' : 'made with a simulation inspired by';
+  const model = app.settings.collisions || ruleSet(app.settings) === 'joined';
+  const kind = model && scene?.group !== 'looks' ? 'a simulation of' : 'made with a simulation inspired by';
   const source = scene?.source.replace(/^Made/, 'made');
   const credit = creditOf(scene, app.rails);
   return [

@@ -8,6 +8,7 @@
   [ADR 0115](0115-both-worlds-stay.md) (each world has presets of its own).
 - Extended by [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (2026-12-25): the Whirls of one agent per cell are now
   called Turning pads.
+- Extended by [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (2026-12-27): the model Slime mold offers no presets.
 - The runs, the relations of every pair and what failed: [research/strains](../../research/strains/RESULT.md).
 
 ## Context
