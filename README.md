@@ -18,9 +18,9 @@ the Gel style, Show slime, and the tubes drawn by their flow._
 ## What you can do
 
 - Watch the **start scene**: three rival strains grow from three foods, and each builds a network
-  of tubes of its own. The scenes under Start here and Experiments run the rules of the organism:
+  of tubes of its own. Most experiments run the same rules of the organism:
   one agent per cell, growth and shrinkage, the flow in the tubes and the slime
-  ([ADR 0064](docs/adr/0064-the-scenes-run-the-rules-of-the-organism.md)).
+  ([ADR 0064](docs/adr/0064-the-scenes-run-the-rules-of-the-organism.md)). The scenes stand in groups by theme.
 - Place up to **four strains** side by side, give each a color and its own behaviour, and set
   how strongly each strain follows or flees the others. **Add strain** offers presets of single
   strains, such as Honeycomb, Soft net or Labyrinth: each brings its agents and fits its trail to

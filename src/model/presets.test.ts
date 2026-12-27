@@ -99,9 +99,9 @@ describe('presets', () => {
     expect(defaultSettings().model).toBe('extended');
   });
 
-  it('sit in the eight groups, in group order, with the start scene under Start here', () => {
+  it('sit in the nine groups, in group order, with the start scene under Start here', () => {
     const order = GROUPS.map((g) => g.id);
-    expect(order).toEqual(['start', 'experiments', 'circuits', 'cities', 'countries', 'jones', 'papers', 'shared']);
+    expect(order.join(' ')).toBe('start mazes networks signals circuits cities countries patterns looks');
     for (const g of order)
       expect(
         PRESETS.some((p) => p.group === g),
@@ -111,33 +111,35 @@ describe('presets', () => {
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     expect(preset(START).group).toBe('start');
     expect(PRESETS[0]?.id).toBe(START);
-    for (const p of PRESETS.filter((x) => x.group === 'jones')) expect(p.source).toMatch(/^Jones 2010, Fig\. /);
-    for (const p of PRESETS.filter((x) => sourceKind(x) === 'fogleman')) expect(p.group, p.id).toBe('shared');
+    for (const p of PRESETS.filter((x) => x.group === 'patterns')) expect(p.source).toMatch(/^Jones 2010, Fig\. /);
+    for (const p of PRESETS.filter((x) => sourceKind(x) === 'fogleman')) expect(p.group, p.id).toBe('looks');
   });
 
-  // ADR 0064 (the owner's wish of 2026-11-19): the scenes of Start here and of Experiments run the same rule set, this
-  // app's rules for the organism. A scene that follows the experiment of a paper keeps what its paper sets, in a group
-  // of its own: the model and the values of a paper on Jones' model, and for the Maze the protocol of Nakagaki et al.
-  // 2000. The scenes without the rule of one agent per cell have their group too, and so do the slime circuits, which
-  // grow without the flow in the tubes and the slime (ADR 0121).
-  it('run each group on one rule set: the organism, the papers, or agents that share cells', () => {
+  // ADR 0137: a group holds the scenes of one theme.
+  it('sit in groups by theme', () => {
     const ids = (group: string) => PRESETS.filter((p) => p.group === group).map((p) => p.id);
-    expect(ids('start')).toEqual(['three-networks', 'two-networks']);
-    expect(ids('experiments')).toEqual([
-      'light',
-      'foraging-maze',
-      'snail-maze',
-      'corn-maze',
+    expect(ids('start')).toEqual(['three-networks', 'two-networks', 'living-dish']);
+    expect(ids('mazes')).toEqual(['maze', 'foraging-maze', 'snail-maze', 'corn-maze']);
+    expect(ids('networks')).toEqual([
+      'shortest-path',
+      'steiner',
+      'shrinking',
+      'coarsening',
+      'voronoi',
       'tokyo',
       'tokyo-light',
       'food-ring',
       'rival-networks',
       'tokyo-rivals',
+      'crown',
+    ]);
+    expect(ids('signals')).toEqual([
+      'light',
+      'electrotaxis',
       'y-maze',
       'y-maze-both',
       'y-maze-blank',
       'slime-everywhere',
-      'crown',
     ]);
     // ADR 0121 and ADR 0122: the gate of two colonies, then the circuits with light as the switch.
     expect(ids('circuits')).toEqual(['gate-or-and', 'stair-light', 'two-of-three', 'one-plus-one', 'adds-0-to-3']);
@@ -153,19 +155,8 @@ describe('presets', () => {
       'city-beijing',
     ]);
     expect(ids('countries')).toEqual(['country-japan', 'country-germany', 'country-usa']);
-    expect(ids('jones')).toEqual(['network', 'hexagons', 'spots', 'stripes']);
-    expect(ids('papers')).toEqual([
-      'shortest-path',
-      'steiner',
-      'shrinking',
-      'wound',
-      'maze',
-      'coarsening',
-      'electrotaxis',
-      'voronoi',
-    ]);
-    expect(ids('shared')).toEqual([
-      'living-dish', // the joined rules (ADR 0133)
+    expect(ids('patterns')).toEqual(['network', 'hexagons', 'spots', 'stripes', 'wound']);
+    expect(ids('looks')).toEqual([
       'three-strains',
       'wide-weave',
       'two-strains',
@@ -175,9 +166,18 @@ describe('presets', () => {
       'dunes',
       'dot-grid',
     ]);
+  });
+
+  // The rules of each scene. ADR 0064 (the owner's wish of 2026-11-19): most scenes run this app's rules for the
+  // organism. An experiment on Jones' model keeps the model and the values of its paper, and the Maze the protocol of
+  // Nakagaki et al. 2000. The circuits grow without slime (ADR 0121). Living dish has the joined rules (ADR 0133).
+  it('run the rules that their scene needs: the organism, the papers, or agents that share cells', () => {
+    const PAPERS = ['shortest-path', 'steiner', 'shrinking', 'coarsening', 'voronoi', 'electrotaxis', 'maze'];
     for (const p of PRESETS) {
       const s = p.settings();
-      const organism = ['start', 'experiments', 'cities', 'countries'].includes(p.group);
+      const shared = p.group === 'looks' || p.id === 'living-dish';
+      const paper = PAPERS.includes(p.id);
+      const organism = !shared && !paper && !['circuits', 'patterns'].includes(p.group);
       // One agent per cell, growth and shrinkage, the flow in the tubes and the slime, in the extended model.
       const rules = [s.model, s.collisions, s.growth, s.flow, s.slimeLife > 0];
       if (organism) expect(rules, p.id).toEqual(['extended', true, true, true, true]);
@@ -195,8 +195,7 @@ describe('presets', () => {
         expect([s.diffusion, s.foodStrength], p.id).toEqual([1, 0.03]);
       }
       // The Maze follows an experiment on the organism, with this app's flow: the extended model.
-      if (p.group === 'jones' || p.group === 'papers')
-        expect(s.model, p.id).toBe(p.id === 'maze' ? 'extended' : 'jones');
+      if (p.group === 'patterns' || paper) expect(s.model, p.id).toBe(p.id === 'maze' ? 'extended' : 'jones');
       // No circuit has slime. The light circuits have the flow, and grow in each step (ADR 0132).
       const lit = p.circuit !== undefined;
       if (p.group === 'circuits') expect(rules, p.id).toEqual(['extended', true, true, lit, false]);
@@ -205,8 +204,8 @@ describe('presets', () => {
       const joined = p.id === 'living-dish' ? [2200, 0.01, 0.08] : [lit ? 900 : 0, 0, 0];
       expect([s.supplyReach, s.trailGrowth, s.slimeRepels], p.id).toEqual(joined);
       if (!lit) expect([s.lightShuts, s.flowFull], p.id).toEqual([false, 1]);
-      if (p.group === 'papers') expect(p.figure, p.id).toBeDefined();
-      if (p.group === 'shared') expect([s.collisions, s.density >= 1], p.id).toEqual([false, true]);
+      if (paper || p.id === 'wound') expect(p.figure, p.id).toBeDefined();
+      if (shared) expect([s.collisions, s.density >= 1], p.id).toEqual([false, true]);
     }
   });
 
@@ -276,7 +275,7 @@ describe('presets', () => {
       0,
       0.0001,
     ]);
-    expect(preset('maze').group).toBe('papers');
+    expect(preset('maze').group).toBe('mazes');
     // The Foraging maze starts as a small colony on a food, with Jones' foraging agent.
     const foraging = settingsOf('foraging-maze');
     expect([foraging.layout, foraging.density, foraging.strains[0]?.sensorAngle, foraging.flowStrength]).toEqual([
@@ -299,7 +298,7 @@ describe('presets', () => {
     const [y, both, blank, dish] = ids.map(preset);
     if (!y || !both || !blank || !dish) throw new Error('no scene of Reid');
     for (const p of [y, both, blank, dish]) {
-      expect([p.group, p.source, sourceKind(p)], p.id).toEqual(['experiments', 'Reid et al. 2012', 'reid']);
+      expect([p.group, p.source, sourceKind(p)], p.id).toEqual(['signals', 'Reid et al. 2012', 'reid']);
       expect([p.figure, p.envHistory], p.id).toEqual([undefined, undefined]);
       // One start spot, the first shape: the start layout Food places the colony there, not on a food.
       expect(
@@ -359,7 +358,7 @@ describe('presets', () => {
   it('give the Crown of veins the rules of the growth front, the levers of the crown and the neck of the prototype', () => {
     const p = preset('crown');
     expect([p.group, p.source, sourceKind(p), p.figure, p.envHistory]).toEqual([
-      'experiments',
+      'networks',
       'Made for this app',
       'app',
       undefined,
@@ -415,13 +414,13 @@ describe('presets', () => {
   it('Jones scenes run with one agent per cell and a density of at most 1', () => {
     const jones = PRESETS.filter((p) => sourceKind(p) === 'jones');
     expect(jones.map((p) => p.id)).toEqual([
+      'shortest-path',
+      'steiner',
+      'shrinking',
       'network',
       'hexagons',
       'spots',
       'stripes',
-      'shortest-path',
-      'steiner',
-      'shrinking',
       'wound',
     ]);
     for (const p of jones) {
@@ -431,7 +430,7 @@ describe('presets', () => {
     }
     // The start scenes, Fleeing light, the mazes, Tokyo and the scenes of the flow (ADR 0032) use Jones' agents too;
     // usesRule() marks every scene made for the rule: all but the scenes where agents share cells.
-    expect(PRESETS.filter(usesRule).map((p) => p.id)).toEqual([
+    const RULE = [
       'three-networks',
       'two-networks',
       'light',
@@ -469,8 +468,13 @@ describe('presets', () => {
       'coarsening',
       'electrotaxis',
       'voronoi',
+    ];
+    const uses = PRESETS.filter(usesRule).map((p) => p.id);
+    expect(uses.sort()).toEqual(RULE.sort());
+    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual([
+      'start',
+      ...Array<string>(8).fill('looks'),
     ]);
-    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(9).fill('shared'));
   });
 
   it('keep the parameters of Jones 2010 (Table 1 p. 134, Fig. 4 p. 135 to Fig. 22 p. 148)', () => {
@@ -767,7 +771,7 @@ describe('presets', () => {
   // Closed rim is no scene of a paper: it moves first, as the runs that found its values did (ADR 0110). Siege was made
   // from it in the app and keeps its order (ADR 0112), and Living dish has its strain (ADR 0133).
   it('run the scenes of Jones 2010, Closed rim, Siege and Living dish moving first, and every other scene sensing first', () => {
-    const jones2010 = ['network', 'hexagons', 'spots', 'stripes', 'shortest-path', 'steiner', 'shrinking', 'wound'];
+    const jones2010 = ['shortest-path', 'steiner', 'shrinking', 'network', 'hexagons', 'spots', 'stripes', 'wound'];
     expect(PRESETS.filter((p) => p.source.startsWith('Jones 2010')).map((p) => p.id)).toEqual(jones2010);
     for (const p of PRESETS) {
       const order = [...jones2010, 'closed-rim', 'siege', 'living-dish'].includes(p.id) ? 'move-first' : 'sense-first';
@@ -998,8 +1002,7 @@ describe('presets', () => {
       // What to watch: for the scenes that change over a run, which are all but the patterns, the weaves and the
       // scenes of Fogleman.
       expect(p.watch !== undefined, p.id).toBe(
-        ['living-dish', 'closed-rim', 'siege', 'wide-weave'].includes(p.id) ||
-          ['start', 'experiments', 'circuits', 'cities', 'countries', 'papers'].includes(p.group),
+        ['closed-rim', 'siege', 'wide-weave', 'wound'].includes(p.id) || !['looks', 'patterns'].includes(p.group),
       );
       for (const t of [...texts(p), ruleOffNotice(p)]) expect(t, p.id).not.toMatch(/—/);
     }

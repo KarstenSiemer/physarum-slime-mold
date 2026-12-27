@@ -237,7 +237,7 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
   });
 
   it('keeps growth off in the patterns, in the scenes where agents share cells and in a link without it', () => {
-    // The scenes of Start here and of Experiments run the rules of the organism, with growth (ADR 0064): each starts
+    // Most scenes run the rules of the organism, with growth (ADR 0064): each starts
     // as a small colony on a food and grows from it (ADR 0025, 0029, 0031). The Coarsening network and the Voronoi
     // diagram have the growth and shrinkage of their papers (ADR 0045, ADR 0048). The slime circuits grow too (ADR 0121, ADR 0122).
     // The Maze does not grow (ADR 0052). Living dish grows by another rule, on its trail (ADR 0133).
@@ -396,7 +396,7 @@ describe('flow in the tubes (ADR 0029)', () => {
     expect(globalSpec.flowStrength).toMatchObject({ min: 0.1, max: 32, log: true });
   });
 
-  it('is on in every scene of Start here, Experiments, Cities and Countries, in the Maze, in the light circuits and in Living dish (ADR 0029, 0064, 0104, 0132, 0133)', () => {
+  it('is on in every scene with the rules of the organism, in the Maze, in the light circuits and in Living dish (ADR 0029, 0064, 0104, 0132, 0133)', () => {
     const flowing = [
       'three-networks',
       'two-networks',
@@ -431,7 +431,8 @@ describe('flow in the tubes (ADR 0029)', () => {
       'country-usa',
       'maze',
     ];
-    expect(PRESETS.filter((p) => p.settings().flow).map((p) => p.id)).toEqual([...flowing, 'living-dish']);
+    const flows = PRESETS.filter((p) => p.settings().flow).map((p) => p.id);
+    expect(flows.sort()).toEqual([...flowing, 'living-dish'].sort());
     for (const p of PRESETS) if (p.settings().flow) expect(p.settings().model, p.id).toBe('extended');
   });
 

@@ -458,7 +458,7 @@ test('Learn → Scenes loads a scene, and the panel shows it', async ({ page }) 
   await page.getByRole('button', { name: 'Learn', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Learn' });
   await dialog.getByRole('tab', { name: 'Scenes' }).click();
-  for (const group of ['Start here', 'Experiments', 'Jones 2010', 'Paper experiments', 'Agents share cells'])
+  for (const group of ['Start here', 'Mazes', 'Networks', 'Patterns of Jones', 'Looks'])
     await expect(dialog.getByRole('heading', { name: group, exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Details of Turing spots' }).click();
   await expect(dialog).toContainText('Why these settings:');

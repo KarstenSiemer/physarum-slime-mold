@@ -603,7 +603,7 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   (ADR 0088, below). Since ADR 0054 the
   mark of starved ground keeps a colony with growth out of ground that it left: in the Snail maze the blind branches
   stay empty until the mark has faded (row 2). Agents still walk onto such ground.
-- **The scenes of Reid et al. 2012** (ADR 0066, ADR 0088), under Experiments, run the rules of the growth front. The
+- **The scenes of Reid et al. 2012** (ADR 0066, ADR 0088) run the rules of the growth front. The
   Y-maze with slime has the layout of ADR 0056 and slime on its left arm, and its colony starts on the base without
   food, as the plasmodium of the paper; Y-maze, both slimed and Y-maze without slime are the two controls of the paper.
   The dish Slime everywhere is 8.6 cm wide and coated with slime; its colony starts 1 cm inside the rim, and a well of

@@ -339,16 +339,17 @@
       </p>
     {:else if app.learnTab === 'Scenes'}
       <p>
-        Each scene loads its settings with its food, light and walls. The scenes under Start here, Experiments, Cities
-        and Countries run this app’s rules for the organism: one agent per cell, growth and shrinkage, the flow in the
-        tubes and the slime. Cities and Countries ask the question of the Tokyo experiment of other maps, and each can
-        draw the real rail network over the colony. Scenes marked Jones 2010 use the settings of a figure in his paper,
-        on the grid of that figure. Paper experiments are the experiments of the papers on Jones’ model, each with the
-        model and the values of its paper. Under Agents share cells the rule of one agent per cell is off: Fogleman 2020
-        scenes are his saved settings, and the three weaves, Living dish, Closed rim and Siege were made for this app.
-        Most scenes have a grid of their own on every screen, so a dish stays round, a corridor keeps its width and
-        north stays up on the map of Tokyo. Maze, Foraging maze and the other scenes where agents share cells, but for
-        Wide weave, Living dish, Closed rim and Siege, use a grid shaped like your screen.
+        Each scene loads its settings with its food, light and walls. Mazes, Networks and Light, slime and current are
+        experiments, sorted by what they ask. Most of them run this app’s rules for the organism: one agent per cell,
+        growth and shrinkage, the flow in the tubes and the slime. An experiment from a paper on Jones’ model keeps the
+        model and the values of its paper. Living dish runs the newest rules, where several agents share a cell. Cities
+        and Countries ask the question of the Tokyo experiment of other maps, and each can draw the real rail network
+        over the colony. Patterns of Jones show what his model does by itself, on the grid of the figure in his paper.
+        Looks are made to be looked at and copy no experiment: Fogleman 2020 scenes are his saved settings, and the
+        weaves, Closed rim and Siege were made for this app. Most scenes have a grid of their own on every screen, so a
+        dish stays round, a corridor keeps its width and north stays up on the map of Tokyo. Maze, Foraging maze and the
+        other scenes where agents share cells, but for Wide weave, Living dish, Closed rim and Siege, use a grid shaped
+        like your screen.
       </p>
       {#each GROUPS as g (g.id)}
         <h3>{g.label}</h3>

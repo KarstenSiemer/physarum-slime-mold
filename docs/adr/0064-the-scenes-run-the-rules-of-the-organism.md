@@ -16,6 +16,7 @@
   part 25, has the commands and the records.
 - Extended by [ADR 0104](0104-maps-of-cities-and-countries-and-the-real-rail-network.md) (2026-12-20): the groups
   Cities and Countries run the same rules.
+- Extended by [ADR 0137](0137-the-scenes-in-groups-by-theme.md) (2026-12-27): the groups go by theme.
 
 ## Context
 

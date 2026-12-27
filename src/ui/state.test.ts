@@ -1797,7 +1797,7 @@ describe('the model switch', () => {
     expect(app.settings.model).toBe('jones');
     setModel('extended');
     expect(app.settings).toEqual(before);
-    // The scenes of Start here and of Experiments have the flow in the tubes, which the Jones model takes off. It
+    // The scenes with the rules of the organism have the flow in the tubes, which the Jones model takes off. It
     // stays off after the way back (ADR 0029), and nothing else changes.
     for (const id of ['foraging-maze', 'maze']) {
       loadPreset(id);
