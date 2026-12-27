@@ -21,6 +21,7 @@ import {
   scentReach,
   scentReachSpec,
   SHARED_CELL_KEYS,
+  ruleSet,
   sharesCells,
   snap,
   STEP_ORDERS,
@@ -831,6 +832,15 @@ describe('the rules of shared cells', () => {
         const on = model === 'extended' && !collisions;
         expect([sharesCells(s), thickOn(s), crowdOn(s)], `${model} ${collisions}`).toEqual([on, on, on]);
       }
+  });
+
+  // ADR 0138: the joined model is the extended one with shared cells, the flow and Growth on the trail.
+  it('make the joined model with the flow and Growth on the trail', () => {
+    const joined: Settings = { ...base, model: 'extended', collisions: false, flow: true, trailGrowth: 0.1 };
+    expect(ruleSet(joined)).toBe('joined');
+    for (const patch of [{ collisions: true }, { flow: false }, { trailGrowth: 0 }])
+      expect(ruleSet({ ...joined, ...patch }), JSON.stringify(patch)).toBe('extended');
+    expect(ruleSet({ ...joined, model: 'jones' })).toBe('jones');
   });
 
   it('turn on with their own settings, for any of the first four strains', () => {

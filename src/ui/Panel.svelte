@@ -68,6 +68,7 @@
     pickGrid,
     pickPreset,
     removeStrain,
+    sceneNow,
     setFullPower,
     setModel,
     setRule,
@@ -83,7 +84,7 @@
   const left = $derived(latticeLeft());
   /** The scene's lattice that this device could not hold, while it runs on another grid (ADR 0026). */
   const lost = $derived(
-    app.lostLattice && !s.lattice && sameLattice(app.lostLattice, presetById(app.scene)?.settings().lattice ?? null)
+    app.lostLattice && !s.lattice && sameLattice(app.lostLattice, sceneNow()?.settings().lattice ?? null)
       ? app.lostLattice
       : undefined,
   );

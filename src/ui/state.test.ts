@@ -1401,6 +1401,153 @@ describe('a shared link', () => {
   });
 });
 
+// ADR 0138: a scene that moved to the joined model, made up here. It was Shortest path on the Jones model.
+describe('an earlier version of a scene', () => {
+  async function moved(more: { extended?: string; from?: string; today?: string } = {}) {
+    const state = await fresh();
+    const presets = await import('../model/presets');
+    const { decodeLink, encodeLink } = await import('../model/url');
+    const [before, today, extended] = [
+      more.from ?? 'shortest-path',
+      more.today ?? 'living-dish',
+      more.extended ?? '',
+    ].map((id) => presets.presetById(id));
+    if (!before || !today) throw new Error('a scene is gone');
+    const [was, joined] = [before.settings, () => ({ ...today.settings(), boundary: 'wrap' as const })];
+    const env = [before.env ?? [], (before.env ?? []).slice(1)] as const;
+    presets.PRESETS.push({
+      ...today,
+      id: 'moved',
+      settings: joined,
+      earlier: { [before.settings().model]: before.settings, ...(extended && { extended: extended.settings }) },
+      env: env[1],
+      envHistory: [env[0]],
+    });
+    /** Opens a link of the scene with these settings, through its text. A link from before the step orders names none. */
+    const open = async (settings: Settings, revision: number, order = true) => {
+      const { stepOrder, ...rest } = settings;
+      const held = (order ? { ...rest, stepOrder } : rest) as Settings;
+      const shapes = (env[revision] ?? []).map(() => true);
+      const origins = settings.strains.map((_, i) => i);
+      const { hash } = await encodeLink(held, { scene: 'moved', revision, origins, shapes, strokes: [] });
+      const link = await decodeLink(hash);
+      if (!link?.drawing) throw new Error('no link');
+      state.openLink(link);
+    };
+    /** The page address of the state now, opened as after a reload of the page. */
+    const again = async () => {
+      const { hash, dropped } = await encodeLink(state.app.settings, state.currentDrawing());
+      const link = await decodeLink(hash);
+      if (!link?.drawing) throw new Error('no link');
+      state.openLink(link);
+      return { hash, dropped };
+    };
+    return { ...state, was: was(), joined: joined(), open, again };
+  }
+  const now = ({ app, currentDrawing, sceneChanged }: Awaited<ReturnType<typeof moved>>) => [
+    app.sceneVersion,
+    app.settings.model,
+    app.sceneBase?.boundary,
+    currentDrawing().shapes.length,
+    sceneChanged(),
+  ];
+
+  it('runs for a link from before the scene moved, and the card offers the scene of today', async () => {
+    const o = await moved();
+    expect([o.was.boundary, o.was.stepOrder]).not.toEqual([o.joined.boundary, 'sense-first']);
+    await o.open(o.was, 0, false);
+    const was = [o.was.boundary, o.sceneShapes().length];
+    expect(now(o)).toEqual(['jones', 'jones', ...was, false]);
+    expect(o.app.settings.stepOrder).toBe(o.was.stepOrder);
+    const arenas: unknown[] = [];
+    await o.startScene({ load: (_s, _env, arena) => Promise.resolve(void arenas.push(arena)) });
+    expect(arenas).toEqual([o.was.boundary]);
+    // The rail network lies in the same arena (Rails.svelte).
+    expect(o.sceneArena()).toBe(o.was.boundary);
+    expect(o.sceneNote()).toEqual({
+      text: 'This link runs an earlier version of the scene, made for the Jones model. The texts here are about the scene of today.',
+      button: 'Load the scene of today',
+      version: undefined,
+    });
+    // The receiver changes it: Reload scene brings the version back, with the shapes of the link and not the newest ones.
+    o.app.settings.diffusion = 3;
+    expect(o.sceneNote()).toEqual({ text: 'You changed the scene.', button: 'Reload scene', version: 'jones' });
+    o.loadPreset('moved', 'jones');
+    expect(now(o)).toEqual(['jones', 'jones', ...was, false]);
+    o.loadPreset('moved');
+    expect(o.sceneShapes()).toHaveLength(Number(was[1]) - 1);
+    // The link itself changes it.
+    await o.open({ ...o.was, density: 0.2 }, 0);
+    expect(o.sceneNote()?.text).toBe(
+      'This link runs an earlier version of the scene, made for the Jones model, with changes. The texts here are about the scene of today.',
+    );
+  });
+
+  it('does not run for a link of the scene of today', async () => {
+    const o = await moved();
+    await o.open(o.joined, 1);
+    expect(now(o)).toEqual([undefined, 'extended', 'wrap', o.sceneShapes().length, false]);
+    expect(o.sceneNote()).toBeUndefined();
+    o.app.settings.density /= 2;
+    expect(o.sceneNote()).toEqual({ text: 'You changed the scene.', button: 'Reload scene', version: undefined });
+  });
+
+  it('loads by its name, comes back with Back, and goes with the next scene', async () => {
+    const o = await moved();
+    o.loadPreset('moved', 'jones');
+    expect([o.app.sceneVersion, o.app.settings.model, o.sceneChanged()]).toEqual(['jones', 'jones', false]);
+    expect(o.sceneNow()?.settings().lattice).toEqual(o.was.lattice);
+    expect(o.was.lattice).not.toEqual(o.joined.lattice);
+    expect(o.sceneNote()?.text).toMatch(/^This is an earlier version of the scene, made for the Jones model\./);
+    const visit = o.keepScene();
+    o.loadPreset('moved');
+    expect([o.app.sceneVersion, o.app.settings.model, o.sceneNote()]).toEqual([undefined, 'extended', undefined]);
+    // A version that the scene does not have changes nothing.
+    o.loadPreset('moved', 'extended');
+    expect(o.app.sceneVersion).toBeUndefined();
+    void o.returnTo(visit);
+    expect([o.app.sceneVersion, o.app.settings.model, o.sceneChanged()]).toEqual(['jones', 'jones', false]);
+    o.loadPreset('maze');
+    expect([o.app.scene, o.app.sceneVersion, o.sceneNote()]).toEqual(['maze', undefined, undefined]);
+  });
+
+  // The settings do not always tell the version, so the page address names it.
+  it('stays the same after a reload of the page', async () => {
+    // This device has no rule of one agent per cell, so the version of Jones runs on the extended model.
+    const o = await moved({ extended: 'maze' });
+    await o.open(o.was, 0);
+    o.ruleUnavailable();
+    const before = now(o);
+    expect(before).toEqual(['jones', 'extended', o.was.boundary, o.sceneShapes().length, false]);
+    expect((await o.again()).hash).toMatch(/&v=jones$/);
+    o.ruleUnavailable();
+    expect(now(o)).toEqual(before);
+    // The scene of today without the flow reads as an extended one, and it stays the scene of today.
+    o.loadPreset('moved');
+    o.app.settings.flow = false;
+    expect((await o.again()).hash).toMatch(/&v=joined$/);
+    expect([o.app.sceneVersion, o.app.sceneBase?.boundary]).toEqual([undefined, 'wrap']);
+  });
+
+  it('is the oldest one for a link from before the step orders, also when its settings read as the model of today', async () => {
+    const o = await moved({ today: 'maze' });
+    const { model, ...old } = { ...o.was, diffusion: 2 };
+    await o.open(old as Settings, 0, false);
+    expect([model, o.app.settings.model]).toEqual(['jones', 'extended']);
+    expect([o.app.sceneVersion, o.app.sceneBase?.boundary]).toEqual(['jones', o.was.boundary]);
+  });
+
+  it('keeps its strains and its drawing when the scene of today has fewer strains', async () => {
+    const o = await moved({ from: 'two-strains' });
+    expect([o.was.strains.length, o.joined.strains.length]).toEqual([2, 1]);
+    await o.open(o.was, 0);
+    expect([o.app.sceneVersion, o.app.strainOrigin]).toEqual(['extended', [0, 1]]);
+    o.loadPreset('moved', 'extended');
+    expect((await o.again()).dropped).toBe(false);
+    expect([o.app.sceneVersion, o.app.strainOrigin]).toEqual(['extended', [0, 1]]);
+  });
+});
+
 // The inoculate tool uses only dead agents (ADR 0023). Whether one is left comes from the alive count of the stats,
 // and only from a count of the engine's current run. After the start layout Empty restarted a scene where every agent
 // lived, the count of the run before still said so for up to 500 ms, and the app said that no dead agent was left.

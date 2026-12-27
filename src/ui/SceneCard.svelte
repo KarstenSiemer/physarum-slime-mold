@@ -3,14 +3,15 @@
   import { flowOn } from '../engine/flow';
   import { joinedOn } from '../engine/joined';
   import { circuitOf } from '../model/circuits';
-  import { figureLead, presetById, sourceKind, sourceText } from '../model/presets';
+  import { figureLead, sourceKind, sourceText } from '../model/presets';
   import { letter, strainNumbers } from '../model/scene';
   import CircuitCard from './CircuitCard.svelte';
   import GateCard from './GateCard.svelte';
-  import { app, linkUnchanged, loadPreset, openLearn, sceneChanged, type LearnTab } from './state.svelte';
+  import { app, loadPreset, openLearn, sceneChanged, sceneNote, sceneNow, type LearnTab } from './state.svelte';
 
-  const scene = $derived(presetById(app.scene));
+  const scene = $derived(sceneNow());
   const changed = $derived(sceneChanged());
+  const note = $derived(sceneNote());
   /**
    * The tests of growth and shrinkage that run (ADR 0025): none while growth is off or both intervals are 0. Where agents
    * share cells, the growth of the joined rules (ADR 0133).
@@ -22,8 +23,6 @@
     const [grow, shrink] = [s.growthEvery > 0, s.shrinkEvery > 0];
     return grow && shrink ? 'Growth and shrinkage' : grow ? 'Growth' : shrink ? 'Shrinkage by crowding' : '';
   });
-  // A shared link can hold other settings than the scene: until the receiver changes something, the link did it.
-  const byLink = $derived(app.envVersion >= 0 && linkUnchanged());
   let sourceOpen = $state(false);
   let heading = $state<HTMLHeadingElement>();
 
@@ -33,9 +32,9 @@
     return (origin >= 0 ? scene?.strainRoles[origin] : undefined) ?? 'Added strain';
   }
 
-  // Reload scene removes its own button, so the focus moves to the card's heading instead of the page.
-  async function reload(id: string) {
-    loadPreset(id);
+  // The button of the note removes itself, so the focus moves to the card's heading instead of the page.
+  async function reload(id: string, version: typeof app.sceneVersion) {
+    loadPreset(id, version);
     await tick();
     heading?.focus();
   }
@@ -77,16 +76,16 @@
         </a>, {scene.figure.note}.
       </p>
     {/if}
-    {#if changed}
+    {#if note}
       <p class="changed">
-        <span>{byLink ? 'This link changes the scene.' : 'You changed the scene.'}</span>
+        <span>{note.text}</span>
         <button
           type="button"
           onclick={() => {
-            void reload(scene.id);
+            void reload(scene.id, note.version);
           }}
         >
-          Reload scene
+          {note.button}
         </button>
       </p>
     {/if}

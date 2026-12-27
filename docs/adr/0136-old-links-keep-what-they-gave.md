@@ -4,6 +4,7 @@
 - Date: 2026-12-27
 - Extends [ADR 0027](0027-jones-fidelity.md) (the revision of a scene's shapes) and
   [ADR 0050](0050-light-stops-growth.md) (the light of Tokyo with light).
+- Extended by [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (2026-12-27): scenes keep earlier versions.
 
 ## Context
 

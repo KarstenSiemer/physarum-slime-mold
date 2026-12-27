@@ -1,4 +1,5 @@
 // Single source of truth for every parameter: UI controls, URL validation and GPU packing read this.
+import { joinedOn } from '../engine/joined';
 import type { EnvTool } from '../engine/types';
 
 export const MAX_STRAINS = 4;
@@ -850,6 +851,13 @@ export const SHARED_CELL_KEYS = [
 
 /** Whether agents share cells under the rules of the extended model: the gate of the settings in SHARED_CELL_KEYS. */
 export const sharesCells = (s: Pick<Settings, 'model' | 'collisions'>) => s.model === 'extended' && !s.collisions;
+
+/** The three models that the app offers (ADR 0138). A link and the engine know only the two of `model`. */
+export const RULE_SETS = [...MODELS, 'joined'] as const;
+export type RuleSet = (typeof RULE_SETS)[number];
+
+/** The model that settings run: the joined one is the extended model with the joined rules on (ADR 0133, ADR 0138). */
+export const ruleSet = (s: Settings): RuleSet => (joinedOn(s) ? 'joined' : s.model);
 
 type Shared = Pick<Settings, 'model' | 'collisions' | 'strains'>;
 const someStrain = (s: Shared, test: (st: Strain) => boolean) =>

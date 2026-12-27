@@ -6,7 +6,7 @@
   import { GROUPS, PRESETS, presetById } from '../model/presets';
   import { creditOf } from './rails';
   import { NEBULA_ID, pictureOf, SCENE_PICTURES } from './scene-pictures';
-  import { app, getEngine, loadPreset, sceneChanged } from './state.svelte';
+  import { app, getEngine, loadPreset, sceneNote } from './state.svelte';
 
   interface Props {
     /** Height of the bar at the top of the page: the dialog lies below it. */
@@ -38,8 +38,8 @@
       onnebula();
       return;
     }
-    // The scene on screen, picked again: a new run of it.
-    if (id === app.scene && !sceneChanged()) getEngine()?.reset();
+    // The scene of today on screen, picked again: a new run of it.
+    if (id === app.scene && !sceneNote()) getEngine()?.reset();
     else loadPreset(id);
     app.paused = false;
   }

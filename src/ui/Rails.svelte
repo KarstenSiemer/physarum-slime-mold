@@ -3,7 +3,7 @@
   import { presetById } from '../model/presets';
   import { layers, type Layer } from './film/layers';
   import { creditOf, drawRails, frameToCanvas, loadRails, railsKey, type Rails } from './rails';
-  import { app, getEngine } from './state.svelte';
+  import { app, getEngine, sceneArena } from './state.svelte';
 
   /**
    * The real rail network of the scene over the simulation, see-through (app.rails, app.railsOpacity). A view option:
@@ -11,8 +11,8 @@
    */
   const preset = $derived(presetById(app.scene));
   const id = $derived(app.rails ? preset?.rails : undefined);
-  /** The scene's shapes are painted in the preset's own arena (Engine.load()): the rails follow them there. */
-  const arena = $derived(preset?.settings().boundary ?? 'dish');
+  /** The rails lie in the arena that the engine paints the scene's shapes in. */
+  const arena = $derived(sceneArena());
   const rails = $derived(id === undefined ? undefined : loadRails(id));
   /** The coast of most maps comes from OpenStreetMap, as all rails do: its licence asks for the credit with the picture. */
   const credit = $derived(creditOf(preset, app.rails));

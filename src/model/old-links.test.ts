@@ -17,7 +17,7 @@ import {
   type Opened,
 } from '../../research/old-links/open';
 import { defaultSettings, defaultStrain, sanitize } from './params';
-import { presetById, PRESETS, shapeRevision, shapesAt } from './presets';
+import { mostStrains, presetById, PRESETS, shapeRevision, shapesAt } from './presets';
 
 const file = JSON.parse(readFileSync('src/model/old-links.json', 'utf8')) as Fixture;
 
@@ -204,9 +204,10 @@ describe('a scene that links name', () => {
   it('never has fewer strains', () => {
     for (const l of named) {
       const most = Math.max(...expected(file, l).origins) + 1;
+      const p = presetById(l.scene);
       expect(
-        presetById(l.scene)?.settings().strains.length,
-        `${l.name}: the scene has fewer strains than its links name, so they lose their food, light, walls and strokes. Give the new scene an id of its own.`,
+        p && mostStrains(p),
+        `${l.name}: the scene has fewer strains than its links name, so they lose their food, light, walls and strokes. Keep the settings of before in \`earlier\` (presets.ts, ADR 0138), or give the new scene an id of its own.`,
       ).toBeGreaterThanOrEqual(most);
     }
   });
