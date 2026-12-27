@@ -4,16 +4,18 @@ import {
   LINK_RULES,
   LOOK_KEYS,
   MEAN_WINDOW,
+  RULE_SETS,
   sanitize,
   type Drawn,
   type Settings,
   type StepOrder,
   type Strain,
 } from './params';
-import { stepOrderOf } from './presets';
+import { oldestVersion, presetById, stepOrderOf } from './presets';
 
 // Shared links carry the full settings as deflated JSON in the URL hash, and the scene with its food, light and walls
-// as deflated bytes (link.ts): #s=<base64url>&e=<base64url> (docs/adr/0021).
+// as deflated bytes (link.ts): #s=<base64url>&e=<base64url> (docs/adr/0021). A link of a scene with earlier versions also
+// names its version: &v=<jones, extended or joined> (docs/adr/0138).
 const MAX_HASH = 8192;
 const MAX_JSON = 64 * 1024; // stops decompression bombs, for each part
 
@@ -138,16 +140,22 @@ export async function encodeSettings(s: Settings, rules = LINK_RULES): Promise<s
   return toB64url(await deflate(JSON.stringify(rules > 0 ? { ...held, rules } : held), MAX_JSON));
 }
 
+/** Untrusted input: the settings as a link holds them, or undefined for anything malformed. */
+async function decodeHeld(encoded: string): Promise<unknown> {
+  try {
+    return JSON.parse(new TextDecoder().decode(await inflate(encoded)));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Untrusted input: returns sanitized settings, or undefined for anything malformed. `drawn`: what the link's drawing
  * holds, for a link made before the model switch; `order`: the step order of a link that names none (sanitize()).
  */
 export async function decodeSettings(encoded: string, drawn?: Drawn, order?: StepOrder): Promise<Settings | undefined> {
-  try {
-    return sanitize(JSON.parse(new TextDecoder().decode(await inflate(encoded))), drawn, order);
-  } catch {
-    return undefined;
-  }
+  const held = await decodeHeld(encoded);
+  return held === undefined ? undefined : sanitize(held, drawn, order);
 }
 
 /** What a shared link holds: the settings, and the scene with its food, light and walls when it names them. */
@@ -175,7 +183,8 @@ async function drawingPart(d: Drawing, room: number): Promise<string | undefined
 }
 
 /**
- * The page address hash of a link: `s=<settings>`, and `&e=<drawing>` for a scene or strokes. When the drawing does
+ * The page address hash of a link: `s=<settings>`, `&e=<drawing>` for a scene or strokes, and `&v=<version>` for a scene
+ * with earlier versions (ADR 0138). When the drawing does
  * not fit in MAX_HASH characters or the caps of link.ts, the link holds the settings and the scene as it loads, with
  * no part of the drawing, and `dropped` is true. `rules`: the mark of the link (encodeSettings()).
  */
@@ -185,8 +194,9 @@ export async function encodeLink(
   rules = LINK_RULES,
 ): Promise<{ hash: string; dropped: boolean }> {
   const s = `s=${await encodeSettings(settings, rules)}`;
-  const room = MAX_HASH - s.length - '&e='.length;
-  const join = (e: string | undefined) => (e ? `${s}&e=${e}` : s);
+  const v = drawing?.rules ? `&v=${drawing.rules}` : '';
+  const room = MAX_HASH - s.length - '&e='.length - v.length;
+  const join = (e: string | undefined) => (e ? `${s}&e=${e}${v}` : s);
   const whole = drawing && (await drawingPart(drawing, room));
   if (!drawing || whole !== undefined) return { hash: join(whole), dropped: false };
   const scene = sceneOnly(drawing);
@@ -198,7 +208,8 @@ export async function encodeLink(
  * drawing (`e`) that is malformed, names an unknown scene or exceeds the caps is left out: the settings load alone, as
  * from a link that holds only settings, and `drawingLost` is true. The drawing is read first: what it holds decides
  * the model of a link made before the model switch (ADR 0022), and its scene the step order of a link made before the
- * step orders (ADR 0027).
+ * step orders (ADR 0027). A link from before the step orders is older than every move of a scene to another model, so it
+ * belongs to the oldest version of its scene (ADR 0138).
  */
 export async function decodeLink(hash: string): Promise<Link | undefined> {
   if (hash.length > MAX_HASH) return undefined;
@@ -210,13 +221,21 @@ export async function decodeLink(hash: string): Promise<Link | undefined> {
   const [s, e] = [parts.get('s'), parts.get('e')];
   if (s === undefined) return undefined;
   const drawing = e === undefined ? undefined : await decodeDrawing(e);
-  const settings = await decodeSettings(s, drawing && kindsOf(drawing), stepOrderOf(drawing?.scene));
-  if (!settings) return undefined;
+  const held = await decodeHeld(s);
+  if (held === undefined) return undefined;
+  const settings = sanitize(held, drawing && kindsOf(drawing), stepOrderOf(drawing?.scene));
   if (e === undefined) return { settings };
   if (!drawing) return { settings, drawingLost: true };
   // Each strain's origin, checked against the settings: one per strain, else none known.
   if (drawing.scene && drawing.origins.length !== settings.strains.length)
     drawing.origins = Array.from({ length: settings.strains.length }, () => -1);
+  const scene = presetById(drawing.scene);
+  if (scene?.earlier) {
+    const { stepOrder }: { stepOrder?: unknown } = held ?? {};
+    const before = stepOrder === undefined ? oldestVersion(scene) : undefined;
+    const rules = RULE_SETS.find((r) => r === parts.get('v')) ?? before;
+    if (rules) drawing.rules = rules;
+  }
   return { settings, drawing };
 }
 

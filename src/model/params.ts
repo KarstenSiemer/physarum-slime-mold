@@ -853,7 +853,8 @@ export const SHARED_CELL_KEYS = [
 export const sharesCells = (s: Pick<Settings, 'model' | 'collisions'>) => s.model === 'extended' && !s.collisions;
 
 /** The three models that the app offers (ADR 0138). A link and the engine know only the two of `model`. */
-export type RuleSet = Model | 'joined';
+export const RULE_SETS = [...MODELS, 'joined'] as const;
+export type RuleSet = (typeof RULE_SETS)[number];
 
 /** The model that settings run: the joined one is the extended model with the joined rules on (ADR 0133, ADR 0138). */
 export const ruleSet = (s: Settings): RuleSet => (joinedOn(s) ? 'joined' : s.model);

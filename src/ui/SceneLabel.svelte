@@ -21,7 +21,7 @@
 <button type="button" class="scene-label" title="About this scene" onclick={show}>
   <span class="sr-only">Scene:</span>
   <span class="name">{scene?.name ?? 'Custom settings'}</span>
-  {#if changed}<span class="tag">changed</span>{/if}
+  {#if changed}<span class="tag">changed</span>{:else if app.sceneVersion}<span class="tag">earlier version</span>{/if}
 </button>
 
 <style>

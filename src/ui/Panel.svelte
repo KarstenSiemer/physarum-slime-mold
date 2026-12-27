@@ -89,7 +89,7 @@
       : undefined,
   );
   /** The lattice of the scene is that of a figure of Jones 2010: only then the texts about the grid name the paper. */
-  const figure = $derived(figureLattice(sceneNow()));
+  const figure = $derived(figureLattice(presetById(app.scene)));
   /** The scene has the real rail network to draw over it (Preset.rails): only then the panel offers it. */
   const hasRails = $derived(presetById(app.scene)?.rails !== undefined);
   const railsOpacity: Spec = {

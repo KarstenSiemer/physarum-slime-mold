@@ -4,8 +4,8 @@ import { fromShape, MIN_RADIUS, sameEdit, STEP, type EnvEdit } from '../engine/e
 import { EnvKind, paints, type EnvTool } from '../engine/types';
 import { circuitOf, keptFor, rowOf } from './circuits';
 import { inputsOf, withInputs } from './gate';
-import { BOUNDARIES, MAX_STRAINS, type Boundary } from './params';
-import { presetById, shapesAt, type EnvShape } from './presets';
+import { BOUNDARIES, MAX_STRAINS, type Boundary, type RuleSet } from './params';
+import { mostStrains, presetById, shapesAt, type EnvShape } from './presets';
 
 /** What a link holds besides the settings: the scene, and the engine's edit list as the sweep left it. */
 export interface Drawing {
@@ -16,6 +16,11 @@ export interface Drawing {
    * after a preset load, a link's own after a link. A link of version 1 holds revision 0. 0 without a scene.
    */
   revision: number;
+  /**
+   * The version of the scene, by its model, for a scene that has more than one (Preset.earlier, ADR 0138). It is no part
+   * of the bytes: the link names it beside them (encodeLink() in url.ts).
+   */
+  rules?: RuleSet;
   /** For each strain, its index in the scene, or −1 for a strain added since (app.strainOrigin). */
   origins: number[];
   /** For each of the scene's shapes, whether the list holds it: a Clear and the sweep delete shapes. */
@@ -229,7 +234,7 @@ export function packDrawing(d: Drawing): Uint8Array<ArrayBuffer> | undefined {
     const shapes = shapesAt(preset, d.revision);
     if (!shapes) return undefined;
     out.varint(d.revision);
-    const strains = preset.settings().strains.length;
+    const strains = mostStrains(preset);
     const fine = d.origins.every((o) => Number.isInteger(o) && o >= -1 && o < strains);
     if (!fine || d.origins.length < 1 || d.origins.length > MAX_STRAINS) return undefined;
     if (d.shapes.length !== shapes.length) return undefined;
@@ -288,7 +293,7 @@ export function packDrawing(d: Drawing): Uint8Array<ArrayBuffer> | undefined {
  * The drawing from bytes of packDrawing(). Untrusted input (a shared link): never throws, and gives undefined unless
  * every value is in range and the strokes stay within the caps. The scene must be a preset with the revision that the
  * link names (0 for version 1) and as many shapes in it as the link says, and its strains' origins must lie between −1
- * and the preset's strains.
+ * and the preset's strains, in the version that has the most.
  */
 export function unpackDrawing(data: Uint8Array): Drawing | undefined {
   try {
@@ -316,7 +321,7 @@ function unpack(input: Reader): Drawing | undefined {
     d.revision = version === 1 ? 0 : input.varint();
     let env = shapesAt(preset, d.revision);
     if (!env) return undefined;
-    const strains = preset.settings().strains.length;
+    const strains = mostStrains(preset);
     const n = input.byte();
     if (n < 1 || n > MAX_STRAINS) return undefined;
     d.origins = Array.from({ length: n }, () => input.byte() - 1);

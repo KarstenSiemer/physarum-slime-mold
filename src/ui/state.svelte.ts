@@ -28,6 +28,7 @@ import {
   MEAN_WINDOW,
   PALETTE,
   RESOLUTIONS,
+  ruleSet,
   sameLattice,
   strainLike,
   strainSpec,
@@ -465,9 +466,11 @@ export function setScene(p: Preset, version?: Model) {
   if (!app.canCollide) s = withoutRule(s);
   const base = structuredClone(s);
   app.settings = s;
+  // Reload scene in an earlier version keeps the shapes that its link has: the newest ones never were in that version.
+  const again = version !== undefined && p.id === app.scene && version === app.sceneVersion;
+  if (!again) app.sceneRevision = shapeRevision(p);
   app.scene = p.id;
   app.sceneVersion = version;
-  app.sceneRevision = shapeRevision(p);
   app.sceneBase = base;
   app.linkBase = undefined;
   // A new load tries the scene's lattice again (ADR 0026).
@@ -532,16 +535,16 @@ export function loadPreset(id: string, version?: Model) {
   setScene(p, version);
   if (farewell) showNotice(farewell);
   noteMissingRule(farewell && `${farewell} `);
-  void startPreset(p);
+  void startPreset();
 }
 
 /** Hands the scene that setScene() made current to the engine, with its food, light and walls. */
-function startPreset(p: Preset): Promise<void> | undefined {
+function startPreset(): Promise<void> | undefined {
   clearedBeforeStart = false;
   linkDrawing = undefined;
   app.envChanged = false;
   app.envVersion++;
-  return engine?.load($state.snapshot(app.settings), p.env);
+  return engine?.load($state.snapshot(app.settings), waiting().shapes);
 }
 
 /** Loads a scene for the show without end, with changes of its settings: without a notice and without an entry for Back. */
@@ -550,7 +553,7 @@ export function loadShown(p: Preset, patch: Partial<Settings>): Promise<void> | 
   setScene(p);
   Object.assign(app.settings, patch);
   app.settings.resolution = Math.min(app.settings.resolution, app.maxResolution);
-  return startPreset(p);
+  return startPreset();
 }
 
 /** Clear was pressed before the engine existed: the engine starts without the scene's shapes (startScene()). */
@@ -594,7 +597,7 @@ export function openLink({ settings, drawing, drawingLost }: Link) {
   if (p) {
     app.scene = p.id;
     app.sceneRevision = drawing.revision;
-    app.sceneVersion = versionFor(p, settings);
+    app.sceneVersion = versionFor(p, settings, drawing.rules);
     app.sceneBase = versionOf(p, app.sceneVersion).settings();
     app.strainOrigin = [...drawing.origins];
     guessPresets(settings, app.sceneBase);
@@ -740,9 +743,18 @@ export function currentDrawing(): Drawing {
   const p = presetById(app.scene);
   const [scene, env, revision] = [p?.id ?? '', sceneShapes(), p ? app.sceneRevision : 0];
   const origins = $state.snapshot(app.strainOrigin);
-  if (engine) return drawingOf(engine.envList(), scene, env, sceneArena(), origins, revision);
+  // A link names its version once the scene has more than one: the settings do not always tell (ADR 0138).
+  const rules = p?.earlier && { rules: app.sceneVersion ?? ruleSet(p.settings()) };
+  if (engine) return { ...drawingOf(engine.envList(), scene, env, sceneArena(), origins, revision), ...rules };
   const { shapes, strokes } = waiting();
-  return { scene, revision, origins, shapes: env.map((shape) => shapes.includes(shape)), strokes: [...strokes] };
+  return {
+    ...rules,
+    scene,
+    revision,
+    origins,
+    shapes: env.map((shape) => shapes.includes(shape)),
+    strokes: [...strokes],
+  };
 }
 
 /**
@@ -820,8 +832,11 @@ export function runAgain() {
   app.settings.seed = (Math.random() * 2 ** 32) >>> 0;
 }
 
-/** The arena of the scene's shapes in the engine's list: the scene's own (startScene(), loadPreset()). */
-const sceneArena = () => app.sceneBase?.boundary ?? app.settings.boundary;
+/**
+ * The arena of the scene's shapes in the engine's list: the scene's own, in its loaded version (startScene(),
+ * loadPreset()).
+ */
+export const sceneArena = () => app.sceneBase?.boundary ?? app.settings.boundary;
 
 /**
  * The backend cannot run one agent per cell: the switch shows it off, and that is no change to the scene or to a shared
@@ -1408,8 +1423,9 @@ export function sceneNote(): { text: string; button: string; version: Model | un
   const [changed, version] = [sceneChanged(), app.sceneVersion];
   const byLink = app.envVersion >= 0 && linkUnchanged();
   if (version && (byLink || !changed)) {
+    // The model that the version was made for: another one can run, on a device without one agent per cell for example.
     const model = version === 'jones' ? 'Jones' : 'extended';
-    const text = `${byLink ? 'This link runs' : 'This is'} an earlier version of the scene, on the ${model} model${changed ? ', with changes' : ''}.`;
+    const text = `${byLink ? 'This link runs' : 'This is'} an earlier version of the scene, made for the ${model} model${changed ? ', with changes' : ''}. The texts here are about the scene of today.`;
     return { text, button: 'Load the scene of today', version: undefined };
   }
   if (!changed) return undefined;
