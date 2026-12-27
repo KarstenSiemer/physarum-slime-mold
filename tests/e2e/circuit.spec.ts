@@ -63,8 +63,10 @@ test('the stair light: slime lights the lamp, a switch turns it off without a ne
   const lamp = await page.locator('.circuit .lamp svg').boundingBox();
   const wide = await page.evaluate(() => innerWidth);
   if (!lamp) throw new Error('no lamp');
-  // The lamp fades in over 0.6 s.
-  await page.waitForTimeout(700);
+  // The lamp fades in, and a slow runner needs far longer for it than the 0.6 s of the style.
+  await page.locator('.circuit .lamp').evaluate(async (lamp) => {
+    await Promise.all(lamp.getAnimations({ subtree: true }).map((fade) => fade.finished));
+  });
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Save PNG' }).click(),
