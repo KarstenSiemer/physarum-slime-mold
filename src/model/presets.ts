@@ -51,31 +51,26 @@ export interface EnvShape {
 }
 
 /**
- * Groups of the preset list, in this order in the Panel and in Learn → Scenes (ADR 0064). A group holds the scenes of
- * one rule set:
- * - `start` and `experiments`: this app's rules for the organism. One agent per cell, growth and shrinkage, the flow
- *   in the tubes and the slime, in the extended model.
+ * Groups of the preset list, in this order in the Panel, in the dialog Scenes and in Learn → Scenes. A group holds the
+ * scenes of one theme, whatever rules they run (ADR 0137). The card of a scene and its settings say which rules it runs.
+ * - `start`: three rival colonies, two of them, and one colony by the joined rules (ADR 0133).
+ * - `mazes`, `networks`, `signals`: the experiments, by what they ask. `signals` has what drives the slime mold away or
+ *   draws it: light, its own slime, and an electric current.
  * - `circuits`: slime molds that compute by growing (ADR 0121), and slime as a wire with light as its switch (ADR 0122).
- *   One agent per cell with growth, without the flow in the tubes and the slime.
- * - `cities` and `countries`: the rules of `experiments`, on maps of famous capitals and of three countries, built as
- *   the scene Tokyo rail network (ADR 0104).
- * - `jones`: the patterns of Jones 2010, with the values and the model of the paper.
- * - `papers`: the experiments of papers, each as its paper sets it. The experiments of the papers on Jones' model
- *   have the model and the values of their paper, and the Maze has the protocol of Nakagaki et al. 2000: it starts
- *   full and does not grow.
- * - `shared`: the scenes without the rule of one agent per cell, where several agents share a cell: this app's two
- *   scenes in Fogleman's style, its scenes Living dish (ADR 0133), Closed rim (ADR 0110) and Siege (ADR 0112), and
- *   Fogleman's saved settings.
+ * - `cities` and `countries`: maps of capitals and of three countries, built as the scene Tokyo rail network (ADR 0104).
+ * - `patterns`: what Jones' model does by itself, as in the figures of his paper. They keep his model.
+ * - `looks`: made to be looked at. They copy no experiment. Here several agents share a cell.
  */
 export const GROUPS = [
   { id: 'start', label: 'Start here' },
-  { id: 'experiments', label: 'Experiments' },
+  { id: 'mazes', label: 'Mazes' },
+  { id: 'networks', label: 'Networks' },
+  { id: 'signals', label: 'Light, slime and current' },
   { id: 'circuits', label: 'Slime circuits' },
   { id: 'cities', label: 'Cities' },
   { id: 'countries', label: 'Countries' },
-  { id: 'jones', label: 'Jones 2010' },
-  { id: 'papers', label: 'Paper experiments' },
-  { id: 'shared', label: 'Agents share cells' },
+  { id: 'patterns', label: 'Patterns of Jones' },
+  { id: 'looks', label: 'Looks' },
 ] as const;
 
 export type Group = (typeof GROUPS)[number]['id'];
@@ -759,7 +754,7 @@ const SCENES: Preset[] = [
   {
     id: 'network',
     name: 'Transport network',
-    group: 'jones',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 4',
     summary: 'Jones’ standard model: a network that keeps rebuilding itself.',
     about:
@@ -772,7 +767,7 @@ const SCENES: Preset[] = [
   {
     id: 'hexagons',
     name: 'Minimizing network',
-    group: 'jones',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 5',
     summary: 'Equal angles: loops close one by one until a simple mesh is left.',
     about:
@@ -785,7 +780,7 @@ const SCENES: Preset[] = [
   {
     id: 'spots',
     name: 'Turing spots',
-    group: 'jones',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 16 (top)',
     summary: 'Agents flee their own trail and gather in rings that keep their distance.',
     about:
@@ -802,7 +797,7 @@ const SCENES: Preset[] = [
   {
     id: 'stripes',
     name: 'Turing stripes',
-    group: 'jones',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 16 (bottom)',
     summary: 'Repulsion with wide-set sensors: stripes that line up over time.',
     about:
@@ -823,7 +818,7 @@ SCENES.push(
   {
     id: 'shortest-path',
     name: 'Shortest path',
-    group: 'papers',
+    group: 'networks',
     source: 'Jones 2010, Fig. 18',
     summary: 'Two food sources in a dish: the network contracts into one band between them.',
     watch:
@@ -847,7 +842,7 @@ SCENES.push(
   {
     id: 'steiner',
     name: 'Steiner tree',
-    group: 'papers',
+    group: 'networks',
     source: 'Jones 2010, Fig. 19',
     summary: 'Four food sources: the network shrinks to a short tree that joins them all.',
     watch:
@@ -874,7 +869,7 @@ SCENES.push(
   {
     id: 'shrinking',
     name: 'Shrinking plasmodium',
-    group: 'papers',
+    group: 'networks',
     source: 'Jones 2010, Fig. 21',
     summary: 'A full sheet of agents slowly dies off and shrinks onto the food sources.',
     watch:
@@ -931,7 +926,7 @@ SCENES.push(
   {
     id: 'wound',
     name: 'Wound healing',
-    group: 'papers',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 22',
     summary: 'A repelling spot pattern that grows back after you cut it.',
     watch:
@@ -950,7 +945,7 @@ SCENES.push(
   {
     id: 'light',
     name: 'Fleeing light',
-    group: 'experiments',
+    group: 'signals',
     source: 'Made for this app',
     summary: 'A colony grows around a bright lamp and joins six foods with tubes that avoid the light.',
     watch:
@@ -970,7 +965,7 @@ SCENES.push(
   {
     id: 'maze',
     name: 'Maze',
-    group: 'papers',
+    group: 'mazes',
     source: 'Nakagaki et al. 2000',
     summary: 'Food at both ends of a winding corridor: the network fills it, then one tube remains.',
     watch:
@@ -1006,7 +1001,7 @@ SCENES.push(
   {
     id: 'foraging-maze',
     name: 'Foraging maze',
-    group: 'experiments',
+    group: 'mazes',
     source: 'After Jones 2011 and 2017',
     summary: 'A small colony on one food grows through the maze to the other food; then one tube stays.',
     watch:
@@ -1044,7 +1039,7 @@ SCENES.push(
   {
     id: 'snail-maze',
     name: 'Snail maze',
-    group: 'experiments',
+    group: 'mazes',
     source: 'Made for this app',
     summary: 'A spiral with one route: a colony grows in to the food in the middle, and one tube stays.',
     watch:
@@ -1060,7 +1055,7 @@ SCENES.push(
   {
     id: 'corn-maze',
     name: 'Corn maze',
-    group: 'experiments',
+    group: 'mazes',
     source: 'Made for this app',
     summary: 'A maze with six routes between two foods: the flow keeps a tube on the shortest one.',
     watch:
@@ -1077,7 +1072,7 @@ SCENES.push(
   {
     id: 'coarsening',
     name: 'Coarsening network',
-    group: 'papers',
+    group: 'networks',
     source: 'Baumgarten, Jones and Hauser 2015, Fig. 2',
     summary: 'A dense network loses vein after vein until one ring is left, and the ring closes.',
     watch:
@@ -1112,7 +1107,7 @@ SCENES.push(
   {
     id: 'electrotaxis',
     name: 'Electrotaxis',
-    group: 'papers',
+    group: 'signals',
     source: 'Tsuda et al. 2011, Fig. 11',
     summary: 'A line of agents between two rows of electrodes moves to the cathodes.',
     watch:
@@ -1152,7 +1147,7 @@ SCENES.push(
   {
     id: 'voronoi',
     name: 'Voronoi diagram',
-    group: 'papers',
+    group: 'networks',
     source: 'Jones and Adamatzky 2015, Fig. 10',
     summary: 'Seven repellent dots in a dish: the network settles on the lines halfway between them.',
     watch:
@@ -1170,7 +1165,7 @@ SCENES.push(
   {
     id: 'tokyo',
     name: 'Tokyo rail network',
-    group: 'experiments',
+    group: 'networks',
     source: 'Tero et al. 2010, Fig. 1',
     summary: 'Food at 36 cities around Tokyo: a colony grows from Tokyo and joins them with tubes.',
     watch:
@@ -1193,7 +1188,7 @@ SCENES.push(
   {
     id: 'tokyo-light',
     name: 'Tokyo with light',
-    group: 'experiments',
+    group: 'networks',
     source: 'Tero et al. 2010, Fig. 2B',
     summary: 'The Tokyo map with light on the mountains and the lakes: the colony keeps to low ground.',
     watch:
@@ -1218,7 +1213,7 @@ SCENES.push(
   {
     id: 'food-ring',
     name: 'Food ring',
-    group: 'experiments',
+    group: 'networks',
     source: 'Made for this app',
     summary: 'Food in the middle and on a ring: a colony grows out and joins all nine with tubes.',
     watch:
@@ -1234,7 +1229,7 @@ SCENES.push(
   {
     id: 'rival-networks',
     name: 'Rival networks',
-    group: 'experiments',
+    group: 'networks',
     source: 'Made for this app',
     summary: 'Two rival strains grow from two foods, and each builds its own network on all ten foods.',
     watch:
@@ -1261,7 +1256,7 @@ SCENES.push(
   {
     id: 'tokyo-rivals',
     name: 'Tokyo, two networks',
-    group: 'experiments',
+    group: 'networks',
     source: 'After Tero et al. 2010',
     summary: 'Two rival strains on the map around Tokyo: each joins the 36 cities with tubes of its own.',
     watch:
@@ -1279,7 +1274,7 @@ SCENES.push(
   {
     id: 'y-maze',
     name: 'Y-maze with slime',
-    group: 'experiments',
+    group: 'signals',
     source: 'Reid et al. 2012',
     summary: 'Slime on one arm of a Y-maze: like the slime mold, the colony takes the other arm.',
     watch:
@@ -1296,7 +1291,7 @@ SCENES.push(
   {
     id: 'y-maze-both',
     name: 'Y-maze, both slimed',
-    group: 'experiments',
+    group: 'signals',
     source: 'Reid et al. 2012',
     summary: 'Slime on both arms of a Y-maze: the colony takes either arm, and a little later.',
     watch:
@@ -1312,7 +1307,7 @@ SCENES.push(
   {
     id: 'y-maze-blank',
     name: 'Y-maze without slime',
-    group: 'experiments',
+    group: 'signals',
     source: 'Reid et al. 2012',
     summary: 'A Y-maze without slime: the control, in which the colony has no cue for an arm.',
     watch:
@@ -1328,7 +1323,7 @@ SCENES.push(
   {
     id: 'slime-everywhere',
     name: 'Slime everywhere',
-    group: 'experiments',
+    group: 'signals',
     source: 'Reid et al. 2012',
     summary: 'A dish coated with slime: the colony grows to the glucose as fast as on blank agar.',
     watch:
@@ -1344,7 +1339,7 @@ SCENES.push(
   {
     id: 'crown',
     name: 'Crown of veins',
-    group: 'experiments',
+    group: 'networks',
     source: 'Made for this app',
     summary: 'A colony grows out of a neck as one sheet, with veins that fork toward its rim.',
     watch:
@@ -1527,7 +1522,7 @@ SCENES.push(
   {
     id: 'living-dish',
     name: 'Living dish',
-    group: 'shared',
+    group: 'start',
     source: 'Made for this app',
     summary: 'A colony grows from a drop, joins nine foods and keeps the tubes that carry flow.',
     watch:
@@ -1569,7 +1564,7 @@ SCENES.push(
   {
     id: 'three-strains',
     name: 'Three-strain weave',
-    group: 'shared',
+    group: 'looks',
     source: 'Made for this app',
     summary: 'Three rival strains start in one disc and weave their networks around each other.',
     about:
@@ -1596,7 +1591,7 @@ SCENES.push(
   {
     id: 'wide-weave',
     name: 'Wide weave',
-    group: 'shared',
+    group: 'looks',
     source: 'Made for this app',
     summary: 'The Three-strain weave for a film in 4K, 8 million agents. Heavy: for a fast computer.',
     watch:
@@ -1629,7 +1624,7 @@ SCENES.push(
   {
     id: 'two-strains',
     name: 'Two-strain weave',
-    group: 'shared',
+    group: 'looks',
     source: 'Made for this app',
     summary: 'Two strains side by side; each builds its own network and avoids the other.',
     about:
@@ -1652,7 +1647,7 @@ SCENES.push(
   {
     id: 'closed-rim',
     name: 'Closed rim',
-    group: 'shared',
+    group: 'looks',
     source: 'Made for this app',
     summary: 'A net of thick tubes with round holes grows behind an almost closed rim.',
     watch:
@@ -1677,7 +1672,7 @@ SCENES.push(
   {
     id: 'siege',
     name: 'Siege',
-    group: 'shared',
+    group: 'looks',
     source: 'Made for this app',
     summary: 'Four rival strains in a dish: thick red tubes cut a colony of fine lines into islands.',
     watch:
@@ -1735,7 +1730,7 @@ SCENES.push(
   {
     id: 'cyclones',
     name: 'Cyclones',
-    group: 'shared',
+    group: 'looks',
     source: 'Fogleman 2020',
     summary: 'Two species: one builds a coarse honeycomb, the other spins vortices inside it.',
     about:
@@ -1754,7 +1749,7 @@ SCENES.push(
   {
     id: 'dunes',
     name: 'Dunes',
-    group: 'shared',
+    group: 'looks',
     source: 'Fogleman 2020',
     summary: 'Two species: rough ridges like dune crests, with small dots between them.',
     about:
@@ -1775,7 +1770,7 @@ SCENES.push(
   {
     id: 'dot-grid',
     name: 'Dot grid',
-    group: 'shared',
+    group: 'looks',
     source: 'Fogleman 2020',
     summary: 'Three species: a regular lattice of dots inside a network of cells.',
     about:
