@@ -2,6 +2,7 @@ import { dishRadius } from '../engine/brush';
 import {
   defaultSettings,
   defaultStrain,
+  JOINED_MODEL,
   MAX_STRAINS,
   MODELS,
   ruleSet,
@@ -440,21 +441,7 @@ const L896 = (): Lattice => [896, 896];
 /** The lattice of the scene Closed rim (ADR 0110): the colony has room for its rim until about step 1,500. */
 const L1536 = (): Lattice => [1536, 1536];
 /** The strain of the scenes Closed rim (ADR 0110) and Living dish (ADR 0133). */
-const RIM: Partial<Strain> = {
-  sensorAngle: 37,
-  rotationAngle: 35,
-  randomTurn: 0.06,
-  sensorOffset: 1,
-  sensorAdd: 30,
-  stepSize: 0.3,
-  stepAdd: 4.7,
-  thickTrail: 30,
-  lookAhead: 5,
-  stepNoise: 0.7,
-  crowdLimit: 64,
-  decay: 0.3,
-  deposit: 5,
-};
+const RIM: Partial<Strain> = JOINED_MODEL.agent;
 /**
  * The look of both (ADR 0113): in clear gel the thick tubes and the crown stand out from the thin sheet around them, and
  * the net in the holes is open. A weak bloom keeps the holes dark in the glow. The finest lines of the net show as lines
@@ -1546,22 +1533,10 @@ SCENES.push(
         resolution: 768,
         layout: 'center',
         boundary: 'dish',
-        density: 1.2,
-        capacity: 1.68,
-        stepOrder: 'move-first',
-        foodStrength: 0.03,
-        scentDecay: 0.1,
-        // The body (ADR 0133): growth on the trail, the way back and the flow that chooses.
-        flow: true,
-        flowStrength: 24,
-        flowEdges: 8,
-        flowBase: 0.02,
-        flowFull: 1,
-        supplyReach: 2200,
-        trailGrowth: 0.01,
-        // Slime repels (ADR 0134). The picture does not show the slime: its film turns the holes grey (ADR 0110).
-        slimeLife: 144,
-        slimeRepels: 0.08,
+        // The body (ADR 0133) and the slime that repels (ADR 0134).
+        ...JOINED_MODEL.fixed,
+        ...JOINED_MODEL.start,
+        // The picture does not show the slime: its film turns the holes grey (ADR 0110).
         showSlime: false,
         showTubes: false,
         speed: 60,

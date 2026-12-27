@@ -3,7 +3,7 @@ import { CpuBackend } from '../engine/cpu-backend';
 import { Engine } from '../engine/engine';
 import type { EnvEdit } from '../engine/environment';
 import { decodeLink, encodeLink } from '../model/url';
-import { constrain, defaultSettings, jonesFits, type Boundary, type Settings } from '../model/params';
+import { constrain, defaultSettings, jonesFits, ruleSet, type Boundary, type Settings } from '../model/params';
 import { presetById, PRESETS, shapeRevision, shapesAt, type EnvShape } from '../model/presets';
 
 // A fresh module per test: the app state and the once-per-page-load notice live in the module.
@@ -1529,6 +1529,78 @@ describe('an earlier version of a scene', () => {
     expect([o.app.sceneVersion, o.app.sceneBase?.boundary]).toEqual([undefined, 'wrap']);
   });
 
+  // ADR 0138: the choice of the model loads the version of the scene, and the drawing of the user stays.
+  it('comes with the choice of the model, and so does the scene of today', async () => {
+    const o = await moved();
+    o.loadPreset('moved');
+    o.app.settings.density = 0.5;
+    o.setModel('jones');
+    const [jones, today] = [
+      ['jones', 'jones', o.was.boundary, o.sceneShapes().length, false],
+      [undefined, 'extended', 'wrap', o.sceneShapes().length, false],
+    ];
+    expect(now(o)).toEqual(jones);
+    expect([o.app.settings.density, o.app.settings.lattice]).toEqual([o.was.density, o.was.lattice]);
+    expect(o.app.notice).toBe('Living dish runs on Jones now, with the settings that the scene has for this model.');
+    o.setModel('joined');
+    expect(now(o)).toEqual(today);
+    expect(o.app.settings.density).toBe(1.2);
+    // It has no version on Extended: the version of Jones runs with that model, and Jones brings it back.
+    o.setModel('jones');
+    o.setModel('extended');
+    expect(now(o)).toEqual(['jones', 'extended', o.was.boundary, o.sceneShapes().length, true]);
+    o.app.settings.diffusion = 2;
+    o.setModel('jones');
+    expect(now(o)).toEqual(jones);
+  });
+
+  // Without one agent per cell the version on Jones runs on Extended, so that choice brings it back.
+  it('on Jones comes with the choice Extended in a browser without one agent per cell', async () => {
+    const o = await moved();
+    o.ruleUnavailable();
+    o.loadPreset('moved', 'jones');
+    const before = structuredClone(o.app.settings);
+    o.setModel('joined');
+    expect([o.app.sceneVersion, ruleSet(o.app.settings)]).toEqual([undefined, 'joined']);
+    o.setModel('extended');
+    expect([o.app.sceneVersion, ruleSet(o.app.settings), o.sceneChanged()]).toEqual(['jones', 'extended', false]);
+    expect(o.app.settings).toEqual({ ...before, seed: o.app.settings.seed });
+
+    // The version made for Extended goes before it.
+    const both = await moved({ extended: 'two-strains' });
+    both.ruleUnavailable();
+    both.loadPreset('moved');
+    both.setModel('extended');
+    expect(both.app.sceneVersion).toBe('extended');
+  });
+
+  it('with the choice of the model takes the newest shapes, or keeps what the user drew', async () => {
+    const o = await moved();
+    await o.open(o.was, 0);
+    const old = o.sceneShapes().length;
+    o.setModel('joined');
+    expect([o.app.sceneVersion, o.sceneShapes().length, o.sceneChanged()]).toEqual([undefined, old - 1, false]);
+
+    await o.open(o.was, 0);
+    const canvas = { width: 1600, height: 1000 } as HTMLCanvasElement;
+    const engine = await Engine.create(canvas, structuredClone(o.app.settings), undefined, new CpuBackend());
+    o.setEngine(engine);
+    await o.startScene(engine);
+    engine.paint({ kind: 'wall', from: [30, 30], to: [60, 30], radius: 5 });
+    o.setModel('joined');
+    await vi.waitFor(() => {
+      expect(engine.settings.trailGrowth).toBe(0.01);
+    });
+    const d = o.currentDrawing();
+    expect([o.app.sceneVersion, d.shapes, d.strokes.length]).toEqual([undefined, Array(old).fill(true), 1]);
+    expect([o.drawn('wall'), o.sceneChanged()]).toEqual([true, true]);
+    expect(o.app.notice).toContain('Your drawing stays.');
+    o.setModel('jones');
+    expect(o.app.notice).toContain('The walls stop agents');
+    expect(o.currentDrawing().strokes).toEqual(d.strokes);
+    o.setEngine(undefined);
+  });
+
   it('is the oldest one for a link from before the step orders, also when its settings read as the model of today', async () => {
     const o = await moved({ today: 'maze' });
     const { model, ...old } = { ...o.was, diffusion: 2 };
@@ -1735,6 +1807,175 @@ describe('the model switch', () => {
     );
   });
 
+  // ADR 0138: a scene without settings for Slime mold gets those of the model, and its own model brings the scene back.
+  it('to Slime mold sets the values of the model and says so, and the way back loads the scene', async () => {
+    const { app, loadPreset, sceneChanged, setModel } = await fresh();
+    loadPreset('shortest-path');
+    const { lattice, boundary } = app.settings;
+    setModel('joined');
+    expect(ruleSet(app.settings)).toBe('joined');
+    expect([app.settings.lattice, app.settings.boundary, sceneChanged()]).toEqual([lattice, boundary, true]);
+    expect(app.notice).toBe(
+      'This scene has no settings for Slime mold, so it got those of the model and can run worse than before. ' +
+        'The strain has the agents of the model. Off: One agent per cell. On: Flow in the tubes, Supply reach and Growth on the trail. ' +
+        'Plasm without a way to a food starves now. Changed: Agents per cell from 0.02 to 1.2, Food strength from 0.01 to 0.03, Capacity from 0 to 1.68 and Slime repels from 0 to 0.08.',
+    );
+    setModel('jones');
+    expect([app.settings.model, sceneChanged()]).toEqual(['jones', false]);
+
+    loadPreset('food-ring');
+    app.strainBrought = [true];
+    setModel('joined');
+    expect(app.notice).toContain(
+      'Off: One agent per cell and Growth and shrinkage. On: Supply reach and Growth on the trail.',
+    );
+    expect(app.strainBrought).toEqual([false]);
+    setModel('extended');
+    expect([app.settings.growth, sceneChanged()]).toEqual([true, false]);
+  });
+
+  // The way back loads the scene: the user's own settings are only in the entry for Back.
+  it('to Slime mold keeps the settings of the user for Back, and says so', async () => {
+    const { app, keepScene, leaving, loadPreset, openLink, returnTo, setModel } = await fresh();
+    const kept: ReturnType<typeof keepScene>[] = [];
+    loadPreset('maze');
+    leaving.keep = () => kept.push(keepScene());
+    setModel('joined');
+    expect([kept.length, app.notice.includes('Back in the browser')]).toEqual([0, false]); // Extended loads the scene again
+
+    loadPreset('maze');
+    kept.length = 0;
+    const [a] = app.settings.strains;
+    if (!a) throw new Error('no strain');
+    [a.sensorAngle, app.settings.foodStrength] = [77, 0.123];
+    setModel('joined');
+    expect(app.notice).toContain('Back in the browser brings back the settings of before.');
+    setModel('extended');
+    expect(kept.map((v) => v.kept.settings.strains[0]?.sensorAngle)).toEqual([77, 37]);
+    if (kept[0]) void returnTo(kept[0]);
+    expect([app.settings.model, app.settings.strains[0]?.sensorAngle, app.settings.foodStrength]).toEqual([
+      'extended',
+      77,
+      0.123,
+    ]);
+
+    // A link without a scene has no other way back.
+    kept.length = 0;
+    openLink({ settings: { ...defaultSettings(), density: 0.2 } });
+    setModel('joined');
+    expect(kept.map((v) => v.kept.settings.density)).toEqual([0.2]);
+    expect(app.notice).toContain('Back in the browser');
+  });
+
+  // The page address is a link: the same agent as a preset does not mean that a preset brought it.
+  it('to Slime mold brings no agents, also after a reload', async () => {
+    const { addStrain, app, currentDrawing, loadPreset, openLink, removeStrain, setModel } = await fresh();
+    for (const id of ['rival-networks', 'three-strains', 'dunes']) {
+      loadPreset(id);
+      setModel('joined');
+      const link = await decodeLink((await encodeLink(structuredClone(app.settings), currentDrawing())).hash);
+      if (!link) throw new Error('no link');
+      openLink(link);
+      expect(app.strainBrought, id).toEqual(app.settings.strains.map(() => false));
+      removeStrain(1);
+      expect(app.settings.density, id).toBe(1.2);
+    }
+
+    // The scene of Jones has no settings for Extended, so that choice keeps the agents of the model.
+    loadPreset('network');
+    setModel('joined');
+    setModel('extended');
+    addStrain();
+    const link = await decodeLink((await encodeLink(structuredClone(app.settings), currentDrawing())).hash);
+    if (!link) throw new Error('no link');
+    openLink(link);
+    removeStrain(1);
+    expect(app.settings.density).toBe(1.2);
+  });
+
+  // An old link can hold the growth where it has no effect: a switch of Extended must not turn it into Slime mold.
+  it('stays on Extended when a switch would wake the growth of an old link', async () => {
+    const { app, loadPreset, setFlow, setRule } = await fresh();
+    loadPreset('living-dish');
+    Object.assign(app.settings, { collisions: true, density: 0.15 });
+    setRule(false);
+    expect([ruleSet(app.settings), app.settings.trailGrowth]).toEqual(['extended', 0]);
+    expect(app.notice).toContain('only Slime mold has it');
+    loadPreset('living-dish');
+    app.settings.flow = false;
+    setFlow(true);
+    expect([ruleSet(app.settings), app.settings.flow, app.settings.trailGrowth]).toEqual(['extended', true, 0]);
+    expect(app.notice).toContain('only Slime mold has it');
+    app.notice = '';
+    setFlow(false);
+    setFlow(true);
+    expect([app.settings.flow, app.notice]).toEqual([true, '']);
+  });
+
+  it('to Slime mold names Supply reach as a rule only where it was off', async () => {
+    const { app, loadPreset, setModel } = await fresh();
+    loadPreset('stair-light'); // it has a reach of its own
+    setModel('joined');
+    expect(app.notice).toContain('On: Growth on the trail. ');
+    expect(app.notice).not.toContain('starves now');
+  });
+
+  it('to Jones warns of agents with short steps on every way', async () => {
+    const { app, loadPreset, setModel } = await fresh();
+    loadPreset('living-dish');
+    setModel('extended');
+    setModel('jones');
+    expect(app.notice).toContain('make only small grains');
+    loadPreset('closed-rim');
+    setModel('jones');
+    expect(app.notice).toContain('make only small grains');
+    loadPreset('three-strains');
+    setModel('jones');
+    expect(app.notice).not.toContain('small grains');
+  });
+
+  it('from Slime mold in its own scene turns only the growth off for Extended, and all of it for Jones', async () => {
+    const { app, loadPreset, sceneChanged, setModel } = await fresh();
+    loadPreset('living-dish');
+    const before = structuredClone(app.settings);
+    setModel('extended');
+    expect(app.settings).toEqual({ ...before, trailGrowth: 0 });
+    expect(app.notice).toContain('Growth on the trail is off, so the colony does not grow.');
+    setModel('joined');
+    expect([ruleSet(app.settings), sceneChanged()]).toEqual(['joined', false]);
+    setModel('jones');
+    expect(jonesFits(app.settings)).toBe(true);
+    expect(app.notice).toContain('agents that share a cell, the flow in the tubes and the growth on the trail.');
+    expect(app.notice).toContain('make only small grains');
+    setModel('joined');
+    expect([ruleSet(app.settings), sceneChanged()]).toEqual(['joined', false]);
+  });
+
+  it('to Slime mold fits the Supply reach to the grid, now and after another grid', async () => {
+    const { app, loadPreset, pickGrid, setModel } = await fresh();
+    loadPreset('stair-light'); // 270 cells wide, with a reach of 900 of its own
+    setModel('joined');
+    expect(app.settings.supplyReach).toBe(700);
+    pickGrid('1024');
+    expect(app.settings.supplyReach).toBe(2550);
+  });
+
+  it('to Slime mold works in a browser without one agent per cell, and brings a scene of Jones back as it runs there', async () => {
+    const { app, loadPreset, ruleUnavailable, sceneChanged, setModel } = await fresh();
+    loadPreset('shortest-path');
+    ruleUnavailable();
+    setModel('joined');
+    expect(ruleSet(app.settings)).toBe('joined');
+    setModel('jones');
+    expect([ruleSet(app.settings), app.notice]).toEqual([
+      'joined',
+      'The Jones model needs one agent per cell, and this browser cannot run it.',
+    ]);
+    setModel('extended');
+    expect([ruleSet(app.settings), app.settings.density]).toEqual(['extended', 0.02]);
+    expect(sceneChanged()).toBe(false);
+  });
+
   // The rules of thick trail and of crowds are not Jones': the notice names each that was on. Thick trail and Look ahead
   // mean nothing without them, so it skips both, as it skips the flow strength.
   it('to Jones turns the rules of thick trail and of crowds off and names them', async () => {
@@ -1854,7 +2095,7 @@ describe('the model switch', () => {
 
   // The Jones model has no slime (ADR 0055, decision 10): painted slime stays in the drawing, and the notice says that
   // it is gone until the extended model runs again.
-  it('to Jones says that painted slime is gone until the extended model runs again', async () => {
+  it('to Jones says that painted slime is gone until another model runs', async () => {
     const { app, drawn, loadPreset, setEngine, setModel, startScene } = await fresh();
     loadPreset('network');
     setModel('extended');
@@ -1865,7 +2106,7 @@ describe('the model switch', () => {
     engine.paint({ kind: 'slime', from: [100, 100], to: [140, 100], radius: 5 });
     expect(drawn('slime')).toBe(true);
     setModel('jones');
-    expect(app.notice).toBe(`${BASE} The painted slime is gone until you switch back to the extended model.`);
+    expect(app.notice).toBe(`${BASE} The painted slime is gone until you leave the Jones model.`);
     // The stroke stays in the drawing, so a link holds it.
     expect(drawn('slime')).toBe(true);
     setEngine(undefined);

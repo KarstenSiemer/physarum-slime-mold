@@ -235,9 +235,9 @@ periodic grid over all its cells.
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Playback            | play/pause, single step, reset (toolbar)                                                                                                |
 | Top of the panel    | style (glow, gel relief, paper, agents), speed (steps per second)                                                                       |
-| Scene               | presets, scene card, agent count, grid, layout, boundary, the rule, model, step order; extended: scent decay and its reach in cells, K  |
+| Scene               | presets, scene card, agent count, grid, layout, boundary, model, step order; not in Jones: scent decay and its reach in cells, K        |
 | Strains (1–4 cards) | color, SA, SO, RA, SS, deposit, decay, random turn, sensor diagram; extended: presets (ADR 0118), share, weights, shared cells (below)  |
-| Interactions        | strain × strain attraction matrix (−2 … +2) with quick presets (extended model, several strains)                                        |
+| Interactions        | strain × strain attraction matrix (−2 … +2) with quick presets (not in Jones, several strains)                                          |
 | Environment         | food strength, light strength (Jones: repellent strength), covered food, random shrinkage; extended: diffusion passes                   |
 | Growth              | growth and shrinkage (Jones 2011) with Gf, Gw, Gmin, Gmax, Sf, Sw, Smin, Smax; capacity                                                 |
 | Flow                | flow in the tubes, flow strength, draw the tubes by their flow (extended model only)                                                    |
@@ -247,9 +247,19 @@ periodic grid over all its cells.
 | Learn               | what Physarum is, Jones 2010 and the six sub-steps, parameter help, every scene with its source and settings                            |
 | Share               | the page address as a link: settings, scene and the drawing (ADR 0021, ADR 0047); PNG export                                            |
 
+**The three models** (ADR 0138). The table names the controls, and “extended” there means that Jones does not have
+them. The choice Model decides which of them show:
+
+- Slime mold: no switch for a rule. The section Growth has Growth on the trail, Light stops growth and Capacity. The section
+  Flow has Flow strength, Supply reach and the picture of the tubes. Hidden: One agent per cell, step order, diffusion passes,
+  K, covered food, random shrinkage, growth and shrinkage with its sliders, the rules of the growth front, the 8 neighbours,
+  the base conductance and the trail of a full tube.
+- Extended: all but Growth on the trail, since that rule makes the model Slime mold. One agent per cell is a switch only here.
+- Jones: his settings only. It has the mean window in place of the diffusion passes.
+
 The rules of shared cells (ADR 0109; Extra sensor distance, Extra step, Thick trail, Look ahead, Uneven steps, Crowd
-limit) show under More settings of a strain in the extended model while One agent per cell is off. Thick trail and Look
-ahead show only while one of the two extras is above 0.
+limit) show under More settings of a strain while agents share cells: in Slime mold, and in Extended without One agent
+per cell. Thick trail and Look ahead show only while one of the two extras is above 0.
 
 The section Look also holds the looks of ADR 0113 and ADR 0116, each shown in the styles that it changes: Balance
 strains (not in the agents style, and only with more than one strain), Gel depth, Clear thin gel and Light and shade

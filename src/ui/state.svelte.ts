@@ -23,21 +23,28 @@ import {
   crownLevers,
   defaultSettings,
   globalSpec,
+  growthHelp,
+  JOINED_MODEL,
   JONES_DENSITY,
+  longSide,
   MAX_STRAINS,
   MEAN_WINDOW,
   PALETTE,
+  reachOn,
   RESOLUTIONS,
+  RULE_SET_NAME,
   ruleSet,
   sameLattice,
   strainLike,
   strainSpec,
+  toJoined,
   toJones,
   withoutRule,
   withRule,
   type Lattice,
   type Layout,
   type Model,
+  type RuleSet,
   type Settings,
   type Strain,
 } from '../model/params';
@@ -622,10 +629,14 @@ function guessPresets(s: Settings, base: Settings) {
     if (!sameBehaviour(st, first)) return p === undefined;
     return p === undefined || Math.abs((agents[i] ?? 0) - p.agents) > 0.05 * p.agents;
   };
+  // The switch to Slime mold gives a strain the numbers of a preset, and no preset brought its agents (setModel()). The
+  // choice Extended keeps them. Only that switch and the scenes of the model have slime that repels.
+  const byModel = (st: Strain) => s.slimeRepels > 0 && sameBehaviour(st, { ...st, ...JOINED_MODEL.agent });
   app.strainBrought = s.strains.map((st, i) => {
     const from = base.strains[app.strainOrigin[i] ?? -1];
-    if (grows(s)) return false;
-    return from ? presetOf(s, i) !== undefined && !sameBehaviour(st, from) : !copy(st, i);
+    if (grows(s) || ruleSet(s) === 'joined') return false;
+    if (!from) return !copy(st, i);
+    return presetOf(s, i) !== undefined && !sameBehaviour(st, from) && !byModel(st);
   });
   app.strainRelation = s.strains.map((_, i) => {
     if (i === 0 || (app.strainOrigin[i] ?? -1) >= 0) return undefined;
@@ -906,14 +917,32 @@ export function setRule(on: boolean) {
   }
   const growing = s.growth;
   s.collisions = false;
+  const trail = stayExtended();
   if (app.densityBeforeRule !== undefined && (s.density === JONES_DENSITY || wantsHold(before)))
     s.density = app.densityBeforeRule;
   app.densityBeforeRule = undefined;
   const scene = sceneNow();
   const others = otherWorldNotice(before, s);
-  const growth = growing ? ` ${GROWTH_OFF}` : '';
+  const growth = (growing ? ` ${GROWTH_OFF}` : '') + trail;
   if (scene && usesRule(scene)) showNotice(ruleOffNotice(scene) + growth + others, 15_000);
-  else if (growing || others) showNotice((growth + others).trim(), 12_000);
+  else if (growth || others) showNotice((growth + others).trim(), 12_000);
+}
+
+/** The panel's switch of the flow in the tubes, in Extended (ADR 0029). */
+export function setFlow(on: boolean) {
+  app.settings.flow = on;
+  const trail = stayExtended();
+  if (trail) showNotice(trail.trim(), 10_000);
+}
+
+/**
+ * A switch of Extended never changes the choice of the model (ADR 0138). An old link can hold Growth on the trail that
+ * rests behind another rule: a switch that would wake it turns it off, and this text for the notice says so.
+ */
+function stayExtended(): string {
+  if (ruleSet(app.settings) !== 'joined') return '';
+  app.settings.trailGrowth = 0;
+  return ' This link held Growth on the trail, which had no effect here. It is off now, since only Slime mold has it.';
 }
 
 /**
@@ -929,27 +958,104 @@ export function setRules(on: boolean) {
 }
 
 /**
- * The panel's model choice. A switch to Jones keeps only what Jones' model has (toJones()): strain A, one agent per
- * cell, one diffusion pass, and the scent bound to the trail. A notice says what went (jonesChanges()). The extended
- * model takes the settings as they are. With a scent decay of 0.1 it then runs as Jones does, until a setting of its
- * own changes, a wall is drawn or the Cut tool acts: its sensors check walls on their way, and its cut clears the
- * chemicals.
+ * The version of a scene on a model (ADR 0138), as this device runs it: the scene of today (`version` is undefined then)
+ * or an earlier one. Undefined for a scene that has no settings for the model.
  */
-export function setModel(model: Model) {
+function versionOn(p: Preset, to: RuleSet): { version: Model | undefined } | undefined {
+  const runsOn = (version?: Model) => {
+    const s = versionOf(p, version).settings();
+    return ruleSet(app.canCollide ? s : withoutRule(s)) === to;
+  };
+  if (runsOn()) return { version: undefined };
+  // Without one agent per cell the version on Jones runs on Extended: the one made for Extended goes first.
+  const version = (['extended', 'jones'] as const).find((m) => p.earlier?.[m] && runsOn(m));
+  return version && { version };
+}
+
+/** Said after leaving.keep() kept settings that a choice of the model replaces. */
+const BACK_BRINGS = 'Back in the browser brings back the settings of before.';
+
+/**
+ * Loads the scene in its version for a model (ADR 0138), as a new run. What the user drew stays: it lies in the frame of
+ * its own arena, so another grid is no problem (ADR 0021). Without a drawing the version gets the newest shapes.
+ */
+function changeVersion(p: Preset, version: Model | undefined, to: RuleSet) {
+  const lost = leaving.keep !== undefined && sceneChanged();
+  leaving.keep?.();
+  const [drawing, revision] = [currentDrawing(), app.sceneRevision];
+  const own = !unchanged(p, drawing);
+  setScene(p, version);
+  if (own) app.sceneRevision = revision;
+  const stays = own || revision === app.sceneRevision;
+  clearedBeforeStart = false;
+  linkDrawing = stays ? drawing : undefined;
+  app.envChanged = own || oldShapes(p);
+  app.envVersion++;
+  endFarewell();
+  const text = [
+    `${p.name} runs on ${RULE_SET_NAME[to]} now, with the settings that the scene has for this model.`,
+    ...(own ? ['Your drawing stays.'] : []),
+    ...(lost ? [BACK_BRINGS] : []),
+  ].join(' ');
+  showNotice(text + (to === 'jones' ? drawnInJones() : ''), 10_000);
+  if (engine) void startScene(engine);
+}
+
+/**
+ * The panel's choice of the model (ADR 0022, ADR 0138). A scene that moved to another model loads its version for the
+ * choice, and so does every scene on the way to and from Slime mold: a mere change of the values gives a poor run there.
+ *
+ * A scene without settings for the choice keeps its own as far as the model allows. A switch to Jones keeps only what
+ * Jones' model has (toJones()): strain A, one agent per cell, one diffusion pass, and the scent bound to the trail. A
+ * switch to Slime mold sets the rules, the values and the agent of the model (toJoined()), and Back in the browser brings
+ * back the settings that no scene has. A notice says what changed.
+ * Extended takes the settings as they are, but Growth on the trail goes off, since that rule makes the joined model. With
+ * a scent decay of 0.1 it then runs a scene of Jones as Jones does, until a setting of its own changes, a wall is drawn or
+ * the Cut tool acts: its sensors check walls on their way, and its cut clears the chemicals.
+ */
+export function setModel(to: RuleSet) {
   const s = $state.snapshot(app.settings);
-  if (model === s.model) return;
-  if (model === 'extended') {
+  const from = ruleSet(s);
+  if (to === from) return;
+  if (to === 'jones' && !app.canCollide) {
+    showNotice('The Jones model needs one agent per cell, and this browser cannot run it.');
+    return;
+  }
+  const p = presetById(app.scene);
+  const found = p && versionOn(p, to);
+  if (p && found && (p.earlier || from === 'joined' || to === 'joined')) {
+    changeVersion(p, found.version, to);
+    return;
+  }
+  if (to === 'joined') {
+    // The way back loads the scene: only Back has the user's own settings, or those of a link without a scene.
+    const lost = leaving.keep !== undefined && (!p || sceneChanged());
+    if (lost) leaving.keep?.();
+    const next = toJoined(s);
+    app.settings = next;
+    app.densityBeforeRule = undefined;
+    // The agents that a preset brought are agents of the model now.
+    app.strainBrought = next.strains.map(() => false);
+    app.wants = undefined;
+    forgetStrainNotice();
+    showLong(joinedNotice(s, next) + (lost ? ` ${BACK_BRINGS}` : ''));
+    return;
+  }
+  if (to === 'extended') {
     app.settings.model = 'extended';
+    if (from === 'joined') {
+      app.settings.trailGrowth = 0;
+      showNotice(
+        'Extended has the other rules as switches. Growth on the trail is off, so the colony does not grow. Slime mold turns it on again.',
+        10_000,
+      );
+    }
     // Only the Jones model has a mean window above 3 × 3 (ADR 0046): constrain() sets it back, and a notice says so.
     if (s.meanWindow !== MEAN_WINDOW) {
       app.settings.meanWindow = MEAN_WINDOW;
       const side = String(s.meanWindow);
       showNotice(`The extended model has only the 3 × 3 mean. It changed Mean window from ${side} to 3.`);
     }
-    return;
-  }
-  if (!app.canCollide) {
-    showNotice('The Jones model needs one agent per cell, and this browser cannot run it.');
     return;
   }
   const next = toJones({ ...s, density: densityUnderRule(s) });
@@ -960,31 +1066,75 @@ export function setModel(model: Model) {
   app.strainBrought = app.strainBrought.slice(0, 1);
   app.strainRelation = app.strainRelation.slice(0, 1);
   app.strain = 0;
+  const step = next.strains[0]?.stepSize ?? 1;
+  const grains =
+    step < 1
+      ? ` The agents keep their steps of ${fmt(step)} cells. Steps shorter than a cell make only small grains here: load a scene of Jones to see his model.`
+      : '';
+  showLong(`The Jones model has only Jones’ rules.${drawnInJones()}${jonesChanges(s, next)}${grains}`);
+}
+
+/** A long notice: about 3.3 words per second, and 10 s at least. */
+const showLong = (text: string) => {
+  showNotice(text, Math.max(10_000, text.split(' ').length * 300));
+};
+
+/** What the drawing does in the Jones model, for the notice of a switch to it. */
+function drawnInJones(): string {
   // Only the extended model's sensors check walls on their way (ADR 0020): drawn walls act differently now.
   const kinds = kindsOf(currentDrawing());
   const walls = kinds.has('wall') ? ' The walls stop agents, but they do not block sensors.' : '';
   // Drawn light stays and acts: the Jones model reads it as a repellent source of its trail map (ADR 0044).
   const light = kinds.has('light') ? ' The light acts as a repellent source in Jones’ trail map.' : '';
   // The Jones model has no slime (ADR 0055, decision 10): painted slime stays in the drawing and is painted again in
-  // the extended model.
-  const slime = kinds.has('slime') ? ' The painted slime is gone until you switch back to the extended model.' : '';
-  const text = `The Jones model has only Jones’ rules.${light}${walls}${slime}${jonesChanges(s, next)}`;
-  // About 3.3 words per second, as for the other long notices.
-  showNotice(text, Math.max(10_000, text.split(' ').length * 300));
+  // the other models.
+  const slime = kinds.has('slime') ? ' The painted slime is gone until you leave the Jones model.' : '';
+  return light + walls + slime;
+}
+
+/** The numbers of the flow: a notice skips them where the flow itself came or went. */
+const FLOW_NUMBERS = ['flowStrength', 'flowBase', 'flowFull', 'supplyReach', 'trailGrowth'];
+
+/** What toJoined() changed, for the notice of the switch to Slime mold (ADR 0138). */
+function joinedNotice(s: Settings, next: Settings): string {
+  const off = [
+    s.collisions && 'One agent per cell',
+    s.growth && growthHelp.label,
+    s.territory && 'Rules of the growth front',
+    s.coveredFood && 'Covered food releases less',
+  ].filter((v): v is string => typeof v === 'string');
+  // At 0 the supply is no number of the flow but a rule that is off (ADR 0132), and it starves plasm.
+  const supplied = s.flow && s.supplyReach > 0;
+  const on = [
+    !s.flow && 'Flow in the tubes',
+    !supplied && globalSpec.supplyReach.label,
+    globalSpec.trailGrowth.label,
+  ].filter((v) => typeof v === 'string');
+  const skip = s.flow ? ['trailGrowth', ...(supplied ? [] : ['supplyReach'])] : FLOW_NUMBERS;
+  const changed = numbersChanged(s, next, new Set(skip));
+  const order = s.stepOrder === next.stepOrder ? [] : ['Step order to Move first'];
+  const every = s.strains.length > 1 ? 'Every strain has' : 'The strain has';
+  return [
+    'This scene has no settings for Slime mold, so it got those of the model and can run worse than before.',
+    `${every} the agents of the model.`,
+    ...(off.length ? [`Off: ${list(off)}.`] : []),
+    `On: ${list(on)}.`,
+    ...(supplied ? [] : ['Plasm without a way to a food starves now.']),
+    ...(changed.length + order.length ? [`Changed: ${list([...order, ...changed])}.`] : []),
+  ].join(' ');
+}
+
+/** The numbers of a scene that differ, but for those in `skip`, by their names in the panel. */
+function numbersChanged(s: Settings, next: Settings, skip: ReadonlySet<string>): string[] {
+  const keys = (Object.keys(globalSpec) as (keyof typeof globalSpec)[]).filter((k) => !skip.has(k) && s[k] !== next[k]);
+  return keys.map((k) => {
+    const why = k === 'scentDecay' && next.model === 'jones' ? ' (the Decay of strain A)' : '';
+    return `${globalSpec[k].label} from ${fmt(s[k])} to ${fmt(next[k])}${why}`;
+  });
 }
 
 /** The settings that a notice of a switch to Jones skips with the flow or the rules (jonesChanges()). */
-const FLOW_OR_RULES = new Set<string>([
-  'flowStrength',
-  'flowBase',
-  'flowFull',
-  'supplyReach',
-  'trailGrowth',
-  'drift',
-  'frontFlux',
-  'slimeWeight',
-  'freshReach',
-]);
+const FLOW_OR_RULES = new Set<string>([...FLOW_NUMBERS, 'drift', 'frontFlux', 'slimeWeight', 'freshReach']);
 
 /**
  * The rules of strain A for agents that share a cell, which a switch to Jones turns off (jonesChanges()). Thick trail
@@ -1004,20 +1154,16 @@ function jonesChanges(s: Settings, next: Settings): string {
     !s.collisions && 'agents that share a cell',
     // The Jones model never has the flow (ADR 0029); its strength then means nothing, so the list of changes skips it.
     s.flow && 'the flow in the tubes',
+    ruleSet(s) === 'joined' && 'the growth on the trail',
     // Nor the rules of the growth front (ADR 0068), which the panel switches since ADR 0087.
     s.territory && 'the rules of the growth front',
     // Nor the light that shuts the way (ADR 0132). The supply goes with the flow.
     s.lightShuts && 'the rule Light shuts the way',
   ].filter((v): v is string => typeof v === 'string');
-  const changed: string[] = [];
-  for (const k of Object.keys(globalSpec) as (keyof typeof globalSpec)[]) {
-    // The strength and the base conductance of the flow (ADR 0086) mean nothing without the flow, and the drift, the
-    // flux to the front, the weight on slime and the reach to fresh ground nothing without the rules (ADR 0070, ADR
-    // 0086, ADR 0088), as said above.
-    if (FLOW_OR_RULES.has(k)) continue;
-    const why = k === 'scentDecay' ? ' (the Decay of strain A)' : '';
-    if (s[k] !== next[k]) changed.push(`${globalSpec[k].label} from ${fmt(s[k])} to ${fmt(next[k])}${why}`);
-  }
+  // The strength and the base conductance of the flow (ADR 0086) mean nothing without the flow, and the drift, the
+  // flux to the front, the weight on slime and the reach to fresh ground nothing without the rules (ADR 0070, ADR
+  // 0086, ADR 0088), as said above.
+  const changed = numbersChanged(s, next, FLOW_OR_RULES);
   const [a, b] = [s.strains[0], next.strains[0]];
   if (a && b) {
     const [from, to] = [a.attraction[0] ?? 0, b.attraction[0] ?? 0];
@@ -1361,20 +1507,19 @@ export function useSceneLattice() {
   fitReach(before);
 }
 
-const longSide = ({ lattice, resolution }: Pick<Settings, 'lattice' | 'resolution'>) =>
-  lattice ? Math.max(...lattice) : resolution;
-
 /**
  * The Supply reach of a scene that has one, after another grid came in place of one with `before` cells on the long side.
  * The plan of a scene grows with the grid, so its ways get longer in cells, and a reach that is too short keeps every lamp
  * of a slime circuit dark (ADR 0132) and starves the far end of a colony (ADR 0133). A reach that the user has set stays.
  */
 function fitReach(before: number) {
-  const own = sceneNow()?.settings();
-  if (!own?.supplyReach) return;
-  const { min, max, step } = globalSpec.supplyReach;
-  const fit = (side: number) =>
-    Math.min(max, Math.max(min + step, Math.ceil((own.supplyReach * side) / longSide(own) / step) * step));
+  const scene = sceneNow()?.settings();
+  // A switch to Slime mold gives a scene without settings for it the reach of the model (toJoined()).
+  const switched = ruleSet(app.settings) === 'joined' && !(scene && ruleSet(scene) === 'joined');
+  const reach = switched ? JOINED_MODEL.start.supplyReach : scene?.supplyReach;
+  if (!reach) return;
+  const from = switched || !scene ? JOINED_MODEL.side : longSide(scene);
+  const fit = (side: number) => reachOn(reach, from, side);
   if (app.settings.supplyReach === fit(before)) app.settings.supplyReach = fit(longSide(app.settings));
 }
 

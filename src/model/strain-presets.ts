@@ -4,6 +4,7 @@ import {
   attractionSpec,
   defaultStrain,
   globalSpec,
+  ruleSet,
   SHARED_CELL_KEYS,
   sharesCells,
   snap,
@@ -302,8 +303,11 @@ export const grows = (s: Pick<Settings, 'model' | 'collisions' | 'growth'>) => s
  * The presets for strain `i` of these settings, or for a new one without `i`: those of the world that runs. With growth
  * only those that were good in a scene with growth. A preset that needs a partner, or that is dull beside another one,
  * looks at the other strains. The preset that the strain holds is always there.
+ *
+ * None in the joined model (ADR 0138): there the growth sets the size of a colony, and no preset was tried with it.
  */
 export function presetsFor(s: Settings, i?: number): StrainPreset[] {
+  if (ruleSet(s) === 'joined') return [];
   const world = worldOf(s);
   const others = s.strains.flatMap((_, j) => (j === i ? [] : [presetOf(s, j)?.id]));
   const held = i === undefined ? undefined : presetOf(s, i);

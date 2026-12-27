@@ -21,6 +21,7 @@ import {
   scentReach,
   scentReachSpec,
   SHARED_CELL_KEYS,
+  offJoined,
   ruleSet,
   sharesCells,
   snap,
@@ -29,6 +30,7 @@ import {
   strainSpec,
   thickAdds,
   thickOn,
+  toJoined,
   toJones,
   withoutRule,
   withRule,
@@ -841,6 +843,57 @@ describe('the rules of shared cells', () => {
     for (const patch of [{ collisions: true }, { flow: false }, { trailGrowth: 0 }])
       expect(ruleSet({ ...joined, ...patch }), JSON.stringify(patch)).toBe('extended');
     expect(ruleSet({ ...joined, model: 'jones' })).toBe('jones');
+  });
+
+  // The table is the source of the scene Living dish too, so these numbers are written out here once.
+  it('have one table for the joined model, and toJoined() gives it to every scene', () => {
+    const rules = {
+      ...{ model: 'extended', collisions: false, growth: false, territory: false, stepOrder: 'move-first' },
+      ...{ diffusion: 1, meanWindow: 3, trailSaturation: 0, shrink: 0, coveredFood: false, flow: true },
+      ...{ flowEdges: 8, flowBase: 0.02, flowFull: 1, density: 1.2, capacity: 1.68, foodStrength: 0.03 },
+      ...{ scentDecay: 0.1, flowStrength: 24, trailGrowth: 0.01, slimeLife: 144, slimeRepels: 0.08 },
+    };
+    const dish = PRESETS.find((p) => p.id === 'living-dish')?.settings();
+    expect(dish).toMatchObject({ ...rules, supplyReach: 2200 });
+    const { color: _, share: __, attraction: ___, ...agent } = dish?.strains[0] ?? defaultStrain(0);
+    for (const p of PRESETS) {
+      const s = p.settings();
+      const t = toJoined(s);
+      expect([ruleSet(t), offJoined(t)], p.id).toEqual(['joined', []]);
+      expect(t, p.id).toMatchObject(rules);
+      expect(toJoined(t), p.id).toEqual(t);
+      expect(sanitize(JSON.parse(JSON.stringify(t))), p.id).toEqual(t);
+      expect([t.lattice, t.resolution, t.layout, t.boundary, t.style, t.lightShuts], p.id).toEqual(
+        [s.lattice, s.resolution, s.layout, s.boundary, s.style, s.lightShuts], // the scene stays the scene
+      );
+      t.strains.forEach((st, i) => {
+        const [was, others] = [s.strains[i], (a?: number[]) => a?.filter((_v, j) => j !== i)];
+        expect(st, p.id).toMatchObject({ ...agent, color: was?.color, share: was?.share });
+        expect([st.attraction[i], others(st.attraction)], p.id).toEqual([1, others(was?.attraction)]);
+      });
+    }
+  });
+
+  it('give the joined model a Supply reach that fits the grid', () => {
+    const reach = (patch: Partial<Settings>) => toJoined({ ...base, ...patch }).supplyReach;
+    expect(reach({ lattice: [896, 896] })).toBe(2200);
+    expect(reach({ lattice: [200, 100] })).toBe(500);
+    expect(reach({ lattice: null, resolution: 2048 })).toBe(5050);
+    expect(reach({ lattice: [3072, 1728] })).toBe(6000);
+  });
+
+  it('name what differs from the rules that the joined model fixes, and only there', () => {
+    const joined = toJoined(base);
+    const other: Partial<Settings> = { stepOrder: 'sense-first', diffusion: 2, trailSaturation: 30, shrink: 0.001 };
+    expect(offJoined({ ...joined, ...other, coveredFood: true, flowEdges: 4, flowBase: 0.002, flowFull: 0.5 })).toEqual(
+      [
+        ...['Step order', 'Diffusion passes', 'Trail saturation', 'Random shrinkage', 'Covered food releases less'],
+        ...['Flow over 8 neighbours', 'Base conductance', 'Trail of a full tube'],
+      ],
+    );
+    // The values with a slider are free.
+    expect(offJoined({ ...joined, density: 0.5, flowStrength: 90, supplyReach: 0, slimeRepels: 0 })).toEqual([]);
+    expect(offJoined({ ...joined, ...other, trailGrowth: 0 })).toEqual([]);
   });
 
   it('turn on with their own settings, for any of the first four strains', () => {

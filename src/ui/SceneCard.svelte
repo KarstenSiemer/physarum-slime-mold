@@ -3,6 +3,7 @@
   import { flowOn } from '../engine/flow';
   import { joinedOn } from '../engine/joined';
   import { circuitOf } from '../model/circuits';
+  import { RULE_SET_NAME, ruleSet } from '../model/params';
   import { figureLead, sourceKind, sourceText } from '../model/presets';
   import { letter, strainNumbers } from '../model/scene';
   import CircuitCard from './CircuitCard.svelte';
@@ -12,6 +13,7 @@
   const scene = $derived(sceneNow());
   const changed = $derived(sceneChanged());
   const note = $derived(sceneNote());
+  const model = $derived(ruleSet(app.settings));
   /**
    * The tests of growth and shrinkage that run (ADR 0025): none while growth is off or both intervals are 0. Where agents
    * share cells, the growth of the joined rules (ADR 0133).
@@ -102,8 +104,9 @@
         >
           {scene.source}
         </button>
-        <span class="chip">{app.settings.model === 'jones' ? 'Only Jones’ rules' : 'Jones plus this app’s rules'}</span>
-        {#if app.settings.collisions}<span class="chip">One agent per cell</span>{/if}
+        <!-- Slime mold and Jones fix what a cell holds: only Extended names it (ADR 0138). -->
+        <span class="chip">Model: {RULE_SET_NAME[model]}</span>
+        {#if model === 'extended' && app.settings.collisions}<span class="chip">One agent per cell</span>{/if}
         {#if growthChip}<span class="chip">{growthChip}</span>{/if}
         <!-- The flow in the tubes runs in the extended model only (ADR 0029). -->
         {#if flowOn(app.settings)}<span class="chip">Flow in the tubes</span>{/if}

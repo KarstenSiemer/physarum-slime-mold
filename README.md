@@ -25,6 +25,11 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   how strongly each strain follows or flees the others. **Add strain** offers presets of single
   strains, such as Honeycomb, Soft net or Labyrinth: each brings its agents and fits its trail to
   the scene ([ADR 0118](docs/adr/0118-presets-of-single-strains.md)).
+- Choose one of **three models** in every scene. **Slime mold** is this app's own model of the
+  organism: agents share cells, the colony grows on its trail (an invention of this app), the flow
+  chooses its tubes, and it turns away from its own slime. It is new, and only the scene Living dish
+  starts with it. **Extended** has every other rule as a switch. **Jones** has only the rules that Jeff Jones
+  published ([ADR 0138](docs/adr/0138-one-default-model-and-versions-of-a-scene.md)).
 - Change every parameter of the Jones (2010) model live: sensor angle, sensor distance,
   rotation angle, step size, deposit, decay, random turns, population, diffusion.
 - Paint **food** (attracts), **light** (repels), **walls**, **slime**, inoculate agents, or **cut**
@@ -51,7 +56,7 @@ the Gel style, Show slime, and the tubes drawn by their flow._
 - Let agents that share cells follow **thick trail**: they look and step farther on it, make uneven
   steps, and leave less trail each in a crowd. The scene Closed rim runs these rules: thick tubes
   with round holes grow behind an almost closed rim. In the scene Siege, thick red tubes of one
-  strain cut the fine lines of three others into islands. The switch One agent per cell must be off
+  strain cut the fine lines of three others into islands. The model is Extended, with the switch One agent per cell off
   ([ADR 0109](docs/adr/0109-rules-of-agents-that-share-cells.md),
   [ADR 0110](docs/adr/0110-the-scene-closed-rim.md), [ADR 0112](docs/adr/0112-the-scene-siege.md)).
 - Watch a colony that shares cells **grow, join foods and thin out**: the scene Living dish. A drop fills the dish with the net
@@ -194,13 +199,13 @@ network forms.
 
 - Simulation: WebGPU compute shaders (WGSL) with integer atomics; deterministic for a seed.
   Optional one-agent-per-cell rule as in the paper, with a deterministic GPU claim method.
-- Flow in the tubes (optional, extended model): a pressure field on the grid after Tero,
-  Kobayashi and Nakagaki (2007), solved by 16 local passes per step
+- Flow in the tubes (always in Slime mold, a switch in Extended): a pressure field on the grid
+  after Tero, Kobayashi and Nakagaki (2007), solved by 16 local passes per step
   ([ADR 0029](docs/adr/0029-flow-in-the-tubes.md)).
 - Growth front (optional, extended model with growth and the flow): a territory for each strain,
   sinks of the flow at its edge, and births that the flux pays
   ([model, 6.10, 6.11, 8.7 and 9.1](docs/model.md#610-the-territory-of-each-strain)).
-- Thick trail and crowds (optional, extended model without one agent per cell): sensors and steps
+- Thick trail and crowds (in Slime mold, and in Extended without one agent per cell): sensors and steps
   that grow with the trail ahead of the agent, and a deposit by the root of the agents in a cell
   ([model, 6.12 and 7.8](docs/model.md#78-thick-trail-and-uneven-steps)).
 - Fallback: a WebGL2 backend with the same model for browsers without WebGPU.
