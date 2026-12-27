@@ -68,6 +68,7 @@
     pickGrid,
     pickPreset,
     removeStrain,
+    sceneNow,
     setFullPower,
     setModel,
     setRule,
@@ -83,12 +84,12 @@
   const left = $derived(latticeLeft());
   /** The scene's lattice that this device could not hold, while it runs on another grid (ADR 0026). */
   const lost = $derived(
-    app.lostLattice && !s.lattice && sameLattice(app.lostLattice, presetById(app.scene)?.settings().lattice ?? null)
+    app.lostLattice && !s.lattice && sameLattice(app.lostLattice, sceneNow()?.settings().lattice ?? null)
       ? app.lostLattice
       : undefined,
   );
   /** The lattice of the scene is that of a figure of Jones 2010: only then the texts about the grid name the paper. */
-  const figure = $derived(figureLattice(presetById(app.scene)));
+  const figure = $derived(figureLattice(sceneNow()));
   /** The scene has the real rail network to draw over it (Preset.rails): only then the panel offers it. */
   const hasRails = $derived(presetById(app.scene)?.rails !== undefined);
   const railsOpacity: Spec = {

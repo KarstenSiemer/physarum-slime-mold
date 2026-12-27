@@ -3,8 +3,11 @@ import {
   defaultSettings,
   defaultStrain,
   MAX_STRAINS,
+  MODELS,
+  ruleSet,
   strainLike,
   type Lattice,
+  type Model,
   type Settings,
   type StepOrder,
   type Strain,
@@ -97,6 +100,11 @@ export interface Preset {
    */
   figure?: Figure;
   settings: () => Settings;
+  /**
+   * The settings that the scene had before it moved to another model, by that model (ADR 0138): the function of before,
+   * unchanged. A link of that time runs in this version (versionFor()). A scene that never moved has none.
+   */
+  earlier?: { jones?: () => Settings; extended?: () => Settings };
   /** The scene's food, light and walls: its newest revision (shapeRevision()). */
   env?: EnvShape[];
   /**
@@ -1966,12 +1974,33 @@ export const PRESETS: Preset[] = GROUPS.flatMap((g) => SCENES.filter((p) => p.gr
 
 export const presetById = (id: string) => PRESETS.find((p) => p.id === id);
 
+/** The scene with the settings of an earlier version (Preset.earlier), or as it is today without `version`. */
+export function versionOf(p: Preset, version: Model | undefined): Preset {
+  const settings = version && p.earlier?.[version];
+  return settings ? { ...p, settings } : p;
+}
+
+/**
+ * The version of its scene that a link with these settings belongs to (ADR 0138), or undefined for the scene of today.
+ * The user can have changed the model before the scene moved: without a version on the model of the link, it is the
+ * version that there is.
+ */
+export function versionFor(p: Preset, s: Settings): Model | undefined {
+  const rules = ruleSet(s);
+  if (rules === 'joined' || rules === ruleSet(p.settings())) return undefined;
+  return [rules, ...MODELS].find((m) => p.earlier?.[m]);
+}
+
 /**
  * The step order of a link that names none (ADR 0027): its scene's, or sense first, the order of the code before, for a
- * link without a scene or with a scene this app does not know.
+ * link without a scene or with a scene this app does not know. Such a link is older than every move of a scene to
+ * another model, so it takes the order of the oldest version: scenes move from Jones to Extended to the joined model.
  */
-export const stepOrderOf = (scene: string | undefined): StepOrder =>
-  (scene ? presetById(scene)?.settings().stepOrder : undefined) ?? 'sense-first';
+export function stepOrderOf(scene: string | undefined): StepOrder {
+  const p = scene ? presetById(scene) : undefined;
+  const oldest = p?.earlier?.jones ?? p?.earlier?.extended ?? p?.settings;
+  return oldest?.().stepOrder ?? 'sense-first';
+}
 
 /** True for scenes made for Jones' one-agent-per-cell rule. */
 export const usesRule = (p: Preset) => p.settings().collisions;

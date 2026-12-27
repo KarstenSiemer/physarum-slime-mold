@@ -48,6 +48,8 @@ import {
   shapeRevision,
   shapesAt,
   usesRule,
+  versionFor,
+  versionOf,
   type Preset,
 } from '../model/presets';
 import { fmt, letter, list, modelChanged, sameBehaviour, signed } from '../model/scene';
@@ -226,6 +228,8 @@ export interface AppState {
   settings: Settings;
   /** Id of the loaded preset; empty for settings from a link that names no scene this app can read (docs/adr/0021). */
   scene: string;
+  /** The earlier version of the scene that is loaded (Preset.earlier, ADR 0138); undefined for the scene of today. */
+  sceneVersion: Model | undefined;
   /** The settings the scene loaded with, to tell whether a model parameter changed since. */
   sceneBase: Settings | undefined;
   /**
@@ -372,6 +376,7 @@ function storePower(on: boolean) {
 export const app = $state<AppState>({
   settings: defaultSettings(),
   scene: '',
+  sceneVersion: undefined,
   sceneBase: undefined,
   sceneRevision: 0,
   envChanged: false,
@@ -420,9 +425,17 @@ export const app = $state<AppState>({
  */
 const ownView = { showTubes: true, showSlime: true };
 
-/** The choices of the view that belong to the user, not to a scene: they stay in `s`, the settings of the next scene `id`. */
-function keepView(s: Settings, id: string) {
-  const [now, next] = [app.scene, id].map((scene) => presetById(scene)?.settings());
+const sceneOf = ({ scene, sceneVersion }: Pick<AppState, 'scene' | 'sceneVersion'>) => {
+  const p = presetById(scene);
+  return p && versionOf(p, sceneVersion);
+};
+
+/** The loaded scene, with the settings of the version that is loaded (ADR 0138). Undefined without a scene. */
+export const sceneNow = () => sceneOf(app);
+
+/** The choices of the view that belong to the user, not to a scene: they stay in `s`, the settings of the scene `to`. */
+function keepView(s: Settings, to: Preset | undefined) {
+  const [now, next] = [sceneNow(), to].map((p) => p?.settings());
   // The scent view is the user's, not the scene's: it stays as it is, so two scenes compare (ADR 0009, 2026-11-11).
   s.showScent = app.settings.showScent;
   // So are the picture of the tubes (ADR 0034) and the film of the slime (ADR 0055, decision 8). While the scene of now has
@@ -440,17 +453,20 @@ function keepView(s: Settings, id: string) {
 
 /**
  * Makes `p` the current scene with fresh settings, capped to what this device runs (grid size, the
- * one-agent-per-cell rule). The caller hands the settings and the environment to the engine.
+ * one-agent-per-cell rule). The caller hands the settings and the environment to the engine. `version`: an earlier
+ * version of the scene, which it must have.
  */
-export function setScene(p: Preset) {
-  let s = p.settings();
+export function setScene(p: Preset, version?: Model) {
+  const scene = versionOf(p, version);
+  let s = scene.settings();
   s.resolution = Math.min(s.resolution, app.maxResolution);
-  keepView(s, p.id);
+  keepView(s, scene);
   // Without the rule a scene of Jones runs on the extended model: the Jones model always has it (constrain()).
   if (!app.canCollide) s = withoutRule(s);
   const base = structuredClone(s);
   app.settings = s;
   app.scene = p.id;
+  app.sceneVersion = version;
   app.sceneRevision = shapeRevision(p);
   app.sceneBase = base;
   app.linkBase = undefined;
@@ -472,7 +488,7 @@ let ruleNoticeShown = false;
 
 /** Once per page load: this backend runs the current scene, made for the rule, without it. `first`: said before it. */
 function noteMissingRule(first = '') {
-  const p = presetById(app.scene);
+  const p = sceneNow();
   if (app.canCollide || ruleNoticeShown || !p || !usesRule(p)) return;
   ruleNoticeShown = true;
   showNotice(first + RULE_MISSING_NOTICE, 12_000);
@@ -504,13 +520,16 @@ export function endFarewell() {
 /** What the page does before a scene goes for another one: App.svelte keeps it for Back in the browser (ADR 0125). */
 export const leaving: { keep?: (() => void) | undefined } = {};
 
-/** Loads a preset (capped to the device's grid size) with its food, light and walls. */
-export function loadPreset(id: string) {
+/**
+ * Loads a preset (capped to the device's grid size) with its food, light and walls. `version`: an earlier version of it
+ * (Preset.earlier). An unknown scene or version changes nothing.
+ */
+export function loadPreset(id: string, version?: Model) {
   const p = presetById(id);
-  if (!p) return;
+  if (!p || (version && !p.earlier?.[version])) return;
   sayFarewell(p.name);
   leaving.keep?.();
-  setScene(p);
+  setScene(p, version);
   if (farewell) showNotice(farewell);
   noteMissingRule(farewell && `${farewell} `);
   void startPreset(p);
@@ -554,9 +573,10 @@ export function clearEnvironment() {
 /**
  * Opens a shared link (url.ts decodeLink()) before the engine exists: its settings, and the scene and the food, light
  * and walls it names, which startScene() then loads. The scene card compares the settings with the scene's, within
- * what this device runs (sceneChanged(), ruleUnavailable()), and the drawing with the scene's shapes. A link that
- * names no scene loads as before: its settings, its strokes if it has any, and no scene text. So does a link whose
- * drawing this app cannot read, and a notice says so.
+ * what this device runs (sceneChanged(), ruleUnavailable()), and the drawing with the scene's shapes. A link from before
+ * the scene moved to another model runs in that earlier version: its arena, and what it is compared with (ADR 0138). A
+ * link that names no scene loads as before: its settings, its strokes if it has any, and no scene text. So does a link
+ * whose drawing this app cannot read, and a notice says so.
  */
 export function openLink({ settings, drawing, drawingLost }: Link) {
   app.settings = settings;
@@ -574,11 +594,12 @@ export function openLink({ settings, drawing, drawingLost }: Link) {
   if (p) {
     app.scene = p.id;
     app.sceneRevision = drawing.revision;
-    app.sceneBase = p.settings();
+    app.sceneVersion = versionFor(p, settings);
+    app.sceneBase = versionOf(p, app.sceneVersion).settings();
     app.strainOrigin = [...drawing.origins];
     guessPresets(settings, app.sceneBase);
     // A link made with an earlier revision of the scene's shapes changes the scene too (ADR 0027).
-    app.envChanged = drawing.revision !== shapeRevision(p) || !unchanged(p, drawing);
+    app.envChanged = oldShapes(p) || !unchanged(p, drawing);
   }
   linkEnv = JSON.stringify(currentDrawing());
 }
@@ -648,10 +669,15 @@ export function sceneShapes() {
   return (p && shapesAt(p, app.sceneRevision)) ?? [];
 }
 
+/** The list holds shapes of the scene from before its newest ones. In an earlier version of the scene that is no change. */
+const oldShapes = (p: Preset | undefined) =>
+  p !== undefined && !app.sceneVersion && app.sceneRevision !== shapeRevision(p);
+
 /** What the app knows of a scene beside its drawing (keepScene()). */
 const KEPT = [
   'settings',
   'scene',
+  'sceneVersion',
   'sceneBase',
   'sceneRevision',
   'envChanged',
@@ -685,7 +711,7 @@ export function keepScene(): Visit {
 /** Loads a scene that keepScene() kept, as a new run. */
 export function returnTo(visit: Visit): Promise<void> | undefined {
   const kept = structuredClone(visit.kept);
-  keepView(kept.settings, kept.scene);
+  keepView(kept.settings, sceneOf(kept));
   // What the app learned about this device since then still holds.
   if (app.maxResolution < visit.most) kept.settings.resolution = Math.min(kept.settings.resolution, app.maxResolution);
   if (!app.canCollide) kept.settings = withoutRule(kept.settings);
@@ -868,7 +894,7 @@ export function setRule(on: boolean) {
   if (app.densityBeforeRule !== undefined && (s.density === JONES_DENSITY || wantsHold(before)))
     s.density = app.densityBeforeRule;
   app.densityBeforeRule = undefined;
-  const scene = presetById(app.scene);
+  const scene = sceneNow();
   const others = otherWorldNotice(before, s);
   const growth = growing ? ` ${GROWTH_OFF}` : '';
   if (scene && usesRule(scene)) showNotice(ruleOffNotice(scene) + growth + others, 15_000);
@@ -1329,7 +1355,7 @@ const longSide = ({ lattice, resolution }: Pick<Settings, 'lattice' | 'resolutio
  * of a slime circuit dark (ADR 0132) and starves the far end of a colony (ADR 0133). A reach that the user has set stays.
  */
 function fitReach(before: number) {
-  const own = presetById(app.scene)?.settings();
+  const own = sceneNow()?.settings();
   if (!own?.supplyReach) return;
   const { min, max, step } = globalSpec.supplyReach;
   const fit = (side: number) =>
@@ -1373,6 +1399,23 @@ export function sceneChanged(): boolean {
   );
 }
 
+/**
+ * What the scene card says about the difference from the scene of today, and the version that its button loads. Undefined
+ * for the scene of today without a change. A shared link can hold other settings than the scene: until the receiver
+ * changes something, the link did it.
+ */
+export function sceneNote(): { text: string; button: string; version: Model | undefined } | undefined {
+  const [changed, version] = [sceneChanged(), app.sceneVersion];
+  const byLink = app.envVersion >= 0 && linkUnchanged();
+  if (version && (byLink || !changed)) {
+    const model = version === 'jones' ? 'Jones' : 'extended';
+    const text = `${byLink ? 'This link runs' : 'This is'} an earlier version of the scene, on the ${model} model${changed ? ', with changes' : ''}.`;
+    return { text, button: 'Load the scene of today', version: undefined };
+  }
+  if (!changed) return undefined;
+  return { text: byLink ? 'This link changes the scene.' : 'You changed the scene.', button: 'Reload scene', version };
+}
+
 export function openLearn(tab: LearnTab) {
   app.learnTab = tab;
   app.learn = true;
@@ -1399,7 +1442,7 @@ export function deviceAdjusted(message: string, resolution: number, lattice?: La
         bases.push([base, { lattice: base.lattice, resolution: base.resolution }]);
         Object.assign(base, { lattice: null, resolution });
       }
-    if (sameLattice(presetById(app.scene)?.settings().lattice ?? null, lattice)) app.lostLattice = [...lattice];
+    if (sameLattice(sceneNow()?.settings().lattice ?? null, lattice)) app.lostLattice = [...lattice];
   } else {
     app.maxResolution = Math.min(app.maxResolution, resolution);
     // A scene chosen meanwhile may ask for less than the grid this message is about.
@@ -1537,7 +1580,7 @@ export function undoLowering() {
   app.lowered = undefined;
   app.maxResolution = lowered.max;
   // A scene loaded after the lowering has the lowered grid: its own counts again.
-  const own = presetById(app.scene)?.settings().resolution;
+  const own = sceneNow()?.settings().resolution;
   if (own !== undefined && app.sceneBase?.resolution === lowered.to) app.sceneBase.resolution = own;
   pickGrid(typeof lowered.from === 'number' ? String(lowered.from) : latticeValue(lowered.from));
 }
@@ -1605,9 +1648,9 @@ export const setEngine = (e: Engine | undefined) => {
   e.onEdits = () => {
     // The list holds the shapes of the loaded revision; an earlier revision than the scene's newest is a change.
     const p = presetById(app.scene);
-    const old = !!p && app.sceneRevision !== shapeRevision(p);
     app.envChanged =
-      old || (p?.gate || p?.circuit ? !unchanged(p, currentDrawing()) : !e.matches(sceneShapes(), sceneArena()));
+      oldShapes(p) ||
+      (p?.gate || p?.circuit ? !unchanged(p, currentDrawing()) : !e.matches(sceneShapes(), sceneArena()));
     app.envVersion++;
   };
 };

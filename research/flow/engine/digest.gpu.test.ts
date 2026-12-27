@@ -2,16 +2,16 @@
 // gives the bytes of `main` (ADR 0029, "With the flow off"). Runs in the real engine on both backends. Not a test of
 // the app: it runs only when asked, with the configuration research/vitest.config.ts (README.md has the commands). It
 // writes one line per scene and backend to research/flow/out/engine/<name>.jsonl. Environment variables: VITE_KINDS
-// (list), VITE_STEPS, VITE_NAME, VITE_ONLY (scene ids; 'default' is the default settings without a scene), VITE_PATCH
-// (settings as JSON), VITE_FLOW (1: also the digests of the state of the flow), VITE_PREPARE (1: the engine builds the
-// passes before the first step, as in the app, ADR 0105).
+// (list), VITE_STEPS, VITE_NAME, VITE_ONLY (scene ids; 'default' is the default settings without a scene, and
+// 'maze@extended' an earlier version of a scene, ADR 0138), VITE_PATCH (settings as JSON), VITE_FLOW (1: also the digests
+// of the state of the flow), VITE_PREPARE (1: the engine builds the passes before the first step, as in the app, ADR 0105).
 import { it } from 'vitest';
 import { commands } from 'vitest/browser';
 import { Engine } from '../../../src/engine/engine';
 import { WebGl2Backend } from '../../../src/engine/gl/backend';
 import type { Backend, Sim } from '../../../src/engine/types';
 import { WebGpuBackend } from '../../../src/engine/webgpu';
-import { constrain, defaultSettings, type Settings } from '../../../src/model/params';
+import { constrain, defaultSettings, MODELS, type Settings } from '../../../src/model/params';
 import { PRESETS } from '../../../src/model/presets';
 
 const env = (import.meta as unknown as { env: Record<string, string | undefined> }).env;
@@ -47,7 +47,10 @@ async function sha(parts: ArrayBufferView[]): Promise<string> {
 it('writes the digests of every scene', async () => {
   const scenes = [
     { id: 'default', settings: () => defaultSettings(), env: [] },
-    ...PRESETS.map((p) => ({ id: p.id, settings: p.settings, env: p.env ?? [] })),
+    ...PRESETS.flatMap((p) => {
+      const earlier = MODELS.flatMap((m) => (p.earlier?.[m] ? [{ id: `${p.id}@${m}`, settings: p.earlier[m] }] : []));
+      return [{ id: p.id, settings: p.settings }, ...earlier].map((s) => ({ ...s, env: p.env ?? [] }));
+    }),
   ].filter((s) => ONLY.length === 0 || ONLY.includes(s.id));
   const rows: string[] = [];
   for (const kind of KINDS)

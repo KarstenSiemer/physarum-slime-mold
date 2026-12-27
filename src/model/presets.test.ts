@@ -15,6 +15,8 @@ import {
   jonesFits,
   MAX_STRAINS,
   meanWindowOf,
+  MODELS,
+  ruleSet,
   sanitize,
   thickAdds,
   thickOn,
@@ -41,6 +43,8 @@ import {
   stepOrderOf,
   TSUDA_PDF,
   usesRule,
+  versionFor,
+  versionOf,
   VORONOI_DOT_RADIUS,
   VORONOI_DOTS,
   VORONOI_PDF,
@@ -781,6 +785,39 @@ describe('presets', () => {
     expect(stepOrderOf('')).toBe('sense-first');
     expect(stepOrderOf('no-such-scene')).toBe('sense-first');
     expect(stepOrderOf(undefined)).toBe('sense-first');
+  });
+
+  // ADR 0138: a scene that moved to another model keeps what it was, by that model.
+  it('keep each earlier version on the model of its name', () => {
+    for (const p of PRESETS)
+      for (const m of MODELS.filter((v) => p.earlier?.[v])) {
+        const s = versionOf(p, m).settings();
+        expect([ruleSet(s), sanitize(JSON.parse(JSON.stringify(s)))], `${p.id}, ${m}`).toEqual([m, s]);
+        expect(ruleSet(p.settings()), p.id).not.toBe(m);
+      }
+  });
+
+  it('give a link the version of its model, and the oldest version its step order', () => {
+    const [jones, extended, joined] = [preset('shortest-path'), preset('maze'), preset('living-dish')];
+    const versions = (earlier: Preset['earlier'], today = joined) =>
+      [jones, extended, joined].map((p) => versionFor({ ...today, ...(earlier && { earlier }) }, p.settings()));
+    expect(versions(undefined)).toEqual([undefined, undefined, undefined]);
+    expect(versions({ jones: jones.settings, extended: extended.settings })).toEqual(['jones', 'extended', undefined]);
+    // The user had changed the model before the scene moved.
+    expect(versions({ extended: extended.settings })).toEqual(['extended', 'extended', undefined]);
+    expect(versions({ jones: jones.settings })).toEqual(['jones', 'jones', undefined]);
+    // The scene of today is the extended one.
+    expect(versions({ jones: jones.settings }, extended)).toEqual(['jones', undefined, undefined]);
+
+    const orders = (
+      [{ jones: jones.settings, extended: extended.settings }, { extended: extended.settings }, {}] as const
+    ).map((earlier) => {
+      PRESETS.push({ ...joined, id: 'moved', earlier });
+      const order = stepOrderOf('moved');
+      PRESETS.pop();
+      return order;
+    });
+    expect(orders).toEqual(['move-first', 'sense-first', 'move-first']);
   });
 
   // ADR 0110: the values of Closed rim were chosen by eye from about 80 kinds of settings, and its look hangs on them. A
