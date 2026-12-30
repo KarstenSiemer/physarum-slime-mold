@@ -25,6 +25,7 @@
     sizes,
     speeds,
   } from './state.svelte';
+  import { tip } from '../tip';
 
   /** `nebula`: the view Nebula is open or loads. */
   let { nebula, onclose }: { nebula: boolean; onclose: () => void } = $props();
@@ -144,7 +145,9 @@
       <input type="checkbox" bind:checked={show.names} /> Names of the scenes and in a circuit
     </label>
     <label class="check"><input type="checkbox" bind:checked={show.camera} /> Slow camera</label>
-    <button type="button" class="wide" onclick={startShow} disabled={nebula} title="P">Start the show</button>
+    <button type="button" class="wide" onclick={startShow} disabled={nebula} {@attach tip('P')}>
+      Start the show
+    </button>
     <p class="help stream">
       For YouTube, the free program OBS Studio opens the show by its address and sends the picture.
       <a href={GUIDE} target="_blank" rel="noopener noreferrer">How to stream with OBS</a>
@@ -172,7 +175,7 @@
   <section class="film-card" aria-label="Video">
     <header>
       <h2>Video</h2>
-      <button type="button" class="ghost" onclick={onclose} title="V">Close</button>
+      <button type="button" class="ghost" onclick={onclose} {@attach tip('V')}>Close</button>
     </header>
     {#if cannotExport()}
       <p class="why">{why}</p>

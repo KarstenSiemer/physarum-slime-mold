@@ -544,7 +544,8 @@ test('Add strain offers presets: the new strain brings its agents and lives besi
   await expect(b).toBeFocused();
   await expect(page.getByRole('status')).toContainText('Strain B is Soft net. Rivals:');
 
-  await page.waitForFunction(() => globalThis.physarum?.settings.strains.length === 2);
+  // The new strain restarts the scene: the steps before the end of the build are those of the old run.
+  await page.waitForFunction(() => globalThis.physarum?.settings.strains.length === 2 && !globalThis.physarum.busy);
   await steps(30);
   const [agents, trails, weights] = await page.evaluate(async () => {
     const e = globalThis.physarum;

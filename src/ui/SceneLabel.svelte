@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { presetById } from '../model/presets';
   import { app, sceneChanged } from './state.svelte';
+  import { tip } from './tip';
 
   const scene = $derived(presetById(app.scene));
   const changed = $derived(sceneChanged());
@@ -18,7 +19,7 @@
   }
 </script>
 
-<button type="button" class="scene-label" title="About this scene" onclick={show}>
+<button type="button" class="scene-label" {@attach tip('About this scene')} onclick={show}>
   <span class="sr-only">Scene:</span>
   <span class="name">{scene?.name ?? 'Custom settings'}</span>
   {#if changed}<span class="tag">changed</span>{:else if app.sceneVersion}<span class="tag">earlier version</span>{/if}

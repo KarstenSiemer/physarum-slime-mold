@@ -30,6 +30,7 @@
   import { cannotExport, film, noExport, sizes, TINY_PICTURES, type Said } from '../ui/film/state.svelte';
   import { filmColonies, insideAt, orderOf, sizesOf, type FilmOrder, type Measured } from './film';
   import { FILM_SPEEDS, PALETTE_NAMES, SPEEDS, type KindPlan, type PaletteId } from './kinds';
+  import { tip } from '../ui/tip';
 
   interface Props {
     /** The nebula of the page, and all plans of its kind. */
@@ -132,7 +133,7 @@
   <section class="film-card" aria-label="Video">
     <header>
       <h2>Video</h2>
-      <button type="button" class="ghost" onclick={onclose} title="V">Close</button>
+      <button type="button" class="ghost" onclick={onclose} {@attach tip('V')}>Close</button>
     </header>
     <!-- First: below the choices it would lie out of sight. -->
     {#if said}<FilmSaved {said} bind:first />{/if}

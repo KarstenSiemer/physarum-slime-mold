@@ -284,6 +284,10 @@ notice says what Back brings back: the drawing, not the agents.
 A line of help stands under the scene name until the first stroke of a tool; a circuit has none. The chips of the
 scene card (its source and its rules) lie in About this scene.
 
+Every box over the picture closes (ADR 0139). A notice, the legend of the scent, the line of help and the message of a failure
+have a cross (`src/ui/Close.svelte`). The text about a control is its `aria-description`. `src/ui/Tip.svelte` draws it
+and takes it away, so no element has a `title`.
+
 Scenes (each sets a preset, an environment, a text that says what to watch and, where a figure of its paper shows its
 result, a link to that figure, ADR 0037): the list is `PRESETS` in
 `src/model/presets.ts`, and the summary of [fidelity.md](fidelity.md) says how close each one comes to its source.
