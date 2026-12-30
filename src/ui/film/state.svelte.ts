@@ -9,8 +9,10 @@ import {
   bytesOf,
   bytesText,
   canEncode,
+  canEncodeSound,
   engineSource,
   FPS,
+  lengthText,
   makeFilm,
   SHARP,
   SIZES,
@@ -22,14 +24,19 @@ import {
   type SizeId,
 } from './film';
 import { drawLayers, FilmClock, layers } from './layers';
+import { music, musicCredit, musicOf } from './music.svelte';
 
 const query = typeof location === 'undefined' ? '' : location.search;
 /** `?film=tiny` gives the tests a film of 12 small pictures. */
 export const TINY = /[?&]film=tiny(&|$)/.test(query);
 export const TINY_PICTURES = 12;
 
-export const LENGTH = { min: 5, max: 180 } as const;
-export const STEPS = { min: 1, max: 8 } as const;
+/** Seconds. YouTube takes films of up to 12 hours. */
+export const LENGTH = { min: 5, max: 12 * 3600 } as const;
+/** Steps per picture. At 240 the fastest scene, with 960 steps per second, still runs 15 times as fast. */
+export const STEPS = { min: 1, max: 240 } as const;
+/** The speeds that the card offers, in times of the speed of the scene (ADR 0140). */
+const TIMES = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 60];
 
 /** What an export says at its end: it saved a film, with its text for YouTube, or why not. */
 export interface Said {
@@ -50,6 +57,8 @@ interface Film {
   said: Said | undefined;
   /** The sizes that this browser can encode; undefined until it has answered. */
   can: Partial<Record<SizeId, boolean>> | undefined;
+  /** Whether it can encode music. */
+  canSound: boolean | undefined;
 }
 export const film = $state<Film>({
   size: TINY ? 'tiny' : 'uhd',
@@ -60,6 +69,7 @@ export const film = $state<Film>({
   run: undefined,
   said: undefined,
   can: undefined,
+  canSound: undefined,
 });
 
 /** The sizes that the card offers. */
@@ -74,6 +84,24 @@ const picker = () => (globalThis as { showSaveFilePicker?: Picker }).showSaveFil
 
 export const pictures = () => (film.size === 'tiny' ? TINY_PICTURES : film.seconds * FPS);
 
+const stepsAt = (times: number) =>
+  Math.min(STEPS.max, Math.max(STEPS.min, Math.round((times * app.settings.speed) / FPS)));
+
+/**
+ * The speeds of a film: whole steps per picture, each with what it is in times of the speed of the scene. A scene below 60
+ * steps per second is faster in every film, and the text says so.
+ */
+export function speeds(): { steps: number; text: string }[] {
+  const steps = [...TIMES.map(stepsAt), film.steps].sort((a, b) => a - b);
+  return steps
+    .filter((n, i) => n !== steps[i - 1])
+    .map((n) => {
+      const times = Number(((n * FPS) / app.settings.speed).toFixed(1));
+      const word = times === 1 ? ', as the scene' : '';
+      return { steps: n, text: `${times} ×${word} (${n} step${n === 1 ? '' : 's'} per picture)` };
+    });
+}
+
 /** The scene and the speed that the steps per picture were last taken from. */
 let paced = '';
 
@@ -84,7 +112,7 @@ export function openVideo() {
   film.said = undefined;
   const { speed } = app.settings;
   const pace = `${app.scene}|${speed}`;
-  if (pace !== paced) film.steps = Math.min(STEPS.max, Math.max(STEPS.min, Math.round(speed / FPS)));
+  if (pace !== paced) film.steps = stepsAt(1);
   paced = pace;
   void askEncoder();
 }
@@ -96,7 +124,11 @@ export function closeVideo() {
 /** Asks the browser once which sizes it can encode. */
 export async function askEncoder() {
   if (film.can) return;
-  const answers = await Promise.all(sizes.map(async (id) => [id, await canEncode(SIZES[id])] as const));
+  const [answers, sound] = await Promise.all([
+    Promise.all(sizes.map(async (id) => [id, await canEncode(SIZES[id])] as const)),
+    canEncodeSound(),
+  ]);
+  film.canSound = sound;
   film.can = Object.fromEntries(answers);
   if (film.size === 'uhd' && !film.can.uhd && film.can.hd) film.size = 'hd';
 }
@@ -110,6 +142,10 @@ export function noExport(size: SizeId = film.size): string | undefined {
   if (cannotExport()) return 'This browser cannot export. Use Chrome or Edge on a computer, or Record the screen.';
   if (can && !can[size])
     return `This computer cannot encode this size.${size !== 'hd' && can.hd ? ' Try Full HD.' : ''}`;
+  if (film.canSound && music.id === 'files') {
+    if (music.reading) return 'The music is still being read.';
+    if (music.tracks.length === 0) return 'Choose a file for the music, or take other music.';
+  }
   return undefined;
 }
 
@@ -239,6 +275,7 @@ const SAID: Record<Exclude<End, 'whole' | 'stopped' | 'disk'>, string> = {
   memory: 'The memory of the graphics card is too small. Try Full HD or a smaller grid.',
   picture: 'The graphics card did not finish the picture in a minute. Load the page again and try once more.',
   encoder: 'The encoder stopped. Try Full HD.',
+  sound: 'The music stopped. Take other music, or none.',
 };
 const DIALOG = 'The browser did not open the dialog for the file. Try again.';
 const NO_FILE = 'The browser cannot write to this file. Choose another place or another name.';
@@ -329,7 +366,9 @@ export async function exportFilm() {
 }
 
 async function filmInto(handle: FileSystemFileHandle, subject: Subject): Promise<Said> {
-  const { size, pictures: of, fade, youTube } = subject;
+  const { size, pictures: of, fade } = subject;
+  const played = film.canSound ? musicOf() : undefined;
+  const youTube = [subject.youTube, ...(played ? musicCredit() : [])].join('\n');
   const work = subject.work ?? ((n: number) => n);
   film.run = { pictures: 0, of, bytes: 0, left: undefined, stopping: false };
   const sink = await handle.createWritable().catch((err: unknown) => {
@@ -347,6 +386,7 @@ async function filmInto(handle: FileSystemFileHandle, subject: Subject): Promise
       fade,
       sink,
       over: subject.over,
+      music: played,
       stopped: () => film.run?.stopping === true,
       onpicture: (n, bytes) => {
         const now = performance.now();
@@ -363,8 +403,8 @@ async function filmInto(handle: FileSystemFileHandle, subject: Subject): Promise
     const words = { ...SAID, ...subject.said };
     const why = made.end === 'whole' || made.end === 'stopped' ? '' : made.end === 'disk' ? DISK : words[made.end];
     if (made.pictures > 0) {
-      const hard = fade !== 'none' && made.pictures < of ? '. It ends without the fade' : '';
-      const saved = `${Number((made.pictures / FPS).toFixed(1))} s, ${bytesText(made.bytes)}${hard}`;
+      const hard = (fade !== 'none' || played) && made.pictures < of ? '. It ends without the fade' : '';
+      const saved = `${lengthText(made.pictures / FPS)}, ${bytesText(made.bytes)}${hard}`;
       return { text: why ? `${why} The film so far is saved: ${saved}` : `Saved: ${saved}`, youTube };
     }
     await (handle as { remove?: () => Promise<void> }).remove?.().catch(() => undefined);

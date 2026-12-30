@@ -662,6 +662,10 @@ Also open for the owner:
 - [ ] One export on the owner's PC (Windows, NVIDIA): does the encoder of Chrome take 3840 × 2160 at 60 pictures per second?
 - [x] An export of the Nebula, both kinds, and 1440p for every film (ADR 0129, 2026-12-25).
 - [ ] One film of the Nebula on the owner's PC: does the encoder take 4K, and how long does it take with 7.5 million agents?
+- [x] Films of up to 12 hours, a time lapse and music (ADR 0140, 2026-12-30).
+- [ ] The owner's word on the three kinds of tunes: Calm, Dark and Lively.
+- [ ] One whole film of an hour: does the browser close a file of 20 GB or more, and does the memory stay level?
+- [ ] A film of a scene goes on in a hidden tab, as one of the Nebula does. An hour of film needs the tab in front for hours.
 - [ ] A frame in the shape of the film before the start. Until then an upright film from now shows less at the sides.
 - [ ] The star web in 4K: its near threads look like sand. It needs more agents or wider points. Its films end at 1440p.
 - [ ] Switches that turn during an export: a list of steps at which a switch turns. Until then flip first and choose From now.

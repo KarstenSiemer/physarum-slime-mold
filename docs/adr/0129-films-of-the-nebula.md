@@ -6,6 +6,7 @@
 - Extends [ADR 0123](0123-films-of-the-simulation.md) (the export) and
   [ADR 0127](0127-the-growing-net-in-the-view-nebula.md) (its decision 8 left the export open), and
   [ADR 0126](0126-the-show-without-end.md) (its decision 11: the fade now has three choices).
+- Extended by [ADR 0140](0140-long-films-a-time-lapse-and-music.md) (2026-12-30): films of up to 12 hours, a time lapse and music.
 
 **In short.** The Nebula gets the button **Video** (key V). It exports both kinds as an MP4 with 60 pictures per second: the
 growing net up to 4K and with up to 7.5 million agents, the star web up to 1440p. The films of the scenes stay as they were.

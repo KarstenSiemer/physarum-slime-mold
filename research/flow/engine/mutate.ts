@@ -280,6 +280,9 @@ const [STAGE, STAGE_GPU] = ['src/nebula/stage.ts', 'src/nebula/stage.gpu.test.ts
 const LATE = 'src/nebula/late.ts';
 const [SHOW, SHOW_UNIT] = ['src/ui/show/show.ts', 'src/ui/show/show.test.ts'];
 const [FILM_LOOP, FILM_GPU] = ['src/ui/film/film.ts', 'src/ui/film/film.gpu.test.ts'];
+/** The file and the music of a film (ADR 0140). */
+const [MP4, MP4_UNIT] = ['src/ui/film/mp4.ts', 'src/ui/film/mp4.test.ts'];
+const [MUSIC, MUSIC_UNIT] = ['src/ui/film/music.ts', 'src/ui/film/music.test.ts'];
 
 /**
  * A wrong rule: its name, the file, the text of the right rule in it, the wrong text, the tests to run (a part of their
@@ -8878,8 +8881,8 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'SA19 state: the notice of a switch to Jones names the weight on slime and the reach to fresh ground',
     STATE_TS,
-    "  'frontFlux',\n  'slimeWeight',\n  'freshReach',\n]);",
-    "  'frontFlux',\n]);",
+    "'frontFlux', 'slimeWeight', 'freshReach']);",
+    "'frontFlux']);",
     'to Jones takes the rules',
     STATE_SPEC,
   ],
@@ -11019,6 +11022,71 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'weight(clock, cells) < 0',
     '',
     NEBULA_FILM_UNIT,
+  ],
+  // Long films, a time lapse and music (ADR 0140).
+  [
+    'FV1 mp4.ts: the index has no room for the sound',
+    MP4,
+    '24 * track.pictures + 12 * blocks',
+    '16 * track.pictures + 0 * blocks',
+    '',
+    MP4_UNIT,
+  ],
+  [
+    'FV2 mp4.ts: the sound goes on behind the last picture',
+    MP4,
+    'Math.min(time, Math.round((length / rate) * scale))',
+    'Math.round((length / rate) * scale)',
+    '',
+    MP4_UNIT,
+  ],
+  [
+    'FV3 film.ts: the music breaks off at the end of a film without a fade',
+    FILM_LOOP,
+    "fade === 'both' ? 'both' : 'end'",
+    'fade',
+    '',
+    'src/ui/film/film.test.ts',
+  ],
+  [
+    'FV4 film.ts: the music has one loudness for a whole picture',
+    FILM_LOOP,
+    '((to - from) * k) / n',
+    '((to - from) * 0) / n',
+    'puts as much music under',
+    FILM_GPU,
+  ],
+  [
+    'FV5 film.ts: an error of the music goes on without it',
+    FILM_LOOP,
+    "        part.close();\n      } catch (err) {\n        fail('sound')(err);",
+    '        part.close();\n      } catch (err) {\n        void err;',
+    'keeps the film so far when the music',
+    FILM_GPU,
+  ],
+  [
+    'FV6 music.ts: the room answers the bass',
+    MUSIC,
+    'room.next(l, r);',
+    'room.next(4 * (l + (bass[0][i] ?? 0)), 4 * (r + (bass[1][i] ?? 0)));',
+    '',
+    MUSIC_UNIT,
+  ],
+  [
+    'FV7 music.ts: the next file begins again behind the part that has sounded',
+    MUSIC,
+    '[this.next, undefined, this.both]',
+    '[this.next, undefined, 0]',
+    '',
+    MUSIC_UNIT,
+  ],
+  [
+    'FV8 state.svelte.ts: a film ends at 8 steps per picture',
+    'src/ui/film/state.svelte.ts',
+    'STEPS = { min: 1, max: 240 }',
+    'STEPS = { min: 1, max: 8 }',
+    '',
+    'src/ui/film/state.test.ts',
   ],
   // The growing net in the show without end (ADR 0130).
   ['NS1 show.ts: every net has the same colors', SHOW, 'COLORS[n % COLORS.length]', 'COLORS[0]', '', SHOW_UNIT],

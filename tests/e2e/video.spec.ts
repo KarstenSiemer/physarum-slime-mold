@@ -144,6 +144,65 @@ test('the card Video frames the film and exports it with the same steps between 
   expect(errors).toEqual([]);
 });
 
+test('a film gets a length in minutes, a time lapse and the music of a file', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  await standIns(page, true);
+  await open(page, '?film=tiny');
+  await page.keyboard.press('v');
+  // An hour is a length like any other.
+  const minutes = card(page).getByRole('spinbutton', { name: 'Length in minutes' });
+  const seconds = card(page).getByRole('spinbutton', { name: 'Seconds of the length' });
+  await expect(minutes).toHaveValue('0');
+  await expect(seconds).toHaveValue('30');
+  await minutes.fill('60');
+  await seconds.fill('75');
+  await seconds.press('Tab');
+  await expect(minutes).toHaveValue('61');
+  await expect(seconds).toHaveValue('15');
+
+  // The scene has 240 steps per second: 4 per picture, and 12 at three times the speed.
+  await card(page).getByLabel('Speed').selectOption('3 × (12 steps per picture)');
+  await card(page).getByLabel('From now').check();
+  await card(page).getByRole('combobox', { name: 'Music' }).selectOption('Your own files');
+  const button = card(page).getByRole('button', { name: 'Export video' });
+  await expect(button).toBeDisabled();
+  // Two seconds of a tone, as a WAV file.
+  const wav = Buffer.alloc(44 + 2 * 96_000);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(48_000, 24);
+  wav.writeUInt32LE(96_000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(2 * 96_000, 40);
+  for (let i = 0; i < 96_000; i++) wav.writeInt16LE(Math.round(16_000 * Math.sin(i / 10)), 44 + 2 * i);
+  await card(page).getByLabel('Music files').setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: wav });
+  await expect(card(page).getByText('tone.wav: 2 s')).toBeVisible(LONG);
+  const axe = await new AxeBuilder({ page }).include('#video').analyze();
+  expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+
+  await page.evaluate(() => {
+    const e = globalThis.physarum;
+    if (e) e.paused = true;
+  });
+  const step = await page.evaluate(() => globalThis.physarum?.sim.step ?? NaN);
+  await button.click();
+  await expect(card(page).getByText(/^Saved: 0\.2 s, /)).toBeVisible(LONG);
+  expect(await page.evaluate(() => globalThis.physarum?.sim.step)).toBe(step + 11 * 12);
+  const sound = await page.evaluate(
+    () => (globalThis as unknown as { filmSound: { parts: number; samples: number; loudest: number } }).filmSound,
+  );
+  expect(sound).toMatchObject({ parts: 12, samples: 9600 });
+  expect(sound.loudest).toBeGreaterThan(0.4);
+  expect(errors).toEqual([]);
+});
+
 test('an export ends the count to the hidden controls, and the page stays as it is until the end', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = watchErrors(page);

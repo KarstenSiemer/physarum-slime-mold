@@ -349,6 +349,12 @@ encoder of the browser; `src/ui/film/mp4.ts` writes the file while it runs. Ever
 in `src/ui/film/layers.ts`: Save PNG and a film draw them from there, and in a film they advance by its time, not by the
 clock. `?film=tiny` makes a film of 12 small pictures for the tests.
 
+**Length, speed and music of a film** (ADR 0140). `speeds()` in `src/ui/film/state.svelte.ts` gives the speeds in times of the
+scene, each a whole number of steps per picture. `src/ui/film/music.ts` holds the music: `Composer` makes a tune from a number,
+and `Playlist` plays the files of the user. Both give the next samples when asked. `makeFilm()` asks for 800 after each picture,
+fades them (`loudOf()`) and hands them to the AAC encoder of the browser, and `Mp4Writer.addSound()` puts them into a second
+track. `src/ui/film/music.svelte.ts` keeps the choice, which both cards share.
+
 **Films of the Nebula** (ADR 0129). `makeFilm()` takes its pictures from a source (`FilmSource`): `engineSource()` for the
 scenes, `nebulaSource()` in `src/nebula/film.ts` for both kinds of nebula. `exportTo()` in `src/ui/film/state.svelte.ts` asks
 for the file and runs the export for both cards, and they share the parts `FilmFields`, `FilmProgress` and `FilmSaved`. The

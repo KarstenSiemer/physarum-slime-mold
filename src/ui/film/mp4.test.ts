@@ -152,6 +152,78 @@ describe('the MP4 writer', () => {
     expect([...entry.subarray(avcc + 4, avcc + 4 + RECORD.length)]).toEqual(RECORD);
   });
 
+  it('keeps the sound in a track of its own, which ends with the last picture', async () => {
+    const sink = new Memory();
+    const writer = new Mp4Writer(sink, { width: 320, height: 180, fps: 60, pictures: 60, sound: 48_000 });
+    const record = { decoderConfig: { codec: 'mp4a.40.2', sampleRate: 48_000, numberOfChannels: 2 } };
+    const description = Uint8Array.of(0x11, 0x90);
+    for (let i = 0; i < 60; i++) {
+      await writer.add(chunk(i, 10, i % 30 === 0 ? 'key' : 'delta'), i ? {} : meta);
+      // 48 blocks of 1,024 samples: a little more than the second of the pictures.
+      if (i < 48)
+        await writer.addSound(
+          chunk(100 + i, 20 + i),
+          i ? {} : { decoderConfig: { ...record.decoderConfig, description } },
+        );
+    }
+    await writer.finish();
+    const moov = at(boxes(sink.bytes), 'moov').bytes;
+    // The second track of the index: boxes() keeps the last one of each path.
+    const all = boxes(sink.bytes);
+    expect(at(all, 'moov/mvhd').body.getUint32(96)).toBe(3);
+    expect(String.fromCharCode(...moov).match(/trak/g)).toHaveLength(2);
+    const sizes = numbers(at(all, `${STBL}stsz`).body, 12);
+    expect(sizes).toEqual(Array.from({ length: 48 }, (_, i) => 20 + i));
+    const offsets = at(all, `${STBL}co64`).body;
+    for (const [i, length] of sizes.entries()) {
+      const from = Number(offsets.getBigUint64(8 + 8 * i));
+      expect([...new Set(sink.bytes.subarray(from, from + length))], `block ${i}`).toEqual([100 + i]);
+    }
+    expect(numbers(at(all, `${STBL}stts`).body, 4)).toEqual([1, 48, 1024]);
+    const media = at(all, 'moov/trak/mdia/mdhd').body;
+    expect([media.getUint32(12), media.getUint32(16)]).toEqual([48_000, 48 * 1024]);
+    // One second of 60,000 units, and not the 1.024 s of the blocks.
+    expect(numbers(at(all, 'moov/trak/edts/elst').body, 4).slice(0, 3)).toEqual([1, 60_000, 0]);
+    const entry = at(all, `${STBL}stsd`).bytes;
+    const esds = String.fromCharCode(...entry).indexOf('esds');
+    expect([...entry.subarray(esds + 8)]).toEqual([
+      ...[3, 25, 0, 0, 0],
+      ...[4, 17, 0x40, 0x15, 0, 0, 0],
+      // The most and the mean bits per second: blocks of 67 and of 43.5 bytes.
+      ...[0, 0, 0x62, 0x25, 0, 0, 0x3f, 0xb9],
+      ...[5, 2, 0x11, 0x90],
+      ...[6, 1, 2],
+    ]);
+  });
+
+  it('holds the index of the longest film, with sound: 12 hours', { timeout: 60_000 }, async () => {
+    const [pictures, blocks] = [12 * 3600 * 60, 12 * 3600 * 46.875];
+    let [index, end] = [0, 0];
+    const sink: Sink = {
+      write: ({ position, data }) => {
+        if (position === 0) index = data.length;
+        else end = Math.max(end, position);
+        return Promise.resolve();
+      },
+      close: () => Promise.resolve(),
+    };
+    const writer = new Mp4Writer(sink, { width: 320, height: 180, fps: 60, pictures, sound: 48_000 });
+    const described = { decoderConfig: { codec: 'mp4a.40.2', sampleRate: 48_000, numberOfChannels: 2 } };
+    const nothing = { copyTo: () => undefined };
+    for (let i = 0; i < pictures; i++) {
+      const timestamp = Math.round((i * 1e6) / 60);
+      await writer.add({ type: i % 30 === 0 ? 'key' : 'delta', timestamp, byteLength: 4, ...nothing }, i ? {} : meta);
+      if (i < blocks)
+        await writer.addSound(
+          { byteLength: 4, ...nothing },
+          i ? {} : { decoderConfig: { ...described.decoderConfig, description: Uint8Array.of(0x11, 0x90) } },
+        );
+    }
+    expect(await writer.finish()).toBe(end + 4);
+    // The first picture starts where the index ends.
+    expect(index).toBeGreaterThan(20 * pictures);
+  });
+
   it('fails when the encoder did not describe its pictures', async () => {
     const writer = new Mp4Writer(new Memory(), { width: 320, height: 180, fps: 60, pictures: 1 });
     await writer.add(chunk(0, 5, 'key'));
