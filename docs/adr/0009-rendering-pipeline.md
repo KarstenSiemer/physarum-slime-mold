@@ -18,6 +18,7 @@
 - Extended by ADR 0116 (2026-12-23): Fine traces lifts thin lines, also in the glow through the height field, and Light
   and shade lights the gel by its form over 13 cells.
 - Extended by ADR 0139 (2026-12-30): the legend of the scent closes by a cross.
+- Extended by ADR 0142 (2026-12-30): gel too thin to show draws the ground, without slope and light.
 
 ## Context
 

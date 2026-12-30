@@ -332,6 +332,54 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
   }, 240_000);
 });
 
+// Both backends sort the agents themselves while they share cells (ADR 0005, ADR 0142). No rule may read the slot: the
+// steps, the way back, growth on the trail and slime that repels give the bytes of a run that never sorts. The last row
+// of the agents' layout holds 19 agents, so slots without an agent move too.
+it.each(Object.entries(BACKENDS))(
+  'the joined rules give the same state on %s after 500 steps, with the agents sorted and unsorted',
+  async (_kind, create) => {
+    const s = scene({
+      boundary: 'dish',
+      layout: 'center',
+      supplyReach: 60,
+      slimeLife: 144,
+      slimeRepels: 0.08,
+      strains: [{ ...defaultStrain(0), sensorAdd: 4, stepAdd: 1, stepSize: 0.5, crowdLimit: 64, stepNoise: 0.7 }],
+    });
+    const foods: FoodStroke[] = [
+      [72, 72],
+      [40, 60],
+      [100, 88],
+    ].map(([x = 0, y = 0]) => [{ kind: 'food', from: [x, y], to: [x, y], radius: 3 }]);
+    const backend = await create(document.createElement('canvas'));
+    const run = async (sortInterval: number) => {
+      const sim = await backend.createSim(s, 144, 144, 6 * 2048 + 19);
+      // Both simulations have `sortInterval`, and Sim does not: only tests and measurements change it.
+      if (!('sortInterval' in sim)) throw new Error('no sort');
+      sim.sortInterval = sortInterval;
+      sim.foodSites(flowSites(foods, 144, 144, 'dish'));
+      sim.paint(foods.flat());
+      sim.run(500);
+      const out = {
+        agents: await sim.readAgents(),
+        trail: await sim.readTrail(),
+        flow: await sim.readFlow(),
+        pressure: await sim.readPressure(),
+        repellent: await sim.readRepellent(),
+        alive: await sim.alive(),
+      };
+      sim.destroy();
+      return out;
+    };
+    const unsorted = await run(0);
+    expect(unsorted.agents.filter(alive).length).toBeGreaterThan(500);
+    expect(unsorted.agents.filter((v) => !alive(v)).length).toBeGreaterThan(20);
+    for (const interval of [32, 7]) expect(await run(interval), `sort every ${interval} steps`).toEqual(unsorted);
+    backend.destroy();
+  },
+  600_000,
+);
+
 it('the joined rules and slime that repels give the same agents on WebGPU and WebGL2 for 200 steps', async () => {
   const s = scene({
     boundary: 'dish',

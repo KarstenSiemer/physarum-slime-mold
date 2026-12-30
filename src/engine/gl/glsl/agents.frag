@@ -7,6 +7,9 @@ uniform sampler2D claims; // highest claim key per cell (collision mode); in mod
 uniform sampler2D clearance; // per clearance tile (walls.frag)
 uniform int agentWidth;
 uniform int mode;
+#if !TERRITORY
+uniform sampler2D order; // mode 0: the id of the agent of each texel, in y (order.frag PASS 3, ADR 0142)
+#endif
 #if TERRITORY
 // Mode 3, the respawns that the budget pays (`pay` in agents.wgsl, ADR 0100): the state of the sinks (sinks.frag PASS
 // 3), texel (1, s) with the budget of strain s in y (and texel (0, s) with its covered foods in w, for the drift of
@@ -393,7 +396,12 @@ bool canClaim(vec4 a, int c, int clear) {
 
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);
+  // The id names the agent: every random draw takes it. The sort moves agents that share cells (mode 0), and with one
+  // agent per cell the slot is the id. The rules of stage 4 run only there.
   uint i = uint(t.y * agentWidth + t.x);
+#if !TERRITORY
+  if (mode == 0) i = uint(texelFetch(order, t, 0).y);
+#endif
   vec4 a = texelFetch(agentsIn, t, 0);
   if (i >= P.grid.z) {
     result = a;

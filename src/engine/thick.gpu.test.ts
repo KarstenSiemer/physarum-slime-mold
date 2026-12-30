@@ -696,7 +696,8 @@ describe.each(Object.entries(BACKENDS))('the rules of shared cells on %s', LIMIT
         if (!gl) throw new Error('no WebGL2 context');
         const source = gl.shaderSource.bind(gl);
         vi.spyOn(gl, 'shaderSource').mockImplementation((shader, code) => {
-          if (code.includes('uniform sampler2D agentsIn')) built.push('advance');
+          // Only agents.frag reads the clearance. The sort reads the agents too (order.frag).
+          if (code.includes('uniform sampler2D clearance;')) built.push('advance');
           else built.push(code.includes('#define CROWD 1') ? 'crowd' : 'other');
           source(shader, code);
         });

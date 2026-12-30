@@ -9,8 +9,8 @@ precision highp usampler2D;
 
 #if PASS == 0
 
-// After a step: the place of each agent into one layer of the memory. WebGL2 never moves agents between slots, so the
-// slot is the id. The layer before lies in the other texture (exposure-trace.ts traceLayers()).
+// After a step: the place of each agent into one layer of the memory. The traces run only with one agent per cell
+// (exposure-trace.ts traceOn()), where WebGL2 never moves agents between slots, so the slot is the id. The layer before lies in the other texture (exposure-trace.ts traceLayers()).
 uniform sampler2D agentsIn;  // x, y, heading, bits (common.glsl)
 uniform usampler2D before;   // the texture that holds the layer before
 uniform int slots;

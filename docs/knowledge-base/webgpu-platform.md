@@ -290,6 +290,8 @@ an outline (ADR 0009, item 11).
   sort, 6.4–7.5 ms at once, 8.0–9.4 after 16 steps, 8.3–9.0 after 32, 10.7–11.3 after 64 and 11.6–12.7 after 128,
   against 14.4–16.2 ms in the agents' own order. In the lab with 2 texels per cell: 7.7–8.8 after 8 steps against
   18.9–20.6 ms, 8.4–9.5 after 32, 10.0–11.4 after 64, 11.6–14.3 after 128.
+- Moving the agents too, in blocks of 32 × 32 texels (2026-12-30, in the app's build, WebGL2, ADR 0142): a step of Living dish
+  from 16.8 to 13.2 ms, and one of Closed rim from 16.7 to 7.4 ms.
 - Not measured: a GPU that renders without tiles (desktop GPUs of other makers). There the scattered order may cost
   less, and the sort costs its 0.6 ms per step all the same.
 

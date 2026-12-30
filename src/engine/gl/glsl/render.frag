@@ -275,6 +275,9 @@ Relief reliefAt(vec2 p, float h) {
 
 // A gel with a wet surface (see gel in render.wgsl). Over a flake of food the gel takes in its colour.
 vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
+  float here = heightFiltered(p);
+  // Gel too thin to show is the ground (ADR 0142).
+  if (here <= mix(0.02, CLEAR_EDGE.x, V.look.y)) return base;
   float a = 1.25 * max(V.scale, 1.0);
   float b = 0.5 * max(V.scale, 1.0);
   vec2 east = vec2(thick(heightFiltered(p + vec2(a, b))), thick(heightFiltered(p + vec2(a, -b))));
@@ -282,7 +285,6 @@ vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
   vec2 south = vec2(thick(heightFiltered(p + vec2(b, a))), thick(heightFiltered(p + vec2(-b, a))));
   vec2 north = vec2(thick(heightFiltered(p + vec2(b, -a))), thick(heightFiltered(p + vec2(-b, -a))));
   vec2 rise = vec2(east.x + east.y - west.x - west.y, south.x + south.y - north.x - north.y) / (4.0 * a);
-  float here = heightFiltered(p);
   // Light and shade (ADR 0116): off, the light takes the slope at p alone.
   float relief = V.look.w;
   Relief form = Relief(vec2(0.0), 1.0);

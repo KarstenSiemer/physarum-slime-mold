@@ -4,12 +4,15 @@
 // 4 deposit into one panel per strain (2 × 2 panels of the grid size), for exact counts without
 // float blending (gl/sim.ts deposit()), 5 start claims (MAX of keys) of agents that wait for a free cell of
 // their own (init.frag).
-// Point k draws the agent of slot k of `order` (order.frag): the agents sorted by the tile of their cell, so that
-// points that follow each other lie close together. Each kind sums integers or takes a maximum, which no order changes.
+// Points that follow each other lie close together on the grid. While agents share cells the sort moves the agents
+// themselves (`sorted` 1, ADR 0142), and point k draws the agent at place k. With one agent per cell the agents stay
+// in the order of their ids, and point k draws the agent that place k of `order` names (order.frag). Each kind sums
+// integers or takes a maximum, which no order changes.
 
 uniform sampler2D agents;
 uniform sampler2D order;
 uniform int agentWidth;
+uniform int sorted;
 uniform int kind;
 uniform int tallySide; // kind 3: side of the square tally target
 uniform vec4 unit;     // kind 4: value per agent
@@ -17,12 +20,21 @@ uniform vec4 unit;     // kind 4: value per agent
 flat out vec4 value;
 
 void main() {
-  int slot = gl_VertexID;
-  int i = int(texelFetch(order, ivec2(slot % agentWidth, slot / agentWidth), 0).y);
-  vec4 a = texelFetch(agents, ivec2(i % agentWidth, i / agentWidth), 0);
+  // The id of the agent, for the kinds of one agent per cell. The agents that moved need none: `i` is their place, by
+  // which kind 3 spreads them.
+  int i = gl_VertexID;
+  ivec2 t;
+  if (sorted == 1) {
+    t = blockTexel(i, textureSize(agents, 0));
+  } else {
+    i = int(texelFetch(order, ivec2(i % agentWidth, i / agentWidth), 0).y);
+    t = ivec2(i % agentWidth, i / agentWidth);
+  }
+  vec4 a = texelFetch(agents, t, 0);
   uint bits = bitsOf(a);
   int s = int(bits & 3u);
-  bool alive = (bits & ALIVE) != 0u && uint(i) < P.grid.z;
+  // A slot past the last agent is never alive (init.frag).
+  bool alive = (bits & ALIVE) != 0u;
   // The cell of the point as cellXY() gives it, (−1, −1) for none: cellCoord() of an index would divide.
   ivec2 c = ivec2(-1);
   ivec2 panel = ivec2(0);

@@ -66,8 +66,9 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
   when it shows something new (a step, an edit, other settings, another view or canvas size, other
   auto levels) and for 30 frames after; paused, the canvas keeps its picture and the stats line reads
   "paused" (ADR 0028). The loop starts no frame while two frames are still on the GPU: the next one
-  runs the steps of the time since the last. The sort of the agents (WebGPU, every 32 steps) takes
-  the place of one step in its frame, so that frame stays inside a refresh interval. _k_
+  runs the steps of the time since the last. The sort of the agents (every 32 steps) takes
+  the place of one step in its frame. On WebGPU that frame stays inside a refresh interval. On WebGL2 a sort of
+  4 million agents takes about 23 ms (ADR 0028), longer than one. _k_
   follows the speed, within a budget of steps per frame that the GPU keeps up with
   (`src/engine/budget.ts`): with two frames still on the GPU at the next frame it drops by a
   quarter (to at least 1), with the GPU idle for over a third of the last frame interval it rises
@@ -220,7 +221,8 @@ these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
 
 The whole step is deterministic on one GPU: integer atomics make the deposit order-independent. Every 32 steps a
 counting sort by 8 × 8 tiles reorders the agents into the second buffer, so agents near each other on the grid run
-together and hit the cache (ADR 0005). The model reads only the id, never the buffer slot.
+together and hit the cache (ADR 0005). The model reads only the id, never the buffer slot. WebGL2 sorts by 64 × 64
+tiles: agents that share cells move, and with one agent per cell only the order of the points changes (ADR 0142).
 
 ### Initial layouts
 

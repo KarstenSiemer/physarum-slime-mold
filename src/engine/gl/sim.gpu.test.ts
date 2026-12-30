@@ -211,8 +211,8 @@ describe.each(PATHS)('float blending %s', (floatBlend) => {
     sim.destroy();
   });
 
-  // The point passes draw in the order of the sort (order.frag, ADR 0028), every 32 steps a new one; the counts must
-  // not notice it. 'center' starts hundreds of agents of each strain in the middle cells, and the grid holds several
+  // The sort moves the agents every 32 steps (order.frag, ADR 0142), and the point passes draw them in that order; the
+  // counts must not notice it. 'center' starts hundreds of agents of each strain in the middle cells, and the grid holds several
   // tiles of ORDER_TILE cells with sides that no tile divides. On a periodic grid without walls every agent moves, so
   // the counts of a step are where the agents are after it.
   it('counts every cell and strain exactly in the order of the sort', async () => {
@@ -401,7 +401,7 @@ describe.each(PATHS)('backend, float blending %s', (floatBlend) => {
   it('reports the memory and grid limits of its counting path', () => {
     expect(backend.supportsCollisions).toBe(floatBlend);
     expect(backend.bytesPerCell).toBe(floatBlend ? BYTES_PER_CELL : BYTES_PER_CELL_HALF_FLOAT);
-    // The order of the point passes and its sort (ADR 0028).
+    // The order of the sort, which also holds the ids of the agents (ADR 0028, ADR 0142).
     expect(backend.bytesPerAgent).toBe(BYTES_PER_AGENT_GL);
     // Covered food needs the 8-bit `presence` target only without float blending (ADR 0022).
     expect(backend.coveredBytesPerCell).toBe(floatBlend ? 0 : COVERED_BYTES_PER_CELL_HALF_FLOAT);
