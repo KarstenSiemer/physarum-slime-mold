@@ -1163,6 +1163,9 @@ export class GlSim implements Sim {
     gl.bindBufferBase(gl.UNIFORM_BUFFER, FLOW_BINDING, flow.ubo);
     // The constants of stage 4 after the sites (territory.ts packTerritory(); ADR 0067, decision 9).
     const block = packTerritory(packFlow(this.settings, this.sites, this.flowData, strain), this.settings);
+    // TODO(ADR 0143): this backend still runs the joined rules with the pressure iteration of the other models, so with
+    // the base conductance of the setting. This line goes when the solver of `//#if JOINED` is here.
+    new Float32Array(block)[4] = this.settings.flowBase;
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, new Uint8Array(block));
   }
 
@@ -1196,6 +1199,15 @@ export class GlSim implements Sim {
     const pressure = strain < flowStrains(this.settings) ? this.flow?.pressure[strain] : undefined;
     if (!pressure) return Promise.resolve(new Float32Array(0));
     return Promise.resolve(readTarget(this.gl, at(pressure, this.flowP)) as Float32Array);
+  }
+
+  /** TODO(ADR 0143): empty until the solver of the joined rules is in flow.frag. */
+  readFlux(): Promise<Float32Array> {
+    return Promise.resolve(new Float32Array(0));
+  }
+
+  writeFlux() {
+    // TODO(ADR 0143): nothing to write until the solver of the joined rules is in flow.frag.
   }
 
   writeFlow(data: Float32Array, strain = 0) {

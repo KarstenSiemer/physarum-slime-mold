@@ -925,7 +925,8 @@ describe('the rules of shared cells', () => {
     expect(offJoined({ ...joined, ...other, coveredFood: true, flowEdges: 4, flowBase: 0.002, flowFull: 0.5 })).toEqual(
       [
         ...['Step order', 'Diffusion passes', 'Trail saturation', 'Random shrinkage', 'Covered food releases less'],
-        ...['Flow over 8 neighbours', 'Base conductance', 'Trail of a full tube'],
+        // Not the neighbours and the base conductance of the flow: the joined rules have their own (ADR 0143).
+        'Trail of a full tube',
       ],
     );
     // The values with a slider are free.

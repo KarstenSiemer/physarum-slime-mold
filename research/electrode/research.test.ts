@@ -130,17 +130,19 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
   // Slime gate adds 108 cases, and no grid changes in them. Since ADR 0122 it holds 51: the four circuits with light
   // add 432 cases, and no grid changes in them. Since ADR 0124 it holds 52: Wide weave adds 108 cases, and no grid
   // changes in them. Since ADR 0133 it holds 53: Living dish adds 108 cases, and no grid changes in them.
-  it('changes five grids of 5,832 cases with the 4 B per cell of the outlines of the poles', async () => {
+  // Since ADR 0143 the flow of the joined rules holds 173 B per cell in place of 84, and one grid of Living dish changes.
+  it('changes six grids of 5,832 cases with the 4 B per cell of the outlines of the poles', async () => {
     const lines = await fitReport();
     const text = [ADR, './README.md'].map((file) => readFileSync(here(file), 'utf8').replace(/\s+/g, ' '));
-    expect(lines[0]).toBe('5832 cases: 5 with another grid');
-    // The five cases, as README.md names them; the ADR names two of them.
+    expect(lines[0]).toBe('5832 cases: 6 with another grid');
+    // The six cases, as README.md names them; the ADR names two of them.
     expect(lines.slice(1)).toEqual([
       'siege on WebGL2, a memory hint of 0.5 GB, a canvas of 390 × 844: 1024 before, 768 now',
       'three-strains on WebGL2, a memory hint of 1 GB, a canvas of 390 × 844: 1024 before, 768 now',
       'siege on WebGL2, a memory hint of 2 GB, a canvas of 390 × 844: 2048 before, 1536 now',
       'maze on WebGL2, a memory hint of 0.5 GB, a canvas of 1000 × 1000: 512 before, 256 now',
       'three-networks on WebGL2, a memory hint of 2 GB, a canvas of 1000 × 1000: 768 before, 512 now',
+      'living-dish on WebGL2 without float blending, a memory hint of 2 GB, a canvas of 1000 × 1000: 768 before, 512 now',
     ]);
     for (const t of text) {
       expect(t).toContain('2,916 cases');

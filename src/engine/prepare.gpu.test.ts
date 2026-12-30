@@ -16,9 +16,9 @@ const BACKENDS = {
 
 /**
  * The default settings (no scene, ''), the start of the app (three-networks, a scene of Jones that senses first) and
- * scenes with other passes: walls, the territories of stage 4, the slime field and growth.
+ * scenes with other passes: walls, the territories of stage 4, the slime field, growth and the joined rules.
  */
-const SCENES = ['', 'maze', 'rival-networks', 'slime-everywhere', 'crown', 'three-networks'];
+const SCENES = ['', 'maze', 'rival-networks', 'slime-everywhere', 'crown', 'three-networks', 'living-dish'];
 
 /** Steps after the start: more than the 32 steps between two sorts of the agents and some growth and shrink rounds. */
 const STEPS = 40;

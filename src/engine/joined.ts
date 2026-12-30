@@ -12,6 +12,8 @@
 //    a net without foods, or with one, does not starve, and it thins slowly when foods come back.
 // 5. Empty tubes close (ADR 0143; `//#if BACK`): an agent does not step from ground that is not starved into a tube that is.
 //    And the flow memory follows the flux at a slower rate (flow.ts packFlow()), also in rule 4.
+// 6. A flux with inertia (ADR 0143; `//#if JOINED` in flow.wgsl): the solver keeps the flux of every edge from step to step,
+//    always over 8 neighbours, and only the blocks near a tube work.
 //
 // flow.ts reads this file, so it imports nothing of the engine.
 import { sharesCells, type Settings } from '../model/params';
@@ -27,6 +29,11 @@ import { sharesCells, type Settings } from '../model/params';
  *   starved (flow.ts FLOW.half).
  * - `rate`: the flow memory follows the flux at this rate per step, in place of FLOW.rate. A tube without flux falls from
  *   the memory of fresh ground to `closed` after 7,500 steps, 4.2 h. This app chose the value; no source gives it.
+ * - `base`: the conductivity of a tube without flow memory, in place of the setting Base conductance. The setting keeps its
+ *   value, so no link and no text changes. The value was fitted.
+ * - `carry`: how slowly a flux follows the pressure. In an iteration the flux q of an edge with the conductance g goes to
+ *   (r q + carry g Δp) / (r + carry), r the root of g. At rest q = g Δp, as in the other models. `relax`: the pressure of a
+ *   cell moves by the flux that is missing in it, over relax · carry · the sum of r over its edges. Both are numerics.
  */
 export const JOINED = {
   death: 0.01,
@@ -37,6 +44,9 @@ export const JOINED = {
   ways: 8,
   closed: 0.01,
   rate: 0.0004,
+  base: 0.005,
+  carry: 0.002,
+  relax: 0.56,
 } as const;
 
 type Grows = Pick<Settings, 'trailGrowth' | 'flow' | 'model' | 'collisions'>;

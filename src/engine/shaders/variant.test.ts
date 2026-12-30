@@ -155,6 +155,32 @@ describe.each([
   });
 });
 
+// The solver of the joined rules (ADR 0143). It comes only with the 8 neighbours. It takes the place of the pass `pressure`
+// and of the flux that `update` works out from the pressure, and in tubes.wgsl the stream reads the flux that it keeps.
+describe.each([
+  [
+    './flow.wgsl',
+    ['@binding(17)', 'presIn', 'fluxIn', 'fn solve', 'fn links', 'CARRY', 'packF(', 'carried('],
+    'fn pressure(',
+  ],
+  ['./tubes.wgsl', ['@binding(9)', 'flux0', 'fluxOf('], 'let own = textureLoad(pressure'],
+] as const)('the solver of the joined rules in %s', (path, words, old) => {
+  const source = read(path);
+  const on = variant(source, ['EIGHT', 'JOINED']);
+
+  it('is in the source only with the name JOINED, and replaces only the lines of its //#else', () => {
+    const skip = elseLines(source, 'JOINED');
+    for (const names of [[], ['TERRITORY'], ['EIGHT'], ['TERRITORY', 'EIGHT']]) {
+      const off = variant(source, names);
+      for (const word of words) expect(off.includes(word), `${word} without the joined rules`).toBe(false);
+      expect(off.includes(old), `${old} with ${names.join('+')}`).toBe(true);
+    }
+    for (const word of words) expect(on.includes(word), word).toBe(true);
+    expect(on.includes(old), old).toBe(false);
+    inOrder(variant(source, ['EIGHT']), on, skip);
+  });
+});
+
 // The rules of agents that share cells (params.ts SHARED_CELL_KEYS): thick trail and uneven steps in the agent pass, and
 // the limit of a crowd in the diffusion. Without them each source is the one of the code before.
 describe('the rules of shared cells', () => {

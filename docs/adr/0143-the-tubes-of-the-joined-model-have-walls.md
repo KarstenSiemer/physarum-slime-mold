@@ -2,7 +2,7 @@
 
 - Status: accepted. The owner decided on 2026-12-27, after he saw the pictures: yes, build it in, since it seems to make our model
   more realistic (translated). On 2026-12-30 he decided that the model is close enough to the organism, so it goes into the app with
-  its faults open. An agent chose the value 0.0004 and the four choices below under the owner's delegation of 2026-11-12.
+  its faults open. An agent chose the value 0.0004, the four choices below and the solver under the owner's delegation of 2026-11-12.
 - Date: 2026-12-27 and 2026-12-30
 - Extends [ADR 0133](0133-the-joined-rules-and-living-dish.md) (the joined rules and Living dish),
   [ADR 0029](0029-flow-in-the-tubes.md) (the rate at which a tube follows its flux) and
@@ -149,6 +149,51 @@ plasm, within 2,500 steps. With eight or nine foods given back it loses nothing 
 WebGPU pays 3 %, which is within the noise. **WebGL2 pays 11 % early and about 30 % late**, where 1.8 times as many agents live.
 One more run of before took 138 ms per step on WebGL2 at step 10,000. Its other three runs did not, so we left it out; we do not know
 its cause. Maze and Tokyo do not run the rule. Their medians differ by 1 %, and Maze on WebGPU by 6 %, which is noise too.
+
+## The solver (second step, 2026-12-30)
+
+An agent chose this step under the owner's delegation. It changes numerics and the base conductance, and no rule of the agents.
+
+**Why.** The solver of ADR 0029 keeps the pressure of the last step. When a tube grows, the same drop of the pressure drives more flux through
+it, so the iteration gains energy. Beside new food the largest flux of Living dish went up to 38,760 and 8,174 (seeds 103 and 106), while a food
+gives 24. A dead net came alive by it. These runs had a prototype of the smell of food too, one run per seed.
+
+| Option                                            | Largest flux, seeds 103 and 106 | Result                                     |
+| ------------------------------------------------- | ------------------------------- | ------------------------------------------ |
+| The solver as it is                               | 38,760 and 8,174                | no                                         |
+| The same, with less momentum in a tube that grows | 2,854 and 218                   | no: the drop still holds the conductance   |
+| **Every edge keeps its flux**                     | 21.6 and 20.9                   | chosen. The still case also settles faster |
+
+**What it does.** [model.md](../model.md), section 8.9, rule 6, has the equations. The numbers 0.002 and 0.56 take the place of 0.9 and 0.99999 in the solver of ADR 0029.
+They are numerics, no rule of the organism. Below 0.5 in place of 0.56 it is unstable. It runs only with the joined rules, so the code holds two solvers.
+
+**The base conductance is 0.005** in the joined model, and the flow always runs over 8 neighbours. The engine holds both (`JOINED.base` and `flowEight()`), not the
+setting. So no link and no scene changes its text, and `offJoined()` no longer names these two settings.
+
+**Three choices of the port**, against the prototype in `research/`:
+
+1. The first pass takes the pressure of the zero point off when it loads, not when it writes. WebGL2 can do only this.
+2. The second iteration of a pass reads the flux as it is stored. WebGL2 stores it after each iteration, so both backends can give the same bits.
+3. **A cell without an edge and a block at rest hold no pressure and no flux.** In the prototype such a cell kept its old pressure, and every
+   step took the zero point off it again. At step 6,000 of Living dish the largest pressure of such a cell was 2,832, and that of a tube 1,121. A cell that
+   opened again would have started from it.
+
+With these three in the prototype too, the engine gives the same bits: agents, trail, flow memory, pressure and flux of Living dish (2 seeds), Maze, Shortest path and
+Two networks at steps 100, 500 and 2,000, and of Living dish and Maze with a new food at step 600 to step 2,000.
+
+**Memory.** The flow of a strain takes 168 B per cell in place of 80: two copies of the memory, the pressure and the flux (16, 16 and 48 B), and 8 B of
+roots. The lists of the blocks take up to 1 B per cell once. The flux of a strain is now the largest buffer, 48 B per cell, so a device limit on a buffer lowers the grid earlier.
+Living dish gets a smaller grid in 14 of 108 cases (three backends, six memory hints, six canvases), all with a hint of 2 GB or less. The largest change: on
+WebGPU a device with 2 GB runs it at up to 768 cells on the long side, no longer on the lattice of 896 × 896. With 4 GB or more, or without a hint, no grid changes.
+
+**Time of a step** of Living dish at step 6,000 on WebGPU, on an Apple graphics chip, the median of each run in ms, in turns: before 11.0 / 11.3 / 11.0, after
+12.4 / 12.3 / 12.3. That is 11 % more. The dish is full at that step, so most blocks work. Later the net leaves ground free, and that ground costs nothing;
+that time was not measured in the engine.
+
+**WebGL2 does not have it yet.** There the joined rules still run the solver of ADR 0029, with the base conductance of the setting. Its tests carry a TODO.
+
+26 wrong rules (SM1 to SM26) each fail a test. **One choice has no wrong rule**: without choice 2 the two iterations differ only in the last bits, below what the
+tests can tell from the rounding of the compiler. The comparison of the bits above holds it.
 
 ## Consequences
 

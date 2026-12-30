@@ -32,7 +32,7 @@ The panel offers three (ADR 0138): Slime mold, Extended and Jones. A setting sto
 (ADR 0022, ADR 0044). Slime mold is `extended` with the joined rules on (8.9): `ruleSet()` in `src/model/params.ts` works
 it out from the settings. The table `JOINED_MODEL` there holds what it fixes, and `toJoined()` sets it:
 
-- fixed: agents share cells, the flow over 8 neighbours with the base conductance 0.02 and the full level 1, move
+- fixed: agents share cells, the flow over 8 neighbours with the base conductance 0.005 (8.9) and the full level 1, move
   first, one diffusion pass; no growth by windows, no rules of stage 4, no trail saturation, no random shrinkage, and
   covered food releases as much as other food.
 - free, with these values at the start: 1.2 agents per cell, Capacity 1.68, food strength 0.03, scent decay 0.1, Flow
@@ -732,13 +732,13 @@ bytes that it had with the flow of ADR 0029 (18 runs checked, ADR 0031).
   in `src/engine/flow.ts`).
 - **Conductivity**: G = B · (g0 + D) on a tube, 4 B on a tube on food, 0 elsewhere. g0 is the setting Base conductance
   (`flowBase`, ADR 0086): 0.02 by default and in every scene but the Crown of veins, which has 0.002 (ADR 0087), from
-  0.001 to 0.1. At 0.001 the weakest tube, of B = 0.05
+  0.001 to 0.1. The joined rules do not read it: they have 0.005 (8.9). At 0.001 the weakest tube, of B = 0.05
   and D = 1e-4, still conducts 5.5 times the ghost conductance below.
 - **Edge conductance**: the harmonic mean H(a, b) = 2ab / (a + b), 0 if a or b is 0, times the weight w of the edge.
   The pressure solve uses Ĝ = w · H(G_a + 1e-5, G_b + 1e-5), so a cell holds a pressure before it joins the network.
   With 4 neighbours every edge has w = 1.
 - **The flow over 8 neighbours** (ADR 0086, the form of ADR 0081; `flowEdges` 8, 4 by default and in every scene but
-  the Crown of veins, ADR 0087): a
+  the Crown of veins, ADR 0087; always with the joined rules): a
   cell also has an edge to each of its 4 diagonal neighbours, but only where both cells beside that edge are open, so
   no edge passes the corner of a wall. An axis edge has the weight w_a = √2 − 1 ≈ 0.414 and a diagonal edge
   w_d = 1 − 1/√2 ≈ 0.293, as float32 literals in the passes. Their ratio 1/√2 lets a broad flow read the same flux
@@ -781,7 +781,8 @@ bytes that it had with the flow of ADR 0029 (18 runs checked, ADR 0031).
 ### 8.3 The pressure
 
 Kirchhoff's law Σ_n Ĝ_cn (P_c − P_n) = σ_c · I0 · h_c over the edges of c (8.1), solved with 16 iterations per step of
-damped Jacobi with momentum, in each lane, from the pressure of the last step:
+damped Jacobi with momentum, in each lane, from the pressure of the last step. The joined rules have another solver (8.9,
+rule 6):
 
 - P* = (Σ_n Ĝ_cn P_n + σ_c I0 h_c) / Σ_n Ĝ_cn; while the rules of stage 4 run, the sources and the sinks of 8.7 add
   q_c to the sum above the line. Over 8 neighbours the passes sum the axis edges and the diagonal edges apart, and
@@ -798,7 +799,7 @@ shifts the whole history and changes no difference.
 
 - Flux of a cell: Q = ½ · Σ_n w_n · H(G_c, G_n) · |P_c − P_n| over the edges of c (8.1), per lane, with G and P of the
   last step: N4 with w = 1, or the 8 edges with w_a and w_d. A vein of one cell along a diagonal then reads its flux as
-  one along an axis does.
+  one along an axis does. With the joined rules Q is ½ of the sum of the sizes of the fluxes that their solver keeps (8.9).
 - f(Q) = Q^1.8 / (1 + Q^1.8) (Tero et al. 2010, γ = 1.8), averaged over the 4 lanes.
 - On a tube, while at least 2 sites had a role in the flow of the strain in the last step (at their ports of that step):
   D ← max(1e-4, D + 0.003 · (f − D)), Tero's dD/dt = f(|Q|) − D at a rate of 0.003 per step, or 0.0004 with the joined
@@ -943,7 +944,7 @@ The app fits L_R to another grid of a scene: it grows with the long side, if the
 ### 8.9 The joined rules of the body
 
 ADR 0133, ADR 0143. The setting `trailGrowth` b_T, with the flow, with a Supply reach (8.8) and without one agent per cell, 0 = off by
-default. It turns on five rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
+default. It turns on six rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
 and `BACK` in `agents.frag` and `tools.glsl`, `update` in `flow.wgsl` and `flow.frag`, the numbers in `src/engine/joined.ts`,
 CPU copies in `src/engine/joined-reference.ts` and `flow-reference.ts`. s is the strain of the agent, and D, B and R are
 those of s.
@@ -972,6 +973,25 @@ those of s.
    place of 0.003 (8.4), so a tube without flux falls from D = 0.2 to 0.01 in 7,489 steps (4.2 h).
    The trail of a living tube spreads into the cells beside it and holds their B at 0.05 or more. Where D < 0.01 there, they stay closed, a skin of about 5
    cells. No agent steps into it, and none is born in it. So a net that has thinned does not grow out to new food.
+6. **Every edge keeps its flux** (ADR 0143). This solver runs in place of the one of 8.3, always over 8 neighbours and with the base
+   conductance g0 = **0.005** (`JOINED.base`). The flux q of an edge from a to b is a state in each lane. It follows the drop of
+   the pressure with some inertia, and it holds the weight w of its edge:
+   - s = √Ĝ⁰, the root of the edge conductance without its weight, H(G_a + 1e-5, G_b + 1e-5) (8.1), as a half float;
+   - α = s / (s + 0.002);
+   - q ← α · q + α · s · 0.002 · w · (P_a − P_b);
+   - P_c ← P_c − (Σ out q − Σ in q − σ_c I0 h_c) / (0.56 · 0.002 · Σ_n w_n s_n), with the P_c and the h_c of a site solved
+     together.
+
+   At rest q = w · Ĝ⁰ · (P_a − P_b), so the solution is that of 8.3. Only the way to it differs. The solver of 8.3
+   keeps the drop of the pressure from step to step. A tube whose conductance grows then multiplies its flux, and beside new food the flux
+   ran up to a thousand times what a food gives. Here a change of a tube changes only its friction. Each cell stores the flux of its 4
+   own edges (east, south, south-east, south-west). The 4 lanes of an edge lie in 96 bits: 22 bits per lane and one exponent. The
+   update (8.4) and the stream of the picture read this flux.
+
+   The solver works on blocks of 8 × 8 cells. A block works while a tube lies in it, or in the quarter beside it of one of the 8
+   blocks around it (on a periodic grid: anywhere in one of them). A block at rest costs nothing. **A block at rest and a cell without an
+   edge hold no pressure and no flux.** The 16 iterations of a step run two at a time. P̄ of the sites is taken once for both,
+   and the first pass of a step takes the pressure of the zero point off every cell.
 
 - Supply rises toward the nearest covered food. So plasm of a dead end streams through its tube to the body, and the dead
   end empties from its tip.
@@ -1267,9 +1287,12 @@ differ in these points:
   sources as variants (`//#if THICK` in `agents.wgsl`, `//#if CROWD` in `diffuse.wgsl`, `#if THICK` in `agents.frag`,
   `#if CROWD` in `diffuse.frag`). They draw in the same order. Without a rule each pass compiles from the lines of the
   code before, except for the six lanes at the end of `Params`.
+- **The solver of the joined rules (8.9, rule 6) runs on WebGPU only so far** (`//#if JOINED` in `flow.wgsl` and `tubes.wgsl`, ADR
+  0143). On WebGL2 the joined rules still run the solver of 8.3, with the base conductance of the setting.
 - The joined rules (8.9) and the repellent of slime (6.13) are variants too: `TRAIL`, `BACK` and `REPEL`
   (`src/engine/agent-rules.ts`). They draw in the same order on both backends. Where agents share cells no claim conflicts,
-  so both gave the same number of living agents and of cells with a tube over the scene Living dish to step 1,500.
+  so with the same solver both gave the same number of living agents and of cells with a tube over the scene Living dish to
+  step 1,500.
 
 - The placement of the cut (7.2) reads the trail in every pass that looks for the spot: on WebGPU `claim`, `settle`,
   `pay` and `reborn`, on WebGL2 the agent pass and the claim points. All read the trail of the step before.
@@ -1327,6 +1350,7 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 7 cases; bytes 127 and 128; under light; tools; births; the sensors       |
 | The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
 | The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; empty tubes; Rest; walls, light; both backends; `joined.test.ts`     |
+| The solver of the joined rules (8.9)    | `joined.gpu.test.ts`: 60 steps against the CPU copy; Kirchhoff; blocks at rest; Reset; `flux.test.ts`; `tubes.gpu.test.ts`      |
 | The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                |
 | Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link      |
 | The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                  |

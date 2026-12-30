@@ -123,6 +123,7 @@ strains (one `vec4` lane each).
 | growth (while on)  | storage per cell and agent (WebGL2: targets)     | 34 B × W × H     | window counts, births, sums; 6 B per agent (ADR 0025) |
 | view trail, scent  | `rgba32float`, `rg32float` (WebGL2: targets)     | 24 B × W × H     | moving first with 2+ passes only: the view (ADR 0027) |
 | flow (while on)    | `rgba32float` textures: memory × 2, pressure × 3 | 80 B × W × H × S | per strain (S strains, ADR 0031), extended model only |
+| flow (joined)      | memory × 2; buffers: pressure × 2, flux × 2, s   | 168 B × W·H × S  | in place of the row above, WebGPU (ADR 0143)          |
 | tubes (with flow)  | `rgba32float` textures: radius, picture, stream  | 48 B × W × H     | the picture of the tubes, the view only (ADR 0034)    |
 | slime (extended)   | storage `u32` per cell (WebGL2: `R32UI` texture) | 4 B × W × H      | the stamp of the slime of each cell (ADR 0055)        |
 | slime amount       | storage `u32` per cell (WebGL2: `R16UI` × 2)     | 4 B × W × H      | how much slime each cell holds, the view only (0057)  |
@@ -212,6 +213,10 @@ these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
    (`flowMemoryOf()`); a strain that the settings do not hold gets the memory of strain A, which no agent reads. The
    lines of the flow in `agents.wgsl` and `growth.wgsl` stand between `//#if FLOW` markers; a pass without the flow
    compiles from the source without them (`shaders/variant.ts`), so it keeps its bytes.
+   With the joined rules (model.md, section 8.9; ADR 0143) WebGPU runs another solver after `update`, per strain: `reset`, `find`
+   and `gather` list the blocks of 8 × 8 cells at work, `links` writes the roots of the conductances, and 8 passes of `solve` run
+   two iterations each. A group loads its block and a border of 2 cells. The last two passes are indirect, so a block at rest costs
+   nothing. The lines stand between `//#if JOINED` markers.
 8. **The territory passes**, only while the rules of stage 4 run (model.md, section 6.10; ADR 0068): after the growth
    passes the owners (WebGPU: `atomicOr` by each agent; WebGL2: one point per agent into an `R8UI` target, without
    blending), and after the flow the push into the other copy of the territory (WebGPU: one invocation per texel of 4

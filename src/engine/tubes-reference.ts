@@ -185,6 +185,14 @@ const DIAGONALS = [
   [-1, -1],
 ] as const;
 
+/** The own edges of a cell in the solver of the joined rules (ADR 0143): east, south, south-east, south-west. */
+const OWN_EDGES = [
+  [1, 0],
+  [0, 1],
+  [1, 1],
+  [-1, 1],
+] as const;
+
 /** The weights of the edges over 8 neighbours as the passes hold them, float32 (AXIS and DIAG in tubes.wgsl). */
 const [AXIS, DIAG] = [Math.fround(FLOW_EIGHT.axis), Math.fround(FLOW_EIGHT.diag)];
 
@@ -194,12 +202,15 @@ const [AXIS, DIAG] = [Math.fround(FLOW_EIGHT.axis), Math.fround(FLOW_EIGHT.diag)
  * Sim.readFlow() and Sim.readPressure() return them. The sums are 32-bit floats, as on the GPU, so the same lane has
  * the largest flux. `eight`: over 8 neighbours (ADR 0086), as the flow then runs: the axis edges with the weight AXIS,
  * and the diagonal edges with DIAG where both cells beside the edge are open (in the arena and no cell of a wall).
+ * `fluxes`: with the joined rules (ADR 0143) per strain the flux that the solver keeps, 16 values per cell as
+ * Sim.readFlux() returns them. It takes the place of the pressures, over 8 neighbours, and it holds the weights.
  */
 export function tubeStream(
   grid: TubeGrid,
   memories: readonly Float32Array[],
   pressures: readonly Float32Array[],
   eight = false,
+  fluxes?: readonly Float32Array[],
 ): Float32Array {
   const { width: w, height: h } = grid;
   const f = Math.fround;
@@ -215,14 +226,31 @@ export function tubeStream(
       // The direction and the speed of the fastest flow: the speed is not yet over STREAM.fast, and not cut.
       let fastest = [0, 0, 0];
       memories.forEach((memory, s) => {
-        const pressure = pressures[s];
+        const kept = fluxes?.[s];
+        const pressure = kept ?? pressures[s];
         const g = memory[c * 4 + 2] ?? 0;
         if (!pressure || (memory[c * 4 + 1] ?? 0) < FLOW.bodyLow || g <= 0) return;
         const [flux, alongX, alongY] = [new Float32Array(4), new Float32Array(4), new Float32Array(4)];
+        /** Adds the stored flux over an edge: an own edge of the cell, or of the neighbour `n` with the other sign. */
+        const add = (stored: Float32Array, n: number, ox: number, oy: number) => {
+          const own = OWN_EDGES.findIndex(([dx, dy]) => dx === ox && dy === oy);
+          const edge = own >= 0 ? own : OWN_EDGES.findIndex(([dx, dy]) => dx === -ox && dy === -oy);
+          for (let lane = 0; lane < 4; lane++) {
+            const value = stored[(own >= 0 ? c : n) * 16 + edge * 4 + lane] ?? 0;
+            const leaves = own >= 0 ? value : -value;
+            flux[lane] = (flux[lane] ?? 0) + Math.abs(leaves);
+            alongX[lane] = (alongX[lane] ?? 0) + ox * leaves;
+            alongY[lane] = (alongY[lane] ?? 0) + oy * leaves;
+          }
+        };
         for (const [ox, oy] of NEIGHBOURS) {
           const n = arenaCell(grid, x + ox, y + oy);
           const gn = n < 0 ? 0 : (memory[n * 4 + 2] ?? 0);
           if (gn <= 0) continue;
+          if (kept) {
+            add(kept, n, ox, oy);
+            continue;
+          }
           // What leaves the cell over this edge: the conductance of the edge is the harmonic mean.
           const edge = f(f(f(2 * g) * gn) / f(g + gn));
           for (let lane = 0; lane < 4; lane++) {
@@ -232,8 +260,8 @@ export function tubeStream(
             alongY[lane] = (alongY[lane] ?? 0) + oy * leaves;
           }
         }
-        if (eight) {
-          for (let lane = 0; lane < 4; lane++) {
+        if (eight || kept) {
+          for (let lane = 0; !kept && lane < 4; lane++) {
             flux[lane] = AXIS * (flux[lane] ?? 0);
             alongX[lane] = AXIS * (alongX[lane] ?? 0);
             alongY[lane] = AXIS * (alongY[lane] ?? 0);
@@ -243,6 +271,10 @@ export function tubeStream(
             const n = arenaCell(grid, x + ox, y + oy);
             const gn = n < 0 ? 0 : (memory[n * 4 + 2] ?? 0);
             if (gn <= 0) continue;
+            if (kept) {
+              add(kept, n, ox, oy);
+              continue;
+            }
             const edge = f(DIAG * f(f(f(2 * g) * gn) / f(g + gn)));
             for (let lane = 0; lane < 4; lane++) {
               const leaves = f(edge * f((pressure[c * 4 + lane] ?? 0) - (pressure[n * 4 + lane] ?? 0)));

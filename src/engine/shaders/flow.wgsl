@@ -27,7 +27,8 @@
 //   Tero's adaptation dD/dt = f(Q) − D with f(Q) = Q^gamma / (1 + Q^gamma) (2007, Eq. 5; 2010), as a mean over the
 //   lanes; then the body from the trail, the new conductivity, and for a food site its roles.
 // - `pressure`: one damped Jacobi iteration of Kirchhoff's law with the acceleration of a second-order Richardson
-//   iteration (the pressure of the iteration before as momentum), from the pressure of the step before.
+//   iteration (the pressure of the iteration before as momentum), from the pressure of the step before. With the joined
+//   rules (`//#if JOINED`, ADR 0143) the solver at `solve` runs in its place, and `update` reads the flux that it keeps.
 // - `takes`, only with the rules of stage 4: what the sink of each cell takes over its conductivity, for the sensors of
 //   the next step (ADR 0075). sim.ts runs it at the start of that step, once per strain.
 //
@@ -94,6 +95,25 @@ override RECENTRE: u32 = 0u;
 // the strain of the pass.
 @group(0) @binding(15) var takeOut: texture_storage_2d<r32float, write>;
 //#endif
+//#if JOINED
+
+// The solver of the joined rules (ADR 0143, `solve` below). The lines between `//#if JOINED` and `//#endif` are part of the
+// source only with the joined rules, with those of EIGHT and with flux.wgsl before them; without them the source is the one
+// of the code before, character for character. Each strain has buffers of its own. A pass reads one copy of the pressure
+// and of the flux and writes the other.
+@group(0) @binding(16) var<storage, read> presIn: array<vec4f>; // the pressure of each cell
+@group(0) @binding(17) var<storage, read_write> presOut: array<vec4f>;
+@group(0) @binding(18) var<storage, read> fluxIn: array<Edges>; // the flux of the own edges of each cell
+@group(0) @binding(19) var<storage, read_write> fluxOut: array<Edges>;
+// The roots of the conductances of the own edges of each cell, 4 half floats, 0 for no edge (GIVES).
+@group(0) @binding(20) var<storage, read_write> roots: array<vec2u>;
+// Per block of 8 × 8 cells the quarters with a tube, then per strain and block 1 while it works.
+@group(0) @binding(21) var<storage, read_write> marks: array<u32>;
+// The indirect size of `solve` (3 words) and of `links` (3), the blocks in the first and in the second list, then the lists:
+// the blocks at work, and the same with the ones that stop in this step. `make` while they are made.
+@group(0) @binding(22) var<storage, read_write> make: array<atomic<u32>>;
+@group(0) @binding(22) var<storage, read> order: array<u32>;
+//#endif
 
 const SITE_BLOCK = 64u;
 const NO_CELL = 0xffffffffu;
@@ -148,6 +168,31 @@ fn diagonalFlux(g: f32, pc: vec4f, q: vec2i) -> vec4f {
   let e = edge(g, conductivity(q));
   if (e <= 0.0) { return vec4f(0.0); }
   return abs(e * (pc - textureLoad(pressureIn, q, 0)));
+}
+//#endif
+//#if JOINED
+
+// The stored flux of the own edge k of the cell at q.
+fn fluxOf(q: vec2i, k: i32) -> vec4f { return unpackF(fluxIn[indexOf(q)].e[k]); }
+
+// The sum of the sizes of the fluxes over the edges of the cell p, whose conductivity is g, from the flux that the solver
+// keeps (ADR 0143). An edge counts while both of its cells conduct. The flux holds its weight AXIS or DIAG.
+fn carried(p: vec2i, g: f32, qe: vec2i, qw: vec2i, qs: vec2i, qn: vec2i) -> vec4f {
+  var f = vec4f(0.0);
+  if (g <= 0.0) { return f; }
+  let qse = diagonalXY(p, vec2i(1, 1), qe, qs);
+  let qnw = diagonalXY(p, vec2i(-1, -1), qw, qn);
+  let qsw = diagonalXY(p, vec2i(-1, 1), qw, qs);
+  let qne = diagonalXY(p, vec2i(1, -1), qe, qn);
+  if (conductivity(qe) > 0.0) { f += abs(fluxOf(p, 0)); }
+  if (conductivity(qs) > 0.0) { f += abs(fluxOf(p, 1)); }
+  if (conductivity(qse) > 0.0) { f += abs(fluxOf(p, 2)); }
+  if (conductivity(qsw) > 0.0) { f += abs(fluxOf(p, 3)); }
+  if (conductivity(qw) > 0.0) { f += abs(fluxOf(qw, 0)); }
+  if (conductivity(qn) > 0.0) { f += abs(fluxOf(qn, 1)); }
+  if (conductivity(qnw) > 0.0) { f += abs(fluxOf(qnw, 2)); }
+  if (conductivity(qne) > 0.0) { f += abs(fluxOf(qne, 3)); }
+  return f;
 }
 //#endif
 
@@ -439,6 +484,9 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   let qs = openXY(p + vec2i(0, 1));
   let qn = openXY(p + vec2i(0, -1));
   // The flux through the cell per lane: half the sum of the absolute fluxes over its edges.
+//#if JOINED
+  var flux = carried(p, m.z, qe, qw, qs, qn);
+//#else
   let pc = textureLoad(pressureIn, p, 0);
   var flux = vec4f(0.0);
   let ge = edge(m.z, conductivity(qe));
@@ -456,6 +504,7 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
     + diagonalFlux(m.z, pc, diagonalXY(p, vec2i(-1, 1), qw, qs))
     + diagonalFlux(m.z, pc, diagonalXY(p, vec2i(1, -1), qe, qn));
   flux = AXIS * flux + DIAG * across;
+//#endif
 //#endif
   flux *= 0.5;
   // f(Q) per lane and its mean. pow(0, gamma) is 0 by hand: not every GPU gives it.
@@ -493,6 +542,271 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   textureStore(memoryOut, p, vec4f(d, body, g, code));
 }
 
+//#if JOINED
+// The solver of the joined rules (ADR 0143). The flux of every edge is a state of its own. It follows the drop of the
+// pressure slowly, and at rest it is g times the drop, as in `pressure` below. So a loop does not swing, and the pressure
+// needs no momentum. Four passes run in place of `pressure`, for each strain:
+// - `reset`, `find` and `gather`: the blocks of 8 × 8 cells that work, as two lists. A block at rest costs nothing.
+// - `links`: the roots of the conductances of the edges, which stay the same for all iterations of a step.
+// - `solve`: two iterations, FLOW_ITERATIONS / 2 times. A group loads its block and a border of 2 cells.
+// A cell without an edge, and a block at rest, hold no pressure and no flux.
+
+// flow.ts and joined.ts hold these numbers (JOINED.carry and JOINED.relax, joined.test.ts).
+const CARRY = 0.002;
+const RELAX = 0.56;
+const WEIGHTS = vec4f(AXIS, AXIS, DIAG, DIAG);
+// The words of `make` before the lists, and the groups in a row of an indirect dispatch. One dimension may have 65,535
+// groups at most, and a grid of 2048 × 2048 cells has 65,536 blocks.
+const LISTS = 8u;
+const ROW = 256u;
+
+fn blocksWide() -> vec2i { return vec2i((P.grid.xy + 7u) / 8u); }
+
+@compute @workgroup_size(1)
+fn reset() {
+  // Two sizes of ROW × 0 × 1 groups, then the two counts.
+  for (var i = 0u; i < LISTS; i++) { atomicStore(&make[i], array<u32, 8>(ROW, 0u, 1u, ROW, 0u, 1u, 0u, 0u)[i]); }
+}
+
+var<workgroup> quarters: atomic<u32>;
+
+// The quarters of each block in which a cell conducts, as 4 bits: north-west, north-east, south-west, south-east.
+@compute @workgroup_size(8, 8)
+fn find(@builtin(global_invocation_id) gid: vec3u, @builtin(workgroup_id) wg: vec3u,
+        @builtin(local_invocation_index) lane: u32) {
+  let p = vec2i(gid.xy);
+  if (p.x < i32(W()) && p.y < i32(H()) && textureLoad(memory, p, 0).z > 0.0) {
+    atomicOr(&quarters, 1u << ((lane & 4u) / 4u + (lane & 32u) / 16u));
+  }
+  workgroupBarrier();
+  if (lane == 0u) { marks[wg.y * u32(blocksWide().x) + wg.x] = atomicLoad(&quarters); }
+}
+
+// The block at b, wrapped on the periodic grid, or −1.
+fn blockAt(b: vec2i) -> i32 {
+  let n = blocksWide();
+  var q = b;
+  if (P.cfg.z == 0u) { q = (b + n) % n; }
+  if (any(q < vec2i(0)) || any(q >= n)) { return -1; }
+  return q.y * n.x + q.x;
+}
+
+// Where `marks` holds whether the block works for the strain of the pass.
+fn workMark(block: i32) -> i32 {
+  let n = blocksWide();
+  return n.x * n.y * (1 + i32(U.f.z)) + block;
+}
+
+// One invocation per block. A block works while a cell conducts in it, or in the quarter of a block beside it that lies next
+// to it: so at least 4 cells of ground around each tube are in. On the periodic grid a whole block beside it counts: the
+// last block of a side that is no multiple of 8 is not full, so its quarters do not tell the distance. The second list also
+// holds the blocks that stop in this step: `links` clears them.
+@compute @workgroup_size(8, 8)
+fn gather(@builtin(global_invocation_id) gid: vec3u) {
+  let n = blocksWide();
+  let b = vec2i(gid.xy);
+  if (any(b >= n)) { return; }
+  // The quarters that lie next to the block, for the 3 × 3 blocks around it.
+  var near = array<u32, 9>(8u, 12u, 4u, 10u, 15u, 5u, 2u, 3u, 1u);
+  var on = false;
+  for (var k = 0; k < 9; k++) {
+    let q = blockAt(b + vec2i(k % 3 - 1, k / 3 - 1));
+    if (q >= 0) { on = on || (marks[q] & select(near[k], 15u, P.cfg.z == 0u)) != 0u; }
+  }
+  let me = workMark(b.y * n.x + b.x);
+  let was = marks[me] == 1u;
+  marks[me] = select(0u, 1u, on);
+  let word = u32(b.x) | (u32(b.y) << 16u);
+  if (on) {
+    let slot = atomicAdd(&make[6], 1u);
+    atomicStore(&make[LISTS + slot], word);
+    atomicMax(&make[1], slot / ROW + 1u);
+  }
+  if (on || was) {
+    let slot = atomicAdd(&make[7], 1u);
+    atomicStore(&make[LISTS + u32(n.x * n.y) + slot], word);
+    atomicMax(&make[4], slot / ROW + 1u);
+  }
+}
+
+fn working(q: vec2i) -> bool {
+  return marks[workMark((q.y / 8) * blocksWide().x + q.x / 8)] == 1u;
+}
+
+// The 4 roots as half floats. The rounding is by hand, to the nearest and to the even one of two: WGSL lets pack2x16float()
+// round either way. The roots are 0 or in the range of the normal half floats.
+fn packRoots(v: vec4f) -> vec2u {
+  let b = bitcast<vec4u>(v);
+  let r = bitcast<vec4f>((b + vec4u(0xfffu) + ((b >> vec4u(13u)) & vec4u(1u))) & vec4u(0xffffe000u));
+  return vec2u(pack2x16float(r.xy), pack2x16float(r.zw));
+}
+// The sign bit of the first half says that the cell gives or takes (GIVES).
+const GIVES = 0x8000u;
+fn rootsAt(w: vec2u) -> vec4f { return vec4f(unpack2x16float(w.x & ~GIVES), unpack2x16float(w.y)); }
+
+@compute @workgroup_size(8, 8)
+fn links(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) lid: vec3u) {
+  let slot = wg.y * ROW + wg.x;
+  if (slot >= order[7]) { return; }
+  let n = blocksWide();
+  let b = order[LISTS + u32(n.x * n.y) + slot];
+  let p = vec2i(vec2u(b & 0xffffu, b >> 16u) * 8u + lid.xy);
+  if (p.x >= i32(W()) || p.y >= i32(H())) { return; }
+  let c = indexOf(p);
+  if (!working(p)) {
+    roots[c] = vec2u(0u);
+    presOut[c] = vec4f(0.0);
+    fluxOut[c] = Edges();
+    return;
+  }
+  var s = vec4f(0.0);
+  let m = textureLoad(memory, p, 0);
+  if (openXY(p).x >= 0) {
+    let qe = openXY(p + vec2i(1, 0));
+    let qw = openXY(p + vec2i(-1, 0));
+    let qs = openXY(p + vec2i(0, 1));
+    var to = array<vec2i, 4>(qe, qs, diagonalXY(p, vec2i(1, 1), qe, qs), diagonalXY(p, vec2i(-1, 1), qw, qs));
+    for (var k = 0; k < 4; k++) {
+      if (to[k].x >= 0 && working(to[k])) { s[k] = sqrt(ghostEdge(m.z, to[k])); }
+    }
+  }
+  var word = packRoots(s);
+  if (m.w > 0.0) { word.x |= GIVES; }
+  roots[c] = word;
+}
+
+// The pressure of the reference cell at the start of the step. The first pass takes it off when it loads, off every
+// pressure that it reads.
+fn startLevel() -> vec4f {
+  if (RECENTRE == 1u) { return presIn[indexOf(referenceCell())]; }
+  return vec4f(0.0);
+}
+
+// The mean pressure of the sites that give or take, at the start of the pass: both iterations hold a food against it.
+fn meanLevel() -> vec4f {
+  var level = vec4f(0.0);
+  var count = 0.0;
+  for (var i = 0; i < i32(U.d.w); i++) {
+    let c = port(i);
+    if (c >= 0 && textureLoad(memory, cellCoord(u32(c)), 0).w > 0.0) {
+      level += presIn[c] - startLevel();
+      count += 1.0;
+    }
+  }
+  return level / max(1.0, count);
+}
+
+// The flux that a food gives, solved together with the pressure x of its cell: x = (acc + given(x)) / sum, and given(x) is
+// `much` times the share that its limit leaves at x, as headroom() has it.
+fn limitAt(level: vec4f, acc: vec4f, sum: f32, signs: vec4f, much: f32) -> vec4f {
+  let rest = signs * (acc / sum - level);
+  let most = much / sum;
+  let full = rest + most;
+  let part = (rest + most * U.g.y * U.g.z) / (1.0 + most * U.g.z);
+  let there = select(select(full, part, full > vec4f(U.g.y - 1.0 / U.g.z)), rest, rest >= vec4f(U.g.y));
+  return signs * (there - rest) * sum;
+}
+
+// The new pressure of the cell p that gives or takes: pc before, `off` what leaves over its edges.
+fn pushed(p: vec2i, pc: vec4f, off: vec4f, r: f32) -> vec4f {
+  let acc = r * pc - off;
+  return (acc + limitAt(meanLevel(), acc, r, roleSigns(textureLoad(memory, p, 0).w), U.a.x)) / r;
+}
+
+// The tile of a group: its block and a border of 2 cells on each side. 12,672 bytes of the 16,384 that every device has.
+const TILE = 12;
+var<workgroup> tilePressure: array<vec4f, 144>;
+var<workgroup> tileFlux: array<array<vec4f, 4>, 144>;
+var<workgroup> tileRoots: array<vec2u, 144>;
+
+// The cell at q on the periodic grid. On another grid no edge goes over the border, so it does not matter what lies there.
+fn inside(q: vec2i) -> vec2i {
+  let n = vec2i(P.grid.xy);
+  let a = select(q, q + n, q < vec2i(0));
+  return select(a, a - n, a >= n);
+}
+
+fn storedFlux(c: i32) -> array<vec4f, 4> {
+  let q = fluxIn[c];
+  return array<vec4f, 4>(unpackF(q.e[0]), unpackF(q.e[1]), unpackF(q.e[2]), unpackF(q.e[3]));
+}
+
+@compute @workgroup_size(8, 8)
+fn solve(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) lane: u32) {
+  let slot = wg.y * ROW + wg.x;
+  if (slot >= order[6]) { return; }
+  let b = order[LISTS + slot];
+  let corner = vec2i(vec2u(b & 0xffffu, b >> 16u) * 8u) - 2;
+  let start = startLevel();
+  for (var i = i32(lane); i < TILE * TILE; i += 64) {
+    let c = indexOf(inside(corner + vec2i(i % TILE, i / TILE)));
+    tileRoots[i] = roots[c];
+    tilePressure[i] = presIn[c] - start;
+  }
+  // Each iteration needs one ring of cells less.
+  for (var turn = 0; turn < 2; turn++) {
+    workgroupBarrier();
+    // The flux of the own edges. The last column needs only the edge to the south-west, and the first one all others.
+    let span = TILE - 1 - 2 * turn;
+    for (var j = i32(lane); j < (span + 1) * span; j += 64) {
+      let x = turn + j % (span + 1);
+      let y = turn + j / (span + 1);
+      let i = y * TILE + x;
+      let s = rootsAt(tileRoots[i]);
+      if (all(s == vec4f(0.0))) {
+        if (turn == 0) { tileFlux[i] = array<vec4f, 4>(); }
+        continue;
+      }
+      // Every iteration starts from the flux as it is stored, also the second one of a pass.
+      var was: array<vec4f, 4>;
+      if (turn == 0) { was = storedFlux(indexOf(inside(corner + vec2i(x, y)))); } else {
+        for (var k = 0; k < 4; k++) { was[k] = unpackF(packF(tileFlux[i][k])); }
+      }
+      let a = s / (s + CARRY);
+      let g = a * s * CARRY * WEIGHTS;
+      let pc = tilePressure[i];
+      var q: array<vec4f, 4>;
+      if (x < turn + span) {
+        q[0] = a.x * was[0] + g.x * (pc - tilePressure[i + 1]);
+        q[1] = a.y * was[1] + g.y * (pc - tilePressure[i + TILE]);
+        q[2] = a.z * was[2] + g.z * (pc - tilePressure[i + TILE + 1]);
+      }
+      if (x > 0) { q[3] = a.w * was[3] + g.w * (pc - tilePressure[i + TILE - 1]); }
+      tileFlux[i] = q;
+    }
+    workgroupBarrier();
+    // The pressure moves by what leaves the cell, before the flux is stored.
+    let side = TILE - 2 - 2 * turn;
+    for (var j = i32(lane); j < side * side; j += 64) {
+      let x = turn + 1 + j % side;
+      let y = turn + 1 + j / side;
+      let i = y * TILE + x;
+      let sum = dot(rootsAt(tileRoots[i]), WEIGHTS)
+        + AXIS * (rootsAt(tileRoots[i - 1]).x + rootsAt(tileRoots[i - TILE]).y)
+        + DIAG * (rootsAt(tileRoots[i - TILE - 1]).z + rootsAt(tileRoots[i - TILE + 1]).w);
+      if (sum == 0.0) {
+        tilePressure[i] = vec4f(0.0);
+        continue;
+      }
+      let r = RELAX * CARRY * sum;
+      let off = tileFlux[i][0] + tileFlux[i][1] + tileFlux[i][2] + tileFlux[i][3]
+        - tileFlux[i - 1][0] - tileFlux[i - TILE][1] - tileFlux[i - TILE - 1][2] - tileFlux[i - TILE + 1][3];
+      if ((tileRoots[i].x & GIVES) != 0u) {
+        tilePressure[i] = pushed(inside(corner + vec2i(x, y)), tilePressure[i], off, r);
+      } else {
+        tilePressure[i] -= off / r;
+      }
+    }
+  }
+  workgroupBarrier();
+  let l = vec2i(vec2u(lane % 8u, lane / 8u)) + 2;
+  if (any(corner + l >= vec2i(P.grid.xy))) { return; }
+  let i = l.y * TILE + l.x;
+  let c = indexOf(corner + l);
+  presOut[c] = tilePressure[i];
+  fluxOut[c] = Edges(array(packF(tileFlux[i][0]), packF(tileFlux[i][1]), packF(tileFlux[i][2]), packF(tileFlux[i][3])));
+}
+//#else
 @compute @workgroup_size(8, 8)
 fn pressure(@builtin(global_invocation_id) gid: vec3u) {
   let p = vec2i(gid.xy);
@@ -565,6 +879,7 @@ fn pressure(@builtin(global_invocation_id) gid: vec3u) {
   if (RECENTRE == 1u) { next -= textureLoad(pressureIn, referenceCell(), 0); }
   textureStore(pressureOut, p, next);
 }
+//#endif
 //#if TERRITORY
 
 // `takes`: what the sink of each cell takes over the conductivity G of the cell, take / G, for the sensors of the agent

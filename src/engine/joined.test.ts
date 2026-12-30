@@ -9,6 +9,7 @@ import { closedTo, starves, type JoinedGround } from './joined-reference';
 import { packParams } from './pack';
 import { territoryOn } from './territory';
 import agentsWgsl from './shaders/agents.wgsl?raw';
+import flowWgsl from './shaders/flow.wgsl?raw';
 
 const on: Settings = {
   ...defaultSettings(),
@@ -108,6 +109,11 @@ describe('the joined rules (ADR 0133)', () => {
       JOINED.ways,
       JOINED.closed,
     ]);
+  });
+
+  it('have the same numbers in the solver of flow.wgsl (ADR 0143)', () => {
+    const constant = (name: string) => Number(new RegExp(`\\bconst ${name} = ([\\d.]+);`).exec(flowWgsl)?.[1]);
+    expect([constant('CARRY'), constant('RELAX')]).toEqual([JOINED.carry, JOINED.relax]);
   });
 
   it('are in no scene of before them', () => {

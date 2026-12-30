@@ -441,7 +441,7 @@ export const globalSpec = {
   // scene with the flow. The panel shows it below Flow strength, and the scene Crown of veins has 0.002 (ADR 0087).
   flowBase: {
     label: 'Base conductance',
-    help: 'Only the extended model has this setting, and only with Flow in the tubes. The conductivity of a cell with a tube is its tube body times the sum of this value and its flow memory. The flow memory grows where much flux runs. So at a low value a tube with much flux conducts far better than the thin sheet beside it, and the flux gathers in fewer veins. At a high value the sheet carries more of the flux. 0.02 is the value of the model. With the rules of the growth front, the flow over 8 neighbours and twice the flux to the front, 0.002 gives a growing colony a few main veins that fork toward its rim, as in the scene Crown of veins.',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes. The conductivity of a cell with a tube is its tube body times the sum of this value and its flow memory. The flow memory grows where much flux runs. So at a low value a tube with much flux conducts far better than the thin sheet beside it, and the flux gathers in fewer veins. At a high value the sheet carries more of the flux. 0.02 is the default. Slime mold always has 0.005. With the rules of the growth front, the flow over 8 neighbours and twice the flux to the front, 0.002 gives a growing colony a few main veins that fork toward its rim, as in the scene Crown of veins.',
     min: 0.001,
     max: 0.1,
     step: 0.0001,
@@ -929,7 +929,8 @@ export function reachOn(reach: number, from: number, to: number): number {
 
 /**
  * The names of the rules that Slime mold fixes and that these settings hold in another way. A link from before the three
- * choices can hold them, and it keeps them (ADR 0136). The panel names them, as it shows no control for them.
+ * choices can hold them, and it keeps them (ADR 0136). The panel names them, as it shows no control for them. The
+ * neighbours and the base conductance of the flow are not here: Slime mold has its own and reads no setting (ADR 0143).
  */
 export function offJoined(s: Settings): string[] {
   const { fixed } = JOINED_MODEL;
@@ -939,8 +940,6 @@ export function offJoined(s: Settings): string[] {
     [s.trailSaturation !== fixed.trailSaturation, globalSpec.trailSaturation.label],
     [s.shrink !== fixed.shrink, globalSpec.shrink.label],
     [s.coveredFood !== fixed.coveredFood, coveredFoodHelp.label],
-    [s.flowEdges !== fixed.flowEdges, flowEdgesHelp.label],
-    [s.flowBase !== fixed.flowBase, globalSpec.flowBase.label],
     [s.flowFull !== fixed.flowFull, globalSpec.flowFull.label],
   ] as const;
   return ruleSet(s) === 'joined' ? names.flatMap(([off, name]) => (off ? [name] : [])) : [];

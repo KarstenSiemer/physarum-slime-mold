@@ -8,6 +8,7 @@ import {
   type Settings,
 } from '../model/params';
 import { flowOn, flowStrains } from './flow';
+import { joinedOn } from './joined';
 import { repelsOn } from './repel';
 import { slimeModel } from './slime';
 import { territoryOn } from './territory';
@@ -146,6 +147,24 @@ export const VIEW_BYTES_PER_CELL = 24;
 export const FLOW_BYTES_PER_CELL = 80;
 
 /**
+ * The bytes per cell of the flux of the 4 own edges of a cell with the joined rules (ADR 0143): 3 words for each edge. It
+ * is the largest buffer of the engine per cell, one per strain and copy.
+ */
+export const FLUX_BYTES_PER_CELL = 48;
+
+/**
+ * The same as FLOW_BYTES_PER_CELL with the joined rules (ADR 0143; sim.ts FlowState and SolverState): two copies of the
+ * memory (16 B each), of the pressure (16 B) and of the flux (FLUX_BYTES_PER_CELL), and the roots of the conductances (8 B).
+ */
+export const JOINED_FLOW_BYTES_PER_CELL = 2 * (16 + 16 + FLUX_BYTES_PER_CELL) + 8;
+
+/**
+ * More bytes per cell with the joined rules, once for all strains: the marks and the lists of the blocks at work. At most 7
+ * words of 4 B for each block of 64 cells.
+ */
+export const BLOCK_BYTES_PER_CELL = 1;
+
+/**
  * More bytes per cell while the flow is on, once for all strains: the cells of the food sites (ADR 0029, decision 17;
  * sim.ts `siteCells`, gl/sim.ts siteCells()), an index of 4 B for each, and no cell in two sites (sites.ts).
  */
@@ -153,10 +172,14 @@ export const SITE_BYTES_PER_CELL = 4;
 
 /**
  * The bytes per cell of the flow of these settings: every strain has a flow of its own (ADR 0031), and all share the
- * cells of the food sites; 0 while the flow is off.
+ * cells of the food sites; 0 while the flow is off. The solver of the joined rules holds more (ADR 0143).
  */
-export const flowBytesPerCell = (s: Pick<Settings, 'flow' | 'model' | 'strains'>) =>
-  flowOn(s) ? FLOW_BYTES_PER_CELL * flowStrains(s) + SITE_BYTES_PER_CELL : 0;
+export function flowBytesPerCell(s: Pick<Settings, 'strains'> & Parameters<typeof joinedOn>[0]): number {
+  if (!flowOn(s)) return 0;
+  const joined = joinedOn(s);
+  const own = joined ? JOINED_FLOW_BYTES_PER_CELL : FLOW_BYTES_PER_CELL;
+  return own * flowStrains(s) + SITE_BYTES_PER_CELL + (joined ? BLOCK_BYTES_PER_CELL : 0);
+}
 
 /**
  * More bytes per cell for the picture of the tubes (tubes.ts, ADR 0034): per cell and strain the factor of the radius
@@ -328,9 +351,10 @@ export interface Limits {
 export function fits(s: Settings, w: number, h: number, l: Limits): boolean {
   return (
     estimateBytes(w, h, Math.min(l.maxAgents, capacityCount(s, w, h)), l.bytesPerCell, l.bytesPerAgent) <= l.budget &&
-    // The largest buffer per cell: 16 B (counts). A texture has no limit in bytes, only in its sides: the trail texel
-    // of 16 B, and on WebGPU a texture of the flow with a layer of 16 B per cell for each strain (ADR 0031).
-    w * h * 16 <= l.maxBufferBytes &&
+    // The largest buffer per cell: 16 B (counts), and with the joined rules the flux of a strain (ADR 0143). A texture
+    // has no limit in bytes, only in its sides: the trail texel of 16 B, and on WebGPU a texture of the flow with a
+    // layer of 16 B per cell for each strain (ADR 0031).
+    w * h * (joinedOn(s) ? FLUX_BYTES_PER_CELL : 16) <= l.maxBufferBytes &&
     Math.max(w, h) <= l.maxGridSide
   );
 }

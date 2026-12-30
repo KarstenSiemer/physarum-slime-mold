@@ -4,10 +4,13 @@
 // list that the simulation holds (sites.ts FlowSites). With the rules of stage 4 the update and the pressure take the
 // sinks (ADR 0070; `//#if TERRITORY` in the shaders): sinks.gpu.test.ts checks both backends against that. So do the
 // sensors, by what the sinks take (ADR 0075): flow-sinks.gpu.test.ts. With the flow over 8 neighbours (ADR 0086;
-// `//#if EIGHT` in the shaders), which the block names, the update and the pressure take the diagonal edges too.
+// `//#if EIGHT` in the shaders), which the block names, the update and the pressure take the diagonal edges too. With the
+// joined rules (ADR 0143; `//#if JOINED`) flowCarry() takes the place of flowPressure(), and the update reads its flux.
 import type { Boundary } from '../model/params';
 import { dishRadius } from './brush';
 import { FLOW_CONSTANT_SLOTS, FLOW_EIGHT, FLOW_ITERATIONS, FLOW_SITES, FLOW_TAKE_SLOT, flowRoles } from './flow';
+import { roundFlux } from './flux';
+import { JOINED } from './joined';
 import { RATE_ONE, SINK_STATE_LANES, SUM_ONE } from './sinks';
 import { sumOf } from './sinks-reference';
 import { SUPPLY, supplyOf } from './supply';
@@ -27,6 +30,11 @@ export interface FlowFields {
   pressure: Float32Array;
   /** The pressure one iteration before: the momentum of the iteration. */
   before: Float32Array;
+  /**
+   * With the joined rules (ADR 0143) the flux of each edge as it is stored, 16 values per cell: its 4 own edges (east,
+   * south, south-east, south-west), 4 lanes each, above 0 where the flux leaves the cell (Sim.readFlux()).
+   */
+  flux?: Float32Array;
   /**
    * Per site (FLOW_SITES of them) the port of this step and the port of the step before, as cell indices, −1 for
    * none: `ports` of flow.wgsl for the strain of the block.
@@ -54,6 +62,7 @@ export function flowStart(grid: FlowGrid, fresh: number): FlowFields {
     memory,
     pressure: new Float32Array(n * 4),
     before: new Float32Array(n * 4),
+    flux: new Float32Array(n * 16),
     ports: new Int32Array(FLOW_SITES * 2).fill(-1),
   };
 }
@@ -175,7 +184,7 @@ export function flowPorts(grid: FlowGrid, u: Float32Array, cells: Uint32Array, f
  * before (FlowSinks); a tube then adapts also without two sites with a role (ADR 0070). `loss`: with a supply from the
  * foods what a hop over thick trail costs (supply.ts supplyLoss(), ADR 0132); 0 without it. `shut`:
  * a lit cell passes no supply on (Light shuts the way). `joined`: with the joined rules (ADR 0133) a tube takes back the
- * memory of fresh ground while no flux runs between foods.
+ * memory of fresh ground while no flux runs between foods, and the flux is the one that the solver keeps (ADR 0143).
  */
 export function flowUpdate(
   grid: FlowGrid,
@@ -198,7 +207,9 @@ export function flowUpdate(
   /** The square of the flow memory below which a cell is starved (FLOW.half). */
   const half2 = u[17] ?? 0;
   const strain = Math.trunc(u[22] ?? 0);
-  const flux = flowFlux(grid, fields.memory, fields.pressure, eightOf(u));
+  const flux = joined
+    ? carriedFlux(grid, fields.memory, fields.flux ?? new Float32Array(0))
+    : flowFlux(grid, fields.memory, fields.pressure, eightOf(u));
   // A flux runs between foods while at least two food sites gave or took in the step before, at their ports of that
   // step (fed in flow.wgsl).
   let roled = 0;
@@ -449,6 +460,192 @@ export function flowPressure(
   return out;
 }
 
+/** The nearest half float of a value that is 0 or lies in the range of the normal half floats, and the even one of two. */
+const half = (v: number) => {
+  const view = new DataView(new ArrayBuffer(4));
+  view.setFloat32(0, v);
+  const bits = view.getUint32(0);
+  view.setUint32(0, (bits + 0xfff + ((bits >>> 13) & 1)) & 0xffffe000);
+  return view.getFloat32(0);
+};
+
+/** The cells per side of a block of the solver of the joined rules. */
+const BLOCK = 8;
+
+/**
+ * The blocks of 8 × 8 cells at work in a step of the joined rules, row by row (flow.wgsl `find` and `gather`, ADR 0143): a
+ * block works while a cell conducts in it, or in the quarter of a block beside it that lies next to it. So at least 4
+ * cells of ground around each tube are in. On the periodic grid a whole block beside it counts, since the last block of a
+ * side that is no multiple of 8 is not full.
+ */
+export function blocksAtWork(grid: FlowGrid, memory: Float32Array): Uint8Array {
+  const { width: w, height: h, boundary } = grid;
+  const [bw, bh] = [Math.ceil(w / BLOCK), Math.ceil(h / BLOCK)];
+  const wrap = boundary === 'wrap';
+  const work = new Uint8Array(bw * bh);
+  for (let c = 0; c < w * h; c++) {
+    if (!((memory[c * 4 + 2] ?? 0) > 0)) continue;
+    const [x, y] = [c % w, Math.floor(c / w)];
+    const [bx, by] = [Math.floor(x / BLOCK), Math.floor(y / BLOCK)];
+    // The sides of the block next to the quarter of the cell.
+    const near = (v: number) => (v % BLOCK < BLOCK / 2 ? -1 : 1);
+    for (const dy of wrap ? [-1, 0, 1] : [0, near(y)])
+      for (const dx of wrap ? [-1, 0, 1] : [0, near(x)]) {
+        const [qx, qy] = wrap ? [(bx + dx + bw) % bw, (by + dy + bh) % bh] : [bx + dx, by + dy];
+        if (qx >= 0 && qy >= 0 && qx < bw && qy < bh) work[qy * bw + qx] = 1;
+      }
+  }
+  return work;
+}
+
+/** The steps from a cell to the ends of its 4 own edges in the solver of the joined rules: east, south, south-east, south-west. */
+const OWN = [
+  [1, 0],
+  [0, 1],
+  [1, 1],
+  [-1, 1],
+] as const;
+/** The cells whose own edges end at a cell, by those edges: west, north, north-west, north-east. */
+const FROM = OWN.map(([dx, dy]) => [-dx, -dy] as const);
+
+/**
+ * The flux through each open cell per lane from the stored flux of the edges (FlowFields.flux; flow.wgsl carried(), ADR
+ * 0143), as flowFlux() gives it from the pressure: half the sum of the sizes over the edges between two cells that conduct.
+ * The stored flux holds the weights AXIS and DIAG.
+ */
+export function carriedFlux(grid: FlowGrid, memory: Float32Array, flux: Float32Array): Float32Array {
+  const { width: w, height: h } = grid;
+  const out = new Float32Array(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const c = openCell(grid, x, y);
+      if (c < 0 || !((memory[c * 4 + 2] ?? 0) > 0)) continue;
+      const nbs = neighbours(grid, x, y);
+      const [e = -1, west = -1, s = -1, n = -1] = nbs;
+      const [se = -1, nw = -1, sw = -1, ne = -1] = diagonals(grid, x, y, nbs);
+      // Each edge as the cell that owns it, its number there and the cell at its other end.
+      const own = [e, s, se, sw].map((q, k) => [c, k, q] as const);
+      const others = [west, n, nw, ne].map((q, k) => [q, k, q] as const);
+      for (const [from, edge, end] of [...own, ...others]) {
+        if (end < 0 || !((memory[end * 4 + 2] ?? 0) > 0)) continue;
+        for (let k = 0; k < 4; k++)
+          out[c * 4 + k] = (out[c * 4 + k] ?? 0) + 0.5 * Math.abs(flux[from * 16 + edge * 4 + k] ?? 0);
+      }
+    }
+  return out;
+}
+
+/**
+ * The solver of the joined rules (flow.wgsl `find`, `gather`, `links` and `solve`, ADR 0143): the FLOW_ITERATIONS
+ * iterations of a step, in float32 and in the order of the pass. The flux q of an edge with the conductance g follows the
+ * drop of the pressure slowly (JOINED.carry), and then the pressure of every cell moves by what is missing in it. A pass
+ * runs two iterations, and both hold the pressure of a food against the mean level of the foods at the start of the pass.
+ * The second one reads the flux as it is stored. The pressure moves by the flux before it is stored. A cell without an
+ * edge, and a block at rest, hold no pressure and no flux. `pressure` and `flux`: those of the step before.
+ */
+export function flowCarry(
+  grid: FlowGrid,
+  u: Float32Array,
+  memory: Float32Array,
+  pressure: Float32Array,
+  flux: Float32Array,
+  ports: Int32Array,
+): Required<Pick<FlowFields, 'pressure' | 'flux'>> {
+  const f = Math.fround;
+  const { width: w, height: h } = grid;
+  const [i0, ghost] = [u[0] ?? 0, u[6] ?? 0];
+  const [limit, limitScale] = [u[25] ?? 0, u[26] ?? 0];
+  const [carry, stiff] = [f(JOINED.carry), f(JOINED.relax * JOINED.carry)];
+  const weights = [AXIS, AXIS, DIAG, DIAG];
+  const work = blocksAtWork(grid, memory);
+  const working = (c: number) => work[((c / w / BLOCK) | 0) * Math.ceil(w / BLOCK) + (((c % w) / BLOCK) | 0)] === 1;
+  const wrapped = (x: number, y: number) => ((y + h) % h) * w + ((x + w) % w);
+  // The roots of the conductances of the own edges, as half floats: 0 for no edge.
+  const roots = new Float32Array(w * h * 4);
+  const conducts = (c: number) => f((memory[c * 4 + 2] ?? 0) + ghost);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const c = openCell(grid, x, y);
+      if (c < 0 || !working(c)) continue;
+      const nbs = neighbours(grid, x, y);
+      const [se = -1, , sw = -1] = diagonals(grid, x, y, nbs);
+      [nbs[0] ?? -1, nbs[2] ?? -1, se, sw].forEach((q, k) => {
+        if (q < 0 || !working(q)) return;
+        const [a, b] = [conducts(c), conducts(q)];
+        roots[c * 4 + k] = half(f(Math.sqrt(f(f(f(2 * a) * b) / f(a + b)))));
+      });
+    }
+  const acting = portsOf(u, ports).filter((c) => c >= 0 && (memory[c * 4 + 3] ?? 0) > 0);
+  const ref = acting[0] ?? Math.trunc(u[21] ?? 0) * w + Math.trunc(u[20] ?? 0);
+  const start = [0, 1, 2, 3].map((k) => pressure[ref * 4 + k] ?? 0);
+  // The state of the blocks at work, the pressure less the one of the reference cell.
+  let p = pressure.map((v, i) => (working(i >> 2) ? f(v - (start[i & 3] ?? 0)) : 0));
+  let q = flux.map((v, i) => (working(i >> 4) ? v : 0));
+  let level = [0, 0, 0, 0];
+  for (let i = 0; i < FLOW_ITERATIONS; i++) {
+    if (i % 2 === 0)
+      level = level.map((_, k) =>
+        f(acting.reduce((a, c) => f(a + (p[c * 4 + k] ?? 0)), 0) / Math.max(1, acting.length)),
+      );
+    // The flux of every own edge: `raw` moves the pressure, and `kept` is what the store gives back.
+    const raw = new Float32Array(w * h * 16);
+    const kept = new Float32Array(w * h * 16);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const c = y * w + x;
+        for (let e = 0; e < 4; e++) {
+          const s = roots[c * 4 + e] ?? 0;
+          if (s === 0) continue;
+          const a = f(s / f(s + carry));
+          const g = f(f(f(a * s) * carry) * (weights[e] ?? 0));
+          const [dx, dy] = OWN[e] ?? [0, 0];
+          const to = wrapped(x + dx, y + dy);
+          const at = c * 16 + e * 4;
+          for (let k = 0; k < 4; k++)
+            raw[at + k] = f(f(a * (q[at + k] ?? 0)) + f(g * f((p[c * 4 + k] ?? 0) - (p[to * 4 + k] ?? 0))));
+          kept.set(raw.subarray(at, at + 4), at);
+          roundFlux(kept, at);
+        }
+      }
+    const next = new Float32Array(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const c = y * w + x;
+        const own = c * 4;
+        const from = FROM.map(([dx, dy]) => wrapped(x + dx, y + dy));
+        const mine = weights.reduce((a, wt, e) => f(a + f((roots[own + e] ?? 0) * wt)), 0);
+        const other = (e: number) => roots[(from[e] ?? 0) * 4 + e] ?? 0;
+        const sum = f(f(mine + f(AXIS * f(other(0) + other(1)))) + f(DIAG * f(other(2) + other(3))));
+        if (sum === 0) continue;
+        const r = f(stiff * sum);
+        const code = memory[own + 3] ?? 0;
+        const signs = roleSigns(Math.max(0, code));
+        for (let k = 0; k < 4; k++) {
+          let off = 0;
+          for (let e = 0; e < 4; e++) off = f(off + (raw[c * 16 + e * 4 + k] ?? 0));
+          from.forEach((q, e) => (off = f(off - (raw[q * 16 + e * 4 + k] ?? 0))));
+          const pc = p[own + k] ?? 0;
+          if (!(code > 0)) {
+            next[own + k] = f(pc - f(off / r));
+            continue;
+          }
+          // What a food gives, solved together with the pressure of its cell (flow.wgsl limitAt()).
+          const sign = signs[k] ?? 0;
+          const acc = f(f(r * pc) - off);
+          const rest = f(sign * f(f(acc / r) - (level[k] ?? 0)));
+          const most = f(i0 / r);
+          const full = f(rest + most);
+          const part = f(f(rest + f(f(most * limit) * limitScale)) / f(1 + f(most * limitScale)));
+          const there = rest >= limit ? rest : full > f(limit - f(1 / limitScale)) ? part : full;
+          const given = f(f(sign * f(there - rest)) * r);
+          next[own + k] = f(f(acc + given) / r);
+        }
+      }
+    [p, q] = [next, kept];
+  }
+  return { pressure: p, flux: q };
+}
+
 /**
  * One step of the flow: the ports, the update, then the pressure iterations. `u`: the uniform block; `step` and
  * `seed`: those of the simulation; `cells`: the cells of the sites (sites.ts FlowSites). `sinks`: with the rules of
@@ -469,13 +666,24 @@ export function flowStep(
 ): FlowFields {
   const ports = flowPorts(grid, u, cells, fields);
   const memory = flowUpdate(grid, u, fields, trail, step, seed, ports, sinks?.took, loss, shut, joined);
+  if (joined) {
+    const solved = flowCarry(
+      grid,
+      u,
+      memory,
+      fields.pressure,
+      fields.flux ?? new Float32Array(memory.length * 4),
+      ports,
+    );
+    return { memory, ...solved, before: solved.pressure, ports };
+  }
   const extra = sinks ? sinksAndSources(u, memory, ports, sinks.rates, sinks.state) : undefined;
   let [pressure, before] = [fields.pressure, fields.before];
   for (let i = 0; i < FLOW_ITERATIONS; i++) {
     const next = flowPressure(grid, u, memory, pressure, before, i === 0 ? 1 : i === 1 ? 2 : 0, ports, extra);
     [before, pressure] = [pressure, next];
   }
-  return { memory, pressure, before, ports };
+  return { ...fields, memory, pressure, before, ports };
 }
 
 /** The mean pressure of the four lanes of a cell (`lanes`, Sim.readPressure()), in float32 as the passes compute it. */
