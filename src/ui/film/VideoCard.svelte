@@ -11,7 +11,6 @@
   import './card.css';
   import FilmFields from './FilmFields.svelte';
   import FilmProgress from './FilmProgress.svelte';
-  import FilmRange from './FilmRange.svelte';
   import FilmSaved from './FilmSaved.svelte';
   import {
     cannotExport,
@@ -24,7 +23,7 @@
     sharpGrid,
     sharpness,
     sizes,
-    STEPS,
+    speeds,
   } from './state.svelte';
   import { tip } from '../tip';
 
@@ -194,9 +193,15 @@
   <h3>Export a file</h3>
   <p class="help">Draws the film picture by picture. On a slow computer it takes longer, and the film stays even.</p>
   <FilmFields bind:size={film.size} bind:seconds={film.seconds} bind:fade={film.fade} {sizes}>
-    <FilmRange label="Steps per picture" limits={STEPS} bind:value={film.steps} />
+    <label class="field">
+      <span>Speed</span>
+      <select bind:value={film.steps}>
+        {#each speeds() as { steps, text } (steps)}<option value={steps}>{text}</option>{/each}
+      </select>
+    </label>
     <p class="help">
-      More steps make the slime faster. 1 to 3 look calm. The frame shows this speed if your computer keeps up.
+      For a time lapse take a higher speed. The film stays even, but the export takes longer. The frame shows this speed
+      if your computer keeps up.
     </p>
     <fieldset>
       <legend>Start</legend>

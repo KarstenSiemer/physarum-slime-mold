@@ -1,9 +1,9 @@
-<!-- What every film asks for: its size, its length and the fade. The fields of its card stand between them. -->
+<!-- What every film asks for: its size, its length, the fade and the music. The fields of its card stand between them. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { SIZES, sizeText, type Fade, type SizeId } from './film';
-  import FilmRange from './FilmRange.svelte';
-  import { LENGTH } from './state.svelte';
+  import FilmLength from './FilmLength.svelte';
+  import MusicFields from './MusicFields.svelte';
 
   interface Props {
     size: SizeId;
@@ -21,7 +21,7 @@
     {#each sizes as id (id)}<option value={id}>{sizeText(SIZES[id])}</option>{/each}
   </select>
 </label>
-<FilmRange label="Length" limits={LENGTH} unit="seconds" bind:value={seconds} />
+<FilmLength bind:value={seconds} />
 {@render children()}
 <label class="field">
   <span>Fade</span>
@@ -32,3 +32,4 @@
   </select>
 </label>
 <p class="help">A fade takes 2.5 seconds. With both the film repeats without a hard cut.</p>
+<MusicFields />

@@ -1,7 +1,7 @@
 <!-- How far the film is that is being made, and the button that ends it. `before`: what happens before the first picture. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { bytesText, FPS, timeText } from './film';
+  import { bytesText, FPS, lengthText, timeText } from './film';
   import { film, stopFilm } from './state.svelte';
 
   let { before = '', children }: { before?: string; children: Snippet } = $props();
@@ -22,7 +22,7 @@
   <progress max={run.of} value={run.pictures} aria-label="Progress of the film"></progress>
   <dl>
     <dt>Film so far</dt>
-    <dd>{(run.pictures / FPS).toFixed(1)} of {Number((run.of / FPS).toFixed(1))} seconds</dd>
+    <dd>{lengthText(run.pictures / FPS)} of {lengthText(run.of / FPS)}</dd>
     <dt>Time left</dt>
     <dd>{run.left === undefined ? '…' : timeText(run.left)}</dd>
     <dt>File</dt>

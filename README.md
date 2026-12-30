@@ -86,6 +86,8 @@ the Gel style, Show slime, and the tubes drawn by their flow._
     says “soft in 4K”, press **New run, sharp in 4K** before. Keep the tab in front, and leave room on the disk: 60 s in
     4K take up to 900 MB. The view Nebula has its own card **Video** with an export
     ([ADR 0129](docs/adr/0129-films-of-the-nebula.md)): from the first step with up to 7.5 million agents, or from now.
+    A film lasts up to 12 hours, runs up to 60 times as fast as the scene, and can have music: a tune that the app makes, or
+    your own files ([ADR 0140](docs/adr/0140-long-films-a-time-lapse-and-music.md)).
   - **Record the screen**, for a film in which you play: press **H**. All controls go away. Then start the recorder of
     your computer. The keys 1 to 9 choose a tool. H brings the controls back.
   - **Show without end** ([ADR 0126](docs/adr/0126-the-show-without-end.md)): press **P**. Nine scenes and the growing

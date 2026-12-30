@@ -4,6 +4,7 @@
 import type { Engine } from '../../engine/engine';
 import { OutOfMemoryError } from '../../engine/gpu';
 import { Mp4Writer, type Sink } from './mp4';
+import { RATE, type Music } from './music';
 
 export const FPS = 60;
 /** H.264 High, level 5.2: the largest pictures at 60 per second that most players take. */
@@ -85,6 +86,24 @@ export async function canEncode(size: Size): Promise<boolean> {
   );
 }
 
+/** AAC, the sound that every player of an MP4 knows. 192 kb/s is the most that the encoder of Windows gives. */
+const SOUND: AudioEncoderConfig = {
+  codec: 'mp4a.40.2',
+  sampleRate: RATE,
+  numberOfChannels: 2,
+  bitrate: 192_000,
+  aac: { format: 'aac' },
+};
+
+/** Whether this browser has an encoder for the sound of a film. */
+export async function canEncodeSound(): Promise<boolean> {
+  if (typeof AudioEncoder === 'undefined') return false;
+  return AudioEncoder.isConfigSupported(SOUND).then(
+    ({ supported }) => supported === true,
+    () => false,
+  );
+}
+
 /**
  * The steps of a film. From now, the first picture shows the run as it is. From the beginning, it comes after its first
  * steps: at step 0 no trail lies yet, and the film would open with an empty picture.
@@ -96,6 +115,14 @@ export const bytesOf = (pictures: number, { rate }: Size) => (pictures / FPS) * 
 export function bytesText(bytes: number): string {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
   return bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.ceil(bytes / 1e3)} KB`;
+}
+
+/** The length of a film: exact, unlike timeText(). */
+export function lengthText(seconds: number): string {
+  if (seconds < 60) return `${Number(seconds.toFixed(1))} s`;
+  const whole = Math.floor(seconds);
+  const parts = [`${Math.floor(whole / 3600)} h`, `${Math.floor(whole / 60) % 60} min`, `${whole % 60} s`];
+  return parts.filter((p) => !p.startsWith('0 ')).join(' ');
 }
 
 /** A time that is left: a guess, so no exact number of seconds. */
@@ -143,8 +170,15 @@ export function lightOf(i: number, of: number, fade: Fade): number {
   return t * t * (3 - 2 * t);
 }
 
+/**
+ * How loud the music is when picture `i` begins. It always goes out at the end of the film: a piece that breaks off sounds like
+ * an error. It comes in slowly only where the picture does.
+ */
+export const loudOf = (i: number, of: number, fade: Fade) =>
+  i >= of ? 0 : lightOf(i, of, fade === 'both' ? 'both' : 'end');
+
 /** Why a film ended: at its length, by the button, or by an error. `picture`: a part of the picture was never built. */
-export type End = 'whole' | 'stopped' | 'device' | 'memory' | 'picture' | 'encoder' | 'disk';
+export type End = 'whole' | 'stopped' | 'device' | 'memory' | 'picture' | 'encoder' | 'sound' | 'disk';
 
 /** Where the pictures of a film come from. */
 export interface FilmSource {
@@ -188,10 +222,13 @@ export interface FilmJob {
   fade?: Fade | undefined;
   /** Draws what lies over the simulation. `ms`: the time of the film since the last picture. */
   over?: ((ctx: OffscreenCanvasRenderingContext2D, ms: number) => Promise<void>) | undefined;
+  /** Without it the film has no sound. */
+  music?: Music | undefined;
   stopped: () => boolean;
   onpicture?: ((pictures: number, bytes: number) => void) | undefined;
-  /** Another encoder and another wait than PATIENCE, for tests. */
+  /** Other encoders and another wait than PATIENCE, for tests. */
   Encoder?: typeof VideoEncoder | undefined;
+  SoundEncoder?: typeof AudioEncoder | undefined;
   patience?: number | undefined;
 }
 
@@ -323,6 +360,7 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
     sink,
     over,
     fade = 'none',
+    music,
     stopped,
     Encoder = VideoEncoder,
     patience = PATIENCE,
@@ -336,7 +374,7 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
 
   async function run(): Promise<Film> {
     const ctx = over || fade !== 'none' ? new OffscreenCanvas(width, height).getContext('2d') : undefined;
-    const writer = new Mp4Writer(sink, { width, height, fps: FPS, pictures });
+    const writer = new Mp4Writer(sink, { width, height, fps: FPS, pictures, sound: music && RATE });
     const film: Film = { end: 'whole', error: undefined, pictures: 0, bytes: 0 };
     /** Resolves at the first error: nothing waits longer than that. */
     let broke: () => void = () => undefined;
@@ -354,19 +392,59 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
 
     /** The writes, one after the other, and how many of them are still on their way. */
     let [writes, waiting] = [Promise.resolve(), 0];
+    const write = (add: () => Promise<void>) => {
+      waiting++;
+      writes = writes
+        .then(() => (film.end === 'disk' ? undefined : add()))
+        .catch(fail('disk'))
+        .finally(() => waiting--);
+    };
     const encoder = new Encoder({
       output: (chunk, meta) => {
-        waiting++;
-        writes = writes
-          .then(() => (film.end === 'disk' ? undefined : writer.add(chunk, meta)))
-          .catch(fail('disk'))
-          .finally(() => waiting--);
+        write(() => writer.add(chunk, meta));
       },
       error: fail('encoder'),
     });
+    const sound =
+      music &&
+      new (job.SoundEncoder ?? AudioEncoder)({
+        output: (chunk, meta) => {
+          write(() => writer.addSound(chunk, meta));
+        },
+        error: fail('sound'),
+      });
+    /** The music under picture `i`. */
+    const play = async (i: number) => {
+      if (!music || !sound) return;
+      try {
+        const n = RATE / FPS;
+        const data = new Float32Array(2 * n);
+        const [from, to] = [loudOf(i, pictures, fade), loudOf(i + 1, pictures, fade)];
+        for (const [side, samples] of (await music.read(n)).entries())
+          for (const [k, v] of samples.entries()) data[side * n + k] = v * (from + ((to - from) * k) / n);
+        const part = new AudioData({
+          format: 'f32-planar',
+          sampleRate: RATE,
+          numberOfFrames: n,
+          numberOfChannels: 2,
+          timestamp: Math.round((i * 1e6) / FPS),
+          data,
+        });
+        // An error of the encoder closed it meanwhile.
+        if (sound.state === 'configured') sound.encode(part);
+        part.close();
+      } catch (err) {
+        fail('sound')(err);
+      }
+    };
 
     try {
       encoder.configure(encoderConfig(size));
+      try {
+        sound?.configure(SOUND);
+      } catch (err) {
+        fail('sound')(err);
+      }
       await source.begin(size, {
         fail: (why, err) => {
           fail(why)(err);
@@ -406,7 +484,7 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
         });
         encoder.encode(picture, { keyFrame: i % KEY_EVERY === 0 });
         picture.close();
-        await Promise.race([source.done(), broken]);
+        await Promise.race([Promise.all([source.done(), play(i)]), broken]);
       } catch (err) {
         threw(err);
         break;
@@ -424,8 +502,10 @@ export async function makeFilm(job: FilmJob): Promise<Film> {
 
     // An error of the encoder closes it; what came before it is in the file.
     if (encoder.state === 'configured') await encoder.flush().catch(fail('encoder'));
+    if (sound?.state === 'configured') await sound.flush().catch(fail('sound'));
     await writes;
     if (encoder.state !== 'closed') encoder.close();
+    if (sound && sound.state !== 'closed') sound.close();
     // A stream that failed once writes nothing more: the browser drops the whole file.
     if (writer.pictures > 0 && film.end !== 'disk')
       try {

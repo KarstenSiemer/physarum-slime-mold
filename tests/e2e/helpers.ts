@@ -79,6 +79,34 @@ export const standIns = (page: Page, madeUp: boolean) =>
         this.state = 'closed';
       }
     };
+    const sound = { parts: 0, samples: 0, loudest: 0 };
+    g.filmSound = sound;
+    g.AudioEncoder = class {
+      static isConfigSupported = () => Promise.resolve({ supported: true });
+      state = 'unconfigured';
+      constructor(private readonly init: AudioEncoderInit) {}
+      configure() {
+        this.state = 'configured';
+      }
+      encode(part: AudioData) {
+        const left = new Float32Array(part.numberOfFrames);
+        part.copyTo(left, { planeIndex: 0 });
+        sound.parts++;
+        sound.samples += left.length;
+        sound.loudest = Math.max(sound.loudest, ...left);
+        const chunk = { byteLength: 4, copyTo: () => undefined } as unknown as EncodedAudioChunk;
+        const description = Uint8Array.of(17, 144);
+        this.init.output(chunk, {
+          decoderConfig: { codec: 'mp4a.40.2', sampleRate: 48_000, numberOfChannels: 2, description },
+        });
+      }
+      flush() {
+        return Promise.resolve();
+      }
+      close() {
+        this.state = 'closed';
+      }
+    };
   }, madeUp);
 
 /** The film that standIns() took: its name, its size and its first letters. */

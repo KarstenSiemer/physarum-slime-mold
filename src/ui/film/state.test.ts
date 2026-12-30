@@ -97,6 +97,69 @@ it('starts with the speed of the scene, and keeps the steps that the user chose 
   expect(film.steps).toBe(2);
 });
 
+it('offers speeds in times of the scene, in whole steps per picture, and says what each one is', async () => {
+  const { app, film, loadPreset, openVideo, speeds, STEPS } = await fresh();
+  loadPreset('tokyo'); // 120 steps per second
+  openVideo();
+  const texts = () => speeds().map((s) => s.text);
+  expect(texts().slice(0, 5)).toEqual([
+    '0.5 × (1 step per picture)',
+    '1 ×, as the scene (2 steps per picture)',
+    '1.5 × (3 steps per picture)',
+    '2 × (4 steps per picture)',
+    '3 × (6 steps per picture)',
+  ]);
+  expect(texts().at(-1)).toBe('60 × (120 steps per picture)');
+  // One step per picture is the slowest film. It is faster than a slow scene, and the text says so.
+  app.settings.speed = 30;
+  film.steps = 1;
+  expect(texts()[0]).toBe('2 × (1 step per picture)');
+  // The fastest scene keeps its speed too: before, a film showed it at half of it.
+  app.settings.speed = 960;
+  openVideo();
+  expect(film.steps).toBe(16);
+  expect(texts()).toContain('1 ×, as the scene (16 steps per picture)');
+  expect(speeds().at(-1)?.steps).toBe(STEPS.max);
+  // A choice from another speed stays in the list, once.
+  film.steps = 7;
+  expect(speeds().filter((s) => s.steps === 7)).toHaveLength(1);
+});
+
+it('takes music: a tune of the app with its credit, or files, and says which it cannot read', async () => {
+  vi.stubGlobal('showSaveFilePicker', () => undefined);
+  const { film, noExport } = await fresh();
+  const { music, musicCredit, musicOf, takeFiles } = await import('./music.svelte');
+  film.can = { uhd: true };
+  film.canSound = true;
+  expect(musicOf()).toBeUndefined();
+  music.id = 'dark';
+  music.tune = 3;
+  expect(musicOf()).toBeDefined();
+  expect(musicCredit()).toEqual(['Music: made by the app, dark, tune 3']);
+  music.id = 'files';
+  expect(musicCredit()).toEqual([]);
+  expect(musicOf()).toBeUndefined();
+  expect(noExport()).toBe('Choose a file for the music, or take other music.');
+  const read = (file: Blob) =>
+    file.size === 3
+      ? Promise.resolve([new Float32Array(96_000), new Float32Array(96_000)] as const)
+      : Promise.reject(new Error('made up'));
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  await takeFiles([new File(['abc'], 'a.mp3'), new File(['x'], 'b.txt')], read);
+  expect(music.tracks.map((t) => [t.name, t.seconds])).toEqual([['a.mp3', 2]]);
+  expect(music.said).toBe('The browser cannot read b.txt.');
+  expect(noExport()).toBeUndefined();
+  // A choice of which nothing can be read keeps the last one.
+  await takeFiles([new File(['x'], 'c.txt')], read);
+  expect(music.tracks).toHaveLength(1);
+  const sound = await musicOf(read)?.read(10);
+  expect(sound?.[0]).toHaveLength(10);
+  // Without an encoder for sound the film has none, and nothing asks for a file.
+  music.tracks = [];
+  film.canSound = false;
+  expect(noExport()).toBeUndefined();
+});
+
 /**
  * What the card asks of an engine. `most`: the most cells on the long side that it holds; `full`: with Full power;
  * `maxAgents`: the most agents that it runs.

@@ -18,6 +18,8 @@ import { choicesFor, nebulaBytes, planFor, PLANS, TINY, type Plan } from './size
 
 /** The speeds that a person chooses, on the page and for a film. */
 export const SPEEDS = [0.25, 0.5, 1, 2] as const;
+/** A film of the net can also be a time lapse: it need not keep up with the clock (ADR 0140). */
+export const FILM_SPEEDS = [...SPEEDS, 3, 4, 6, 8] as const;
 
 // The view knows a nebula only by what stands here, so both kinds have the same controls.
 

@@ -29,7 +29,7 @@
   import FilmSaved from '../ui/film/FilmSaved.svelte';
   import { cannotExport, film, noExport, sizes, TINY_PICTURES, type Said } from '../ui/film/state.svelte';
   import { filmColonies, insideAt, orderOf, sizesOf, type FilmOrder, type Measured } from './film';
-  import { PALETTE_NAMES, SPEEDS, type KindPlan, type PaletteId } from './kinds';
+  import { FILM_SPEEDS, PALETTE_NAMES, SPEEDS, type KindPlan, type PaletteId } from './kinds';
   import { tip } from '../ui/tip';
 
   interface Props {
@@ -67,7 +67,9 @@
   const colonies = $derived(filmColonies(page, all, SIZES[size], budget));
   const pictures = $derived(size === 'tiny' ? TINY_PICTURES : choice.seconds * FPS);
 
-  const ordered = () => orderOf({ ...$state.snapshot(choice), size }, page, colonies, pictures, clock());
+  /** Only the net has a time lapse. The choice can come from it when the star web opens. */
+  const fast = $derived(net ? choice.speed : Math.min(choice.speed, SPEEDS[SPEEDS.length - 1] ?? 1));
+  const ordered = () => orderOf({ ...$state.snapshot(choice), size, speed: fast }, page, colonies, pictures, clock());
   const order = $derived(ordered());
   const colony = $derived(order.colony);
 
@@ -180,8 +182,8 @@
           {/if}
           <label class="field">
             <span>Speed</span>
-            <select bind:value={choice.speed}>
-              {#each SPEEDS as value (value)}<option {value}>{value} ×</option>{/each}
+            <select bind:value={() => fast, (speed: number) => (choice.speed = speed)}>
+              {#each net ? FILM_SPEEDS : SPEEDS as value (value)}<option {value}>{value} ×</option>{/each}
             </select>
           </label>
           {#if net}

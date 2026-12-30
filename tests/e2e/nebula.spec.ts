@@ -368,7 +368,7 @@ test('Video exports a film of the nebula, and the page and its address wait for 
   await view.getByRole('button', { name: 'Video' }).click();
   await expect(card).toContainText('60 pictures per second, seed 9, colors Nebula');
   await expect(card).toContainText('on this computer, longer if it does other work', LONG);
-  await expect(card.getByRole('slider', { name: 'Length' })).toBeVisible();
+  await expect(card.getByRole('spinbutton', { name: 'Length in minutes' })).toBeVisible();
   // 12 pictures show no flight, and the card says so.
   await expect(card).toContainText('This film ends before the camera is inside.');
   const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze();

@@ -9,7 +9,9 @@ import {
   FADE_PICTURES,
   filmPage,
   fitBox,
+  lengthText,
   lightOf,
+  loudOf,
   sizeText,
   SIZES,
   stepsOf,
@@ -99,4 +101,27 @@ it('waits for the levels of a picture before the next one: else a slow graphics 
   measured();
   await done;
   expect(order).toEqual(['measured', 'done']);
+});
+
+it('says the length of a film exactly', () => {
+  expect([0.2, 30, 59.98, 60, 90, 3600, 3661.5, 43_200].map(lengthText)).toEqual([
+    '0.2 s',
+    '30 s',
+    '60 s',
+    '1 min',
+    '1 min 30 s',
+    '1 h',
+    '1 h 1 min 1 s',
+    '12 h',
+  ]);
+});
+
+it('lets the music go out at the end of every film, and come in only where the picture does', () => {
+  const of = 1800;
+  for (const fade of ['none', 'end', 'both'] as const) {
+    expect(loudOf(of - 1, of, fade)).toBe(0);
+    expect(loudOf(of, of, fade)).toBe(0);
+    expect(loudOf(of / 2, of, fade)).toBe(1);
+  }
+  expect([loudOf(0, of, 'none'), loudOf(0, of, 'end'), loudOf(0, of, 'both')]).toEqual([1, 1, 0]);
 });
