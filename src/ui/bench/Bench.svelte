@@ -31,7 +31,7 @@
   </p>
 {/if}
 {#if bench.result}
-  {@const { report, plan, text } = bench.result}
+  {const { report, plan, text } = $derived(bench.result)}
   <div class="result">
     <p class="helptext" role="status">{endText(report)}</p>
     <table aria-label="Times of this computer">

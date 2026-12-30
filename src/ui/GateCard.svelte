@@ -57,7 +57,7 @@
           {#each ['OR', 'AND'] as name, i (name)}
             <div>
               <dt>{name} <span class="where">{i === 0 ? 'below' : 'above'}</span></dt>
-              <dd class:on={outputs?.[i] === '1'}>
+              <dd class={{ on: outputs?.[i] === '1' }}>
                 {outputs ? (outputs[i] === '1' ? 'on' : 'off') : '–'}
                 {#if gate.onFood}<span class="where">
                     {gate.onFood[i] ?? 0}
@@ -113,7 +113,7 @@
     </thead>
     <tbody>
       {#each ROWS as row (row)}
-        {@const { right, wrong } = tally(row)}
+        {const { right, wrong } = $derived(tally(row))}
         <tr aria-current={row === inputs && bothStrains() ? 'true' : undefined}>
           <td>{row[0]}</td>
           <td>{row[1]}</td>

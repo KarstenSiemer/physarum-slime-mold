@@ -96,16 +96,7 @@
 
 <svelte:window onpointermove={moved} onpointerdown={pressed} onpointerup={released} />
 
-<button
-  bind:this={button}
-  type="button"
-  class="show"
-  class:near
-  class:tapped
-  class:touch
-  onclick={onshow}
-  {@attach tip('H')}
->
+<button bind:this={button} type="button" class={['show', { near, tapped, touch }]} onclick={onshow} {@attach tip('H')}>
   Show controls
 </button>
 {#if hint}<p class="hint" role="status">H brings the controls back</p>{/if}

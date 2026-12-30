@@ -222,7 +222,7 @@
     <p class="help">{now.shape.text}</p>
   {/if}
   {#if now.sharp}
-    {@const { text, lattice } = now.sharp}
+    {const { text, lattice } = $derived(now.sharp)}
     <button
       type="button"
       class="action"

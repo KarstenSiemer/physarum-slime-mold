@@ -9,7 +9,7 @@
   const halo = HALO.map(([share, color]) => `${color} ${share * 100}%`).join(', ');
 </script>
 
-<span class="lamp" class:on class:dim>
+<span class={['lamp', { on, dim }]}>
   <span class="halo" style:background="radial-gradient(closest-side, {halo})"></span>
   <svg viewBox="0 0 40 40">
     <circle class="glass" cx="20" cy="20" r="18" />

@@ -161,14 +161,13 @@
         </div>
         {#if names !== 'none'}
           {#each plan.patches as patch, i (i)}
-            {@const { lit, text, differs } = patchNow(i)}
+            {const { lit, text, differs } = $derived(patchNow(i))}
             <div class="spot" data-at={patch.at.join(' ')}>
               <span
-                class="name names"
-                class:lit
-                class:differs
-                class:large={names === 'large'}
-                class:small={names === 'small' || names === 'short'}
+                class={[
+                  'name names',
+                  { lit, differs, large: names === 'large', small: names === 'small' || names === 'short' },
+                ]}
               >
                 {names === 'short' ? circuit.inputs[patch.input]?.id : text}
               </span>
@@ -178,7 +177,7 @@
       </div>
       <div class="spot" data-at="{plan.lattice[0] / 2} 0">
         <p class="result names" role="status">
-          <strong class:warm={now.lamps.some(Boolean)}>{circuit.says(row, now.answer)}</strong>
+          <strong class={{ warm: now.lamps.some(Boolean) }}>{circuit.says(row, now.answer)}</strong>
           <span class="phase {now.phase}">{now.word}</span>
         </p>
         <p class="hint">{hint}</p>
