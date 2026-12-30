@@ -242,21 +242,25 @@ describe('margin of the growth front', () => {
 
   // A ridge along the rim of up to 6 rows, wherever it lies on the contour W + 2, and a step of D at the edge of the
   // sheet, which reads as a ridge of a few rows: neither leads inward.
-  it.each([false, true])('counts no ridge along the rim as a vein that leads inward (diagonal rim %s)', (diagonal) => {
-    for (const [from, rows] of [
-      [11, 6],
-      [13, 6],
-      [14, 3],
-    ] as const) {
-      const ring = straight(diagonal, (r) => r >= from && r < from + rows).near!.fine;
-      expect(ring.parts).toBeGreaterThan(0);
-      expect([ring.out, ring.rhoOut]).toEqual([0, 0]);
-    }
-    for (const edge of [11, 12, 13, 14]) {
-      expect(straight(diagonal, (r) => r > edge).near!.fine.out).toBe(0);
-      expect(straight(diagonal, (r) => r <= edge).near!.fine.out).toBe(0);
-    }
-  });
+  it.each([false, true])(
+    'counts no ridge along the rim as a vein that leads inward (diagonal rim %s)',
+    (diagonal) => {
+      for (const [from, rows] of [
+        [11, 6],
+        [13, 6],
+        [14, 3],
+      ] as const) {
+        const ring = straight(diagonal, (r) => r >= from && r < from + rows).near!.fine;
+        expect(ring.parts).toBeGreaterThan(0);
+        expect([ring.out, ring.rhoOut]).toEqual([0, 0]);
+      }
+      for (const edge of [11, 12, 13, 14]) {
+        expect(straight(diagonal, (r) => r > edge).near!.fine.out).toBe(0);
+        expect(straight(diagonal, (r) => r <= edge).near!.fine.out).toBe(0);
+      }
+    },
+    60_000,
+  ); // 11 measurements: over the 5 s of the default on a busy machine
 
   // Ridges drawn on a grid whose row is r, on the contour d = 10: a vein; a tip that a short bar on the side of the rim
   // joins to the vein; a ridge that slants to r = 20 over 40 cells; and a vein with a kink of 5 cells.

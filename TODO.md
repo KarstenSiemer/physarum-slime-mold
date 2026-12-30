@@ -556,9 +556,9 @@ Also open for the owner:
   - Two foods close together: the full net stands for 1,000 steps and then loses 41 to 48 % of its living plasm within 500, since
     all weak tubes reach the limit of the flow memory at the same time.
   - The net keeps growing: fine veins go on branching into the holes, and the picture never comes to rest.
-  - WebGL2 needs 14 to 16 ms per step, and 20.6 ms with its frame (M3 Pro, 2560 × 1600), above the 16.7 ms of 60 steps
-    per second. The cause of the slow agent pass was scattered memory, not the way back over 8 directions (ADR 0142).
-    What is left is the pressure of the flow: 8.3 of the 14.8 ms at step 6,000.
+  - WebGL2 needs 13 ms per step at step 6,000 (M3 Pro). With its frame at 2560 × 1600 a prototype needed 20.6 ms, above
+    the 16.7 ms of 60 steps per second. The cause of the slow agent pass was scattered memory, not the way back over 8 directions (ADR 0142).
+    What is left is the pressure of the flow: 8.3 of the 14.8 ms of the prototype at step 6,000.
 - [ ] Not tried with the joined rules: Tokyo, two strains over a whole scene, the U-shaped trap of Reid et al. 2012, and a
       Flow strength that fits every grid.
 - [x] WebGL2 moves the agents that share cells, and gel too thin to show costs no light (ADR 0142, 2026-12-30).

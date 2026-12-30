@@ -39,7 +39,16 @@ of all scenes stay.
 
 ## Consequences
 
-Measured on an M3 Pro with one seed, 4 or 5 rounds in turns, the frame at 2560 × 1600. The ratio is the median of the pairs.
+The build of the app on WebGL2, `main` (597c23ce) against this change in turns, M3 Pro, one seed, the median of 1,050 steps
+without the picture. Six of eight rounds; in the other two `main` ran at half its speed, so they are left out.
+
+| Scene, steps                | Before  | After   | Ratio |
+| --------------------------- | ------- | ------- | ----- |
+| Living dish, 6,000 to 7,050 | 16.8 ms | 13.2 ms | 0.79  |
+| Closed rim, 3,000 to 4,050  | 16.7 ms | 7.4 ms  | 0.44  |
+
+The prototype, with the ids in two textures of their own and on a commit whose joined rules differ (59d0f1a), 4 or 5 rounds in
+turns, the frame at 2560 × 1600. Its Living dish was slower before and gained more.
 
 | Scene, step         | WebGL2 step           | WebGL2 with its frame | WebGPU with its frame |
 | ------------------- | --------------------- | --------------------- | --------------------- |
@@ -48,7 +57,6 @@ Measured on an M3 Pro with one seed, 4 or 5 rounds in turns, the frame at 2560 �
 | Living dish, 18,000 | 17.4 > 13.8 ms (0.79) |                       | 16.1 > 14.1 ms (0.87) |
 | Closed rim          | 17.8 > 7.8 ms (0.44)  |                       | 9.6 > 8.2 ms (0.86)   |
 
-- The prototype behind this table kept the ids in two textures of their own. The code of the app: @@RATIO@@.
 - Three networks: its agents do not share cells, so they do not move. On WebGPU thin gel gains nothing there (37.2 > 37.4 ms
   with its frame), probably because its net leaves little open ground. On WebGL2 nobody measured it. The pressure of the flow
   is 90 % of its step on WebGPU and 81 % on WebGL2.
