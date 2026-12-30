@@ -696,9 +696,7 @@
 <dialog
   bind:this={dialog}
   tabindex="-1"
-  class:explain={explain || filmCard}
-  class:hidden
-  class:filming
+  class={{ explain: explain || filmCard, hidden, filming }}
   style:--bar="{bar}px"
   aria-labelledby="nebula-title"
   {onkeydown}
@@ -747,7 +745,7 @@
       {/each}
     </div>
     <p class="chip">{kind.art}</p>
-    <div class="chip slow" class:shown={(slow || softer) && !hushed}>
+    <div class={['chip slow', { shown: (slow || softer) && !hushed }]}>
       <span role="status">
         {#if slow}
           Slow here? Fewer agents give more pictures.
@@ -783,8 +781,7 @@
       <!-- The text scrolls, so the keyboard must reach it. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
-        class="text"
-        class:more
+        class={['text', { more }]}
         role="region"
         aria-label="What is this?"
         tabindex="0"
@@ -802,9 +799,9 @@
     </div>
   {/if}
 
-  <p class="message" class:shown={message} class:failed role={failed ? 'alert' : 'status'}>{message}</p>
+  <p class={['message', { shown: message, failed }]} role={failed ? 'alert' : 'status'}>{message}</p>
 
-  <div class="toolbar" class:all={moreControls} role="toolbar" aria-label="Nebula controls" bind:clientHeight={bar}>
+  <div class={['toolbar', { all: moreControls }]} role="toolbar" aria-label="Nebula controls" bind:clientHeight={bar}>
     {#if !failed}
       <div class="group">
         <button

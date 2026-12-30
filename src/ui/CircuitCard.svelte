@@ -43,7 +43,7 @@
 </script>
 
 <div class="circuit-card" role="group" aria-label="Slime circuit">
-  <fieldset class:pairs={square}>
+  <fieldset class={{ pairs: square }}>
     <legend>Switches</legend>
     {#each circuit.inputs as input, i (input.id)}
       <label>
@@ -61,7 +61,7 @@
     {/each}
   </fieldset>
 
-  <p class="result" class:warm={now.lamps.some(Boolean)}>{circuit.says(row, now.answer)}</p>
+  <p class={['result', { warm: now.lamps.some(Boolean) }]}>{circuit.says(row, now.answer)}</p>
   <p class="phase {now.phase}">
     <strong>{now.word}</strong>
     {explain}
@@ -93,8 +93,8 @@
           <tr>
             <th scope="row">{a}</th>
             {#each digits as b (b)}
-              {@const r = binary(a) + binary(b)}
-              <td class:here={r === row} aria-current={r === row ? 'true' : undefined}>
+              {const r = $derived(binary(a) + binary(b))}
+              <td class={{ here: r === row }} aria-current={r === row ? 'true' : undefined}>
                 {a + b}{#if triedRow(r)}<span class="tick" {@attach tip('tried')}>✓</span>{/if}
               </td>
             {/each}
@@ -114,7 +114,7 @@
       </thead>
       <tbody>
         {#each rows as r (r)}
-          <tr class:here={r === row} aria-current={r === row ? 'true' : undefined}>
+          <tr class={{ here: r === row }} aria-current={r === row ? 'true' : undefined}>
             {#each circuit.inputs as input, i (input.id)}<td>{r[i] === '1' ? 'on' : 'off'}</td>{/each}
             <td class="wide">{circuit.says(r, circuit.table(r))}</td>
             <td>

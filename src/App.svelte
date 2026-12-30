@@ -907,21 +907,24 @@
 <svelte:document {onfullscreenchange} />
 
 <main
-  class="app"
-  class:hide={app.hideUi}
-  class:no-names={noNames}
-  class:film={app.video}
-  class:filming={resting}
-  class:with-panel={app.panel || app.video}
-  class:picking={app.scenes}
+  class={[
+    'app',
+    {
+      hide: app.hideUi,
+      'no-names': noNames,
+      film: app.video,
+      filming: resting,
+      'with-panel': app.panel || app.video,
+      picking: app.scenes,
+    },
+  ]}
   style:--top-height="{topHeight}px"
   style:--toolbar-height="{toolbarHeight}px"
   style:--stats-height="{statsHeight}px"
 >
   <!-- The picture: the simulation and what lies over it. For a film it is the frame. -->
   <div
-    class="stage"
-    class:framed
+    class={['stage', { framed }]}
     style:left={framed ? `${frame.left}px` : null}
     style:top={framed ? `${frame.top}px` : null}
     style:width={framed ? `${frame.width}px` : null}
@@ -929,8 +932,7 @@
   >
     <canvas
       bind:this={canvas}
-      class="tool-{tool}"
-      class:patch={overPatch}
+      class={[`tool-${tool}`, { patch: overPatch }]}
       aria-label="Physarum simulation. Use the toolbar to place food, light, walls, electrodes, slime or agents."
       {onpointerdown}
       {onpointermove}
@@ -945,8 +947,7 @@
       on a page of a fixed size and scaled: a line or a text then has the same share of the picture in every window.
     -->
     <div
-      class="over"
-      class:laid
+      class={['over', { laid }]}
       style:width={laid && `${laid.width}px`}
       style:height={laid && `${laid.height}px`}
       style:scale={laid?.scale}
@@ -994,7 +995,7 @@
         <h1>Physarum</h1>
         <button
           type="button"
-          class:open={app.scenes}
+          class={{ open: app.scenes }}
           aria-haspopup="dialog"
           {@attach tip('G')}
           onclick={() => (app.scenes = true)}
@@ -1050,7 +1051,7 @@
     <div class="panel-wrap card" style:--frame-end="0px"><BenchRun /></div>
   {/if}
   {#if app.video}
-    <div class="panel-wrap card" class:ui={!app.filming} id="video" style:--frame-end="{frame.top + frame.height}px">
+    <div class={['panel-wrap card', { ui: !app.filming }]} id="video" style:--frame-end="{frame.top + frame.height}px">
       <VideoCard {nebula} onclose={leaveVideo} />
     </div>
   {:else if app.panel}

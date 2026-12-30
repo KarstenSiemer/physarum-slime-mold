@@ -88,7 +88,7 @@
   <!-- The card says the same in words, so a screen reader skips the picture's names while the panel is open. -->
   <div class="gate-labels" aria-hidden={app.panel || app.video} {@attach follow}>
     {#each LABELS as { name } (name)}
-      <span class={['text names', gate.verdict]} class:state={name === 'state'}>{text(name)}</span>
+      <span class={['text names', gate.verdict, { state: name === 'state' }]}>{text(name)}</span>
     {/each}
     {#each LAMPS as { name }, i (name)}
       <span class="lamp"><Lamp on={bothStrains() && outputs?.[i] === '1'} /></span>

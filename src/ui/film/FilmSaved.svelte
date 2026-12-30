@@ -26,9 +26,9 @@
   }
 </script>
 
-<p class="said" class:saved={said.youTube} role="status" tabindex="-1" bind:this={line}>{said.text}</p>
+<p class={['said', { saved: said.youTube }]} role="status" tabindex="-1" bind:this={line}>{said.text}</p>
 {#if said.youTube}
-  {@const { youTube } = said}
+  {const youTube = $derived(said.youTube)}
   <button type="button" class="action" bind:this={button} onclick={() => void openYouTube(youTube)}>
     Copy text and open YouTube
   </button>

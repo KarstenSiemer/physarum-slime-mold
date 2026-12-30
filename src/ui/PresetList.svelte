@@ -63,7 +63,7 @@
 <button
   bind:this={toggle}
   type="button"
-  class:toggle={value !== undefined}
+  class={{ toggle: value !== undefined }}
   {id}
   aria-expanded={open}
   aria-controls="{id}s"
