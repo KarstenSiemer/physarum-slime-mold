@@ -9,6 +9,7 @@
   [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (the picture of the Nebula in the dialog Scenes).
 - Extended by [ADR 0129](0129-films-of-the-nebula.md) (2026-12-25): the export of a film, which decision 8 left open.
 - Extended by [ADR 0130](0130-the-growing-net-in-the-show.md) (2026-12-25): the net also plays in the show without end.
+- Extended by [ADR 0141](0141-a-pinned-camera-and-lit-clouds-in-the-nebula.md) (2026-12-30): a camera to pin, and a wider zoom.
 
 **In short.** The view Nebula has two kinds. **Growing net** is new and opens by default: up to 7.5 million agents build
 a net of tubes themselves, and the camera flies through it. **Star web** is the nebula of ADR 0120. Both are art.

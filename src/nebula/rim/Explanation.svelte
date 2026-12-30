@@ -36,7 +36,9 @@
 </p>
 <p>
   The space repeats on all sides, so the flight has no end. The camera turns slowly by itself and keeps to the emptier
-  side. Drag to turn it. Inside the net you then fly where you look.
+  side. Drag to turn it. Inside the net you then fly where you look. The mouse wheel stops the flight: go out until you
+  see the whole colony, or close to one tube. The button Pin camera does the same, and a second click goes on with the
+  flight.
 </p>
 
 <h3>What it is not</h3>

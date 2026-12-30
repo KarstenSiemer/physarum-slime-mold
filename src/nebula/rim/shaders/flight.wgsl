@@ -53,6 +53,7 @@ fn go() {
   if (S.step == 0u) {
     C.pivot = vec3f(0.0);
     C.velocity = vec3f(0.0);
+    C.middle = vec3f(0.0);
   }
   C.pivot_before = C.pivot;
   // Very far from the start the numbers get coarse. The volume repeats, so whole boxes can go.
@@ -61,6 +62,7 @@ fn go() {
   C.pivot_before -= back;
   C.eye -= back;
   C.eye_before -= back;
+  C.middle -= back;
   var to = S.speed * S.way;
   if (S.aside > 0.0) { to += S.aside * emptiest(); }
   if (S.dodge > 0.0) {

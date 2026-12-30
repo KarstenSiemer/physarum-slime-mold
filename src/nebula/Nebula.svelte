@@ -52,7 +52,7 @@
   const PHOTO_SIDE = 1920;
   const PHOTO_PIXELS = 3840 * 2160;
   /** Bytes per pixel of a still, for the kind that needs more. */
-  const PHOTO_BYTES = 40;
+  const PHOTO_BYTES = 42;
 
   const query = new URLSearchParams(location.search);
   const tiny = query.get('nebula') === 'tiny';
@@ -82,6 +82,8 @@
   /** On a small screen: the controls that are used less show too. */
   let moreControls = $state(false);
   let paused = $state(false);
+  /** The camera does not move by itself (ADR 0141). */
+  let pinned = $state(false);
   let explain = $state(chosen ?? matchMedia('(min-width: 721px) and (pointer: fine)').matches);
   /** A sentence over the picture: what the view waits for, or why there is none. */
   let message = $state('Starting…');
@@ -253,6 +255,11 @@
       ({ plan } = next);
       nebula = globalThis.nebula = next.nebula;
       nebula.setPalette?.(palette);
+      nebula.onpin = () => {
+        pinned = true;
+        still = 0;
+      };
+      nebula.pin(pinned);
       release = nebula.camera.attach(canvas);
       fit();
       aim(true);
@@ -443,6 +450,12 @@
 
   function pause() {
     if (!growing) paused = !paused;
+  }
+
+  function pin() {
+    pinned = !pinned;
+    nebula?.pin(pinned);
+    still = 0;
   }
 
   function pickPalette(id: PaletteId) {
@@ -665,6 +678,7 @@
     if (ev.key.startsWith('Arrow') && target.closest('.explanation')) return;
     if (ev.key === ' ') pause();
     else if (ev.key.toLowerCase() === 'n') another();
+    else if (ev.key.toLowerCase() === 'c') pin();
     else if (ev.key.toLowerCase() === 'h') hide(!hidden);
     else if (ev.key.toLowerCase() === 'v' && !hidden) toggleFilm();
     else if (!nebula?.camera.key(ev.key)) return;
@@ -704,7 +718,7 @@
   <canvas
     bind:this={canvas}
     tabindex="0"
-    aria-label="Nebula. {kind.label} Drag or use the arrow keys to turn it, plus and minus to zoom, Space to pause, N for another one."
+    aria-label="Nebula. {kind.label} Drag or use the arrow keys to turn it, plus and minus to zoom, C to pin the camera, Space to pause, N for another one."
     hidden={failed}
   ></canvas>
 
@@ -792,6 +806,7 @@
           {paused ? 'Play' : 'Pause'}
         </button>
         <button type="button" onclick={another} title="N">New nebula</button>
+        <button type="button" aria-pressed={pinned} disabled={growing} onclick={pin} title="C">Pin camera</button>
       </div>
       <label class="group list rare">
         <span>Speed</span>

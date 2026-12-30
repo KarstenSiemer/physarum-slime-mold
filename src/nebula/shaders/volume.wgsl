@@ -65,9 +65,23 @@ fn relax(@builtin(global_invocation_id) id: vec3u) {
 @group(0) @binding(6) var smp: sampler;
 @group(0) @binding(7) var fine: texture_3d<f32>;
 
+/** The brightest stars light the gas around them. They come first in the list (web.ts). */
+const LAMPS = 64u;
+fn starlight(p: vec3f) -> f32 {
+  var sum = 0.0;
+  for (var k = 0u; k < LAMPS; k++) {
+    let o = k * 8u;
+    let age = F.time - sources[o + 4u];
+    if (sources[o + 6u] > 0.0 || age <= 0.0) { continue; }
+    let r = length(sway(vec3f(sources[o], sources[o + 1u], sources[o + 2u]), F.time) - p) * 224.0 / F.n;
+    sum += sources[o + 3u] * smoothstep(0.0, 2.5, age) * exp(-r / 11.0) / (1.0 + r * r / 60.0);
+  }
+  return sum;
+}
+
 /**
  * The coarse volume, the density of wide regions: r over about 12 fine cells (the colour of the threads), g over about
- * 20 (the light inside the clouds), b over about 6 (the body of the clouds).
+ * 20 (the light inside the clouds), b over about 6 (the body of the clouds). a is the light of the stars.
  */
 @compute @workgroup_size(4, 4, 4)
 fn region(@builtin(global_invocation_id) id: vec3u) {
@@ -85,5 +99,5 @@ fn region(@builtin(global_invocation_id) id: vec3u) {
     let o = vec3f(vec3i(i & 1, (i >> 1u) & 1, i >> 2u)) * 0.5 + 0.25;
     fresh += min(textureSampleLevel(fine, smp, (vec3f(c) + o) / vec3f(size), 0.0).g, 40.0);
   }
-  textureStore(next, c, vec4f(mix(ring / 7.0, vec3f(fresh / 8.0), vec3f(0.035, 0.012, 0.13)), 0.0));
+  textureStore(next, c, vec4f(mix(ring / 7.0, vec3f(fresh / 8.0), vec3f(0.035, 0.012, 0.13)), starlight((vec3f(c) + 0.5) * F.n / vec3f(size).x)));
 }

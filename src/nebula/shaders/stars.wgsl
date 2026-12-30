@@ -10,6 +10,7 @@ struct Out {
   @location(1) @interpolate(flat) size: f32,
   @location(2) @interpolate(flat) color: vec3f,
   @location(3) @interpolate(flat) reach: f32,
+  @location(4) @interpolate(flat) spikes: f32,
 }
 
 /** A star far behind the box: only the turn of the camera moves it. The gas in front of it dims it. */
@@ -52,7 +53,8 @@ fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> Out {
   let blur = F.aperture * abs(z - V.focus) / z;
   let size = max(0.55, sqrt(mass) * 0.0006 * F.n * V.focal / z);
   let wide = sqrt(size * size + blur * blur);
-  out.reach = min(26.0 * wide + 6.0, 0.4 * V.height);
+  out.spikes = 0.55 * smoothstep(1.6, 4.0, mass) * size / wide;
+  out.reach = min((26.0 + 34.0 * out.spikes) * wide + 6.0, 0.4 * V.height);
   let corner = vec2f(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0;
   let at = vec2f(dot(e, V.right), dot(e, V.up)) * (V.focal / z);
   out.q = corner * out.reach;
@@ -68,6 +70,11 @@ fn fs(in: Out) -> @location(0) vec4f {
   let d2 = dot(in.q, in.q);
   let s2 = in.size * in.size;
   let fade = max(0.0, 1.0 - sqrt(d2) / in.reach);
-  let g = 1.4 * min(in.size, 2.0) / (1.0 + d2 / (0.8 * s2)) / (1.0 + d2 / (6.0 * s2)) + 0.02 * min(in.size, 2.0) / (1.0 + d2 / (30.0 * s2));
+  // The mirror of a telescope gives a bright star thin rays: six long ones, and two short ones across.
+  let q = abs(in.q);
+  let off = vec3f(q.x, abs(0.8660254 * in.q.x - 0.5 * in.q.y), abs(0.8660254 * in.q.x + 0.5 * in.q.y));
+  let line = exp(-off * off / (0.35 * s2 + 0.25));
+  let rays = in.spikes * (line.x + line.y + line.z + 0.35 * exp(-q.y * q.y / (0.35 * s2 + 0.25)) * exp(-q.x / (0.12 * in.reach))) * exp(-sqrt(d2) / (0.22 * in.reach));
+  let g = rays + 1.4 * min(in.size, 2.0) / (1.0 + d2 / (0.8 * s2)) / (1.0 + d2 / (6.0 * s2)) + 0.02 * min(in.size, 2.0) / (1.0 + d2 / (30.0 * s2));
   return vec4f(in.color * (g * fade * fade * fade), 0.0);
 }

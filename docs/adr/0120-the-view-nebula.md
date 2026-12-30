@@ -7,6 +7,7 @@
 - Extended by [ADR 0123](0123-films-of-the-simulation.md) (2026-12-24): H hides every control, the sentence about art too.
 - Extended by [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (2026-12-25): the entries of the history also hold scenes.
 - Extended by [ADR 0127](0127-the-growing-net-in-the-view-nebula.md) (2026-12-25): a second kind, the growing net, opens by default.
+- Extended by [ADR 0141](0141-a-pinned-camera-and-lit-clouds-in-the-nebula.md) (2026-12-30): a camera to pin, and lit clouds.
 
 **In short.** The button Nebula opens a view of its own. Up to 1.5 million agents fly along a web of points in a 3D
 box, and their light makes a picture that looks like a nebula. It is art, no simulation of a real nebula. The slime mold

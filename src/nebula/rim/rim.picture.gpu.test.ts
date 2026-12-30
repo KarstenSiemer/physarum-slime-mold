@@ -289,7 +289,7 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
     expect(Math.max(...changes) / middle(changes)).toBeLessThan(1.6);
   });
 
-  it('a live picture comes to the film picture of the same time, standing and on its flight while a hand turns and zooms', async () => {
+  it('a live picture comes to the film picture of the same time, standing and on its flight while a hand turns, and pinned from near to far', async () => {
     const { device, errors, screen, pixels } = await readable();
     const [w, h] = [160, 104];
     const target = screen(w, h);
@@ -324,7 +324,6 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
     nebula.frame(0, view, true);
     for (let i = 0; i < 24; i++) {
       nebula.camera.hand.rotate(0.02, 0.004);
-      nebula.camera.hand.zoom(0.98);
       nebula.frame(1 / 25, view);
     }
     const moving = await pixels(target);
@@ -339,6 +338,17 @@ describe('the growing net on webgpu', { timeout: 180_000 }, () => {
     // After a quick turn the last picture counts little: it is soft for a moment, not torn.
     const quick = await pixels(target);
     expect(apart(quick, await film())).toBeLessThan(4);
+    // The wheel goes out of the net until the whole colony shows, in the middle of a dark sky.
+    for (let i = 0; i < 90; i++) {
+      if (i < 20) nebula.camera.key('-');
+      nebula.frame(1 / 25, view);
+    }
+    expect(nebula.camera.pinned).toBe(true);
+    const out = await pixels(target);
+    expect(apart(out, await film())).toBeLessThan(4);
+    const off = (x: number, y: number) => Math.hypot(x - w / 2, y - h / 2) / h;
+    const middle = light(out, w, (x, y) => off(x, y) < 0.15);
+    expect(middle).toBeGreaterThan(4 * light(out, w, (x, y) => off(x, y) > 0.45));
     nebula.destroy();
     device.destroy();
     expect(errors).toEqual([]);

@@ -14,7 +14,7 @@ import {
 } from './rim/plans';
 import { FIRST, RimNebula } from './rim/rim';
 import { errorOf, scoped } from './scoped';
-import { choicesFor, nebulaBytes, planFor, PLANS, TINY, type Plan } from './sizes';
+import { choicesFor, FINE_GAS, nebulaBytes, planFor, PLANS, TINY, type Plan } from './sizes';
 
 /** The speeds that a person chooses, on the page and for a film. */
 export const SPEEDS = [0.25, 0.5, 1, 2] as const;
@@ -58,6 +58,11 @@ export interface Running {
   finish(stop: () => boolean): Promise<void>;
   /** 1 is normal. */
   setSpeed(speed: number): void;
+  /** The camera does not move by itself: only a hand turns it and zooms. A new seed keeps it. */
+  readonly pinned: boolean;
+  pin(on: boolean): void;
+  /** Says that a zoom pinned the camera. Only the growing net does so: its flight sets the distance. */
+  onpin?: (() => void) | undefined;
   /** The camera stays where it is, while the net goes on to grow. Only the growing net. */
   holdCamera?(): void;
   /** Only a kind that has palettes. */
@@ -128,10 +133,14 @@ const starPlan = (plan: Plan): KindPlan => ({
   cells: plan.settings.cells,
   pixels: plan.pixels,
   first: 0,
-  filmBytes: (pixels) => nebulaBytes(plan.settings, pixels),
+  filmBytes: (pixels) => nebulaBytes(plan.settings, pixels, FINE_GAS),
   async create(device, format, seed) {
     const core = await Nebula.create(device, format, seed, plan.settings);
     let still = false;
+    let pinned = false;
+    const turn = () => {
+      core.camera.turn = still || pinned ? 0 : TURN * core.speed;
+    };
     return {
       kind: 'stars',
       agents: plan.settings.agents,
@@ -139,11 +148,20 @@ const starPlan = (plan: Plan): KindPlan => ({
       core,
       camera: core.camera,
       heavy: false,
+      get pinned() {
+        return pinned;
+      },
+      pin(on) {
+        pinned = on;
+        // A click on the button asks for the turn, also with reduced motion.
+        if (!on) still = false;
+        turn();
+      },
       get time() {
         return core.time;
       },
       photo(target, width, height) {
-        core.resize(width, height);
+        core.resize(width, height, FINE_GAS);
         for (let k = 0; k < STILLS; k++) core.frame(0, target, true);
       },
       get clock() {
@@ -153,7 +171,7 @@ const starPlan = (plan: Plan): KindPlan => ({
       pace: 1,
       // The picture keeps the light of the last ones: a few of the same moment are enough.
       picture(target, width, height, samples, on) {
-        core.resize(width, height);
+        core.resize(width, height, FINE_GAS);
         for (let k = 0; k < samples; k++) core.frame(k === 0 ? on : 0, target, k > 0 || on === 0);
       },
       endFilm: () => undefined,
@@ -162,12 +180,12 @@ const starPlan = (plan: Plan): KindPlan => ({
       seed: core.seed.bind(core),
       async finish(stop) {
         still = true;
-        core.camera.turn = 0;
+        turn();
         await core.finish(plan === TINY ? 30 : GROWN.stars, stop);
       },
       setSpeed(speed) {
         core.speed = speed;
-        if (!still) core.camera.turn = TURN * speed;
+        turn();
       },
       destroy: core.destroy.bind(core),
     };
@@ -185,8 +203,11 @@ const rimPlan = (plan: RimPlan): KindPlan => ({
     // A copy: the speed and the colours change while it runs.
     const settings = { ...plan.settings, look: { ...plan.settings.look } };
     const core = await RimNebula.create(device, format, seed, settings);
+    const move = (speed: number) => {
+      if (!core.camera.pinned) core.camera.setSpeed(speed, core.now);
+    };
     const hold = () => {
-      core.camera.setSpeed(0, core.now);
+      move(0);
     };
     return {
       kind: 'growing',
@@ -196,6 +217,13 @@ const rimPlan = (plan: RimPlan): KindPlan => ({
       camera: core.camera,
       get heavy() {
         return core.now < (WAY_IN * settings.cells) / 224;
+      },
+      get pinned() {
+        return core.camera.pinned;
+      },
+      pin: core.camera.pin.bind(core.camera),
+      set onpin(said: (() => void) | undefined) {
+        core.camera.onpin = said;
       },
       aim: core.camera.hand.aim.bind(core.camera.hand),
       photo(target, width, height) {
@@ -219,11 +247,11 @@ const rimPlan = (plan: RimPlan): KindPlan => ({
       resize: core.resize.bind(core),
       frame: core.frame.bind(core),
       seed(next) {
-        core.camera.setSpeed(1, core.now);
+        move(1);
         core.seed(next);
       },
       async finish(stop) {
-        core.camera.setSpeed(1, core.now);
+        move(1);
         // A larger volume takes longer to fill.
         await core.run(plan === RIM_TINY ? 30 : (GROWN.growing * settings.cells) / 224, stop);
         hold();

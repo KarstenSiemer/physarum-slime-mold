@@ -351,7 +351,7 @@ describe('the passes of the growing net on webgpu', () => {
         const [x, y, z] = [i % n, Math.floor(i / n) % n, Math.floor(i / n ** 2)].map((v) => v - (n - 1) / 2);
         return [dense(x ?? 0, y ?? 0, z ?? 0) ? 30 : 0, 0, 0, 0];
       }, n);
-      const camera = buffer(80, STORAGE | UNIFORM, new Float32Array([...pivot, 0, ...pivot, 0]).buffer);
+      const camera = buffer(96, STORAGE | UNIFORM, new Float32Array([...pivot, 0, ...pivot, 0]).buffer);
       const uniform = buffer(STEP_BYTES, UNIFORM, data);
       await run(flightCode, 'go', [{ buffer: uniform }, { buffer: camera }, wide.createView(), sampler], [1, 1, 1], '');
       const c = Array.from(new Float32Array(await readBuffer(camera)));
