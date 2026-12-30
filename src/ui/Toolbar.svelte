@@ -3,6 +3,7 @@
   import { POLES } from '../engine/types';
   import { layersNow, withLayers } from './film/layers';
   import { app, getEngine, hideControls, lightName, showNotice, toolsFor } from './state.svelte';
+  import { tip } from './tip';
 
   /** The poles of the Electrode tool as the toolbar shows them, in the colours of the picture (render.wgsl). */
   const POLE = {
@@ -39,11 +40,11 @@
 
 <div class="toolbar" role="toolbar" aria-label="Simulation controls">
   <div class="group">
-    <button type="button" aria-pressed={!app.paused} onclick={() => (app.paused = !app.paused)} title="Space">
+    <button type="button" aria-pressed={!app.paused} onclick={() => (app.paused = !app.paused)} {@attach tip('Space')}>
       {app.paused ? 'Play' : 'Pause'}
     </button>
-    <button type="button" onclick={step} title="Period key">Step</button>
-    <button type="button" onclick={() => getEngine()?.reset()} title="R">Reset</button>
+    <button type="button" onclick={step} {@attach tip('Period key')}>Step</button>
+    <button type="button" onclick={() => getEngine()?.reset()} {@attach tip('R')}>Reset</button>
   </div>
 
   <!-- While the card Video is open, a drag moves the picture in its frame, and the tools rest (ADR 0123). -->
@@ -54,7 +55,7 @@
           type="button"
           role="radio"
           aria-checked={app.tool === t.id}
-          title="{t.help} ({t.key})"
+          {@attach tip(`${t.help} (${t.key})`)}
           onclick={() => (app.tool = t.id)}
         >
           {t.label}
@@ -95,7 +96,7 @@
             role="radio"
             class="swatch"
             aria-checked={app.pole === pole}
-            title={POLE[pole].help}
+            {@attach tip(POLE[pole].help)}
             style:--c={POLE[pole].color}
             onclick={() => (app.pole = pole)}
           >
@@ -107,17 +108,17 @@
   {/if}
 
   <div class="group">
-    <button type="button" onclick={() => getEngine()?.fitView()} title="F">Fit</button>
+    <button type="button" onclick={() => getEngine()?.fitView()} {@attach tip('F')}>Fit</button>
     <button
       type="button"
       aria-pressed={app.settings.showScent}
-      title="Show the scent of food and {lightName(app.settings.model)} (S)"
+      {@attach tip(`Show the scent of food and ${lightName(app.settings.model)} (S)`)}
       onclick={() => (app.settings.showScent = !app.settings.showScent)}
     >
       Scent
     </button>
     <button type="button" onclick={savePng}>Save PNG</button>
-    <button type="button" onclick={hideControls} title="H">Hide controls</button>
+    <button type="button" onclick={hideControls} {@attach tip('H')}>Hide controls</button>
   </div>
 </div>
 

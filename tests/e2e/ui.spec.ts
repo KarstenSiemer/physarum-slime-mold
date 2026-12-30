@@ -280,7 +280,7 @@ test('the Jones model names light a repellent, and drawn light acts as a repelle
   await preset.selectOption('network');
   await expect(light).toHaveCount(0);
   await expect(repellent).toHaveAttribute('aria-checked', 'true');
-  await expect(repellent).toHaveAttribute('title', /salt or a current source/);
+  await expect(repellent).toHaveAttribute('aria-description', /salt or a current source/);
   await preset.selectOption('light');
   await page.waitForFunction(() => globalThis.physarum?.settings.lightStrength === 0.2);
   await expect(light).toHaveAttribute('aria-checked', 'true');
@@ -449,7 +449,7 @@ test('the Slime tool paints slime, the picture shows it, the link holds it, and 
   await page.keyboard.press('9');
   const slime = page.getByRole('radio', { name: 'Slime' });
   await expect(slime).toHaveAttribute('aria-checked', 'true');
-  await expect(slime).toHaveAttribute('title', /Slime life time/);
+  await expect(slime).toHaveAttribute('aria-description', /Slime life time/);
   const painted = () =>
     page.evaluate(async () => {
       const sim = globalThis.physarum?.sim;

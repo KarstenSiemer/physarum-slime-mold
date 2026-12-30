@@ -64,3 +64,14 @@ describe('no backdrop blur', () => {
     expect(readFileSync(new URL(file, root), 'utf8')).not.toMatch(/backdrop-filter/);
   });
 });
+
+describe('no tooltip of the browser', () => {
+  // No page can close it, so the app draws these texts itself, from `aria-description` (Tip.svelte, ADR 0139). A name
+  // with a capital is a component, whose `title` is a text of its own.
+  const root = new URL('../', import.meta.url);
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.svelte'));
+
+  it.each(files)('%s has no title on an element', (file) => {
+    expect(readFileSync(new URL(file, root), 'utf8')).not.toMatch(/<[a-z][^<]*?\stitle=/);
+  });
+});

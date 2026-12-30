@@ -9,6 +9,7 @@
   import CircuitCard from './CircuitCard.svelte';
   import GateCard from './GateCard.svelte';
   import { app, loadPreset, openLearn, sceneChanged, sceneNote, sceneNow, type LearnTab } from './state.svelte';
+  import { tip } from './tip';
 
   const scene = $derived(sceneNow());
   const changed = $derived(sceneChanged());
@@ -99,7 +100,7 @@
           class="chip source"
           aria-expanded={sourceOpen}
           aria-controls="scene-source"
-          title="Where these settings come from"
+          {@attach tip('Where these settings come from')}
           onclick={() => (sourceOpen = !sourceOpen)}
         >
           {scene.source}
