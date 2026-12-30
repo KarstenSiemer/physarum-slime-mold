@@ -3,6 +3,7 @@
   import { letter } from '../model/scene';
   import { MATRIX_RELATIONS } from '../model/strain-presets';
   import { relateStrains } from './state.svelte';
+  import { tip } from './tip';
 
   let { strains = $bindable() }: { strains: Strain[] } = $props();
 
@@ -55,7 +56,7 @@
     <button
       type="button"
       class="ghost"
-      title={r.see}
+      {@attach tip(r.see)}
       onclick={() => {
         relateStrains(r.weight);
       }}

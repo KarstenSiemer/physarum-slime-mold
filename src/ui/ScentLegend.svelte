@@ -3,7 +3,10 @@
   import { BACKGROUND } from '../engine/render';
   import { SCENT_LEVELS, SCENT_LINE, SCENT_LOW, SCENT_TOP, scentGlow, scentOver, scentSensors } from '../engine/scent';
   import { hexToLinear, linearToHex } from '../model/color';
+  import Close from './Close.svelte';
   import { app, drawn, getEngine } from './state.svelte';
+
+  let { onclose }: { onclose: () => void } = $props();
 
   // The trail of a strand, from the engine's auto levels (Levels.strand), read as often as the stats.
   let strand = $state(0);
@@ -52,6 +55,7 @@
 
 <figure class="legend" aria-labelledby="scent-legend-title" aria-describedby="scent-legend-note">
   <figcaption id="scent-legend-title">Scent per cell</figcaption>
+  <div class="cross"><Close label="Close the legend" {onclose} /></div>
   {#if !food && !light}
     <p class="empty" id="scent-legend-note">
       This scene has no food, no {jones ? 'repellent' : 'light'} and no electrode, so it has no scent to show.
@@ -103,6 +107,7 @@
 
 <style>
   .legend {
+    position: relative;
     margin: 0;
     padding: 6px 8px;
     border-radius: 8px;
@@ -113,7 +118,13 @@
     pointer-events: none;
     max-width: 310px;
   }
+  .cross {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+  }
   figcaption {
+    padding-right: 24px;
     font-weight: 600;
     margin-bottom: 4px;
   }

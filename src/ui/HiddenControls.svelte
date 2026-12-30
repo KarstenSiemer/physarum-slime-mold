@@ -11,6 +11,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { tip } from './tip';
 
   /** `quiet`: nothing shows by itself, as in the show without end (ADR 0126), whose picture goes into a stream. */
   let { onshow, quiet = false }: { onshow: () => void; quiet?: boolean } = $props();
@@ -95,7 +96,16 @@
 
 <svelte:window onpointermove={moved} onpointerdown={pressed} onpointerup={released} />
 
-<button bind:this={button} type="button" class="show" class:near class:tapped class:touch onclick={onshow} title="H">
+<button
+  bind:this={button}
+  type="button"
+  class="show"
+  class:near
+  class:tapped
+  class:touch
+  onclick={onshow}
+  {@attach tip('H')}
+>
   Show controls
 </button>
 {#if hint}<p class="hint" role="status">H brings the controls back</p>{/if}

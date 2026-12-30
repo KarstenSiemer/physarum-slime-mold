@@ -24,6 +24,8 @@
   import SceneLabel from './ui/SceneLabel.svelte';
   import Scenes from './ui/Scenes.svelte';
   import ScentLegend from './ui/ScentLegend.svelte';
+  import Close from './ui/Close.svelte';
+  import Tip from './ui/Tip.svelte';
   import { parseShow } from './ui/show/show';
   import ShowLayer from './ui/show/ShowLayer.svelte';
   import {
@@ -60,6 +62,7 @@
     setScene,
     showControls,
     showNotice,
+    closeNotice,
     startScene,
     strokeKind,
     toolsFor,
@@ -69,6 +72,7 @@
   import { BrushDrag, StraightLine } from './ui/drag';
   import { GridTuner } from './ui/tune';
   import { LateLinks, Visits } from './ui/visits';
+  import { tip } from './ui/tip';
 
   let canvas: HTMLCanvasElement;
   let panelWrap = $state<HTMLElement>();
@@ -83,6 +87,13 @@
   let headHeight = $state(72);
   /** The line of help shows until the first stroke of a tool on the picture (ADR 0125). */
   let helping = $state(true);
+  /** The user closed the legend of the scent. The glow stays, and the switch Scent brings the legend back (ADR 0139). */
+  let legendClosed = $state(false);
+  $effect(() => {
+    if (!app.settings.showScent) legendClosed = false;
+  });
+  /** The message of a failure that the user closed: the last picture stays, and a longer message shows again. */
+  let errorClosed = $state('');
   /** A circuit has switches, and its result stands where the line would be. */
   const noTools = $derived.by(() => {
     const scene = presetById(app.scene);
@@ -985,7 +996,7 @@
           type="button"
           class:open={app.scenes}
           aria-haspopup="dialog"
-          title="G"
+          {@attach tip('G')}
           onclick={() => (app.scenes = true)}
         >
           Scenes
@@ -1019,13 +1030,19 @@
     </div>
     {#if helping && !app.video && !noTools}
       <p class="help-line">
-        {#if app.scene === START}A slime mold grows to its food.{/if}
-        Pick a tool below and draw {app.settings.boundary === 'dish' ? 'in the dish' : 'on the picture'}.
-        {#if !touch}<span>H hides all controls.</span>{/if}
+        <span>
+          {#if app.scene === START}A slime mold grows to its food.{/if}
+          Pick a tool below and draw {app.settings.boundary === 'dish' ? 'in the dish' : 'on the picture'}.
+          {#if !touch}<span>H hides all controls.</span>{/if}
+        </span>
+        <Close label="Close the help" onclose={() => (helping = false)} />
       </p>
     {/if}
     {#if app.notice}
-      <p class="notice" role="status">{app.notice}</p>
+      <div class="notice">
+        <p role="status">{app.notice}</p>
+        <Close label="Close the notice" onclose={closeNotice} />
+      </div>
     {/if}
   </div>
 
@@ -1049,13 +1066,14 @@
     {#if app.stats.alive.length}· {fmt(app.stats.alive.reduce((a, b) => a + b, 0))} agents{/if}
   </p>
 
-  {#if app.settings.showScent}
-    <div class="legend-wrap ui"><ScentLegend /></div>
+  {#if app.settings.showScent && !legendClosed}
+    <div class="legend-wrap ui"><ScentLegend onclose={() => (legendClosed = true)} /></div>
   {/if}
 
   {#if show.on}<ShowLayer />{/if}
-  {#if app.error && !show.on}
+  {#if app.error && app.error !== errorClosed && !show.on}
     <div class="error" role="alert">
+      <div class="cross"><Close label="Close the message" onclose={() => (errorClosed = app.error)} /></div>
       <p>{app.error}</p>
       {#if unsupported}
         <p>
@@ -1069,6 +1087,7 @@
     </div>
   {/if}
 
+  <Tip />
   <Learn />
   <Scenes top={barHeight} onnebula={openNebula} />
 
@@ -1255,21 +1274,31 @@
     bottom: calc(4px + var(--toolbar-height) + var(--stats-height) + 6px);
   }
   .help-line {
+    display: flex;
+    gap: 6px;
+    align-items: center;
     margin: 0;
-    padding: 4px 12px;
-    border-radius: 999px;
+    padding: 2px 4px 2px 12px;
+    border-radius: 14px;
     background: var(--glass);
     pointer-events: none;
   }
   .notice {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
     align-self: center;
     box-sizing: border-box;
     max-width: min(560px, 100%);
     margin: 0;
-    padding: 8px 14px;
+    padding: 6px 6px 6px 14px;
     border-radius: 10px;
     background: var(--glass);
     border: 1px solid var(--line);
+  }
+  .notice p {
+    flex: 1;
+    margin: 3px 0;
   }
   .error {
     position: absolute;
@@ -1285,6 +1314,10 @@
     border-radius: 14px;
     background: #23110f;
     border: 1px solid #5a2a22;
+  }
+  .error .cross {
+    float: right;
+    margin: -8px -12px 0 8px;
   }
   /* Beside the open panel, the column ends at the panel, so notices center over the free canvas. */
   @media (min-width: 721px) {
