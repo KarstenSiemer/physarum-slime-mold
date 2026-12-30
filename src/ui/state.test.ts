@@ -1912,6 +1912,29 @@ describe('the model switch', () => {
     expect([app.settings.flow, app.notice]).toEqual([true, '']);
   });
 
+  // The settings effect calls constrain() after each change. It gives growth without a Supply reach one (ADR 0143), so the
+  // switch must turn the growth off before.
+  it('stays on Extended when the growth of the link has no Supply reach', async () => {
+    const { app, loadPreset, setFlow, setRule } = await fresh();
+    const after = () => {
+      const s = constrain(structuredClone(app.settings));
+      return [ruleSet(s), s.trailGrowth, s.supplyReach];
+    };
+    loadPreset('living-dish');
+    Object.assign(app.settings, { flow: false, supplyReach: 0 });
+    expect(after()).toEqual(['extended', 0.01, 0]);
+    setFlow(true);
+    expect(after()).toEqual(['extended', 0, 0]);
+    expect(app.notice).toContain('only Slime mold has it');
+    loadPreset('living-dish');
+    app.notice = '';
+    Object.assign(app.settings, { collisions: true, density: 0.15, supplyReach: 0 });
+    expect(after()).toEqual(['extended', 0.01, 0]);
+    setRule(false);
+    expect(after()).toEqual(['extended', 0, 0]);
+    expect(app.notice).toContain('only Slime mold has it');
+  });
+
   it('to Slime mold names Supply reach as a rule only where it was off', async () => {
     const { app, loadPreset, setModel } = await fresh();
     loadPreset('stair-light'); // it has a reach of its own

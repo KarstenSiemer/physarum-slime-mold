@@ -11,6 +11,8 @@ import { instance } from './instance';
 import { AgentToolKind, trailSaturation, type AgentTool } from './pack';
 import {
   crowdDeposit,
+  DIR_ERROR,
+  nearEdge,
   packLanes,
   pointAhead,
   steerDraws,
@@ -61,18 +63,6 @@ function trailMap(w: number, h: number, fill = 0) {
 const wrapped = (d: number, n: number) => d - n * Math.round(d / n);
 /** The angle between two headings. */
 const between = (a: number, b: number) => Math.abs(wrapped(a - b, 2 * Math.PI));
-/**
- * The bound for the error of a direction on a GPU, per cell of the way. SwiftShader (CI) takes sine and cosine less
- * exactly than Metal: its cosine is up to 0.00019 off, and its agents end up to 0.00019 cells per cell of the step
- * beside the CPU copy (2026-12-21). WGSL allows 0.00049.
- */
-const DIR_ERROR = 2.5e-4;
-/**
- * Whether a point lies so near a cell edge that the rounding of a GPU can put it into the next cell. The margin holds
- * the error of a direction (DIR_ERROR) over 30 cells, more than the reach of every sensor that compare() checks.
- */
-const nearEdge = (x: number, y: number) =>
-  Math.min(x - Math.floor(x), Math.ceil(x) - x, y - Math.floor(y), Math.ceil(y) - y) < 30 * DIR_ERROR;
 
 // Up to 11 s for one test on SwiftShader on an M3 Pro, about 44 s in CI: under a quarter of 180 s (ADR 0010).
 const LIMIT = { timeout: 180_000 };

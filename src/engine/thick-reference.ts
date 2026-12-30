@@ -60,6 +60,20 @@ export function dirOf(angle: number): [number, number] {
   return [f(Math.cos(w)), f(Math.sin(w))];
 }
 
+/**
+ * The bound for the error of a direction on a GPU, per cell of the way. SwiftShader (CI) takes sine and cosine less
+ * exactly than Metal: its cosine is up to 0.00019 off, and its agents end up to 0.00019 cells per cell of the step
+ * beside the CPU copy (2026-12-21). WGSL allows 0.00049.
+ */
+export const DIR_ERROR = 2.5e-4;
+
+/**
+ * Whether a point lies so near a cell edge that the rounding of a GPU can put it into the next cell. The margin holds
+ * the error of a direction (DIR_ERROR) over 30 cells, more than the reach of every sensor that the tests check.
+ */
+export const nearEdge = (x: number, y: number) =>
+  Math.min(x - Math.floor(x), Math.ceil(x) - x, y - Math.floor(y), Math.ceil(y) - y) < 30 * DIR_ERROR;
+
 /** The point `by` cells from (x, y) along the heading. At `by` 0 it is (x, y). */
 export function pointAhead(x: number, y: number, heading: number, by: number): [number, number] {
   const [dx, dy] = dirOf(heading);

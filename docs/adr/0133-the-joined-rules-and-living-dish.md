@@ -9,6 +9,7 @@
   [ADR 0110](0110-the-scene-closed-rim.md) (shared cells and their look), and
   [ADR 0132](0132-light-shuts-the-way.md) (the supply from the foods).
 - Extended by [ADR 0137](0137-the-scenes-in-groups-by-theme.md) (2026-12-27): Living dish stands under Start here.
+- Extended by [ADR 0143](0143-the-tubes-of-the-joined-model-have-walls.md) (2026-12-27): empty tubes close, the flow memory is slower, the living mass stays.
 - The slime of these runs: [ADR 0134](0134-slime-repels.md). The story on one page, and how to repeat the numbers:
   [research/joined-rules](../../research/joined-rules/README.md).
 

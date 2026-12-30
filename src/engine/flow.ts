@@ -43,7 +43,7 @@ export const STEPS_PER_MINUTE = 30;
  *   cell holds no plasmodium of the strain and from which it holds a full tube. For another decay the levels follow
  *   the trail that a cell then holds (trailLevels()).
  * - `death`: chance per step that an agent on a starved cell dies; `half`: the flow memory at which it is half that. The
- *   joined rules have a chance of their own (joined.ts JOINED).
+ *   joined rules have a chance and a `rate` of their own (joined.ts JOINED).
  * - `birth`: the top chance that a dead agent comes to life on the empty cell it draws; from `birthFrom` on.
  * - `head`: the most pressure that a food site works against, per unit of its flux: a site gives or takes less as its
  *   pressure nears this distance from the mean of all sites, and nothing beyond it. `headSoft`: the share of the limit
@@ -230,11 +230,12 @@ export function packFlow(
   const omega = 2 / (1 + Math.sqrt(1 - FLOW.radius * FLOW.radius));
   const n = Math.min(sites.list.length, FLOW_SITES);
   const limit = FLOW.head * s.flowStrength;
-  f.set([s.flowStrength, FLOW.gamma, FLOW.rate, recoverShare(s)], 0);
+  const joined = joinedOn(s);
+  f.set([s.flowStrength, FLOW.gamma, joined ? JOINED.rate : FLOW.rate, recoverShare(s)], 0);
   f.set([s.flowBase, FLOW.food, FLOW.ghost, omega], 4);
   f.set([FLOW.weight, FLOW.bodyRate, FLOW.bodyLow, FLOW.fresh], 8);
   f.set([FLOW.floor, low, 1 / (full - low), n], 12);
-  f.set([joinedOn(s) ? JOINED.death : FLOW.death, FLOW.half * FLOW.half, FLOW.birth, FLOW.birthFrom], 16);
+  f.set([joined ? JOINED.death : FLOW.death, FLOW.half * FLOW.half, FLOW.birth, FLOW.birthFrom], 16);
   const ref = sites.list[0];
   f.set([ref?.x ?? 0, ref?.y ?? 0, strain, sites.cells.length / SITE_BLOCK], 20);
   f.set([FLOW_HOLD, limit, 1 / (FLOW.headSoft * limit), s.flowEdges === 8 ? 1 : 0], 24);

@@ -358,6 +358,16 @@ void goBack(inout vec4 a, uint i) {
   a.xy = wrapPos(a.xy + AHEAD * dir(h));
 }
 
+// Whether the step from `at` to `p` leads from ground that is not starved into a tube of the strain s that starved
+// (closed in agents.wgsl, ADR 0143).
+bool closed(vec2 at, vec2 p, uint s) {
+  ivec2 here = cellXY(ivec2(floor(at)));
+  ivec2 there = cellXY(ivec2(floor(p)));
+  if (here.x < 0 || there.x < 0) return false;
+  vec4 m = flowMemoryOf(s, there);
+  return m.x < CLOSED_BELOW && m.y >= F.c.z && flowMemoryOf(s, here).x >= CLOSED_BELOW;
+}
+
 #endif
 // Shrinkage: an agent alive at the start of the step dies with the shrink probability, and while growth runs in the
 // wound of a cut or under a wall (removed() in tools.glsl, ADR 0039). Returns false if it is dead. Clears the markers
@@ -428,10 +438,15 @@ void main() {
 #else
       vec2 p = a.xy + P.stepSize[s] * dir(h);
 #endif
+      ivec2 to = cellXY(ivec2(floor(p)));
+#if BACK
+      // A tube that closed is as a wall: no cell to go to (agents.wgsl, ADR 0143).
+      if (closed(a.xy, p, uint(s))) to = ivec2(-1);
+#endif
 #if SHUT
-      if (openWay(a.xy, p, cellXY(ivec2(floor(p))), clear)) {
+      if (openWay(a.xy, p, to, clear)) {
 #else
-      if (habitable(cellXY(ivec2(floor(p)))) && clearPath(a.xy, p, clear)) {
+      if (habitable(to) && clearPath(a.xy, p, clear)) {
 #endif
         a.xy = wrapPos(p);
         a.z = h;

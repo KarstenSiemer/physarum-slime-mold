@@ -27,6 +27,7 @@
 - Extended by ADR 0064 (2026-11-19): the Maze runs with growth and without its random shrinkage.
 - Extended by [ADR 0133](0133-the-joined-rules-and-living-dish.md) (2026-12-26): starved plasm streams back through
   its tube where agents share cells, at half the chance to starve.
+- Extended by [ADR 0143](0143-the-tubes-of-the-joined-model-have-walls.md) (2026-12-27): there the memory follows the flux at 0.0004 per step.
 
 ## Context
 

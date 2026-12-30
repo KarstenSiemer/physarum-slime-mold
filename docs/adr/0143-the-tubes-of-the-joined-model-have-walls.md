@@ -1,0 +1,177 @@
+# 0143: The tubes of the joined model have walls
+
+- Status: accepted. The owner decided on 2026-12-27, after he saw the pictures: yes, build it in, since it seems to make our model
+  more realistic (translated). On 2026-12-30 he decided that the model is close enough to the organism, so it goes into the app with
+  its faults open. An agent chose the value 0.0004 and the four choices below under the owner's delegation of 2026-11-12.
+- Date: 2026-12-27 and 2026-12-30
+- Extends [ADR 0133](0133-the-joined-rules-and-living-dish.md) (the joined rules and Living dish),
+  [ADR 0029](0029-flow-in-the-tubes.md) (the rate at which a tube follows its flux) and
+  [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (what makes the joined model).
+- Related: [ADR 0134](0134-slime-repels.md) (the ban on starved ground that the owner turned down).
+
+## Context
+
+With the rules of ADR 0133 the net never came to rest. Each thick tube grew bristles along its whole length: living agents walked out of a tube
+with flow into the dead ground beside it and starved there. In the experiments, the two foods of Shortest path kept a net 12 to 18
+times as long as the shortest way. And half of the living plasm was gone after 12,000 steps.
+
+In the organism a tube that leads to no place of activity is closed and drawn back, and its wall contracts until the tube is gone (Schenz 2019,
+doctoral thesis, p. 10 to 11). That its plasm goes out into the net and none comes in is our reading of "closed": no sentence there speaks of
+inflow. The mass stays within 10 % over an hour (Marbach et al. 2023). A net thins over 6 to 13 hours (Nakagaki et al. 2004).
+
+## Options
+
+Each was one patch of the shaders in memory, on WebGPU, with seed 101.
+
+1. **More plasm on the foods**: starved plasm waits there. The net gets thinner, but the branches stay.
+2. **A wall around every tube with flow.** The branches stay.
+3. **No step onto starved ground at all.** It works. But it is the ban that the owner turned down on 2026-12-26, since the organism has no such thing.
+4. **No step into a starved tube, as long as the tube stands.** It works too, and the organism has it. At the old rate of the flow memory, Living
+   dish is a bare frame of beams from step 6,000 on.
+5. **Option 4, with a flow memory that follows the flux more slowly.** The dish stays full for hours.
+
+## Decision
+
+This is the first step of the walls: a tube without flow closes. Option 5, a fifth rule of the set of ADR 0133. No new setting: it runs with Growth on the trail.
+
+1. **An empty tube is closed.** An agent does not step from ground with a flow memory of 0.01 or more onto a cell with less that still holds a
+   tube of its strain. It does what it does at a wall: it stays and turns to a random heading. Plasm inside an empty tube moves on, and
+   out of it. Ground whose tube is gone is free. This part needs Supply reach, as the way back does. Both numbers, 0.01 and the
+   tube body of 0.05, were in the engine before.
+2. **The flow memory follows the flux at 0.0004 per step**, not 0.003, also while the tubes recover without food. An unused
+   tube starves after ln(0.2 / 0.01) / 0.0004 = 7,500 steps, 4.2 hours.
+3. **0.0008 and 0.0015 are out.** With 0.0015 the dish is a frame of straight beams at step 6,000 to 9,000, with 0.0008 at 9,000 to 12,000 (one seed each).
+   **0.0004 only puts this off.** At step 18,000 to 24,000 it shows straight beams from food to food too, with a lace beside them (2 seeds).
+   Seed 102 has 253 thousand cells with a tube at step 24,000, 2.12 times as long as the minimum tree; with 0.0008 it has 236 thousand and
+   2.26 at step 12,000.
+
+**Four choices of an agent (2026-12-30)**
+
+1. **The new rules run only in the joined model** (`joinedOn()` in `src/engine/joined.ts`). Every other scene and link keeps its bytes.
+2. **The joined model needs a Supply reach.** Without one only a part of the rules ran, a third state that no scene had. Now a reach of 0 turns all of them
+   off. A link with Growth on the trail and a reach of 0 gets the reach of the model for its grid (`constrain()`), or it would run on Extended, where
+   nothing grows. Under Slime mold the slider of Supply reach starts at 50. Where Growth on the trail rests, in Extended, a switch still turns it
+   off before it can wake.
+3. **No copy of the old rules is kept.** A link of Living dish holds its settings and gets the new rules. ADR 0136 promises the settings of a link, not its
+   picture, and the rules repair the model. ADR 0138 keeps versions for scenes that change their model.
+4. **The rules never run with those of the growth front** (ADR 0068), which need one agent per cell. A test holds it for every combination of the switches.
+
+**How near this is to the ban of 2026-12-26**: near, and for a net at rest it is almost the same.
+
+- **Away from living plasm the rule ends with the dead tube.** When its trail is gone, its tube body falls below 0.05 within 150 steps
+  (calculated from the rate of the body, not measured). The ban held for days on such ground. Here only the slime keeps the colony out of
+  it (ADR 0134).
+- **Beside a living tube the rule does not end.** The trail of the tube spreads into the cells next to it and holds their tube body above
+  0.05. No agent is in them, but they count as an empty tube. So a closed skin lies around every living tube, nearly all of it within 5 cells.
+  In Shortest path at steps 40,000 and 50,000 (2 seeds) every side of the living tube leads into it, 568 to 712 sides, and about
+  800 of its 1,600 to 2,200 cells are closed at both steps (we did not look in between). In Living dish at step 24,000 it is 93 % of the sides (1 seed).
+
+We found the skin after the owner's yes. What it does to new food is under Consequences.
+
+| Copied from the organism                     | Invented by this app                                    |
+| -------------------------------------------- | ------------------------------------------------------- |
+| A tube without use closes and is drawn back  | It is closed from a flow memory of 0.01 on, all at once |
+| Living plasm stays, and the net gets thinner | The rate 0.0004. No source gives it; it is our choice   |
+|                                              | None comes in: our reading. And the skin (above)        |
+
+## The counts
+
+**Living dish**, WebGPU, seed 101, living agents and cells with a tube in thousands:
+
+| Step                      | 1,500 | 6,000 | 9,000 | 12,000 | 18,000 | 24,000 |
+| ------------------------- | ----- | ----- | ----- | ------ | ------ | ------ |
+| Living agents             | 1,253 | 1,349 | 1,349 | 1,320  | 1,347  | 1,349  |
+| Cells with a tube         | 552   | 555   | 552   | 333    | 270    | 243    |
+| Living agents, before     | 1,247 | 921   | 690   | 541    |        |        |
+| Cells with a tube, before | 551   | 497   | 454   | 408    |        |        |
+
+Seed 102 gives 1,327 thousand living agents and 340 thousand cells at step 12,000. With seed 101, 6 agents are on their way back
+at that step; before, it was 22,070: the bristles starved all the time. All nine foods are in one net at every count. The net fills
+the dish until about step 9,000. Then it leaves the rim within 3,000 steps, and thick tubes stay with a lace around them.
+
+**The experiments**, with the joined model on finer grids. They are first looks with 1 to 3 seeds each, and **no scene has moved to the model
+yet**. Lengths are those of the middle lines of the net. "Above the mean" counts only tubes with more than the mean trail, near to what the
+picture shows; "before" spans both ways to count. The measure fills every hole smaller than a food first.
+
+| Scene (line)                             | Before         | With the rule                                        | Seeds |
+| ---------------------------------------- | -------------- | ---------------------------------------------------- | ----- |
+| Maze, dead ends / route (0.10)           | 0.105 to 0.130 | 0.000                                                | 2     |
+| Foraging maze, the same (0.10)           | 0.132 to 0.146 | 0.000 at step 30,000                                 | 1     |
+| Corn maze, full (0.10)                   | 0.001 to 0.002 | 0.000                                                | 2     |
+| Corn maze with an exit (0.10)            | 0.002          | 0.000 at step 40,000                                 | 1     |
+| Snail maze, Supply reach 4,450 (0.10)    | 0.11 to 0.16   | 0.000 at step 45,000                                 | 1     |
+| Shortest path, length / shortest (1.05)  | 12 to 18       | 1.00, one tube with a hole in it                     | 2     |
+| Three foods, length / Steiner tree (2.5) | 9 to 12        | 1.00                                                 | 2     |
+| Steiner tree, the same                   | 8.1 to 15.7    | **a filled sheet, no tree** (1.03; 1.2 to 1.5)       | 3     |
+| Food ring, length / minimum tree (2.05)  | 6.3 to 7.9     | 1.79; above the mean 1.82 and 1.89, at step 54,000   | 2     |
+| Tokyo, the same (1.45 to 2.05)           | 2.7            | **2.36 above the mean at step 46,800: still over**   | 1     |
+| Shrinking plasmodium, the same (2.35)    | 5 to 8.6       | **2.98 and 3.02 above the mean: still over**         | 2     |
+| Slime everywhere, time / time on blank   | 1.12           | **1.11: no help**                                    | 3     |
+| Coarsening network, share of the ground  | 0.46 to 0.47   | **the tubes stay as many from step 2,000 to 24,000** | 1     |
+| City Berlin, stations in the net         | 61 of 61       | **60 of 61** at step 24,000                          | 1     |
+| Light, foods joined                      | 6 of 6         | 6 of 6                                               | 2     |
+| Y-maze, blank arm first                  | 10 of 10       | 10 of 10                                             | 10    |
+
+**Steiner tree is not solved.** At step 54,000 a tube covers 93 to 99 % of the square between the four foods, and trail above the mean
+covers 81 to 89 %. The 1.03 is the middle line of that sheet, and 1.2 to 1.5 is the same above the mean. The length of a sheet says nothing.
+
+**Shortest path is one tube, but not a clean one.** At step 54,000 the pictures of both seeds show a hole in it. With seed 102 it has 35 × 6
+cells, on a way of 212; with seed 101 it is smaller. The measure fills both.
+
+**Foods taken away** from the full dish at step 6,000, and two close together given back at 9,000, 2 seeds, living agents in
+thousands:
+
+| Step   | 9,000         | 15,500        | 16,500    | 18,000    | 21,000    |
+| ------ | ------------- | ------------- | --------- | --------- | --------- |
+| Living | 1,349 / 1,349 | 1,349 / 1,349 | 993 / 990 | 609 / 582 | 712 / 690 |
+
+The full net now stands for 6,500 steps after the foods are back, not for 1,000. Then it still loses 55 and 57 % of its living
+plasm, within 2,500 steps. With eight or nine foods given back it loses nothing to step 12,000; the runs end there.
+
+**The built rule**
+
+- It equals the prototype on WebGPU: Living dish, seed 101, at steps 6,000, 12,000 and 24,000. No cell differs in the trail,
+  the tube body, the flow memory or the agents.
+- WebGL2 equals WebGPU in the same four, cell for cell: Shortest path with the joined model at steps 3,000, 7,500, 9,000 and
+  12,000 (2 seeds, up to 7,644 cells of dead tubes), and Living dish at 1,500 (2 seeds).
+- The digests of every scene after 500 steps, and of the 33 scenes with the flow after 3,000 steps, are those of the
+  parent commit on both backends. Only Living dish differs.
+
+**The time of a step** before ADR 0142, ms on an Apple graphics chip, before and after in turns, the median of each run:
+
+| Living dish from step | Backend | Before                    | After                     |
+| --------------------- | ------- | ------------------------- | ------------------------- |
+| 1,500                 | WebGPU  | 10.5 / 11.4 / 11.5 / 12.3 | 11.7 / 11.7 / 11.9 / 12.0 |
+| 1,500                 | WebGL2  | 19.1 / 19.3 / 20.7 / 22.1 | 22.0 / 22.1 / 22.4 / 23.1 |
+| 10,000                | WebGPU  | 10.3 / 11.2               | 10.9                      |
+| 10,000                | WebGL2  | 15.6 / 15.7 / 17.2        | 20.1 / 20.3 / 20.8        |
+
+WebGPU pays 3 %, which is within the noise. **WebGL2 pays 11 % early and about 30 % late**, where 1.8 times as many agents live.
+One more run of before took 138 ms per step on WebGL2 at step 10,000. Its other three runs did not, so we left it out; we do not know
+its cause. Maze and Tokyo do not run the rule. Their medians differ by 1 %, and Maze on WebGPU by 6 %, which is noise too.
+
+## Consequences
+
+- **The picture of Living dish changes**: no full net for ever, but a net that draws back from the rim after five hours. The text of the scene says so.
+- **A net at rest does not join new food.** Its plasm cannot step into the skin around its tubes, and no agent is born there, since a birth
+  needs a flow memory of 0.01. Before about step 9,000 the net fills the dish, so it covers a new food at once.
+  - Living dish, three foods added at step 24,000: none is covered to step 32,000, where the run ends. With the closing off from step 24,000 on
+    all three are joined at step 25,000. Then the leak is back: 1.07 of 1.35 million agents live at step 32,000 (1 seed).
+  - Shortest path, one food added at step 40,000, 83 cells beside the tube: not covered to step 50,000 (2 seeds). Before this ADR it was
+    joined at step 41,000; that net had not thinned. At 42 and 58 cells the food stays bare too (to step 46,000, 1 seed). The tube is about 40
+    cells wide.
+  - The organism grows toward new food. So this is a fault of the model.
+- **A net that is cut heals late.** A wall painted across the one tube of Shortest path at step 40,000 parts the foods at steps 42,000 and
+  44,000; at 46,000 the net has gone around the wall. With the closing off it is joined at 42,000 (1 seed). The Cut tool was not tried.
+- **Every tube adapts 7.5 times as slowly.** One tube of the organism vanishes within 15 to 40 minutes (Marbach et al. 2023), and ours now stands for
+  hours. We chose the pace of the whole net. Experiments need more steps: Tokyo 46,800, which is 26 hours, as in Tero et al. 2010.
+- **Rest is slower too**: when the colony covers fewer than two foods, a starved tube is open again after 127 steps, not after 17.
+- The rule needs two foods. Coarsening network has none, so no tube starves there. In Slime everywhere the front is slow, and the front has no empty tubes.
+- **WebGL2 is slower on Living dish**: 20 to 23 ms per step before ADR 0142. More plasm lives, and each agent costs time.
+- The bristles beside thick tubes become a lace that stays. It is not gone.
+- The change touches no other scene: they run without the joined rules.
+- 26 new wrong rules (EC1 to EC17 in `research/flow/engine/mutate.ts`) each fail a test.
+- **Open**: a net at rest that grows toward new food. To open the skin for all plasm
+  brings the leak back (the runs above). An opening only where the plasm senses food would need a scent that reaches farther than a few cells.
+- **Open**: full campaigns with all seeds; Snail maze needs a longer Supply reach than the app gives it; two strains with the rule; plasm that streams by
+  pressure, for the scenes without food.

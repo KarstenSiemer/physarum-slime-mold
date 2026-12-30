@@ -104,6 +104,9 @@ const AHEAD = 6.0;   // cells of one step of the way
 const WAYS = 8u;     // directions of a step
 const ALIVE_FROM = 0.01; // the flow memory from which the agent comes to life
 const HOMEWARD = 22u; // the random stream of the first direction
+
+// Empty tubes close (ADR 0143): below this flow memory the tube of a cell has closed for agents that come from outside.
+const CLOSED_BELOW = 0.01;
 //#endif
 //#if REPEL
 
@@ -448,6 +451,17 @@ fn goBack(a: ptr<function, Agent>, id: u32) {
   (*a).pos = wrapPos((*a).pos + AHEAD * dir(h));
 }
 
+// Empty tubes close (ADR 0143): whether the step from `at` to `p` leads from ground that is not starved into a tube of
+// the strain s that starved. The wall of such a tube has contracted, so its plasm goes out and none comes in. Ground
+// whose tube is gone stays free.
+fn closed(at: vec2f, p: vec2f, s: u32) -> bool {
+  let here = cellXY(vec2i(floor(at)));
+  let there = cellXY(vec2i(floor(p)));
+  if (here.x < 0 || there.x < 0) { return false; }
+  let m = textureLoad(flowMemory, there, s, 0);
+  return m.x < CLOSED_BELOW && m.y >= F.c.z && textureLoad(flowMemory, here, s, 0).x >= CLOSED_BELOW;
+}
+
 //#endif
 // While growth runs (P.growth.x: Gf, 0 without growth or without its test), the cut and a painted wall take the plasm
 // away (ADR 0039): an alive agent in the wound of a held cut, or under a wall, dies, and the colony grows back from the
@@ -662,7 +676,12 @@ fn advance(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) g
 //#else
       let p = a.pos + P.stepSize[s] * dir(h);
 //#endif
+//#if BACK
+      // A tube that closed is as a wall: no cell to go to.
+      let c = select(cellOf(p), -1, closed(a.pos, p, s));
+//#else
       let c = cellOf(p);
+//#endif
 //#if SHUT
       if (openWay(a.pos, p, c, clear)) {
 //#else

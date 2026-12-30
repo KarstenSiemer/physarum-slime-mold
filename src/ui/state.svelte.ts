@@ -4,6 +4,7 @@ import type { EnvTool, Pole } from '../engine/types';
 import { strokeOn } from '../engine/environment';
 import { strainAgents } from '../engine/pack';
 import { foodStrokes } from '../engine/sites';
+import { growsOnTrail } from '../engine/joined';
 import { agentCount, gridOf, gridSize } from '../engine/sizing';
 import { slimeSteps } from '../engine/slime';
 import { supplyOn } from '../engine/supply';
@@ -938,10 +939,11 @@ export function setFlow(on: boolean) {
 
 /**
  * A switch of Extended never changes the choice of the model (ADR 0138). An old link can hold Growth on the trail that
- * rests behind another rule: a switch that would wake it turns it off, and this text for the notice says so.
+ * rests behind another rule: a switch that would wake it turns it off, and this text for the notice says so. It asks for
+ * the switches and not for ruleSet(): without a Supply reach the growth wakes only once constrain() gives one (ADR 0143).
  */
 function stayExtended(): string {
-  if (ruleSet(app.settings) !== 'joined') return '';
+  if (!growsOnTrail(app.settings)) return '';
   app.settings.trailGrowth = 0;
   return ' This link held Growth on the trail, which had no effect here. It is off now, since only Slime mold has it.';
 }

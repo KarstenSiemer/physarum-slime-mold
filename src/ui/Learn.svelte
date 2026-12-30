@@ -280,8 +280,10 @@
         In most scenes with a colony that grows, only one agent fits in a cell. The scene Living dish joins growth and
         shared cells. The setting Growth on the trail brings dead agents to life where the colony already has plasm. The
         flow in the tubes then chooses: a tube that carries no flow starves, and its plasm streams back through it
-        toward the food, so a dead end empties from its tip, as in the real slime mold. That plasm grows on its own
-        trail, and how starved plasm finds its way back, are inventions of this app.
+        toward the food, so a dead end empties from its tip, as in the real slime mold. No plasm goes into an empty tube
+        from outside, so a net that has thinned does not grow out to new food; a real one does. That plasm grows on its
+        own trail, how starved plasm finds its way back, and the 4 hours after which a tube without flow starves are
+        inventions of this app.
       </p>
       <p>
         With Scent decay 0.1 the scent fades within a few cells, so an agent notices food only when a sensor comes

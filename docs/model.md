@@ -801,7 +801,8 @@ shifts the whole history and changes no difference.
   one along an axis does.
 - f(Q) = Q^1.8 / (1 + Q^1.8) (Tero et al. 2010, γ = 1.8), averaged over the 4 lanes.
 - On a tube, while at least 2 sites had a role in the flow of the strain in the last step (at their ports of that step):
-  D ← max(1e-4, D + 0.003 · (f − D)), Tero's dD/dt = f(|Q|) − D at a rate of 0.003 per step. While the rules of
+  D ← max(1e-4, D + 0.003 · (f − D)), Tero's dD/dt = f(|Q|) − D at a rate of 0.003 per step, or 0.0004 with the joined
+  rules (8.9). While the rules of
   stage 4 run, a tube adapts so also while the front of its strain took flux in the step before (8.7). On a tube
   without roles, and without that flux, D stays; with the joined rules it comes back to that of fresh ground instead (8.9).
   On ground without a tube: D ← min(0.2, max(D, 1e-4) · (1 + r)). The
@@ -840,7 +841,7 @@ for up to 6 days, Reid et al. 2013 as Tröger et al. 2024 cite it). These two ti
 life time of 144 hours. They change in proportion to the setting: fresh ground after 1.02 times the life time, and
 births after 0.62 times (ADR 0055, decision 5). The time scale, 30 steps per minute, was set so that
 these constants give the organism's times (ADR 0029, decision 10; Marbach et al. 2023); see [fidelity.md](fidelity.md),
-row 4.
+row 4. With the joined rules the adaptation takes 2,500 steps (83 min), and a tube without flux 7,489 steps (4.2 h; 8.9).
 
 ### 8.7 The flow with the rules of stage 4
 
@@ -941,8 +942,8 @@ The app fits L_R to another grid of a scene: it grows with the long side, if the
 
 ### 8.9 The joined rules of the body
 
-ADR 0133. The setting `trailGrowth` b_T, with the flow and without one agent per cell, 0 = off by default. It turns on
-four rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
+ADR 0133, ADR 0143. The setting `trailGrowth` b_T, with the flow, with a Supply reach (8.8) and without one agent per cell, 0 = off by
+default. It turns on five rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
 and `BACK` in `agents.frag` and `tools.glsl`, `update` in `flow.wgsl` and `flow.frag`, the numbers in `src/engine/joined.ts`,
 CPU copies in `src/engine/joined-reference.ts` and `flow-reference.ts`. s is the strain of the agent, and D, B and R are
 those of s.
@@ -952,7 +953,7 @@ those of s.
    of the cell (9). The cell must be open, have supply (8.8), lie outside a held cut, have D ≥ 0.01, and hold trail of s
    from 0.45 to 18 low levels of a tube (6.9). If this draw fails, the agent still has the respawn of 7.2.
 2. **Starvation at half the chance**: 0.01 in place of 0.02 (7.1), also where the supply is out.
-3. **The way back**, only with a supply (8.8). An agent that starves is dead and **on its way back**: its heading is −1. It
+3. **The way back.** An agent that starves is dead and **on its way back**: its heading is −1. It
    lays no trail, and the picture does not draw it. In each step, in this order:
    - It comes to life where it is, with a random heading, if its cell is open, lies outside a held cut, has supply, holds
      a tube (B ≥ 0.05) and has D ≥ 0.01.
@@ -961,16 +962,24 @@ those of s.
    - Else, and where its cell has no supply, it joins the other dead agents: heading 0.
 
 4. **Rest**: while no flux runs between foods (8.4), so while s covers fewer than two foods, a tube takes back the flow memory
-   of fresh ground: D ← max(D, D + 0.003 · (0.2 − D)). A starved tube has D ≥ 0.01 again after 17 steps. So the plasm of such a
+   of fresh ground: D ← max(D, D + 0.0004 · (0.2 − D)). A starved tube has D ≥ 0.01 again after 127 steps. So the plasm of such a
    colony does not starve in its tubes, and when foods come back, the net thins as slowly as after a start. Without the
    rule the memory would stand still, and the weak tubes would go on starving.
+5. **Empty tubes close** (ADR 0143). An agent does not step from a cell with D ≥ 0.01 onto a cell with D < 0.01 that still holds a tube
+   (B ≥ 0.05). It does what it does at a wall: it stays, turns to a random heading and lays no trail. From a cell with D < 0.01
+   it steps as before, so plasm moves on in an empty tube and leaves it. Ground with D < 0.01 and without a tube is free. The
+   sensors do not know the rule. And the flow memory follows the flux at **0.0004 per step** in
+   place of 0.003 (8.4), so a tube without flux falls from D = 0.2 to 0.01 in 7,489 steps (4.2 h).
+   The trail of a living tube spreads into the cells beside it and holds their B at 0.05 or more. Where D < 0.01 there, they stay closed, a skin of about 5
+   cells. No agent steps into it, and none is born in it. So a net that has thinned does not grow out to new food.
 
 - Supply rises toward the nearest covered food. So plasm of a dead end streams through its tube to the body, and the dead
   end empties from its tip.
 - An agent that dies by Random shrinkage is not on its way back.
 - A step of the way back checks walls and light on its 6 cells, but not plasm. So it can cross up to 5 cells of bare ground, for
   example a narrow cut. A hop of the supply crosses 2 (8.8).
-- With a Supply reach of 0, rules 1, 2 and 4 run, and a starved agent joins the other dead agents at once.
+- With a Supply reach of 0 none of these rules runs. The app gives settings with b_T above 0 a Supply reach of 2,200 cells on a grid of
+  896, and in proportion on another one.
 - On trail thinner than 0.45 low levels of a tube there is no supply, also without foods (8.8). An agent there starves with
   the full chance of 0.01.
 - Growth of section 9 does not run: it needs one agent per cell. The colony grows up to its Capacity.
@@ -1317,7 +1326,7 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | The CPU copy over 8 neighbours (8.1)    | `research/front/research.test.ts`: the pressure and Q of the prototype with `stencil=8 solver=app`, to float32                  |
 | Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 7 cases; bytes 127 and 128; under light; tools; births; the sensors       |
 | The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
-| The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; Rest; walls, light, cuts; both backends; `joined.test.ts`            |
+| The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; empty tubes; Rest; walls, light; both backends; `joined.test.ts`     |
 | The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                |
 | Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link      |
 | The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                  |

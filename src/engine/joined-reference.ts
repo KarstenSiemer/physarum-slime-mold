@@ -14,7 +14,7 @@ const f = Math.fround;
 const TAU = f(6.28318530717959);
 const ALIVE = 4;
 /** The random streams of agents.wgsl. */
-const [STARVE, RESPAWN, HOMEWARD] = [9, 8, 22];
+const [STARVE, RESPAWN, HOMEWARD, BLOCK] = [9, 8, 22, 3];
 
 /** What the agents of a step read: the state before it. */
 export interface JoinedGround {
@@ -91,6 +91,8 @@ export function homeward(g: JoinedGround, a: AgentState, id: number): number {
   return heading;
 }
 
+const wrapped = (v: number, side: number) => f(v < 0 ? v + side : v >= side ? v - side : v);
+
 /** An agent that is dead after its respawn failed: one on its way back takes a step of it (goBack()). */
 export function goneBack(g: JoinedGround, a: AgentState, id: number): AgentState {
   if (a.heading >= 0) return a;
@@ -98,12 +100,39 @@ export function goneBack(g: JoinedGround, a: AgentState, id: number): AgentState
   const h = c < 0 || lane(g, a, c, 3) === -1 ? -1 : homeward(g, a, id);
   if (h < 0) return { ...a, heading: 0 };
   const [dx, dy] = dirOf(h);
-  const { width: w, height: hh } = g.grid;
-  const wrap = (v: number, side: number) => f(v < 0 ? v + side : v >= side ? v - side : v);
-  return { ...a, x: wrap(f(a.x + f(JOINED.ahead * dx)), w), y: wrap(f(a.y + f(JOINED.ahead * dy)), hh) };
+  const { width, height } = g.grid;
+  return {
+    ...a,
+    x: wrapped(f(a.x + f(JOINED.ahead * dx)), width),
+    y: wrapped(f(a.y + f(JOINED.ahead * dy)), height),
+  };
 }
 
-/** Each agent after the step, or none for one that stays alive and moves: other tests check the moves. */
+/** Whether the tube of its strain at (x, y) has closed for the agent (closed(), ADR 0143). */
+export function closedTo(g: JoinedGround, a: AgentState, x: number, y: number): boolean {
+  const [here, there] = [cellAt(g, a.x, a.y), cellAt(g, x, y)];
+  if (here < 0 || there < 0) return false;
+  const limit = f(JOINED.closed);
+  return lane(g, a, there, 0) < limit && lane(g, a, there, 1) >= f(FLOW.bodyLow) && lane(g, a, here, 0) >= limit;
+}
+
+/**
+ * A living agent that turned to `heading` and steps to (x, y) (advance()): there, or as at a wall where the grid ends or a
+ * tube has closed.
+ */
+export function arrived(g: JoinedGround, a: AgentState, id: number, heading: number, x: number, y: number): AgentState {
+  if (cellAt(g, x, y) < 0 || closedTo(g, a, x, y)) return { ...a, heading: f(draws(g, id, BLOCK)() * TAU) };
+  return { ...a, heading, x: wrapped(x, g.grid.width), y: wrapped(y, g.grid.height) };
+}
+
+/** A living agent after a step along its heading: in the first step of a run that moves first no agent turns. */
+export function movedOn(g: JoinedGround, a: AgentState, id: number): AgentState {
+  const step = f(g.settings.strains[a.bits & 3]?.stepSize ?? 0);
+  const [dx, dy] = dirOf(a.heading);
+  return arrived(g, a, id, a.heading, f(a.x + f(step * dx)), f(a.y + f(step * dy)));
+}
+
+/** Each agent after the step, or none for one that stays alive and moves: movedOn() and arrived() have those. */
 export function joinedStep(g: JoinedGround, agents: readonly AgentState[]): (AgentState | undefined)[] {
   return agents.map((a, id) => {
     let dead = a;

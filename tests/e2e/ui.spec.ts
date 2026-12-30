@@ -118,6 +118,12 @@ test('Slime mold sets the values of the model, hides what it fixes, and Jones br
   await page.locator('summary', { hasText: 'Flow' }).click();
   for (const name of ['Growth on the trail', 'Light stops growth', 'Capacity', 'Flow strength', 'Supply reach'])
     await expect(page.getByLabel(name, { exact: true })).toBeVisible();
+  // At 0 each of the two turns the rules of the model off, so its slider starts above it (ADR 0143).
+  for (const [name, least] of [
+    ['Growth on the trail', '0.001'],
+    ['Supply reach', '50'],
+  ] as const)
+    await expect(page.getByLabel(name, { exact: true })).toHaveAttribute('min', least);
   for (const name of ['Trail saturation', 'Diffusion passes', 'Random shrinkage', 'Base conductance', 'Mean window'])
     await expect(page.getByLabel(name, { exact: true })).toHaveCount(0);
   for (const name of [/^One agent per cell/, /^Growth and shrinkage/, /^Flow/, /^Covered food/])

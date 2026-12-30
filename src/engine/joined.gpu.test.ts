@@ -3,13 +3,24 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultSettings, defaultStrain, type Settings } from '../model/params';
 import { WebGl2Backend } from './gl/backend';
-import { joinedStep, type JoinedGround } from './joined-reference';
+import { JOINED } from './joined';
+import { arrived, closedTo, joinedStep, movedOn, type JoinedGround } from './joined-reference';
 import { FLOW, packFlow } from './flow';
 import { flowStart, flowStep, type FlowGrid } from './flow-reference';
 import { AgentToolKind } from './pack';
 import { flowSites, type FoodStroke } from './sites';
 import { supplyLoss } from './supply';
 import { plasmLevels } from './slime';
+import {
+  DIR_ERROR,
+  nearEdge,
+  packLanes,
+  pointAhead,
+  steerDraws,
+  thickMove,
+  trailAt,
+  type TrailGrid,
+} from './thick-reference';
 import type { AgentState, Backend, Sim } from './types';
 import { WebGpuBackend } from './webgpu';
 
@@ -133,6 +144,203 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
     // Every branch of the rules ran.
     for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(20);
   }, 240_000);
+
+  // Empty tubes close (ADR 0143). Each agent moves with the heading that it has: in the first step of a run none turns.
+  it('lets plasm out of a tube without flow and none in, as the CPU copy', async () => {
+    const s = scene({ strains: [defaultStrain(0, 2), { ...defaultStrain(1, 2), stepSize: 2.2 }] });
+    const rnd = random(5);
+    const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)] as T;
+    const seen = { closed: 0, bare: 0, out: 0, other: 0 };
+    for (let round = 0; round < 3; round++) {
+      const sim = await make(s, 3000);
+      // In the middle of a cell and in one of 8 directions, so that the last bits of a sine move no agent to another cell.
+      for (const [i, a] of (await sim.readAgents()).entries())
+        sim.writeAgent(i, {
+          ...a,
+          x: Math.floor(rnd() * W) + 0.5,
+          y: Math.floor(rnd() * H) + 0.5,
+          heading: Math.fround((Math.floor(rnd() * 8) * Math.PI) / 4),
+        });
+      const memory = [0, 1].map(() =>
+        memoryOf(() => [pick([0, 0.004, 0.0099, 0.0101, 0.05, 0.3]), pick([0, 0.0499, 0.0501, 1]), -1.5]),
+      );
+      for (const [strain, m] of memory.entries()) sim.writeFlow(m, strain);
+      const before = await sim.readAgents();
+      const env = new Uint8Array(CELLS * 4);
+      const grid: FlowGrid = { width: W, height: H, boundary: 'wrap', env };
+      const g: JoinedGround = { grid, settings: s, step: 0, memory, trail: new Float32Array(CELLS * 4) };
+      sim.run(1);
+      const [after, dead] = [await sim.readAgents(), joinedStep(g, before)];
+      for (const [i, b] of before.entries()) {
+        const a = after[i];
+        if (!a || dead[i]) continue; // starved in this step
+        const w = movedOn(g, b, i);
+        const name = `agent ${String(i)} of round ${String(round)}`;
+        expect([alive(a), a.x, a.y], name).toEqual([true, expect.closeTo(w.x, 3), expect.closeTo(w.y, 3)]);
+        expect(a.heading, name).toBeCloseTo(w.heading, 3);
+        const step = s.strains[b.bits & 3]?.stepSize ?? 0;
+        const to = [b.x + step * Math.cos(b.heading), b.y + step * Math.sin(b.heading)] as const;
+        const cell = ((Math.floor(to[1]) + H) % H) * W + ((Math.floor(to[0]) + W) % W);
+        const here = (Math.floor(b.y) * W + Math.floor(b.x)) * 4;
+        const [own, other] = [memory[b.bits & 3], memory[1 - (b.bits & 3)]];
+        const dry = (m: Float32Array | undefined, c: number) => (m?.[c] ?? 0) < JOINED.closed;
+        const tube = (m: Float32Array | undefined, c: number) => (m?.[c + 1] ?? 0) >= FLOW.bodyLow;
+        if (closedTo(g, b, ...to)) seen.closed++;
+        else if (dry(own, here) && tube(own, here)) seen.out++;
+        else if (dry(own, cell * 4)) seen.bare++;
+        else if (dry(other, cell * 4) && tube(other, cell * 4)) seen.other++;
+      }
+    }
+    for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(200);
+  }, 240_000);
+
+  // Living dish has agents that turn first, and that step farther on thick trail. The tube that counts is the one where the
+  // step ends.
+  it('closes an empty tube to agents that turn and that take the longer step on thick trail, as the CPU copy', async () => {
+    const s = scene({
+      stepOrder: 'move-first',
+      trailSaturation: 0,
+      strains: [
+        {
+          ...defaultStrain(0, 2),
+          ...{
+            sensorAngle: 40,
+            rotationAngle: 30,
+            sensorOffset: 3,
+            stepSize: 0.7,
+            randomTurn: 0.2,
+            attraction: [1, 0.6, 0, 0],
+          },
+          ...{ sensorAdd: 8, stepAdd: 3, thickTrail: 900, lookAhead: 5, stepNoise: 0.5 },
+        },
+        {
+          ...defaultStrain(1, 2),
+          ...{
+            sensorAngle: 60,
+            rotationAngle: 50,
+            sensorOffset: 5,
+            stepSize: 1.2,
+            randomTurn: 0.05,
+            attraction: [-0.5, 1, 0, 0],
+          },
+          ...{ sensorAdd: 4, stepAdd: 5.5, thickTrail: 500, lookAhead: 2.5, stepNoise: 1 },
+        },
+      ],
+    });
+    const rnd = random(11);
+    const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)] as T;
+    const sim = await make(s, 6000);
+    // The first step of a run turns no agent.
+    sim.run(1);
+    const memory = [0, 1].map(() =>
+      memoryOf(() => [pick([0, 0.0099, 0.0101, 0.3]), pick([0, 0.0499, 0.0501, 1]), -1.5]),
+    );
+    for (const [strain, m] of memory.entries()) sim.writeFlow(m, strain);
+    const trail = Float32Array.from({ length: CELLS * 4 }, (_, i) =>
+      i % 4 < 2 ? Math.fround(1 + 2000 * rnd() ** 2) : 0,
+    );
+    sim.writeTrail(trail);
+    for (let i = 0; i < 6000; i++)
+      sim.writeAgent(i, {
+        x: Math.fround(rnd() * W * 0.999),
+        y: Math.fround(rnd() * H * 0.999),
+        heading: Math.fround(rnd() * 2 * Math.PI),
+        bits: ALIVE | (i % 2),
+      });
+    const before = await sim.readAgents();
+    const grid: FlowGrid = { width: W, height: H, boundary: 'wrap', env: new Uint8Array(CELLS * 4) };
+    const g: JoinedGround = { grid, settings: s, step: sim.step, memory, trail };
+    sim.run(1);
+    const [after, dead] = [await sim.readAgents(), joinedStep(g, before)];
+    const map: TrailGrid = { w: W, h: H, boundary: 'wrap', trail };
+    const lanes = s.strains.map((_, k) => packLanes(s, k));
+    const off = (d: number, n: number) => Math.abs(d - n * Math.round(d / n));
+    // `turned`, `longer`: agents for which the cell along the old heading, or at the plain Step size, gives the other answer.
+    const seen = { closed: 0, open: 0, turned: 0, longer: 0 };
+    for (const [i, b] of before.entries()) {
+      const [a, p, st] = [after[i], lanes[b.bits & 3], s.strains[b.bits & 3]];
+      if (!a || !p || !st) throw new Error(`no agent ${String(i)}`);
+      if (dead[i]) continue; // starved in this step
+      // Agents that a rounding of the GPU can decide stay out: a point near a cell edge, or two sensors that read the same.
+      const points: [number, number][] = [];
+      const reads: number[] = [];
+      const m = thickMove(map, p, b.bits & 3, b, steerDraws(i, g.step, s.seed), (x, y) => {
+        points.push([x, y]);
+        const read = trailAt(map, x, y, 0) * (st.attraction[0] ?? 0) + trailAt(map, x, y, 1) * (st.attraction[1] ?? 0);
+        reads.push(read);
+        return read;
+      });
+      points.push(pointAhead(b.x, b.y, b.heading, p.lookAhead), pointAhead(b.x, b.y, m.heading, p.lookAhead), [
+        m.x,
+        m.y,
+      ]);
+      const sorted = reads.toSorted((x, y) => x - y);
+      if (points.some((q) => nearEdge(...q)) || sorted.some((v, k) => k > 0 && v - (sorted[k - 1] ?? 0) < 0.1))
+        continue;
+      const w = arrived(g, b, i, m.heading, m.x, m.y);
+      const name = `agent ${String(i)}`;
+      expect(alive(a), name).toBe(true);
+      expect(off(a.heading - w.heading, 2 * Math.PI), name).toBeLessThan(1e-3);
+      expect(off(a.x - w.x, W), name).toBeLessThan(DIR_ERROR * (1 + m.step));
+      expect(off(a.y - w.y, H), name).toBeLessThan(DIR_ERROR * (1 + m.step));
+      const shut = closedTo(g, b, m.x, m.y);
+      seen[shut ? 'closed' : 'open']++;
+      if (closedTo(g, b, ...pointAhead(b.x, b.y, b.heading, m.step)) !== shut) seen.turned++;
+      if (closedTo(g, b, ...pointAhead(b.x, b.y, m.heading, st.stepSize)) !== shut) seen.longer++;
+    }
+    for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(200);
+  }, 240_000);
+
+  it.each([false, true])(
+    'closes an empty tube to its own strain only, with Light shuts the way %s',
+    async (lightShuts) => {
+      const s = scene({ boundary: 'box', lightShuts, strains: [defaultStrain(0), defaultStrain(1)] });
+      const [fed, bare, empty, left] = [
+        [0.3, 1],
+        [0.2, 0],
+        [0.001, 1],
+        [0.001, 0],
+      ] as const;
+      // 30 agents of strain B step from column 20 to column 21. `there` is the ground of B, `other` that of strain A.
+      const cross = async (
+        here: readonly [number, number],
+        there: readonly [number, number],
+        other = bare as typeof here,
+      ) => {
+        const sim = await make(s, 80);
+        const own = (await sim.readAgents()).flatMap((a, i) => ((a.bits & 3) === 1 ? [i] : [])).slice(0, 30);
+        for (const [k, i] of own.entries()) sim.writeAgent(i, { x: 20.5, y: 5.5 + k, heading: 0, bits: ALIVE | 1 });
+        sim.writeFlow(
+          memoryOf(() => [...other, -1.5]),
+          0,
+        );
+        sim.writeFlow(
+          memoryOf((c) => [...(c % W <= 20 ? here : there), -1.5]),
+          1,
+        );
+        sim.run(1);
+        const agents = await sim.readAgents();
+        const mine = own.map((i) => agents[i]).filter((a): a is AgentState => alive(a));
+        expect(mine.length).toBeGreaterThan(20);
+        const crossed = mine.filter((a) => a.x > 21).length / mine.length;
+        // As at a wall: who does not cross stays where it is and turns.
+        for (const a of mine) if (a.x < 21) expect([a.x, a.heading === 0]).toEqual([20.5, false]);
+        return crossed;
+      };
+      expect(await cross(fed, empty)).toBe(0);
+      expect(await cross(bare, empty)).toBe(0);
+      for (const [here, there, other] of [
+        [fed, left],
+        [fed, bare],
+        [empty, empty],
+        [empty, bare],
+        [left, empty],
+        [fed, bare, empty],
+      ] as const)
+        expect(await cross(here, there, other), JSON.stringify([here, there, other])).toBe(1);
+    },
+    240_000,
+  );
 
   it('grows a colony only on its trail, and starves it with half the chance', async () => {
     const s = scene({ strains: [defaultStrain(0)] });
@@ -294,12 +502,12 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
       for (let c = 0; c < CELLS; c++) expect(got[c * 4], `cell ${String(c)}`).toBeCloseTo(fields.memory[c * 4] ?? 0, 5);
       return got;
     };
-    // The cell (1, 5) holds a tube with the memory 0.005, far from the foods.
+    // The cell (1, 5) holds a tube with the memory 0.005, far from the foods. In 3 steps it gets 3 · 0.0004 · 0.195 more.
     const c = (5 * W + 1) * 4;
-    expect((await after(0.01, 1))[c]).toBeGreaterThan(0.0065);
+    expect((await after(0.01, 1))[c]).toBeCloseTo(0.005 + 3 * JOINED.rate * 0.195, 6);
     expect((await after(0, 1))[c]).toBe(Math.fround(0.005));
-    // With two foods the first step gives them their roles, and from then on the tube adapts.
-    expect((await after(0.01, 2))[c]).toBeLessThan(0.0056);
+    // With two foods the first step gives them their roles, and from then on the tube adapts, at the same slow rate.
+    expect((await after(0.01, 2))[c]).toBeCloseTo((0.005 + JOINED.rate * 0.195) * (1 - JOINED.rate) ** 2, 6);
   }, 240_000);
 
   it('goes on when the rules, the supply and the shared cells go off and on in a run', async () => {
@@ -319,7 +527,7 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (_k
     await go('start');
     for (const [name, patch] of [
       ['no growth on the trail', { trailGrowth: 0 }],
-      ['no supply, so no way back', { supplyReach: 0 }],
+      ['no supply, so none of the joined rules', { supplyReach: 0 }],
       ['one agent per cell', { collisions: true }],
       ['slime that repels', { slimeLife: 144, slimeRepels: 0.08 }],
     ] as [string, Partial<Settings>][]) {
@@ -380,7 +588,7 @@ it.each(Object.entries(BACKENDS))(
   600_000,
 );
 
-it('the joined rules and slime that repels give the same agents on WebGPU and WebGL2 for 200 steps', async () => {
+it('the joined rules, empty tubes and slime that repels give the same agents on WebGPU and WebGL2 for 200 steps', async () => {
   const s = scene({
     boundary: 'dish',
     layout: 'center',
@@ -400,7 +608,12 @@ it('the joined rules and slime that repels give the same agents on WebGPU and We
     const sim = await backend.createSim(s, 96, 96, 6000);
     sim.foodSites(flowSites(foods, 96, 96, 'dish'));
     sim.paint(foods.flat());
-    sim.run(200);
+    sim.run(100);
+    // A band of the net starves, so its tubes close and its plasm goes back.
+    const flow = await sim.readFlow();
+    for (let c = 0; c < 96 * 96; c++) if (Math.abs((c % 96) - 38) < 6) flow[c * 4] = 0.001;
+    sim.writeFlow(flow);
+    sim.run(100);
     runs.push({ agents: await sim.readAgents(), repellent: await sim.readRepellent(), flow: await sim.readFlow() });
     sim.destroy();
     backend.destroy();
