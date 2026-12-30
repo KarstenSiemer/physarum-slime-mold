@@ -52,7 +52,7 @@ export const FLOW_BINDING = 2;
 /** The uniform block of the light of the agents (agent-light.vert; exposure-trace.ts packLight()). */
 export const LIGHT_BINDING = 3;
 /**
- * Side in cells of the tiles that order the point passes (order.frag, ADR 0028): 64 measured best among 8 to 128 in the
+ * Side in cells of the tiles that order the agents and the point passes (order.frag, ADR 0028): 64 measured best among 8 to 128 in the
  * start scene.
  */
 export const ORDER_TILE = 64;
@@ -111,9 +111,9 @@ export interface LightPrograms {
   pieces: Program;
 }
 
-/** The passes of the sort that orders the point passes (order.frag, ADR 0028). */
+/** The passes of the sort of the agents and of the point passes (order.frag, ADR 0028). PASS 3 is `later.moved`. */
 export interface Order {
-  /** PASS 0: per slot the tile of its agent and the agent's index. */
+  /** PASS 0: per slot the tile of its agent and the slot. */
   keys: Program;
   /** PASS 1: one level of the pyramid of digit counts. */
   level: Program;
@@ -226,8 +226,10 @@ export interface Programs {
   /** The agent passes that saturate the trail, compiled at their first use: most scenes never saturate. */
   saturated: () => Saturated;
   points: Program;
-  /** The sort of the points' order (order.frag). */
+  /** The sort of the agents and of the points' order (order.frag). */
   order: Order;
+  /** Its PASS 3, which moves the agents, compiled at its first use: only while agents share cells (ADR 0142). */
+  moved: () => Program;
   counts: Program;
   fill: Program;
   init: Program;
@@ -601,6 +603,7 @@ interface RuledGrowth {
  * settings ahead of their use (ADR 0105).
  */
 export interface Later {
+  moved: Lazy<Program>;
   walled: Lazy<Program>;
   clearance: Lazy<Program>;
   saturated: Lazy<Saturated>;
@@ -679,6 +682,7 @@ export function compile(gl: GL): Programs {
     sample: plainSource(sampleFrag),
   }));
   const later: Later = {
+    moved: lazyOne(gl, () => orderPass(3)),
     walled: lazyOne(gl, () => agentsSource(agentsFrag, true)),
     clearance: lazyOne(gl, () => sim(wallsFrag)),
     saturated: lazy<Saturated>(gl, () => ({
@@ -837,6 +841,7 @@ export function compile(gl: GL): Programs {
     counts: one('counts'),
     fill: one('fill'),
     order: { keys: one('keys'), level: one('level'), gather: one('gather') },
+    moved: () => later.moved(),
     points: one('points'),
     render: [one('render0'), one('render1')],
     scent: () => {

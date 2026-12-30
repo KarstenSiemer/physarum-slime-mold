@@ -89,7 +89,7 @@ const MASKS: Record<number, [boolean, boolean, boolean, boolean]> = {
 };
 /** Side of the tiles syncShape() copies the outline target in: 1 MiB at a time. */
 const REFRESH_TILE = 512;
-/** Sort the order of the point passes every this many steps, as sim.ts sorts its agents (ADR 0005, ADR 0028). */
+/** Sort the agents, or with one agent per cell the order of the point passes, every this many steps (ADR 0005, 0028). */
 const SORT_INTERVAL = 32;
 /** Nodes in a row of a level of the sort's pyramid (order.frag LEVEL_WIDTH). */
 const LEVEL_WIDTH = 2048;
@@ -318,17 +318,22 @@ export class GlSim implements Sim {
   /** Without float blending: one panel per strain with a stencil, for exact counts (deposit()). */
   private readonly panels: Target | undefined;
   /**
-   * The order of the point passes (order.frag, ADR 0028): per slot a key and the agent that its point draws, in the
-   * layout of the agents. The sort writes both in turn; `o` is the one that holds its result, the current order.
+   * The result of the sort (order.frag), in the layout of the agents. The sort writes both in turn; `o` is the current
+   * one. With one agent per cell it is the order of the point passes (ADR 0028): per slot a key and the agent that its
+   * point draws. While agents share cells it holds a key and the id of the agent in the same texel (ADR 0142).
    */
   private readonly order: Pair<Target>;
   private o: Bit = 0;
+  /** The sort moved the agents: their ids lie in `order`. False: slot i holds agent i. */
+  private moved = false;
+  /** The slot of every agent by its id, for slotOf(); undefined until it is asked for after a sort. */
+  private slotsById: Uint32Array | undefined;
   /** The levels 1 and up of the sort's pyramid of digit counts (order.frag PASS 1), and their nodes. */
   private readonly orderLevels: Target[];
   private readonly orderSizes: number[];
   /** The points of a point pass: every slot of the agents' layout (order.frag sorts them all). */
   private readonly slots: number;
-  /** Sort the order of the point passes every this many steps; 0 never (measurements and tests). */
+  /** Sort every this many steps; 0 never (measurements and tests). */
   sortInterval = SORT_INTERVAL;
   /** The step whose sort has run already, ahead of it (sortNow()); −1: none. */
   private sortedFor = -1;
@@ -915,8 +920,10 @@ export class GlSim implements Sim {
     // Moving first new settings make a new view of the same state, and the scent view's coarse map counts it as a change
     // of the scent (ADR 0027); the step after them changes the step count anyway.
     if (settings.stepOrder === 'move-first' || this.settings.stepOrder === 'move-first') this.revision++;
+    const switched = settings.collisions !== this.settings.collisions;
     this.settings = settings;
     this.changed();
+    if (switched) this.sortById();
     // The memory fit counts the view's third target only while a step moves first with two passes or more.
     if (!viewTrailOn(settings) && this.viewThird) {
       this.dropViewThird();
@@ -1250,9 +1257,8 @@ export class GlSim implements Sim {
     const env = this.env.texture;
     const init = { env, agentsIn: env, occ: env, claims: env };
     this.pass(this.initProgram(), this.agentsTex[0], init, { agentWidth: this.agentWidth, mode: 0 });
-    // The point passes of the start draw in the order of the agents' indices: the keys of the sort hold it.
-    this.orderKeys(this.order[0]);
-    this.o = 0;
+    // The agents start in the order of their ids, and so do the point passes: the keys of the sort hold it.
+    this.keepOrder();
     if (this.settings.collisions) {
       this.placeOnFreeCells();
       this.rebuildOccupancy();
@@ -1326,7 +1332,7 @@ export class GlSim implements Sim {
 
   /**
    * The sort of the next step that sorts, now; that step then runs without it (sim.ts sortNow()). The order may be a
-   * few steps older than that step: it only orders the points, and no result depends on their order (ADR 0028).
+   * few steps older than that step: it only orders the agents, and no result depends on their order (ADR 0028).
    */
   sortNow() {
     if (this.sortInterval <= 0) return;
@@ -1335,13 +1341,68 @@ export class GlSim implements Sim {
     this.sortedFor = this.sortStep;
   }
 
-  /** For tests: the current order of the point passes, a key and an agent index per slot (order.frag). */
+  /** For tests: the current order, a key and an agent id per slot (order.frag). */
   readOrder(): Float32Array {
     const rgba = readTarget(this.gl, this.order[this.o]);
     return Float32Array.from({ length: this.slots * 2 }, (_, i) => rgba[(i >> 1) * 4 + (i & 1)] ?? 0);
   }
 
-  /** The keys of the sort into `dst`, from the current agents (order.frag PASS 0): its slots in index order. */
+  /** The agents lie in the order of their ids: the order names each slot itself. */
+  private keepOrder() {
+    this.moved = false;
+    this.slotsById = undefined;
+    this.orderKeys(this.order[0]);
+    this.o = 0;
+  }
+
+  /**
+   * After a switch of the rule of one agent per cell. The passes of that rule take the slot of an agent as its id, so
+   * the agents go back into the order of their ids. The engine starts the population anew after such a switch
+   * (engine.ts RESET_KEYS), so this one wait for the GPU costs nothing that a person sees.
+   */
+  private sortById() {
+    if (this.moved) {
+      const { width, height } = this.agentsTex[0];
+      const data = new Float32Array(width * height * 4);
+      data.set(this.agentsById());
+      writeTarget(this.gl, this.agentsTex[this.a], 0, 0, width, height, data);
+    }
+    this.writeParams();
+    this.keepOrder();
+  }
+
+  /** The texels of the agents in the order of their ids. */
+  private agentsById(): Float32Array {
+    const data = readTarget(this.gl, this.agentsTex[this.a]) as Float32Array;
+    if (!this.moved) return data.subarray(0, this.agents * 4);
+    const out = new Float32Array(this.agents * 4);
+    for (let id = 0; id < this.agents; id++) {
+      const slot = this.slotOf(id);
+      for (let c = 0; c < 4; c++) out[id * 4 + c] = data[slot * 4 + c] ?? 0;
+    }
+    return out;
+  }
+
+  /** The slot that holds agent `id`. */
+  private slotOf(id: number): number {
+    if (!this.moved) return id;
+    this.slotsById ??= this.readSlots();
+    return this.slotsById[id] ?? id;
+  }
+
+  private readSlots(): Uint32Array {
+    const order = this.readOrder();
+    const slots = new Uint32Array(this.slots).fill(this.slots);
+    for (let k = 0; k < this.slots; k++) {
+      const id = order[k * 2 + 1] ?? -1;
+      // The sort moves agents and must never lose or double one.
+      if (slots[id] !== this.slots) throw new Error(`Agent ids are not a permutation (slot ${k}, id ${id}).`);
+      slots[id] = k;
+    }
+    return slots;
+  }
+
+  /** The keys of the sort into `dst`, from the current agents (order.frag PASS 0): its slots in their order. */
   private orderKeys(dst: Target) {
     const keys = this.prog.order.keys;
     const tilesX = Math.ceil(this.width / ORDER_TILE);
@@ -1350,14 +1411,19 @@ export class GlSim implements Sim {
   }
 
   /**
-   * Sorts the order of the point passes by the tile of each agent's cell (order.frag, ADR 0028): the keys, then one
-   * radix pass per 2 bits of the largest key, each with its pyramid of digit counts. The result is the current order.
+   * Sorts the slots by the tile of each agent's cell (order.frag, ADR 0028): the keys, then one radix pass per 2 bits of
+   * the largest key, each with its pyramid of digit counts. While agents share cells the agents then move into that
+   * order, with their ids (ADR 0142): their pass reads the maps near the cell of its neighbour. With one agent per cell
+   * they stay, because the claims, growth and the counts of the births take the slot as the id.
    */
   private sortOrder() {
     const { level, gather } = this.prog.order;
     const keys = Math.ceil(this.width / ORDER_TILE) * Math.ceil(this.height / ORDER_TILE); // the largest key: none
     let bits = 1;
     while (2 ** bits <= keys) bits++;
+    const moves = !this.settings.collisions;
+    // The free agent texture keeps the ids while the sort writes both orders.
+    if (moves) this.move(0, this.agentsTex[flip(this.a)], this.order[this.o], this.counts);
     let from: Bit = 0;
     this.orderKeys(this.order[from]);
     const levels = this.orderLevels;
@@ -1386,7 +1452,22 @@ export class GlSim implements Sim {
       this.pass(gather, this.order[to], tex, { agentWidth: this.agentWidth, slots: this.slots, shift, top });
       from = to;
     }
+    if (moves) {
+      const free = this.agentsTex[flip(this.a)];
+      this.move(1, this.order[flip(from)], this.order[from], free);
+      this.move(2, free, this.order[from], this.counts);
+      this.a = flip(this.a);
+      from = flip(from);
+      this.moved = true;
+      this.slotsById = undefined;
+    }
     this.o = from;
+  }
+
+  /** One draw of the move of the agents (order.frag PASS 3). `ids`: any texture that is not `dst` in parts 0 and 2. */
+  private move(part: number, dst: Target, order: Target, ids: Target) {
+    const tex = { order: order.texture, ids: ids.texture, agentsIn: this.agentsTex[this.a].texture };
+    this.pass(this.prog.moved(), dst, tex, { agentWidth: this.agentWidth, part });
   }
 
   /**
@@ -1668,18 +1749,18 @@ export class GlSim implements Sim {
   }
 
   async agentsOn(discs: readonly Disc[]): Promise<number[]> {
-    const { agents } = this;
     const data = await readTargetAsync(this.gl, this.agentsTex[this.a]);
-    // The target can hold more texels than agents.
-    return countOn(data.subarray(0, agents * 4), (i) => (Math.round(data[i * 4 + 3] ?? 0) & 4) !== 0, discs);
+    // The target can hold more texels than agents. The sort can put them anywhere, and none of them is alive.
+    return countOn(data, (i) => (Math.round(data[i * 4 + 3] ?? 0) & 4) !== 0, discs);
   }
 
   async strainTrail(strain: number): Promise<Float32Array> {
     return laneOf(await readTargetAsync(this.gl, this.currentTrail), strain);
   }
 
+  /** Agents in id order, whatever order the sort left them in. */
   readAgents(): Promise<AgentState[]> {
-    const data = readTarget(this.gl, this.agentsTex[this.a]);
+    const data = this.agentsById();
     return Promise.resolve(
       Array.from({ length: this.agents }, (_, i) => ({
         x: data[i * 4] ?? 0,
@@ -1728,11 +1809,12 @@ export class GlSim implements Sim {
     return Promise.resolve(readTarget(this.gl, this.poles) as Uint8Array);
   }
 
-  /** Agent `index` is its texel: WebGL2 never reorders agents, so the slot is the id (ADR 0005). */
+  /** Replaces the agent with id `index`, wherever the sort has put it (ADR 0142). The id stays. */
   writeAgent(index: number, a: AgentState) {
     if (!Number.isInteger(index) || index < 0 || index >= this.agents) throw new RangeError(`No agent ${index}.`);
-    const x = index % this.agentWidth;
-    const y = Math.floor(index / this.agentWidth);
+    const slot = this.slotOf(index);
+    const x = slot % this.agentWidth;
+    const y = Math.floor(slot / this.agentWidth);
     // A test can put an agent anywhere, also on a wall or into light that shuts the way.
     if (this.walls || (this.sources && lightShutsOn(this.settings)))
       this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
@@ -1966,6 +2048,8 @@ export class GlSim implements Sim {
     if (this.walls) sets.push(later.clearance);
     // Of the rules of the agent pass only those of ADR 0132 act in the claim points and in growth.
     const [rules, doors] = [agentRules(s), doorRules(s)];
+    // The sort moves agents that share cells (ADR 0142).
+    if (!s.collisions) sets.push(later.moved);
     if (doors.length > 0 && s.collisions) sets.push(later.ruledPoints(doors, flow, territory));
     if (doors.length > 0 && growthOn(s)) sets.push(later.ruledGrowth(doors, flow, territory));
     if (rules.length > 0) sets.push(later.ruled(rules, senseWalls, saturate, flow, territory, thickOn(s)));
@@ -2026,6 +2110,9 @@ export class GlSim implements Sim {
     // of stage 4 that is the 16th sampler, and every device has 16.
     const repel = repelsOn(this.settings) ? this.ensureRepel() : undefined;
     const repellent: Record<string, WebGLTexture> = repel ? { repellent: repel.targets[repel.now].texture } : {};
+    // The ids of the agents, which the sort moves while they share cells (ADR 0142). The pass of the rules of stage 4
+    // has no such sampler: there the slot is the id.
+    const ids: Record<string, WebGLTexture> = sinks ? {} : { order: this.order[this.o].texture };
     const agentPass = (mode: number, src: Target, dst: Target, occ: WebGLTexture, claims: WebGLTexture) => {
       this.pass(
         agentProgram,
@@ -2043,6 +2130,7 @@ export class GlSim implements Sim {
           ...pressures,
           ...paidTextures,
           ...repellent,
+          ...ids,
         },
         { agentWidth: this.agentWidth, mode },
       );
@@ -2886,11 +2974,12 @@ export class GlSim implements Sim {
     const env = this.env.texture;
     textures(gl, p.program, { agents: agents.texture, order, env, occ: env, trail: env, ...more });
     gl.uniform1i(p.loc('agentWidth'), this.agentWidth);
+    gl.uniform1i(p.loc('sorted'), Number(this.moved));
     gl.uniform1i(p.loc('kind'), kind);
     gl.uniform1i(p.loc('tallySide'), TALLY_SIDE);
     gl.uniform4f(p.loc('unit'), ...unit);
     this.blend(equation);
-    // Every slot: the slots past the last agent hold the indices past it, which the points drop.
+    // Every slot: the slots past the last agent hold no living agent, so the points drop them.
     gl.drawArrays(gl.POINTS, 0, this.slots);
     gl.disable(gl.BLEND);
   }

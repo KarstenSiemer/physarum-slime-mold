@@ -42,6 +42,13 @@ function once(source: string, from: string, to: string) {
 /** `source` with each pair [from, to] of `edits` replaced, each found once. */
 const edited = (source: string, edits: [string, string][]) => edits.reduce((t, [a, b]) => once(t, a, b), source);
 
+/** A render shader without the line that ends `gel` where the gel is too thin to show (ADR 0142). */
+const lightsAll = (code: string) => {
+  const parts = code.split(/^ {2}if \(here <= .*return base;.*\n/m);
+  if (parts.length !== 2) throw new Error('not one line for gel that is too thin');
+  return parts.join('');
+};
+
 /**
  * The render shaders without the code of the looks of ADR 0113 and ADR 0116: the lines of main before them, as far as
  * the gel, the glow and paper draw them. Balance strains, Gel depth, Clear thin gel, Fine traces and Light and shade are
@@ -49,7 +56,7 @@ const edited = (source: string, edits: [string, string][]) => edits.reduce((t, [
  * factor of the strains, which is exactly 1 there while Balance strains is off.
  */
 const WITHOUT_LOOKS = {
-  wgsl: edited(renderWgsl, [
+  wgsl: edited(lightsAll(renderWgsl), [
     ['  var v = levels(raw * V.gains);', '  var v = levels(raw);'],
     [
       '  let t = trailAt(c) * V.gains;\n  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure;',
@@ -73,7 +80,7 @@ const WITHOUT_LOOKS = {
     ],
     ['    let t = trailAt(vec2i(floor(q + 0.5))) * V.gains;', '    let t = trailAt(vec2i(floor(q + 0.5)));'],
   ]),
-  glsl: edited(renderFrag, [
+  glsl: edited(lightsAll(renderFrag), [
     ['  vec4 v = levels(raw * V.gains);', '  vec4 v = levels(raw);'],
     ['  if (V.style == 0u && V.look.z > 0.0) v *= heightFiltered(p);\n', ''],
     ['  if (relief > 0.0) form = reliefAt(p, thick(here));\n', ''],
@@ -319,6 +326,54 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
     const now = await captures();
     const apart = now.map((img, i) => maxDiff(img, before[i] ?? img));
     expect(Math.max(...apart), apart.join(' ')).toBe(0);
+  }, 240_000);
+
+  // ADR 0142: gel too thin to show returns the ground before the slope and the light. It must be the pixel of the shader
+  // that works them out: with every edge of the gel (Clear thin gel), with Light and shade, over food and walls, zoomed
+  // in and out.
+  it('draws the pixels of the shader that lights all gel, where the gel is too thin to show', async () => {
+    const levels: Levels = { gain: 1, black: 0.01, strand: 1, whites: [1, 1, 0, 0] };
+    const s = scene({ style: 'gel', bloom: 1 });
+    const sim = await make(s);
+    // From nothing to thick gel, slowly through the heights 0.02 to 0.06 where the gel ends.
+    const trail = new Float32Array(CELLS * 4);
+    for (let c = 0; c < CELLS; c++) trail[c * 4 + (Math.floor(c / W) % 40 < 20 ? 0 : 1)] = 0.6 * ((c % W) / W) ** 3;
+    sim.writeTrail(trail);
+    sim.paint([
+      { kind: 'wall', from: [30, 30], to: [130, 34], radius: 1.5 },
+      { kind: 'food', from: [50, 60], to: [50, 60], radius: 8 },
+      { kind: 'food', from: [110, 70], to: [110, 70], radius: 8 },
+    ]);
+    await sim.finish();
+    const cases = [0, 0.5, 1].flatMap((clearGel) =>
+      [0, 1].flatMap((relief) =>
+        [1 / 4, 1, 2].map((scale) => ({
+          settings: { ...s, clearGel, relief },
+          view: { center: [W / 2 + 0.3, H / 2 - 0.2] as [number, number], scale },
+        })),
+      ),
+    );
+    const captures = async () => {
+      const out: ImageData[] = [];
+      for (const c of cases) out.push(await backend.capture(sim, c.settings, c.view, SIZE, SIZE, levels));
+      return out;
+    };
+    const hook = backend as WebGpuBackend | WebGl2Backend;
+    onTestFinished(() => {
+      hook.renderFrom();
+    });
+    // As in the test before: a new WebGPU renderer counts frames from 0, so both runs dither alike.
+    if (hook instanceof WebGpuBackend) hook.renderFrom(lightsAll(renderWgsl));
+    else hook.renderFrom(lightsAll(renderFrag), heightFrag);
+    const lit = await captures();
+    hook.renderFrom();
+    const now = await captures();
+    const apart = now.map((img, i) => maxDiff(img, lit[i] ?? img));
+    expect(Math.max(...apart), apart.join(' ')).toBe(0);
+    // Open ground and thick gel both lie in the picture (scale 1).
+    const whole = now[1];
+    if (!whole) throw new Error('no picture');
+    expect(Math.abs(band(whole, 5, 20) - band(whole, 140, 155))).toBeGreaterThan(10);
   }, 240_000);
 
   it('draws flat sheets of gel with Gel depth and Clear thin gel as the CPU reference', async () => {

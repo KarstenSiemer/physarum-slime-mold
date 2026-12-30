@@ -2,6 +2,8 @@
 
 - Status: accepted
 - Date: 2026-11-11
+- Extended by ADR 0142 (2026-12-30): WebGL2 moves the agents that share cells (option 2 of the amendment on the WebGL2
+  step), and gel too thin to show costs no light.
 
 ## Context
 

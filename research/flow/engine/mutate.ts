@@ -12,7 +12,8 @@
 // agents that share cells: thick trail, uneven steps and the limit of a crowd, and of the light of the agents in the
 // style Agents only (ADR 0117), of the slime circuits with light as the switch (ADR 0122), of the growing net of the view Nebula
 // (ADR 0127), of its film (ADR 0129), of the cut and a wall that bring the agents back into their colony (ADR 0131), and
-// of the joined rules of the body (ADR 0133) and slime that repels (ADR 0134).
+// of the joined rules of the body (ADR 0133) and slime that repels (ADR 0134), and of the sort that moves the agents on
+// WebGL2 and the gel that is too thin to show (ADR 0142).
 // The script
 // puts one wrong rule at a time into a source file of the app,
 // runs the GPU tests of the flow, of the picture or of the agents on the backend of that file, and puts the file back.
@@ -53,6 +54,11 @@ const PACK = 'src/engine/pack.ts';
 const REPELLENT = 'repellent|food and light';
 /** The tests of respawn while the cut is held (ADR 0041), with the other tests of respawn under a tool. */
 const [RESPAWN_GPU, RESPAWN_GL] = ['webgpu .*(the cut|a tool) is held', 'webgl2 .*(the cut|a tool) is held'];
+
+/** The sort on WebGL2, which moves the agents while they share cells (ADR 0142). */
+const ORDER_FRAG = 'src/engine/gl/glsl/order.frag';
+const COMMON_GLSL = 'src/engine/gl/glsl/common.glsl';
+const ORDER_GL = 'webgl2 .*order of the point passes';
 
 /** The mean over a window above 3 × 3 (ADR 0046), and the tests of it on each backend. */
 const DIFFUSE_WGSL = 'src/engine/shaders/diffuse.wgsl';
@@ -12775,6 +12781,86 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'ivec2 o = ivec2(0);',
     'grains',
     'src/engine/sim.gpu.test.ts',
+  ],
+  [
+    'MV1 agents.frag: the slot of an agent that moved is its id',
+    AGENTS_FRAG,
+    '  if (mode == 0) i = uint(texelFetch(order, t, 0).y);\n',
+    '',
+    ORDER_GL,
+    SIM_SPEC,
+  ],
+  [
+    'MV2 order.frag: the ids stay when the agents move',
+    ORDER_FRAG,
+    'texelFetch(ids, from, 0).x',
+    'texelFetch(ids, t, 0).x',
+    ORDER_GL,
+    SIM_SPEC,
+  ],
+  [
+    'MV3 common.glsl: the move takes the last band of blocks as high as the others',
+    COMMON_GLSL,
+    'int tall = min(BLOCK_SIDE, size.y - b.y * BLOCK_SIDE);',
+    'int tall = BLOCK_SIDE;',
+    ORDER_GL,
+    SIM_SPEC,
+  ],
+  [
+    'MV4 common.glsl: the points take the last band of blocks as high as the others',
+    COMMON_GLSL,
+    'int tall = min(BLOCK_SIDE, size.y - band * BLOCK_SIDE);',
+    'int tall = BLOCK_SIDE;',
+    ORDER_GL,
+    SIM_SPEC,
+  ],
+  [
+    'MV5 gl/sim.ts: a switch to one agent per cell leaves the agents where the sort put them',
+    GL_SIM,
+    'if (switched) this.sortById();',
+    'if (switched) this.keepOrder();',
+    ORDER_GL,
+    SIM_SPEC,
+  ],
+  [
+    'MV6 gl/sim.ts: a switch back takes the order of the points for the ids',
+    GL_SIM,
+    'if (switched) this.sortById();',
+    'if (switched && settings.collisions) this.sortById();',
+    ORDER_GL,
+    SIM_SPEC,
+  ],
+  [
+    'MV7 gl/sim.ts: writeAgent writes the slot in place of the agent',
+    GL_SIM,
+    'const slot = this.slotOf(index);',
+    'const slot = index;',
+    ORDER_GL,
+    SIM_SPEC,
+  ],
+  [
+    'MV8 gl/sim.ts: the sort moves the agents with one agent per cell too',
+    GL_SIM,
+    'const moves = !this.settings.collisions;',
+    'const moves = true;',
+    ORDER_GL,
+    SIM_SPEC,
+  ],
+  [
+    'GS1W render.wgsl: gel that shows a little counts as too thin',
+    RENDER_WGSL,
+    'if (here <= mix(0.02, CLEAR_EDGE.x, V.look.y)) { return base; }',
+    'if (here <= CLEAR_EDGE.x) { return base; }',
+    'the looks on webgpu',
+    'src/engine/looks.gpu.test.ts',
+  ],
+  [
+    'GS1G render.frag: gel that shows a little counts as too thin',
+    RENDER_FRAG,
+    'if (here <= mix(0.02, CLEAR_EDGE.x, V.look.y)) return base;',
+    'if (here <= CLEAR_EDGE.x) return base;',
+    'the looks on webgl2',
+    'src/engine/looks.gpu.test.ts',
   ],
 ];
 

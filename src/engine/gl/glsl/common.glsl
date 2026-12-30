@@ -136,6 +136,30 @@ int cellOf(vec2 p) { return cellAt(ivec2(floor(p))); }
 
 ivec2 cellCoord(int i) { return ivec2(i % W(), i / W()); }
 
+// The agents that the sort moved (order.frag PASS 3) lie in blocks of BLOCK_SIDE × BLOCK_SIDE texels, so that agents that
+// follow each other in the order also lie close together in the texture (ADR 0142). The blocks go in rows, and the last
+// ones of a row and of a column are smaller. `size`: the texture of the agents. blockTexel() gives the texel of place k
+// of the order, and blockPlace() the place of a texel: each is the inverse of the other.
+const int BLOCK_SIDE = 32;
+
+ivec2 blockTexel(int k, ivec2 size) {
+  int band = k / (BLOCK_SIDE * size.x);
+  k -= band * BLOCK_SIDE * size.x;
+  int tall = min(BLOCK_SIDE, size.y - band * BLOCK_SIDE);
+  int column = k / (BLOCK_SIDE * tall);
+  k -= column * BLOCK_SIDE * tall;
+  int wide = min(BLOCK_SIDE, size.x - column * BLOCK_SIDE);
+  return ivec2(column * BLOCK_SIDE + k % wide, band * BLOCK_SIDE + k / wide);
+}
+
+int blockPlace(ivec2 t, ivec2 size) {
+  ivec2 b = t / BLOCK_SIDE;
+  ivec2 c = t - b * BLOCK_SIDE;
+  int tall = min(BLOCK_SIDE, size.y - b.y * BLOCK_SIDE);
+  int wide = min(BLOCK_SIDE, size.x - b.x * BLOCK_SIDE);
+  return b.y * BLOCK_SIDE * size.x + b.x * BLOCK_SIDE * tall + c.y * wide + c.x;
+}
+
 uint bitsOf(vec4 a) { return uint(a.w + 0.5); }
 
 // A cell is a wall when its wall byte is at least 128 (0.5), as isWall in common.wgsl. `e` is a texel of the

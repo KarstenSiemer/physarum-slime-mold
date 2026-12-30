@@ -556,9 +556,14 @@ Also open for the owner:
   - Two foods close together: the full net stands for 1,000 steps and then loses 41 to 48 % of its living plasm within 500, since
     all weak tubes reach the limit of the flow memory at the same time.
   - The net keeps growing: fine veins go on branching into the holes, and the picture never comes to rest.
-  - WebGL2 needs 15 to 19 ms per step. The way back tests 8 directions for each agent on it; look there first.
+  - WebGL2 needs 14 to 16 ms per step, and 20.6 ms with its frame (M3 Pro, 2560 × 1600), above the 16.7 ms of 60 steps
+    per second. The cause of the slow agent pass was scattered memory, not the way back over 8 directions (ADR 0142).
+    What is left is the pressure of the flow: 8.3 of the 14.8 ms at step 6,000.
 - [ ] Not tried with the joined rules: Tokyo, two strains over a whole scene, the U-shaped trap of Reid et al. 2012, and a
       Flow strength that fits every grid.
+- [x] WebGL2 moves the agents that share cells, and gel too thin to show costs no light (ADR 0142, 2026-12-30).
+- [ ] A sort every 16 steps on WebGL2 saves about 4 % more of a step of Living dish. It was measured only with two other
+      changes that are not in the app (ADR 0142).
 - [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
 - [ ] The next step: the joined rules as the rules of the other scenes. Each scene needs its own campaign. A scene that
       moves keeps its settings of before in `earlier` (ADR 0138).

@@ -8,7 +8,8 @@
 // The base is two files that this test reads from research/flow/out/engine/base/: agents.wgsl and tools.glsl, for
 // example `git show 3f579ff:src/engine/shaders/agents.wgsl > research/flow/out/engine/base/agents.wgsl` and the same
 // for src/engine/gl/glsl/tools.glsl. Only these two files hold the agent pass that differs; the base must not need
-// another file of its commit. Environment variables: VITE_KINDS, VITE_SCENES (lists), VITE_WARM (steps before the
+// another file of its commit. Not for a scene whose agents share cells on WebGL2: there the sort moves the agents
+// (ADR 0142), and an agent pass from before it takes the slot for the id. Environment variables: VITE_KINDS, VITE_SCENES (lists), VITE_WARM (steps before the
 // measurement), VITE_BATCH (steps per sample), VITE_ROUNDS (samples per engine), VITE_NAME. The flow is off. It
 // writes one line per scene and backend to research/flow/out/engine/<name>.jsonl.
 import { it } from 'vitest';

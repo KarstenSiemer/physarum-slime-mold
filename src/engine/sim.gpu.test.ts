@@ -8743,9 +8743,11 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       });
     });
 
-  // WebGL2 draws its point passes in an order sorted by the tile of each agent's cell (gl/glsl/order.frag, ADR 0028).
-  // Each point pass sums integers or takes a maximum, so the model must not notice the order. The grids hold several
-  // tiles of ORDER_TILE cells, with sides that no tile divides, and agent counts that fill no row of the agents' layout.
+  // WebGL2 sorts by the tile of each agent's cell (gl/glsl/order.frag). With one agent per cell it draws its point passes
+  // in that order (ADR 0028); while agents share cells it moves the agents themselves (ADR 0142). Each point pass sums
+  // integers or takes a maximum, and every random draw follows the id, so the model must not notice the order. The grids
+  // hold several tiles of ORDER_TILE cells, with sides that no tile divides, and agent counts that fill no row of the
+  // agents' layout.
   if (kind === 'webgl2')
     describe('order of the point passes', () => {
       const strains = [0, 1, 2].map((i) => defaultStrain(i));
@@ -8798,7 +8800,20 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         counts: Array.from(await sim.readCounts()),
       });
       const BUILDS = { wrap: open, 'box with tools and shrinkage': arena, 'covered food': covered };
-      /** The agent index of each slot of the order. */
+      /**
+       * The slot at place k of the order, of agents that moved: they lie in blocks of 32 × 32 slots, and the last blocks
+       * of a row and of a column are smaller (common.glsl blockTexel()).
+       */
+      const slotAt = (k: number, wide: number, rows: number) => {
+        const band = Math.floor(k / (32 * wide));
+        const inBand = k - band * 32 * wide;
+        const tall = Math.min(32, rows - band * 32);
+        const column = Math.floor(inBand / (32 * tall));
+        const inBlock = inBand - column * 32 * tall;
+        const w = Math.min(32, wide - column * 32);
+        return (band * 32 + Math.floor(inBlock / w)) * wide + column * 32 + (inBlock % w);
+      };
+      /** The agent id of each slot of the order. */
       const indices = (sim: GlSim) => Array.from(sim.readOrder().filter((_, i) => i % 2 === 1));
 
       it.each([
@@ -8833,11 +8848,17 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         180_000, // GitHub: up to 36.0 s, PR #40 (ADR 0010)
       );
 
-      // The keys of the sort are those of the agents at the sort: the tile of the cell of a living agent, and the key
-      // after the last tile for a dead one and for a slot past the last agent. Equal keys keep the order of the index.
-      it('orders every slot once, by the tile of its agent, and inside a tile by index', async () => {
+      // The keys of the sort are those of the agents at the sort: the tile of the cell of a living agent and of a dead one
+      // on its way back (heading below 0), and the key after the last tile for another dead one and for a slot past the
+      // last agent. Equal keys keep the order of the slots before, which the first sort finds in the order of the ids.
+      // 100,003 agents fill 49 rows of slots, so the second band of blocks is 17 rows high.
+      it.each([
+        [true, 20_001],
+        [false, 20_001],
+        [false, 100_003],
+      ])('orders every slot once, by the tile of its agent (collisions %s, %i agents)', async (collisions, n) => {
         const sim = instance(
-          await make({ seed: 5, density: 1, strains, boundary: 'box', shrink: 0.01 }, 197, 141, 20_001),
+          await make({ seed: 5, density: 1, strains, boundary: 'box', shrink: 0.01, collisions }, 197, 141, n),
           GlSim,
         );
         sim.sortInterval = 0;
@@ -8854,19 +8875,23 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         const none = tilesX * tilesY;
         const key = (i: number) => {
           const a = agents[i];
-          if (!a || (a.bits & 4) === 0) return none;
+          if (!a || ((a.bits & 4) === 0 && a.heading >= 0)) return none;
           return Math.floor(Math.floor(a.y) / ORDER_TILE) * tilesX + Math.floor(Math.floor(a.x) / ORDER_TILE);
         };
         const seen = new Set<number>();
+        const rows = slots / sim.agentWidth;
+        let [pk, pi] = [-1, -1];
+        let wrong = 0;
         for (let k = 0; k < slots; k++) {
-          const [kk, i] = [order[2 * k] ?? -1, order[2 * k + 1] ?? -1];
+          const slot = collisions ? k : slotAt(k, sim.agentWidth, rows);
+          const [kk, i] = [order[2 * slot] ?? -1, order[2 * slot + 1] ?? -1];
           seen.add(i);
-          expect(kk, `key of slot ${k}`).toBe(key(i));
-          if (k > 0) {
-            const [pk, pi] = [order[2 * k - 2] ?? -1, order[2 * k - 1] ?? -1];
-            expect(pk < kk || (pk === kk && pi < i), `slot ${k} after slot ${k - 1}`).toBe(true);
-          }
+          if (kk !== key(i) || !(pk < kk || (pk === kk && pi < i))) wrong++;
+          [pk, pi] = [kk, i];
         }
+        expect(wrong, 'places with a wrong key or in a wrong order').toBe(0);
+        // The agents moved with their ids: none is lost, doubled or changed.
+        expect(await sim.readAgents()).toEqual(agents);
         expect(seen.size).toBe(slots);
         expect(Math.max(...seen)).toBe(slots - 1);
         expect(new Set(Array.from({ length: none + 1 }, (_, t) => t).filter((t) => order.includes(t))).size).toBe(
@@ -8911,5 +8936,47 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         ahead.sortInterval = 0;
         expect(ahead.sortDue(100)).toBe(false);
       });
+
+      it.each([
+        ['one sort', 1],
+        ['two sorts', 40],
+      ] as const)('writes an agent by id after %s, and leaves the others', async (_, steps) => {
+        const sim = await make(
+          { seed: 7, density: 1, strains: [defaultStrain(0), defaultStrain(1)] },
+          200,
+          150,
+          30_001,
+        );
+        sim.run(steps);
+        const before = await sim.readAgents();
+        for (const id of [0, 1234, 30_000]) {
+          sim.writeAgent(id, { x: 10.5, y: 20.5, heading: 1, bits: 4 | 1 });
+          before[id] = { x: 10.5, y: 20.5, heading: 1, bits: 5 };
+        }
+        expect(await sim.readAgents()).toEqual(before);
+        expect(() => {
+          sim.writeAgent(30_001, { x: 0, y: 0, heading: 0, bits: 4 });
+        }).toThrow(RangeError);
+      });
+
+      // The passes of one agent per cell take the slot as the id. So a switch of that rule puts the agents back into the
+      // order of their ids, and a switch back finds that order in `order`, not the one of the point passes.
+      it('gives the same run when one agent per cell goes on and off again', async () => {
+        const run = async (sortInterval: number) => {
+          const settings = { ...defaultSettings(), seed: 9, density: 0.5, strains };
+          const sim = instance(await make(settings, 200, 150, 15_001), GlSim);
+          sim.sortInterval = sortInterval;
+          const states = [];
+          for (const collisions of [false, true, false]) {
+            const before = await sim.readAgents();
+            sim.update({ ...settings, collisions });
+            expect(await sim.readAgents(), `collisions ${collisions}`).toEqual(before);
+            sim.run(33); // steps 0, 32, 64 and 96 sort
+            states.push(await state(sim));
+          }
+          return states;
+        };
+        expect(await run(32)).toEqual(await run(0));
+      }, 180_000);
     });
 });

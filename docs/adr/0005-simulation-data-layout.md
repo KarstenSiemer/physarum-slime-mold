@@ -2,6 +2,7 @@
 
 - Status: accepted (revised 2026-11-09: agent ids and a spatial sort)
 - Date: 2026-11-08
+- Extended by ADR 0142 (2026-12-30): WebGL2 moves its agents too while they share cells.
 
 ## Context
 
@@ -73,7 +74,9 @@ floats (10-bit mantissa, relative step ≈ 0.001), so slow decay stops working.
   `i` wherever the sort has put it (a compute pass finds it) and keeps the id, so ids stay
   unique. WebGL2 has no compute shaders and does not move its agents: there slot and id are the same. Since ADR 0028
   (decision 14 of 2026-11-12) it sorts only the order in which its point passes draw the agents, every 32 steps, by
-  64 × 64 tiles: every point pass sums integers or takes a maximum, so no order changes a result.
+  64 × 64 tiles: every point pass sums integers or takes a maximum, so no order changes a result. Since ADR 0142 it moves
+  the agents that share cells, and only one agent per cell keeps slot and id the same. `readAgents()` and `writeAgent()`
+  then go by the id that the order texture holds.
 - 32 B per agent on both backends (two copies), as the memory estimate assumes. WebGL2 holds 22 B more for the order
   of its point passes since ADR 0028 (54 B, `BYTES_PER_AGENT_GL`).
 - Memory per cell: 32 B trail + 16 B scent + 16 B counts + 4 B env + 4 B outline distances for

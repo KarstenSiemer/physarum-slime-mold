@@ -568,6 +568,10 @@ fn reliefAt(p: vec2f, h: f32) -> Relief {
 // the gel colour says (V.gelFx, GEL_FX in render.ts). The gel is clear enough to
 // show a flake of food below it (`f`, see flakeAt): over food its colour takes in the flake's, grain and outline.
 fn gel(p: vec2f, v: vec4f, base: vec3f, f: Flake, vein: Veins) -> vec3f {
+  let here = heightFiltered(p);
+  // Gel too thin to show is the ground: `body` below is 0 up to this height. So a pixel of open ground needs no slope
+  // and no light (ADR 0142).
+  if (here <= mix(0.02, CLEAR_EDGE.x, V.look.y)) { return base; }
   // The slope of the thickness from 8 lookups around p, 2 on each side: their mean smooths the cells.
   let a = 1.25 * max(V.scale, 1.0);
   let b = 0.5 * max(V.scale, 1.0);
@@ -576,7 +580,6 @@ fn gel(p: vec2f, v: vec4f, base: vec3f, f: Flake, vein: Veins) -> vec3f {
   let south = vec2f(thick(heightFiltered(p + vec2f(b, a))), thick(heightFiltered(p + vec2f(-b, a))));
   let north = vec2f(thick(heightFiltered(p + vec2f(b, -a))), thick(heightFiltered(p + vec2f(-b, -a))));
   let rise = vec2f(east.x + east.y - west.x - west.y, south.x + south.y - north.x - north.y) / (4.0 * a);
-  let here = heightFiltered(p);
   // Light and shade (ADR 0116): off, the light takes the slope at p alone.
   let relief = V.look.w;
   var form = Relief(vec2f(0.0), 1.0);
