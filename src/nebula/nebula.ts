@@ -11,12 +11,12 @@ import resolveWgsl from './shaders/resolve.wgsl?raw';
 import sortWgsl from './shaders/sort.wgsl?raw';
 import starsWgsl from './shaders/stars.wgsl?raw';
 import volumeWgsl from './shaders/volume.wgsl?raw';
-import { DEFAULTS, type NebulaSettings } from './sizes';
+import { DEFAULTS, GAS_SIDE, type NebulaSettings } from './sizes';
 import { buildWeb, RECORD, type Web } from './web';
 
 const HDR: GPUTextureFormat = 'rgba16float';
 const LEVELS = 6;
-const FRAME_BYTES = 208;
+const FRAME_BYTES = 224;
 /** One agent in so many shows as a point of its own, as in common.wgsl. */
 const GRAIN = 20;
 /** Steps between two sorts of the agents. */
@@ -35,6 +35,8 @@ interface Screen {
   depths: GPUBuffer;
   depth: GPUTexture;
   gas: GPUTexture;
+  /** Pixels along a side for one ray of the clouds. */
+  side: number;
   history: [GPUTexture, GPUTexture];
   scene: GPUTexture;
   glow: GPUTexture[];
@@ -300,8 +302,8 @@ export class Nebula {
       ],
       // Region `side` reads the volume that the step of the same side has just written.
       region: [
-        this.group(P.region, { 4: r0, 5: r1, 6: this.wrap, 7: v1 }),
-        this.group(P.region, { 4: r1, 5: r0, 6: this.wrap, 7: v0 }),
+        this.group(P.region, { 0: frame, 1: { buffer: this.stars }, 4: r0, 5: r1, 6: this.wrap, 7: v1 }),
+        this.group(P.region, { 0: frame, 1: { buffer: this.stars }, 4: r1, 5: r0, 6: this.wrap, 7: v0 }),
       ],
       dust: [v0, v1].map((v) => this.group(P.dust, { 0: frame, 1: agents, 2: v, 3: this.wrap })),
     };
@@ -313,9 +315,10 @@ export class Nebula {
     this.fresh = true;
   }
 
-  /** Makes the textures and buffers of a picture of this size. */
-  resize(width: number, height: number): void {
-    if (this.screen?.width === width && this.screen.height === height) return;
+  /** Makes the textures and buffers of a picture of this size, with a ray of the clouds for `side` × `side` pixels. */
+  resize(width: number, height: number, side = GAS_SIDE): void {
+    const old = this.screen;
+    if (old?.width === width && old.height === height && old.side === side) return;
     this.free();
     const { device, pipelines: P } = this;
     const buffers: GPUBuffer[] = [];
@@ -336,7 +339,7 @@ export class Nebula {
     const light = buffer('nebula light', width * height * 12, storage);
     const depths = buffer('nebula depths', qw * qh * 8, storage);
     const depth = texture('nebula depth', qw, qh, 'r16float');
-    const gas = texture('nebula gas', qw, qh);
+    const gas = texture('nebula gas', Math.ceil(width / side), Math.ceil(height / side));
     const history: [GPUTexture, GPUTexture] = [
       texture('nebula history 0', width, height),
       texture('nebula history 1', width, height),
@@ -360,6 +363,7 @@ export class Nebula {
       depths,
       depth,
       gas,
+      side,
       history,
       scene,
       glow,
@@ -409,7 +413,7 @@ export class Nebula {
    */
   private writeFrame(keep?: number, still = false): void {
     const s = this.settings;
-    const { width, height } = this.needScreen();
+    const { width, height, side } = this.needScreen();
     const n = s.cells;
     const { eye, right, up, forward } = this.camera.frame();
     const focal = this.camera.focal(width, height);
@@ -455,6 +459,7 @@ export class Nebula {
     f[50] = s.gas;
     // The kept picture is a mean over 1 / (1 - keep) steps.
     f[51] = still ? (s.stride * fine) / (1 - s.keep) : 0;
+    f[52] = side;
     if (keep !== undefined) this.before = view;
     this.device.queue.writeBuffer(this.frameBuffer, 0, this.data);
   }

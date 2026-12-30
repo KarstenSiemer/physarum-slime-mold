@@ -80,8 +80,9 @@ fn fs(@builtin(position) pos: vec4f) -> Light {
   var end = V.far;
   if (V.ball > 0.0) {
     // Only the part inside the round window.
-    let b = dot(C.eye, ray);
-    let c = dot(C.eye, C.eye) - V.ball * V.ball;
+    let eye = C.eye - C.middle;
+    let b = dot(eye, ray);
+    let c = dot(eye, eye) - V.ball * V.ball;
     let d = b * b - c;
     if (d <= 0.0) { return Light(vec4f(0.0, 0.0, 0.0, 1.0), vec4f(V.far)); }
     t = max(t, -b - sqrt(d));
@@ -101,7 +102,7 @@ fn fs(@builtin(position) pos: vec4f) -> Light {
     // Near the round window a tube gets thin and ends in a point. Only fading out, it would look sawn off.
     var thin = 0.0;
     if (V.ball > 0.0) {
-      let out = length(p) / V.ball;
+      let out = length(p - C.middle) / V.ball;
       thin = smoothstep(0.66, 0.99, out);
       fade *= 1.0 - smoothstep(0.80, 0.98, out);
     }

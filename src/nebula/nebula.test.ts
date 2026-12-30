@@ -22,6 +22,12 @@ describe('the web of a seed', () => {
     expect(web.sources.length).toBe(web.sourceCount * RECORD);
   });
 
+  it('has the brightest knots first: they light the gas', () => {
+    const masses = web.knots.map((_, i) => at(Array.from(web.stars), i * RECORD + 3));
+    expect(masses).toEqual([...masses].sort((a, b) => b - a));
+    expect(at(masses, 0)).toBeCloseTo(Math.max(...web.knots.map((k) => k.mass)), 4);
+  });
+
   it('has the far stars behind the knots, as directions of length 1', () => {
     const stars = Array.from({ length: web.stars.length / RECORD }, (_, i) =>
       Array.from(web.stars.slice(i * RECORD, (i + 1) * RECORD)),

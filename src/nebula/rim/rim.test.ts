@@ -89,13 +89,84 @@ describe('the camera', () => {
     const c = new RimCamera(224, 2);
     const plan = c.pose(700);
     c.key('ArrowLeft');
-    c.key('+');
     for (let i = 0; i < 400; i++) c.update(1 / 60);
     const by = c.pose(700);
     expect(by.yaw).not.toBeCloseTo(plan.yaw, 2);
-    expect(by.distance).toBeLessThan(0.95 * plan.distance);
+    expect(c.pinned).toBe(false);
     c.reset();
     expect(c.pose(700)).toEqual(plan);
+  });
+
+  const wait = (c: RimCamera, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) c.update(1 / 60);
+  };
+
+  it('a zoom on the flight pins it, and the wheel then goes out to the whole colony and close to a tube', () => {
+    const c = new RimCamera(224, 2);
+    const flight = c.pose(900);
+    let said = 0;
+    c.onpin = () => said++;
+    c.key('-');
+    expect([c.pinned, c.speed, said]).toEqual([true, 0, 1]);
+    for (let i = 0; i < 40; i++) c.key('-');
+    expect(said).toBe(1);
+    wait(c, 8);
+    const out = c.pose(1200);
+    // The whole window fits into the view, and the eye looks at its middle.
+    expect(out.distance).toBeGreaterThan(1.45);
+    expect([out.ball, out.home, out.inside]).toEqual([0.5, 1, 0]);
+    expect(out.far).toBeGreaterThan(out.distance + out.ball);
+    for (let i = 0; i < 60; i++) c.key('+');
+    wait(c, 8);
+    const near = c.pose(1200);
+    expect(near.distance).toBeLessThan(0.5 * flight.distance);
+    expect([near.ball, near.home]).toEqual([0, 0]);
+  });
+
+  it('pins and lets go without a jump, at every part of the flight, and goes on with it', () => {
+    for (const s of [60, 150, 200, 250, 320, 900]) {
+      const c = new RimCamera(224, 7);
+      const all = (p: Pose) => [...values(p), p.inside, p.home, p.ball || 2.2];
+      let last = all(c.pose(s));
+      const go = (seconds: number) => {
+        for (let i = 0; i < seconds * 60; i++) {
+          c.update(1 / 60);
+          const next = all(c.pose(s));
+          next.forEach((v, k) => {
+            expect(Math.abs(v - at(last, k)), `value ${k}, pinned ${c.pinned} at step ${s}`).toBeLessThan(
+              // How far one sees grows quickly with the distance, but the fog hides most of that.
+              k === 3 ? 0.3 : 0.15,
+            );
+          });
+          last = next;
+        }
+      };
+      const flight = c.pose(s);
+      c.pin(true);
+      go(2);
+      expect(c.pose(s).distance).toBeCloseTo(flight.distance, 3);
+      c.key('ArrowLeft');
+      for (let i = 0; i < 6; i++) c.key('-');
+      go(4);
+      c.pin(false);
+      go(6);
+      expect(c.moving, `at step ${s}`).toBe(false);
+      const back = c.pose(s);
+      expect(back.distance).toBeCloseTo(flight.distance, 3);
+      expect(back.yaw).toBeCloseTo(flight.yaw, 3);
+      expect(c.speed).toBe(1);
+    }
+  });
+
+  it('keeps the pin for another seed, which it shows from outside', () => {
+    const c = new RimCamera(224, 7);
+    c.pose(900);
+    c.pin(true);
+    c.restart(8);
+    const p = c.pose(40);
+    expect([c.pinned, p.ball, p.home]).toEqual([true, 0.5, 1]);
+    expect(p.distance).toBeCloseTo(1.02);
+    expect(c.pose(500)).toEqual(p);
   });
 });
 

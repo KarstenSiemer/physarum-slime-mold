@@ -6,6 +6,7 @@ struct Camera {
   velocity: vec3f, // cells per step
   eye: vec3f, // of this picture and of the last one
   eye_before: vec3f,
+  middle: vec3f, // of the colony that a pinned camera looks at: the volume repeats, so the nearest one
 }
 
 struct Axes {
@@ -52,5 +53,6 @@ struct View {
   skin: f32, // the slope against the trail where a tube ends
   colors: array<vec4f, 7>, // from thin trail to the thickest, and at last the colour of young parts
   aside: vec2f, // cells that the eye goes to the right and up, so that the colony shows beside an open text
+  home: f32, // 0: the eye looks at the pivot, 1: at the middle
 }
 const TAU = 6.2831853;

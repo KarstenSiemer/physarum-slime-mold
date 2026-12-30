@@ -79,11 +79,22 @@ export const TINY: Plan = {
   pixels: 6e4,
 };
 
+/**
+ * Pixels along a side of the picture for one ray of the clouds: live, and for a still or a film. Live, 2 took about a
+ * quarter more time than 4 and showed little more (ADR 0141).
+ */
+export const GAS_SIDE = 4;
+export const FINE_GAS = 2;
+
 /** Bytes on the graphics card, without small buffers (nebula.ts). */
-export function nebulaBytes({ agents, cells }: Pick<NebulaSettings, 'agents' | 'cells'>, pixels: number): number {
+export function nebulaBytes(
+  { agents, cells }: Pick<NebulaSettings, 'agents' | 'cells'>,
+  pixels: number,
+  side = GAS_SIDE,
+): number {
   const volume = cells ** 3 * (2 * 8 + 4) + (cells / 4) ** 3 * 2 * 8;
-  // Light 12 B, three pictures of 8 B, the levels of the glow a third of a picture, clouds and depths at a quarter size.
-  const picture = pixels * (12 + 3 * 8 + 8 / 3 + (8 + 8 + 2) / 16);
+  // Light 12 B, three pictures of 8 B, the levels of the glow a third of a picture, depths at a quarter size.
+  const picture = pixels * (12 + 3 * 8 + 8 / 3 + (8 + 2) / 16 + 8 / side ** 2);
   return volume + agents * 2 * 16 + picture;
 }
 

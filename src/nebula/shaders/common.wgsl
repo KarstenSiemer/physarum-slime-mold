@@ -34,6 +34,7 @@ struct Frame {
   slab: u32, // the part of the volume that this step moves on
   gas: f32, // light of the clouds
   slide: f32, // while paused: cells that a streak moves back by chance, in the mean
+  side: f32, // pixels along a side of the picture for one ray of the clouds
 }
 
 @group(0) @binding(0) var<uniform> F: Frame;

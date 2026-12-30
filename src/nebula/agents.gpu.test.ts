@@ -52,7 +52,7 @@ it('agents step as the reference says: they turn, move, wrap and leave a crowd',
   const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'fly' } });
 
   const settings = { sense: 9, stride: 0.35, cone: 0.7, exponent: DEFAULTS.exponent, n: N };
-  const frame = new ArrayBuffer(208);
+  const frame = new ArrayBuffer(224);
   const f = new Float32Array(frame);
   f[33] = N;
   f[34] = AGENTS;
@@ -73,7 +73,7 @@ it('agents step as the reference says: they turn, move, wrap and leave a crowd',
   }
 
   const { UNIFORM, STORAGE, COPY_DST, COPY_SRC, MAP_READ } = GPUBufferUsage;
-  const uniforms = device.createBuffer({ size: 208, usage: UNIFORM | COPY_DST });
+  const uniforms = device.createBuffer({ size: 224, usage: UNIFORM | COPY_DST });
   const agents = device.createBuffer({ size: AGENTS * 16, usage: STORAGE | COPY_DST | COPY_SRC });
   const marks = device.createBuffer({ size: N ** 3 * 4, usage: STORAGE });
   const read = device.createBuffer({ size: AGENTS * 16, usage: COPY_DST | MAP_READ });
@@ -156,6 +156,7 @@ it('agents step as the reference says: they turn, move, wrap and leave a crowd',
 interface Inside {
   agents: GPUBuffer;
   volume: [GPUTexture, GPUTexture];
+  region: [GPUTexture, GPUTexture];
   side: number;
   sort: (enc: GPUCommandEncoder) => void;
   scatter: (enc: GPUCommandEncoder) => void;
@@ -275,6 +276,47 @@ it('agents gather at the points of the web, and their density has the mean 1', a
   for (let i = 1; i < texels.length; i += 4) sum += number(texels[i] ?? 0);
   expect(sum / cells ** 3).toBeGreaterThan(0.85);
   expect(sum / cells ** 3).toBeLessThan(1.15);
+  nebula.destroy();
+  device.destroy();
+});
+
+it('the brightest stars light the gas near them, from their birth on', async () => {
+  const { device, read } = await readable();
+  const n = TINY.settings.cells;
+  const nebula = await Nebula.create(device, 'rgba8unorm', 5, TINY.settings);
+  nebula.resize(16, 16);
+  const inside = nebula as unknown as Inside;
+  const size = n / 4;
+  /** The light of the stars in the cell of the coarse volume around each knot, from the brightest on. */
+  const lamps = async () => {
+    const texels = new Uint16Array(
+      await read(256 * size ** 2, (enc, to) => {
+        enc.copyTextureToBuffer(
+          { texture: at(inside.region, inside.side) },
+          { buffer: to, bytesPerRow: 256, rowsPerImage: size },
+          [size, size, size],
+        );
+      }),
+    );
+    const number = (h: number) => (h < 1024 ? h / 2 ** 24 : (1 + (h & 1023) / 1024) * 2 ** ((h >> 10) - 15));
+    const all = Array.from({ length: size ** 3 }, (_, i) =>
+      number(texels[(Math.floor(i / size) * 256) / 2 + (i % size) * 4 + 3] ?? 0),
+    );
+    const near = nebula.web.knots
+      .toSorted((a, b) => b.mass - a.mass)
+      .map(({ p }) => {
+        const [x, y, z] = p.map((v) => Math.floor(v / 4)) as [number, number, number];
+        return at(all, (z * size + y) * size + x);
+      });
+    return { near, mean: all.reduce((a, b) => a + b, 0) / all.length };
+  };
+  await nebula.finish(2, () => false);
+  const early = await lamps();
+  await nebula.finish(240, () => false);
+  const late = await lamps();
+  expect(at(late.near, 0)).toBeGreaterThan(3 * late.mean);
+  expect(at(late.near, 0)).toBeGreaterThan(0.3);
+  expect(at(early.near, 0)).toBeLessThan(0.8 * at(late.near, 0));
   nebula.destroy();
   device.destroy();
 });

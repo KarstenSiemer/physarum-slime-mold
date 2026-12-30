@@ -165,9 +165,13 @@ export function buildWeb(seed: number, n: number, { knots: wanted, growth }: Web
   }
 
   const stars = new Float32Array((knots.length + FAR_STARS) * RECORD);
-  knots.forEach((k, i) => {
-    stars.set([...k.p, k.mass, k.birth, rnd()], i * RECORD);
-  });
+  // The brightest first: they light the gas (volume.wgsl).
+  knots
+    .map((k) => [...k.p, k.mass, k.birth, rnd()])
+    .sort((a, b) => at(b, 3) - at(a, 3))
+    .forEach((record, i) => {
+      stars.set(record, i * RECORD);
+    });
   // Many faint ones and a few bright ones.
   for (let i = knots.length; i < knots.length + FAR_STARS; i++)
     stars.set([...direction(), 0.35 + 2.6 * rnd() ** 12, 0, rnd(), 1], i * RECORD);

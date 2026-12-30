@@ -43,9 +43,12 @@ listen on port 4251; `PORT` changes it. Films and pictures need `ffmpeg`, `even.
 | `stills.mjs <folder> '{"seed":9}' 60,150,300`       | pictures at these steps                               |
 | `endless.sh <folder> '{"seed":302}' 300,1000,20000` | share filled, sheets, gaps, loops, straight tubes     |
 | `film.mjs <file.mp4> '{"seed":5,"seconds":40}'`     | a film, picture by picture                            |
+| `zoom.mjs <folder> 9 900`                           | live pictures of a zoom out of the flight and back    |
+| `star-stills.mjs <folder> '{"seed":21}' 3,9,30`     | the star web at these seconds                         |
+| `star-turns.mjs old,new`                            | the time of a picture, copies of `src` in turns       |
 | `even.py <file.mp4>`                                | how much each picture of a film differs from the next |
 
-The wrong rules RN1 to RN104 are in `research/flow/engine/mutate.ts`.
+The wrong rules RN1 to RN108 are in `research/flow/engine/mutate.ts`.
 
 ## How to measure the speed
 

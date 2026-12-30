@@ -19,7 +19,8 @@
   <strong>Colors</strong> show how many agents are in the wide space around. Blue and teal: few. Violet: more. Rose and orange:
   many. Far threads are darker and bluer. The bright stars with a glow are the knots of the web. The small stars far behind
   belong to no web and are there for the look. The clouds are the same agents once more, as a wide blur. We bend them into
-  folds with dark dust, also for the look.
+  folds with dark dust, also for the look. The brightest stars light the clouds near them. Their thin rays are those of a
+  telescope.
 </p>
 
 <h3>Why it looks like a nebula</h3>

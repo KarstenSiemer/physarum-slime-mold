@@ -22,6 +22,11 @@ export class OrbitCamera {
   turn = 0.035;
   /** Vertical field of view, radians. */
   readonly fov = (46 * Math.PI) / 180;
+  /** The limits of `distance`. */
+  nearest = NEAREST;
+  farthest = FARTHEST;
+  /** Runs before every zoom by a hand. */
+  onzoom: (() => void) | undefined;
 
   private toYaw = this.yaw;
   private toPitch = this.pitch;
@@ -38,6 +43,13 @@ export class OrbitCamera {
     this.yaw = this.toYaw = yaw;
     this.pitch = this.toPitch = pitch;
     this.distance = this.toDistance = distance;
+  }
+
+  /** Goes softly to a view; the limits of the distance hold for its end only. */
+  glide(yaw: number, pitch: number, distance: number): void {
+    this.toYaw = yaw;
+    this.toPitch = pitch;
+    this.toDistance = Math.min(this.farthest, Math.max(this.nearest, distance));
   }
 
   /** Begins close to the middle and moves back while the web grows. */
@@ -66,7 +78,8 @@ export class OrbitCamera {
 
   /** Multiplies the distance of the target. */
   zoom(factor: number): void {
-    this.toDistance = Math.min(FARTHEST, Math.max(NEAREST, this.toDistance * factor));
+    this.onzoom?.();
+    this.toDistance = Math.min(this.farthest, Math.max(this.nearest, this.toDistance * factor));
   }
 
   /** Turns or zooms by a key. Returns whether the key does so. */

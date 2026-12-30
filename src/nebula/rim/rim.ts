@@ -18,7 +18,7 @@ import wideWgsl from './shaders/wide.wgsl?raw';
 const HDR: GPUTextureFormat = 'rgba16float';
 const STEP_BYTES = 176;
 const VIEW_BYTES = 352;
-const CAMERA_BYTES = 80;
+const CAMERA_BYTES = 96;
 const AGENT_BYTES = 16;
 /** Widths of the glow. */
 const LEVELS = 6;
@@ -586,7 +586,7 @@ export class RimNebula {
     L.colors.forEach((color, i) => {
       f.set(color, 56 + 4 * i);
     });
-    f.set(aside, 84);
+    f.set([...aside, pose.home], 84);
     this.before = now;
     // The last uniform is of the last pass. The glow may change from picture to picture.
     this.device.queue.writeBuffer(at(S.uniforms, S.uniforms.length - 1), 8, new Float32Array([L.glow / 2.5]));
