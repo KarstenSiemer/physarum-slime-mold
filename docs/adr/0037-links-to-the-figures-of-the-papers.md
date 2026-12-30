@@ -7,6 +7,7 @@
 - Extended by ADR 0045 (2026-11-15): the scene Coarsening network.
 - Extended by ADR 0047 (2026-11-15): the scene Electrotaxis.
 - Extended by ADR 0048 (2026-11-15): the scene Voronoi diagram.
+- Extended by [ADR 0121](0121-a-slime-gate-that-computes-by-growing.md) (2026-12-24): a link to a figure of the idea.
 
 ## Context
 

@@ -1,0 +1,430 @@
+{
+  "about": "The gate OR and AND (NOTES.md). Lengths in cells of the lattice; the y axis points down.",
+  "settings": {
+    "seed": 1,
+    "resolution": 1536,
+    "lattice": [576, 224],
+    "layout": "food",
+    "boundary": "box",
+    "collisions": true,
+    "model": "extended",
+    "coveredFood": true,
+    "growth": true,
+    "stepOrder": "sense-first",
+    "flow": false,
+    "flowEdges": 4,
+    "territory": false,
+    "style": "gel",
+    "gelColor": "mild",
+    "showScent": false,
+    "showTubes": true,
+    "showSlime": true,
+    "showFront": true,
+    "density": 0.01,
+    "diffusion": 1,
+    "meanWindow": 3,
+    "foodStrength": 0.5,
+    "lightStrength": 0.05,
+    "electrodeStrength": 1,
+    "lightGrowth": 1,
+    "scentDecay": 0.001,
+    "coveredFoodFactor": 0.0001,
+    "trailSaturation": 0,
+    "shrink": 0,
+    "capacity": 0.12,
+    "growthEvery": 3,
+    "growthWindow": 9,
+    "growthMin": 8,
+    "growthMax": 16,
+    "shrinkEvery": 3,
+    "shrinkWindow": 5,
+    "shrinkMin": 0,
+    "shrinkMax": 20,
+    "slimeLife": 0,
+    "flowStrength": 8,
+    "flowBase": 0.02,
+    "drift": 1.5,
+    "frontFlux": 1,
+    "slimeWeight": 0.025,
+    "freshReach": 6,
+    "speed": 120,
+    "exposure": 0,
+    "bloom": 0,
+    "balance": 0,
+    "gelDepth": 1,
+    "clearGel": 0,
+    "fineTraces": 0,
+    "relief": 0,
+    "strains": [
+      {
+        "color": "#f2c14e",
+        "share": 1,
+        "sensorAngle": 45,
+        "sensorOffset": 11,
+        "sensorAdd": 0,
+        "rotationAngle": 45,
+        "stepSize": 1,
+        "stepAdd": 0,
+        "thickTrail": 40,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "deposit": 1,
+        "crowdLimit": 0,
+        "decay": 0.1,
+        "randomTurn": 0,
+        "food": 2,
+        "light": 1,
+        "attraction": [1, -1, 1, 1]
+      },
+      {
+        "color": "#3fc1c9",
+        "share": 1,
+        "sensorAngle": 45,
+        "sensorOffset": 11,
+        "sensorAdd": 0,
+        "rotationAngle": 45,
+        "stepSize": 1,
+        "stepAdd": 0,
+        "thickTrail": 40,
+        "lookAhead": 0,
+        "stepNoise": 0,
+        "deposit": 1,
+        "crowdLimit": 0,
+        "decay": 0.1,
+        "randomTurn": 0,
+        "food": 2,
+        "light": 1,
+        "attraction": [0, 1, 1, 1]
+      }
+    ]
+  },
+  "weights": "row x: x 1, y -1 (x flees y); row y: x 0, y 1 (y does not notice x). The slots of absent strains hold 1 and are never read.",
+  "lattice": [576, 224],
+  "foods": {
+    "OR": [378, 196, 9],
+    "AND": [378, 28, 9],
+    "form": "[x, y, radius]"
+  },
+  "starts": {
+    "x": [28, 136],
+    "y": [548, 136]
+  },
+  "walls": {
+    "radius": 2.75,
+    "segments": [
+      [6, 116, 6, 156],
+      [358, 6, 358, 116],
+      [358, 156, 358, 218],
+      [398, 6, 398, 116],
+      [398, 156, 398, 218],
+      [570, 116, 570, 156],
+      [358, 6, 398, 6],
+      [6, 116, 358, 116],
+      [398, 116, 570, 116],
+      [6, 156, 358, 156],
+      [398, 156, 570, 156],
+      [358, 218, 398, 218]
+    ],
+    "form": "[x0, y0, x1, y1]"
+  },
+  "open": [
+    [6, 116, 570, 156],
+    [358, 136, 398, 218],
+    [358, 6, 398, 136]
+  ],
+  "inputOff": "the start spot of that colony lies outside the lattice (at [9, 9] in the frame of the box), so its strain has no agent",
+  "reading": {
+    "step": 8000,
+    "rule": "an output is 1 when at least 10 living agents of both strains together lie within the radius of its food",
+    "want": {
+      "10": "10",
+      "11": "11",
+      "01": "10"
+    },
+    "wantForm": "inputs x y -> outputs OR AND"
+  },
+  "env": {
+    "10": [
+      {
+        "kind": "start",
+        "at": [-0.722222, 0.107143],
+        "r": 0
+      },
+      {
+        "kind": "start",
+        "at": [9, 9],
+        "r": 0
+      },
+      {
+        "kind": "food",
+        "at": [0.25, 0.375],
+        "r": 0.040179
+      },
+      {
+        "kind": "food",
+        "at": [0.25, -0.375],
+        "r": 0.040179
+      },
+      {
+        "kind": "wall",
+        "at": [-0.783333, 0.017857],
+        "to": [-0.783333, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, -0.473214],
+        "to": [0.194444, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, 0.196429],
+        "to": [0.194444, 0.473214],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, -0.473214],
+        "to": [0.305556, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, 0.196429],
+        "to": [0.305556, 0.473214],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.783333, 0.017857],
+        "to": [0.783333, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, -0.473214],
+        "to": [0.305556, -0.473214],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [-0.783333, 0.017857],
+        "to": [0.194444, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, 0.017857],
+        "to": [0.783333, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [-0.783333, 0.196429],
+        "to": [0.194444, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, 0.196429],
+        "to": [0.783333, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, 0.473214],
+        "to": [0.305556, 0.473214],
+        "r": 0.012277
+      }
+    ],
+    "11": [
+      {
+        "kind": "start",
+        "at": [-0.722222, 0.107143],
+        "r": 0
+      },
+      {
+        "kind": "start",
+        "at": [0.722222, 0.107143],
+        "r": 0
+      },
+      {
+        "kind": "food",
+        "at": [0.25, 0.375],
+        "r": 0.040179
+      },
+      {
+        "kind": "food",
+        "at": [0.25, -0.375],
+        "r": 0.040179
+      },
+      {
+        "kind": "wall",
+        "at": [-0.783333, 0.017857],
+        "to": [-0.783333, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, -0.473214],
+        "to": [0.194444, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, 0.196429],
+        "to": [0.194444, 0.473214],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, -0.473214],
+        "to": [0.305556, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, 0.196429],
+        "to": [0.305556, 0.473214],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.783333, 0.017857],
+        "to": [0.783333, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, -0.473214],
+        "to": [0.305556, -0.473214],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [-0.783333, 0.017857],
+        "to": [0.194444, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, 0.017857],
+        "to": [0.783333, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [-0.783333, 0.196429],
+        "to": [0.194444, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, 0.196429],
+        "to": [0.783333, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, 0.473214],
+        "to": [0.305556, 0.473214],
+        "r": 0.012277
+      }
+    ],
+    "01": [
+      {
+        "kind": "start",
+        "at": [9, 9],
+        "r": 0
+      },
+      {
+        "kind": "start",
+        "at": [0.722222, 0.107143],
+        "r": 0
+      },
+      {
+        "kind": "food",
+        "at": [0.25, 0.375],
+        "r": 0.040179
+      },
+      {
+        "kind": "food",
+        "at": [0.25, -0.375],
+        "r": 0.040179
+      },
+      {
+        "kind": "wall",
+        "at": [-0.783333, 0.017857],
+        "to": [-0.783333, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, -0.473214],
+        "to": [0.194444, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, 0.196429],
+        "to": [0.194444, 0.473214],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, -0.473214],
+        "to": [0.305556, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, 0.196429],
+        "to": [0.305556, 0.473214],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.783333, 0.017857],
+        "to": [0.783333, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, -0.473214],
+        "to": [0.305556, -0.473214],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [-0.783333, 0.017857],
+        "to": [0.194444, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, 0.017857],
+        "to": [0.783333, 0.017857],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [-0.783333, 0.196429],
+        "to": [0.194444, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.305556, 0.196429],
+        "to": [0.783333, 0.196429],
+        "r": 0.012277
+      },
+      {
+        "kind": "wall",
+        "at": [0.194444, 0.473214],
+        "to": [0.305556, 0.473214],
+        "r": 0.012277
+      }
+    ]
+  }
+}

@@ -85,6 +85,36 @@ describe('scentSensors', () => {
   });
 });
 
+// Where agents share cells the sensors lie farther ahead on thick trail (agents.wgsl `//#if THICK`): the line of the view
+// stands for the sensors of an agent on the strand.
+describe('scentSensors on thick trail', () => {
+  const strain = { ...defaultStrain(0, 1), sensorAdd: 20, thickTrail: 32 };
+  const s = {
+    ...defaultSettings(),
+    model: 'extended' as const,
+    collisions: false,
+    trailSaturation: 0,
+    strains: [strain],
+  };
+  const spread = (cells: number) => cells * Math.sin((22.5 * Math.PI) / 180);
+  it('adds the cube of the share of thick trail that the strand has', () => {
+    expect(scentSensors(s, 16).half[0]).toBeCloseTo(spread(9 + 20 / 8), 12);
+    for (const strand of [32, 320]) expect(scentSensors(s, strand).half[0]).toBeCloseTo(spread(29), 12);
+    // The hold of the strand stays the trail that the sensors read.
+    expect(scentSensors(s, 16).holds[0]).toBe(16);
+  });
+
+  it('keeps the limit of the sensors, and adds nothing while the rule does not run', () => {
+    const far = { ...s, strains: [{ ...strain, sensorOffset: 60, sensorAdd: 60 }] };
+    expect(scentSensors(far, 320).half[0]).toBeCloseTo(spread(64), 12);
+    for (const off of [
+      { ...s, collisions: true },
+      { ...s, model: 'jones' as const },
+    ])
+      expect(scentSensors(off, 320).half[0]).toBeCloseTo(spread(9), 12);
+  });
+});
+
 describe('strand level', () => {
   it('reads the 99th percentile within its log2 bin, where the exposure takes the bin centre', () => {
     const bins = new Array<number>(64).fill(0);

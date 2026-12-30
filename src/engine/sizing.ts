@@ -1,5 +1,14 @@
-import { capacityOf, MEAN_WINDOW, meanWindowOf, RESOLUTIONS, type Lattice, type Settings } from '../model/params';
+import {
+  capacityOf,
+  crowdOn,
+  MEAN_WINDOW,
+  meanWindowOf,
+  RESOLUTIONS,
+  type Lattice,
+  type Settings,
+} from '../model/params';
 import { flowOn, flowStrains } from './flow';
+import { repelsOn } from './repel';
 import { slimeModel } from './slime';
 import { territoryOn } from './territory';
 import { TUBE_TILE } from './tubes';
@@ -42,10 +51,23 @@ export function gridOf(s: Pick<Settings, 'resolution' | 'lattice'>, aspect: numb
   return s.lattice ? [s.lattice[0], s.lattice[1]] : gridSize(s.resolution, aspect);
 }
 
-/** Trail level of a uniform population: deposit · agents per cell / decay. Sets the exposure scale. */
+/**
+ * Trail level of a uniform population: deposit · agents per cell / decay. Sets the exposure scale. With the limit of a
+ * crowd (diffuse.wgsl `laid`) a cell with the mean number of agents gets the root of that number of deposits.
+ */
 export function equilibrium(s: Settings): number {
   const total = s.strains.reduce((a, st) => a + st.share, 0);
-  return Math.max(...s.strains.map((st) => (st.deposit * s.density * st.share) / total / st.decay), 1e-6);
+  const limited = crowdOn(s);
+  return Math.max(
+    ...s.strains.map((st) => {
+      if (limited && st.crowdLimit >= 1) {
+        const n = (s.density * st.share) / total;
+        if (n > 1) return (st.deposit * Math.sqrt(Math.min(n, st.crowdLimit))) / st.decay;
+      }
+      return (st.deposit * s.density * st.share) / total / st.decay;
+    }),
+    1e-6,
+  );
 }
 
 export interface Diffuse {
@@ -181,6 +203,14 @@ export const SLIME_BYTES_PER_CELL = 15;
 export const slimeBytesPerCell = (s: Pick<Settings, 'model'>) => (slimeModel(s) ? SLIME_BYTES_PER_CELL : 0);
 
 /**
+ * More bytes per cell while slime repels (ADR 0134): the repellent, 4 B in two copies, because the pass writes the next one
+ * (sim.ts and gl/sim.ts `repel`). Both backends hold the same.
+ */
+export const REPEL_BYTES_PER_CELL = 8;
+/** The bytes per cell of the repellent of slime of these settings: 0 while slime does not repel (repelsOn()). */
+export const repelBytesPerCell = (s: Parameters<typeof repelsOn>[0]) => (repelsOn(s) ? REPEL_BYTES_PER_CELL : 0);
+
+/**
  * More bytes per cell while the rules of stage 4 run (ADR 0067, decision 7; ADR 0068): the territory of every strain,
  * one byte per cell in two copies, because the push writes the next one, and the owners, one byte per cell (sim.ts
  * `territory`, textures of 4 cells per texel and a buffer of 4 cells per word; gl/sim.ts `territory`, targets of one
@@ -255,9 +285,15 @@ export const BYTES_PER_AGENT = 32;
  */
 export const BYTES_PER_AGENT_GL = BYTES_PER_AGENT + 22;
 
-/** Memory budget: an eighth of the device memory hint (Chrome only), at most 1 GiB; 512 MiB if unknown. */
-export function memoryBudget(deviceMemoryGb?: number): number {
-  return Math.min(2 ** 30, (deviceMemoryGb ?? 4) * 2 ** 27);
+/**
+ * Memory budget: an eighth of the device memory hint (Chrome only), at most 1 GiB; 512 MiB if unknown. No browser says how
+ * much memory the graphics card has. So Full power (ADR 0124), which a person turns on, takes half of the hint, at most
+ * 4 GiB, and 4 GiB if unknown.
+ */
+export function memoryBudget(deviceMemoryGb?: number, fullPower = false): number {
+  return fullPower
+    ? Math.min(2 ** 32, (deviceMemoryGb ?? 8) * 2 ** 29)
+    : Math.min(2 ** 30, (deviceMemoryGb ?? 4) * 2 ** 27);
 }
 
 export function estimateBytes(

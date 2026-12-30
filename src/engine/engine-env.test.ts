@@ -20,7 +20,14 @@ import { NO_CELL } from './sites';
 import { Engine } from './engine';
 import { fromFrame, fromShape, fromStroke, strokeOn, type EnvEdit } from './environment';
 import { OutOfMemoryError } from './gpu';
-import { BYTES_PER_AGENT, BYTES_PER_AGENT_GL, memoryBudget, SLIME_BYTES_PER_CELL as SLIME } from './sizing';
+import {
+  BYTES_PER_AGENT,
+  BYTES_PER_AGENT_GL,
+  BYTES_PER_CELL,
+  BYTES_PER_CELL_HALF_FLOAT,
+  memoryBudget,
+  SLIME_BYTES_PER_CELL as SLIME,
+} from './sizing';
 import { compact, Placement, sweep } from './sweep';
 import { paintReference } from './paint-reference';
 import { stampOf } from './slime';
@@ -150,6 +157,41 @@ describe('food, light and walls on a new simulation', () => {
       await engine.apply(engine.settings);
       expect(engine.settings.resolution).toBe(768);
       expect([sim().width, sim().height]).toEqual([768, 480]);
+    });
+
+    // ADR 0117: the light of the agents is a look, and the grid must not shrink for it.
+    it('keep the grid when a look can give its memory back, and step down when it holds none', async () => {
+      const { engine, backend, sim } = await engineWith({ ...maze.settings(), resolution: 1024 });
+      const look = { held: true, refused: false };
+      const calls: string[] = [];
+      const make = backend.createSim.bind(backend);
+      Object.assign(backend, {
+        freeLook: (refuse = false) => {
+          calls.push('free');
+          const { held } = look;
+          look.held = false;
+          look.refused ||= refuse && held;
+          return held;
+        },
+        createSim: (...args: Parameters<typeof make>) => {
+          calls.push('create');
+          return make(...args);
+        },
+      });
+      const before = sim();
+      backend.onOutOfMemory?.('test');
+      await engine.apply(engine.settings);
+      expect(engine.settings.resolution).toBe(1024);
+      expect(sim()).not.toBe(before);
+      expect(look).toEqual({ held: false, refused: true });
+      // Without the light the memory is still too small.
+      backend.onOutOfMemory?.('test');
+      await engine.apply(engine.settings);
+      expect(engine.settings.resolution).toBe(768);
+      // A new simulation is made only once the light is gone.
+      calls.length = 0;
+      await engine.apply({ ...engine.settings, resolution: 512 });
+      expect(calls).toEqual(['free', 'create']);
     });
 
     it('leave the grid alone when it comes while a new simulation is built', async () => {
@@ -1699,7 +1741,7 @@ describe('lattices', () => {
     expect([engine.sim.width, engine.sim.height]).toEqual([256, 144]);
     expect(told).toEqual([
       [
-        'This device cannot hold a lattice of 300\u00a0×\u00a0300 cells. The scene runs on a grid of 256 cells on the long side.',
+        'Without Full power the app cannot hold a lattice of 300\u00a0×\u00a0300 cells. The scene runs on a grid of 256 cells on the long side. The switch is under Scene.',
         256,
         [300, 300],
       ],
@@ -1844,6 +1886,112 @@ describe('the memory fit of the view', () => {
     expect(engine.fit({ ...s, stepOrder: 'move-first' }).resolution).toBe(1536);
     expect(engine.fit({ ...s, stepOrder: 'move-first', diffusion: 1 }).resolution).toBe(2048);
   });
+});
+
+// ADR 0110: Closed rim has the largest lattice of the scenes, 1536 × 1536 cells, and 2.8 million agents. They need 350 to
+// 454 MiB, so a browser without a memory hint (512 MiB) holds them on every backend. A device with a hint of 2 GB
+// (256 MiB) or less runs the scene on the largest grid shaped like its screen that fits, with as many agents per cell.
+// The rows are the table of the ADR: the windows 16:9, 16:10, 4:3, a square and a phone, with 2, 1 and 0.5 GB.
+describe('the memory fit of the scene Closed rim', () => {
+  const rim = presetById('closed-rim');
+  if (!rim) throw new Error('no preset closed-rim');
+  const windows = [canvas(1600, 900), canvas(), canvas(1600, 1200), canvas(1000, 1000), canvas(390, 844)];
+  it.each([
+    [
+      'WebGPU',
+      BYTES_PER_CELL,
+      BYTES_PER_AGENT,
+      { 2: [1536, 1536, 1024, 1024, 1536], 1: [1024, 1024, 1024, 768, 1024], 0.5: [768, 768, 512, 512, 768] },
+    ],
+    [
+      'WebGL2',
+      BYTES_PER_CELL,
+      BYTES_PER_AGENT_GL,
+      { 2: [1536, 1536, 1024, 1024, 1536], 1: [1024, 1024, 768, 768, 1024], 0.5: [768, 768, 512, 512, 768] },
+    ],
+    [
+      'WebGL2 without float blending',
+      BYTES_PER_CELL_HALF_FLOAT,
+      BYTES_PER_AGENT_GL,
+      { 2: [1536, 1024, 1024, 1024, 1536], 1: [1024, 1024, 768, 768, 1024], 0.5: [768, 512, 512, 512, 768] },
+    ],
+  ])('holds the lattice on %s, and a grid shaped like the screen with 2 GB or less', async (_, cell, agent, small) => {
+    const backend = new CpuBackend();
+    backend.bytesPerCell = cell;
+    backend.bytesPerAgent = agent;
+    const fit = async (c: HTMLCanvasElement) => {
+      const engine = await Engine.create(c, defaultSettings(), undefined, backend);
+      const { lattice, resolution, density } = engine.fit(rim.settings());
+      return { lattice, resolution, density };
+    };
+    vi.stubGlobal('navigator', {});
+    for (const c of windows) expect((await fit(c)).lattice).toEqual([1536, 1536]);
+    for (const [deviceMemory, sides] of Object.entries(small)) {
+      vi.stubGlobal('navigator', { deviceMemory: Number(deviceMemory) });
+      for (const [i, c] of windows.entries())
+        expect(await fit(c), `${deviceMemory} GB, ${String(c.width)} × ${String(c.height)}`).toEqual({
+          lattice: null,
+          resolution: sides[i],
+          density: 1.2,
+        });
+    }
+    vi.unstubAllGlobals();
+  });
+});
+
+// ADR 0112: Siege has the lattice of the owner's run, 2048 × 2048 cells, with 4,194,304 agents. They need 596 to 764
+// MiB, so only a browser with a memory hint of 8 GB (a budget of 1 GiB) holds them. Without a hint (512 MiB) or with
+// 4 GB or less the scene runs on the largest grid shaped like the screen that fits, with as many agents per cell, and
+// its dish is smaller on a screen that is not square. The rows: the windows 16:9, 16:10, 4:3, a square and a phone.
+describe('the memory fit of the scene Siege', () => {
+  const siege = presetById('siege');
+  if (!siege) throw new Error('no preset siege');
+  const windows = [canvas(1600, 900), canvas(), canvas(1600, 1200), canvas(1000, 1000), canvas(390, 844)];
+  it.each([
+    [
+      'WebGPU',
+      BYTES_PER_CELL,
+      BYTES_PER_AGENT,
+      { 4: [2048, 2048, 2048, 1536, 2048], 2: [1536, 1536, 1536, 1024, 2048], 1: [1024, 1024, 1024, 768, 1024] },
+    ],
+    [
+      'WebGL2',
+      BYTES_PER_CELL,
+      BYTES_PER_AGENT_GL,
+      { 4: [2048, 2048, 2048, 1536, 2048], 2: [1536, 1536, 1024, 1024, 1536], 1: [1024, 1024, 1024, 768, 1024] },
+    ],
+    [
+      'WebGL2 without float blending',
+      BYTES_PER_CELL_HALF_FLOAT,
+      BYTES_PER_AGENT_GL,
+      { 4: [2048, 2048, 1536, 1536, 2048], 2: [1536, 1536, 1024, 1024, 1536], 1: [1024, 1024, 768, 768, 1024] },
+    ],
+  ])(
+    'holds the lattice on %s with 8 GB, and a grid shaped like the screen with less',
+    async (_, cell, agent, small) => {
+      const backend = new CpuBackend();
+      backend.bytesPerCell = cell;
+      backend.bytesPerAgent = agent;
+      const fit = async (c: HTMLCanvasElement) => {
+        const engine = await Engine.create(c, defaultSettings(), undefined, backend);
+        const { lattice, resolution, density } = engine.fit(siege.settings());
+        return { lattice, resolution, density };
+      };
+      vi.stubGlobal('navigator', { deviceMemory: 8 });
+      for (const c of windows) expect((await fit(c)).lattice).toEqual([2048, 2048]);
+      // No hint is a budget of 512 MiB, as with 4 GB.
+      for (const [deviceMemory, sides] of [['none', small[4]] as const, ...Object.entries(small)]) {
+        vi.stubGlobal('navigator', deviceMemory === 'none' ? {} : { deviceMemory: Number(deviceMemory) });
+        for (const [i, c] of windows.entries())
+          expect(await fit(c), `${deviceMemory} GB, ${String(c.width)} × ${String(c.height)}`).toEqual({
+            lattice: null,
+            resolution: sides[i],
+            density: 1,
+          });
+      }
+      vi.unstubAllGlobals();
+    },
+  );
 });
 
 // ADR 0055, decision 9, ADR 0057 and ADR 0060: the slime field and its picture hold 15 B per cell on both backends. The fit of

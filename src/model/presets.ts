@@ -2,14 +2,33 @@ import { dishRadius } from '../engine/brush';
 import {
   defaultSettings,
   defaultStrain,
+  JOINED_MODEL,
   MAX_STRAINS,
+  MODELS,
+  ruleSet,
   strainLike,
   type Lattice,
+  type Model,
+  type RuleSet,
   type Settings,
   type StepOrder,
   type Strain,
 } from './params';
-import { tokyoLight, tokyoShapes } from './tokyo';
+import { CIRCUITS, circuitShapes, planOf, startShapes, type CircuitId } from './circuits';
+import { GATE, gateShapes } from './gate';
+import { type MapData, mapShapes } from './maps';
+import { MAP as BEIJING } from './maps/city-beijing';
+import { MAP as BERLIN } from './maps/city-berlin';
+import { MAP as LONDON } from './maps/city-london';
+import { MAP as MADRID } from './maps/city-madrid';
+import { MAP as MOSCOW } from './maps/city-moscow';
+import { MAP as PARIS } from './maps/city-paris';
+import { MAP as ROME } from './maps/city-rome';
+import { MAP as SEOUL } from './maps/city-seoul';
+import { MAP as GERMANY } from './maps/country-germany';
+import { MAP as JAPAN } from './maps/country-japan';
+import { MAP as USA } from './maps/country-usa';
+import { TOKYO_COAST, tokyoLight, tokyoShapes } from './tokyo';
 import { Y_MAZE, yMaze } from './y-maze';
 
 /**
@@ -37,23 +56,26 @@ export interface EnvShape {
 }
 
 /**
- * Groups of the preset list, in this order in the Panel and in Learn → Scenes (ADR 0064). A group holds the scenes of
- * one rule set:
- * - `start` and `experiments`: this app's rules for the organism. One agent per cell, growth and shrinkage, the flow
- *   in the tubes and the slime, in the extended model.
- * - `jones`: the patterns of Jones 2010, with the values and the model of the paper.
- * - `papers`: the experiments of papers, each as its paper sets it. The experiments of the papers on Jones' model
- *   have the model and the values of their paper, and the Maze has the protocol of Nakagaki et al. 2000: it starts
- *   full and does not grow.
- * - `shared`: the scenes without the rule of one agent per cell, where several agents share a cell: Fogleman's saved
- *   settings, and this app's two scenes in that style.
+ * Groups of the preset list, in this order in the Panel, in the dialog Scenes and in Learn → Scenes. A group holds the
+ * scenes of one theme, whatever rules they run (ADR 0137). The card of a scene and its settings say which rules it runs.
+ * - `start`: three rival colonies, two of them, and one colony by the joined rules (ADR 0133).
+ * - `mazes`, `networks`, `signals`: the experiments, by what they ask. `signals` has what drives the slime mold away or
+ *   draws it: light, its own slime, and an electric current.
+ * - `circuits`: slime molds that compute by growing (ADR 0121), and slime as a wire with light as its switch (ADR 0122).
+ * - `cities` and `countries`: maps of capitals and of three countries, built as the scene Tokyo rail network (ADR 0104).
+ * - `patterns`: what Jones' model does by itself, as in the figures of his paper. They keep his model.
+ * - `looks`: made to be looked at. They copy no experiment. Here several agents share a cell.
  */
 export const GROUPS = [
   { id: 'start', label: 'Start here' },
-  { id: 'experiments', label: 'Experiments' },
-  { id: 'jones', label: 'Jones 2010' },
-  { id: 'papers', label: 'Paper experiments' },
-  { id: 'shared', label: 'Agents share cells' },
+  { id: 'mazes', label: 'Mazes' },
+  { id: 'networks', label: 'Networks' },
+  { id: 'signals', label: 'Light, slime and current' },
+  { id: 'circuits', label: 'Slime circuits' },
+  { id: 'cities', label: 'Cities' },
+  { id: 'countries', label: 'Countries' },
+  { id: 'patterns', label: 'Patterns of Jones' },
+  { id: 'looks', label: 'Looks' },
 ] as const;
 
 export type Group = (typeof GROUPS)[number]['id'];
@@ -80,6 +102,11 @@ export interface Preset {
    */
   figure?: Figure;
   settings: () => Settings;
+  /**
+   * The settings that the scene had before it moved to another model, by that model (ADR 0138): the function of before,
+   * unchanged. A link of that time runs in this version (versionFor()). A scene that never moved has none.
+   */
+  earlier?: { jones?: () => Settings; extended?: () => Settings };
   /** The scene's food, light and walls: its newest revision (shapeRevision()). */
   env?: EnvShape[];
   /**
@@ -88,6 +115,26 @@ export interface Preset {
    * the scene's shapes change (ADR 0027).
    */
   envHistory?: EnvShape[][];
+  /**
+   * The id of the real rail network that the UI can draw over the scene: the file `src/model/rails/<id>.json`, lines
+   * in the frame of `env` (research/maps/SPEC.md). A view option, not part of the scene's settings or its links.
+   */
+  rails?: string;
+  /**
+   * The coast or the lakes that the picture shows come from OpenStreetMap: the licence asks for a credit with every
+   * picture and film of the scene (ui/rails.ts creditOf(), ADR 0123).
+   */
+  osmMap?: true;
+  /**
+   * The scene is the slime gate OR and AND (gate.ts, ADR 0121): its card has the switches of the inputs, the outputs and
+   * the truth table (ui/GateCard.svelte), and the picture has the names of its places (ui/GateLabels.svelte).
+   */
+  gate?: true;
+  /**
+   * The scene is a slime circuit with light as the switch (circuits.ts, ADR 0122). `env` holds the light of the switches
+   * as the scene loads; the list of its shapes (shapesAt()) also holds the light of every other position.
+   */
+  circuit?: CircuitId;
 }
 
 /** A link to a figure of a paper: the figure's name, and where and how a reader sees it. */
@@ -172,6 +219,12 @@ function electrotaxisShapes(): EnvShape[] {
   return [...column('cathode', -cathode), ...column('anode', anode)];
 }
 
+/**
+ * Jones and Adamatzky 2010, "Towards Physarum binary adders", on arXiv, free to read (ADR 0121). arXiv states no licence
+ * that lets this app show a figure, so the app links it (ADR 0037).
+ */
+export const GATES_PDF = 'https://arxiv.org/pdf/1005.2303';
+
 /** The revision of a scene's shapes that the scene loads now: the number of its earlier shape lists. */
 export const shapeRevision = (p: Preset) => p.envHistory?.length ?? 0;
 
@@ -179,7 +232,8 @@ export const shapeRevision = (p: Preset) => p.envHistory?.length ?? 0;
 export function shapesAt(p: Preset, revision: number): EnvShape[] | undefined {
   const newest = shapeRevision(p);
   if (!Number.isInteger(revision) || revision < 0 || revision > newest) return undefined;
-  return revision === newest ? (p.env ?? []) : p.envHistory?.[revision];
+  if (revision < newest) return p.envHistory?.[revision];
+  return p.circuit ? circuitShapes(CIRCUITS[p.circuit]) : (p.env ?? []);
 }
 
 /** The scene the app starts with. */
@@ -200,9 +254,13 @@ function repulsion(i: number, r: number) {
   return Array.from({ length: MAX_STRAINS }, (_, j) => (j === i ? 1 : -r));
 }
 
-/** Fogleman's presets (cmd/viewer/main.go:30–57, MIT): radians, kept fraction, repulsion factor. */
-function fogleman(rows: number[][], perStrainDensity: number): Settings {
+/**
+ * Fogleman's presets (cmd/viewer/main.go:30–57, MIT): radians, kept fraction, repulsion factor. `look`: the display
+ * settings of the scene (ADR 0113).
+ */
+function fogleman(rows: number[][], perStrainDensity: number, look: Partial<Settings> = {}): Settings {
   return settings({
+    ...look,
     resolution: 1024,
     density: perStrainDensity * rows.length,
     diffusion: 2,
@@ -235,9 +293,10 @@ const jones = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
     ...extra,
   });
 
-// The scenes of Jones 2010 move first, as his scheduler does there (p. 133); every other scene and the default settings
-// sense first, as Jones 2011 (p. 1350) and his later papers, Fogleman and the code before do (owner, 2026-11-12;
-// ADR 0027).
+// The scenes of Jones 2010 move first, as his scheduler does there (p. 133), and so do Closed rim, whose values were
+// found in that order (ADR 0110), and Siege and Living dish, made from it (ADR 0112, ADR 0133). Every other scene and the
+// default settings sense first, as Jones 2011 (p. 1350) and his later papers, Fogleman and the code before do (owner,
+// 2026-11-12; ADR 0027).
 const jones2010 = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
   jones(patch, { stepOrder: 'move-first', ...extra });
 
@@ -377,6 +436,40 @@ const L384 = (): Lattice => [384, 384];
  * cells, and still 512 MiB or less on both backends.
  */
 const L1024 = (): Lattice => [1024, 1024];
+/** The lattice of the scene Living dish: the grid on which its rules were measured (ADR 0133). */
+const L896 = (): Lattice => [896, 896];
+/** The lattice of the scene Closed rim (ADR 0110): the colony has room for its rim until about step 1,500. */
+const L1536 = (): Lattice => [1536, 1536];
+/** The strain of the scenes Closed rim (ADR 0110) and Living dish (ADR 0133). */
+const RIM: Partial<Strain> = JOINED_MODEL.agent;
+/**
+ * The look of both (ADR 0113): in clear gel the thick tubes and the crown stand out from the thin sheet around them, and
+ * the net in the holes is open. A weak bloom keeps the holes dark in the glow. The finest lines of the net show as lines
+ * and not as little balls, and the tubes look round (ADR 0116).
+ */
+const RIM_LOOK = { clearGel: 1, fineTraces: 1, relief: 1, bloom: 0.3 };
+/**
+ * The nine foods of the scene Living dish (ADR 0133): one beside the drop, and the others at uneven distances around it. No
+ * three neighbours lie in a line, since a net over rows of foods looks like the streets of a town.
+ */
+const DISH_FOODS: [number, number][] = [
+  [-0.05, 0.02],
+  [0.05, -0.2],
+  [0.3, -0.27],
+  [0.4, 0.02],
+  [0.16, 0.14],
+  [0.1, 0.4],
+  [-0.3, 0.3],
+  [-0.4, -0.08],
+  [-0.17, -0.36],
+];
+/**
+ * The lattice of the scene Siege (ADR 0112): the grid of the owner's run, with one agent per cell, the most agents that
+ * WebGL2 runs (4,194,304).
+ */
+const L2048 = (): Lattice => [2048, 2048];
+/** The lattice of the scene Wide weave (ADR 0124): the shape of a film, and sharp in 4K. */
+const L3072 = (): Lattice => [3072, 1728];
 
 /**
  * `count` foods on a ring of radius `radius` around the middle. The first one lies on the right, or `turn` degrees
@@ -657,7 +750,7 @@ const SCENES: Preset[] = [
   {
     id: 'network',
     name: 'Transport network',
-    group: 'jones',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 4',
     summary: 'Jones’ standard model: a network that keeps rebuilding itself.',
     about:
@@ -670,7 +763,7 @@ const SCENES: Preset[] = [
   {
     id: 'hexagons',
     name: 'Minimizing network',
-    group: 'jones',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 5',
     summary: 'Equal angles: loops close one by one until a simple mesh is left.',
     about:
@@ -683,7 +776,7 @@ const SCENES: Preset[] = [
   {
     id: 'spots',
     name: 'Turing spots',
-    group: 'jones',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 16 (top)',
     summary: 'Agents flee their own trail and gather in rings that keep their distance.',
     about:
@@ -700,7 +793,7 @@ const SCENES: Preset[] = [
   {
     id: 'stripes',
     name: 'Turing stripes',
-    group: 'jones',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 16 (bottom)',
     summary: 'Repulsion with wide-set sensors: stripes that line up over time.',
     about:
@@ -721,7 +814,7 @@ SCENES.push(
   {
     id: 'shortest-path',
     name: 'Shortest path',
-    group: 'papers',
+    group: 'networks',
     source: 'Jones 2010, Fig. 18',
     summary: 'Two food sources in a dish: the network contracts into one band between them.',
     watch:
@@ -745,7 +838,7 @@ SCENES.push(
   {
     id: 'steiner',
     name: 'Steiner tree',
-    group: 'papers',
+    group: 'networks',
     source: 'Jones 2010, Fig. 19',
     summary: 'Four food sources: the network shrinks to a short tree that joins them all.',
     watch:
@@ -772,7 +865,7 @@ SCENES.push(
   {
     id: 'shrinking',
     name: 'Shrinking plasmodium',
-    group: 'papers',
+    group: 'networks',
     source: 'Jones 2010, Fig. 21',
     summary: 'A full sheet of agents slowly dies off and shrinks onto the food sources.',
     watch:
@@ -829,7 +922,7 @@ SCENES.push(
   {
     id: 'wound',
     name: 'Wound healing',
-    group: 'papers',
+    group: 'patterns',
     source: 'Jones 2010, Fig. 22',
     summary: 'A repelling spot pattern that grows back after you cut it.',
     watch:
@@ -848,7 +941,7 @@ SCENES.push(
   {
     id: 'light',
     name: 'Fleeing light',
-    group: 'experiments',
+    group: 'signals',
     source: 'Made for this app',
     summary: 'A colony grows around a bright lamp and joins six foods with tubes that avoid the light.',
     watch:
@@ -868,7 +961,7 @@ SCENES.push(
   {
     id: 'maze',
     name: 'Maze',
-    group: 'papers',
+    group: 'mazes',
     source: 'Nakagaki et al. 2000',
     summary: 'Food at both ends of a winding corridor: the network fills it, then one tube remains.',
     watch:
@@ -904,7 +997,7 @@ SCENES.push(
   {
     id: 'foraging-maze',
     name: 'Foraging maze',
-    group: 'experiments',
+    group: 'mazes',
     source: 'After Jones 2011 and 2017',
     summary: 'A small colony on one food grows through the maze to the other food; then one tube stays.',
     watch:
@@ -942,7 +1035,7 @@ SCENES.push(
   {
     id: 'snail-maze',
     name: 'Snail maze',
-    group: 'experiments',
+    group: 'mazes',
     source: 'Made for this app',
     summary: 'A spiral with one route: a colony grows in to the food in the middle, and one tube stays.',
     watch:
@@ -958,7 +1051,7 @@ SCENES.push(
   {
     id: 'corn-maze',
     name: 'Corn maze',
-    group: 'experiments',
+    group: 'mazes',
     source: 'Made for this app',
     summary: 'A maze with six routes between two foods: the flow keeps a tube on the shortest one.',
     watch:
@@ -975,7 +1068,7 @@ SCENES.push(
   {
     id: 'coarsening',
     name: 'Coarsening network',
-    group: 'papers',
+    group: 'networks',
     source: 'Baumgarten, Jones and Hauser 2015, Fig. 2',
     summary: 'A dense network loses vein after vein until one ring is left, and the ring closes.',
     watch:
@@ -1010,7 +1103,7 @@ SCENES.push(
   {
     id: 'electrotaxis',
     name: 'Electrotaxis',
-    group: 'papers',
+    group: 'signals',
     source: 'Tsuda et al. 2011, Fig. 11',
     summary: 'A line of agents between two rows of electrodes moves to the cathodes.',
     watch:
@@ -1050,7 +1143,7 @@ SCENES.push(
   {
     id: 'voronoi',
     name: 'Voronoi diagram',
-    group: 'papers',
+    group: 'networks',
     source: 'Jones and Adamatzky 2015, Fig. 10',
     summary: 'Seven repellent dots in a dish: the network settles on the lines halfway between them.',
     watch:
@@ -1068,7 +1161,7 @@ SCENES.push(
   {
     id: 'tokyo',
     name: 'Tokyo rail network',
-    group: 'experiments',
+    group: 'networks',
     source: 'Tero et al. 2010, Fig. 1',
     summary: 'Food at 36 cities around Tokyo: a colony grows from Tokyo and joins them with tubes.',
     watch:
@@ -1085,11 +1178,13 @@ SCENES.push(
     settings: () => tokyo(),
     // The start layout 'food' places the colony on the first food: the station of Tokyo.
     env: tokyoShapes(),
+    rails: 'tokyo',
+    osmMap: true,
   },
   {
     id: 'tokyo-light',
     name: 'Tokyo with light',
-    group: 'experiments',
+    group: 'networks',
     source: 'Tero et al. 2010, Fig. 2B',
     summary: 'The Tokyo map with light on the mountains and the lakes: the colony keeps to low ground.',
     watch:
@@ -1106,11 +1201,15 @@ SCENES.push(
     settings: () => tokyo({ lightStrength: 0.05 }),
     // The light comes after the food and the walls: the start layout 'food' places the colony on the first food.
     env: [...tokyoShapes(), ...tokyoLight()],
+    // Two more cells of the coast were lit until 2026-11-16 (ADR 0050).
+    envHistory: [[...tokyoShapes(), ...tokyoLight(TOKYO_COAST)]],
+    rails: 'tokyo',
+    osmMap: true,
   },
   {
     id: 'food-ring',
     name: 'Food ring',
-    group: 'experiments',
+    group: 'networks',
     source: 'Made for this app',
     summary: 'Food in the middle and on a ring: a colony grows out and joins all nine with tubes.',
     watch:
@@ -1126,7 +1225,7 @@ SCENES.push(
   {
     id: 'rival-networks',
     name: 'Rival networks',
-    group: 'experiments',
+    group: 'networks',
     source: 'Made for this app',
     summary: 'Two rival strains grow from two foods, and each builds its own network on all ten foods.',
     watch:
@@ -1153,7 +1252,7 @@ SCENES.push(
   {
     id: 'tokyo-rivals',
     name: 'Tokyo, two networks',
-    group: 'experiments',
+    group: 'networks',
     source: 'After Tero et al. 2010',
     summary: 'Two rival strains on the map around Tokyo: each joins the 36 cities with tubes of its own.',
     watch:
@@ -1165,11 +1264,13 @@ SCENES.push(
     settings: () => forager({ lattice: [512, 512], flowStrength: 2.8 }, 2),
     // The start layout 'food' places strain A on the first food and strain B on the second.
     env: tokyoShapes(['Tokyo', 'Utsunomiya']),
+    rails: 'tokyo',
+    osmMap: true,
   },
   {
     id: 'y-maze',
     name: 'Y-maze with slime',
-    group: 'experiments',
+    group: 'signals',
     source: 'Reid et al. 2012',
     summary: 'Slime on one arm of a Y-maze: like the slime mold, the colony takes the other arm.',
     watch:
@@ -1186,7 +1287,7 @@ SCENES.push(
   {
     id: 'y-maze-both',
     name: 'Y-maze, both slimed',
-    group: 'experiments',
+    group: 'signals',
     source: 'Reid et al. 2012',
     summary: 'Slime on both arms of a Y-maze: the colony takes either arm, and a little later.',
     watch:
@@ -1202,7 +1303,7 @@ SCENES.push(
   {
     id: 'y-maze-blank',
     name: 'Y-maze without slime',
-    group: 'experiments',
+    group: 'signals',
     source: 'Reid et al. 2012',
     summary: 'A Y-maze without slime: the control, in which the colony has no cue for an arm.',
     watch:
@@ -1218,7 +1319,7 @@ SCENES.push(
   {
     id: 'slime-everywhere',
     name: 'Slime everywhere',
-    group: 'experiments',
+    group: 'signals',
     source: 'Reid et al. 2012',
     summary: 'A dish coated with slime: the colony grows to the glucose as fast as on blank agar.',
     watch:
@@ -1234,7 +1335,7 @@ SCENES.push(
   {
     id: 'crown',
     name: 'Crown of veins',
-    group: 'experiments',
+    group: 'networks',
     source: 'Made for this app',
     summary: 'A colony grows out of a neck as one sheet, with veins that fork toward its rim.',
     watch:
@@ -1258,17 +1359,200 @@ SCENES.push(
   },
 );
 
-// The scenes without the rule of one agent per cell: this app's two scenes in the style of Jenson and Fogleman, which
-// were its start scenes until ADR 0064, and Michael Fogleman's saved settings (MIT).
+// The slime circuits (ADR 0121). The values, the layout and the counts in the texts come from research/circuits, which
+// measured them in this engine. A card of its own (ui/GateCard.svelte) sets the inputs and reads the outputs.
+SCENES.push({
+  id: 'gate-or-and',
+  name: 'Slime gate: OR and AND',
+  group: 'circuits',
+  source: 'Idea: Jones and Adamatzky 2010',
+  summary: 'Two colonies are the inputs x and y, and the foods they cover are the outputs.',
+  watch:
+    'With both inputs, y reaches OR first. x flees the trail of y, spreads, takes over most of its ground and OR, and then finds AND. So look at which foods are covered, not at the colors. This row is slow: up to about step 5,000 it often shows OR alone, which is wrong. So wait for step 8,000.',
+  about:
+    'Switch x and y on or off, and the scene starts again. An output is on when plasm covers its food, so the colonies of this simulation compute by growing. In our study, each row with an input was right at step 8,000 in 160 of 160 runs on WebGPU and in 35 of 35 on WebGL2. That takes about 67 seconds at Speed 120.',
+  strainRoles: ['The input x: flees the trail of y', 'The input y: does not notice x'],
+  why: 'The layout and the weights are our own, tuned by hand until the gate was right. x has 350 cells to the crossing and y 170; from there OR is 60 cells away and AND 108. Two rules are needed when both inputs are on: without Covered food releases less, 0 of 15 runs were right, and with an x that ignores y 1 of 15. The flow in the tubes and the slime are off.',
+  figure: { href: GATES_PDF, label: 'Fig. 7', note: 'a gate with another plan, in the free PDF' },
+  settings: () =>
+    settings({
+      resolution: 1536,
+      lattice: [...GATE.lattice],
+      layout: 'food',
+      boundary: 'box',
+      collisions: true,
+      model: 'extended',
+      coveredFood: true,
+      coveredFoodFactor: 0.0001,
+      density: 0.01,
+      capacity: 0.12,
+      diffusion: 1,
+      foodStrength: 0.5,
+      scentDecay: 0.001,
+      growth: true,
+      growthMin: 8,
+      growthMax: 16,
+      flow: false,
+      slimeLife: 0,
+      bloom: 0,
+      strains: [
+        [1, -1, 1, 1],
+        [0, 1, 1, 1],
+      ].map((attraction, i) => ({
+        ...defaultStrain(i),
+        sensorAngle: 45,
+        rotationAngle: 45,
+        sensorOffset: 11,
+        stepSize: 1,
+        deposit: 1,
+        decay: 0.1,
+        randomTurn: 0,
+        food: 2,
+        light: 1,
+        attraction,
+      })),
+    }),
+  env: gateShapes(),
+  gate: true,
+});
+
+/** Why the circuits with light have their settings: one text, since they share them. */
+const CIRCUIT_WHY =
+  'Light stops growth, and the slime flees it. But some slime still got through the light, and the slime behind it lived for ever. So these scenes have two more rules, both inventions of this app. Light shuts the way: no slime moves through the light. Supply reach: slime with no way to the battery dies. The lamps are no food, or the slime at them would live on. A channel is 22 cells wide and a patch of light 44 long.';
+
+/**
+ * A slime circuit with light as the switch (ADR 0122). The settings and the counts in the texts come from
+ * research/light-circuits, which measured them in this engine. ui/CircuitCard.svelte has the switches and the table,
+ * ui/CircuitLayer.svelte draws the lamps and the joined tube over the picture.
+ */
+const lightCircuit = (id: CircuitId, text: Pick<Preset, 'name' | 'summary' | 'watch' | 'about' | 'why'>): Preset => ({
+  id,
+  group: 'circuits',
+  source: 'Made for this app',
+  strainRoles: ['The wire: grows from the battery and leaves the light'],
+  settings: () =>
+    settings({
+      resolution: 1536,
+      lattice: [...planOf(CIRCUITS[id]).lattice],
+      layout: 'food',
+      boundary: 'box',
+      collisions: true,
+      model: 'extended',
+      density: 0.01,
+      capacity: 0.4,
+      diffusion: 1,
+      foodStrength: 0.2,
+      scentDecay: 0.1,
+      lightStrength: 0.5,
+      lightGrowth: 1,
+      growth: true,
+      growthMin: 2,
+      growthMax: 20,
+      shrinkEvery: 2,
+      shrinkMin: 2,
+      shrinkMax: 9,
+      shrink: 0.002,
+      // Light is a closed door, and what it cuts off loses its supply and starves (ADR 0132). The growth in every step
+      // brings the wire back in time.
+      lightShuts: true,
+      growthEvery: 1,
+      flow: true,
+      flowFull: 0.5,
+      supplyReach: 900,
+      slimeLife: 0,
+      bloom: 0,
+      // Half the usual speed, so that one sees the tube break and heal.
+      speed: 60,
+      strains: strains([{ sensorAngle: 30, sensorOffset: 10, rotationAngle: 45, deposit: 1, decay: 0.05, light: 2 }]),
+    }),
+  env: startShapes(CIRCUITS[id]),
+  // Until ADR 0132 every lamp was a food.
+  envHistory: [circuitShapes(CIRCUITS[id], true)],
+  circuit: id,
+  ...text,
+});
+
 SCENES.push(
+  lightCircuit('stair-light', {
+    name: 'Stair light',
+    summary: 'Two switches and one lamp: each flip turns the lamp on or off, as on a staircase.',
+    watch:
+      'Flip A or B. No slime gets through the light, and what it cuts off dies. In the dark the slime grows back: a lamp waits longer after a rest. Then draw over the bright tube with the tool Cut and Brush at 40 or more: the lamp goes out, and it comes back when the tube has healed.',
+    about:
+      'The slime is the wire: it grows, breaks and heals by itself. The walls and the light do the computing: water in the dark channels would give the same table at once. In our study the lamp was right within 300 steps after 108 of 108 changes. After a cut across the tube it was on again within about 80 steps.',
+    why: CIRCUIT_WHY,
+  }),
+  lightCircuit('two-of-three', {
+    name: 'Two votes of three',
+    summary: 'A machine that runs only when at least two of three say yes.',
+    watch:
+      'A, B and C are three sensors. With two of them on, the lamp says go. Turn the third one on and off, like a broken sensor: the lamp stays on, since the other two outvote it. With only one yes, the lamp goes out.',
+    about:
+      'Real machines use such a vote, so that one broken sensor cannot start or stop them alone. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study the lamp was right within 300 steps after 92 of 96 changes: the longest wait was 350 steps, and 3 times the next switch came first.',
+    why: CIRCUIT_WHY,
+  }),
+  lightCircuit('one-plus-one', {
+    name: 'One plus one',
+    summary: 'A circuit that adds two digits: its lamps are worth 2 and 1.',
+    watch:
+      'Turn A and B on and off and read the sum from the lamps. With both on, light cuts both ways to the 1, and the tube reaches the 2. A lamp waits until its tube is steady. After a rest it waits longer: the slime behind the light has died and must first grow back.',
+    about:
+      'Computers build their adders from this circuit, the half adder. The walls and the light do the computing, and the slime is the wire that grows, breaks and heals. Water in the dark channels would give the same table at once. In our study both lamps were right within 300 steps after 47 of 48 changes, and within 310 after the other one.',
+    why: CIRCUIT_WHY,
+  }),
+  lightCircuit('adds-0-to-3', {
+    name: 'Adds 0 to 3',
+    summary: 'A calculator for two numbers from 0 to 3, with lamps worth 4, 2 and 1.',
+    watch:
+      'Set A and B with two switches each, worth 2 and 1. Each switch changes the light in 4 to 6 places at the same time. After a quick flip the answer comes in a second or two. About 5 seconds later the slime behind the light has died and must first grow back, for up to 10 seconds.',
+    about:
+      'Each switch lights several places, so no wire has to cross another one. The walls and the light do the computing, and the slime is the wire. Water in the dark channels would give the same table at once. In our study all three lamps were right within 300 steps after 135 of 192 changes: the longest wait was 570 steps, and 24 times the next switch came first.',
+    why: CIRCUIT_WHY,
+  }),
+);
+
+// The scenes without the rule of one agent per cell: this app's two scenes in the style of Jenson and Fogleman, which
+// were its start scenes until ADR 0064, its scene with the rules of shared cells (ADR 0109, ADR 0110), and Michael
+// Fogleman's saved settings (MIT).
+SCENES.push(
+  {
+    id: 'living-dish',
+    name: 'Living dish',
+    group: 'start',
+    source: 'Made for this app',
+    summary: 'A colony grows from a drop, joins nine foods and keeps the tubes that carry flow.',
+    watch:
+      'Thick heads push out of the drop. By step 1,250 one net joins all nine foods, and by step 1,500 it fills the dish. Then the flow chooses: the tubes between the foods stay, and the others draw back over the next 20,000 steps. Fine veins go on branching into the holes.',
+    about:
+      'This scene joins the two worlds of the app. Agents share cells as in Closed rim, and the colony grows, has flow in its tubes and avoids its own slime. A tube without flow empties toward the food, as in the real slime mold. That the colony grows on its own trail is an invention of this app, and so is the way that starved plasm takes.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The strain and the look of Closed rim. A Growth on the trail of 0.01 fills the dish, and the maze still loses its dead ends. With a Slime repels of 0.08, 40 of 40 colonies in a Y-maze took the arm without slime first; of the real ones 39 of 40 did. A Supply reach of 2,200 cells is longer than every way in the dish. Capacity 1.68, Flow strength 24 and the grid are those of the runs that chose the rules.',
+    settings: () =>
+      settings({
+        lattice: L896(),
+        resolution: 768,
+        layout: 'center',
+        boundary: 'dish',
+        // The body (ADR 0133) and the slime that repels (ADR 0134).
+        ...JOINED_MODEL.fixed,
+        ...JOINED_MODEL.start,
+        // The picture does not show the slime: its film turns the holes grey (ADR 0110).
+        showSlime: false,
+        showTubes: false,
+        speed: 60,
+        ...RIM_LOOK,
+        strains: strains([RIM]),
+      }),
+    env: DISH_FOODS.map(([x, y]) => food(x, y)),
+  },
   {
     id: 'three-strains',
     name: 'Three-strain weave',
-    group: 'shared',
+    group: 'looks',
     source: 'Made for this app',
     summary: 'Three rival strains start in one disc and weave their networks around each other.',
     about:
-      'Three strains begin as slices of one disc. Each follows its own trail and steers away from the other two, so their networks wind around each other instead of merging. It works like the versions of Sage Jenson and Michael Fogleman: several agents per cell and no one-agent-per-cell rule, which gives thin, sharp filaments.',
+      'Three strains begin as slices of one disc. Each follows its own trail and steers away from the other two, so their networks wind around each other instead of merging. It works like the versions of Sage Jenson and Michael Fogleman: several agents per cell and no one-agent-per-cell rule, which gives thin, sharp filaments. For a film in 4K take the scene Wide weave.',
     strainRoles: ['One of three equal rivals', 'The same settings as A', 'The same settings as A'],
     why: 'Chosen for this app, not taken from a paper. As in Fogleman’s version, agents share cells (3 agents per cell) and the trail gets two blur passes. Decay 0.6 removes most of the trail every step, so a path lasts only while agents keep walking it. Sensor distance 18 sets the size of the mesh (Jones, Fig. 10). A weight of −0.7 on the other strains’ trails keeps the networks apart.',
     settings: () =>
@@ -1289,9 +1573,42 @@ SCENES.push(
       }),
   },
   {
+    id: 'wide-weave',
+    name: 'Wide weave',
+    group: 'looks',
+    source: 'Made for this app',
+    summary: 'The Three-strain weave for a film in 4K, 8 million agents. Heavy: for a fast computer.',
+    watch:
+      'By step 150 each strain has a net of its own in its slice of the disc. By step 1,000 the nets wind around each other in the middle. By about step 2,000 thin loops reach both sides. After about step 3,000 the weave fills the picture. Then strands go on to close and to move slowly.',
+    about:
+      'The same three rivals as in the Three-strain weave, on a grid in the shape of a film: 3,072 × 1,728 cells. Each cell is as large as 1.25 pixels of a 4K picture, so the edges are sharp. With less memory the scene runs on a smaller grid, where its loops are larger. Firefox and Safari need the switch Full power for the whole grid.',
+    strainRoles: ['One of three equal rivals', 'The same settings as A', 'The same settings as A'],
+    why: 'Made from the Three-strain weave for a wide picture (ADR 0124). The grid has twice as many cells across, so Sensor distance 36 and Step size 2.8 are twice as long: with the old lengths the outer third stays empty for 1,500 steps. 1.5 agents per cell in place of 3 give an even weave and fit into 1 GB of memory. No slime: over a long run its film turns the holes grey.',
+    settings: () =>
+      settings({
+        lattice: L3072(),
+        // The most that a device without room for the lattice gets.
+        resolution: 2048,
+        density: 1.5,
+        diffusion: 2,
+        layout: 'sectors',
+        slimeLife: 0,
+        strains: strains(
+          [0, 1, 2].map((i) => ({
+            sensorAngle: 35,
+            rotationAngle: 40,
+            sensorOffset: 36,
+            stepSize: 2.8,
+            decay: 0.6,
+            attraction: repulsion(i, 0.7),
+          })),
+        ),
+      }),
+  },
+  {
     id: 'two-strains',
     name: 'Two-strain weave',
-    group: 'shared',
+    group: 'looks',
     source: 'Made for this app',
     summary: 'Two strains side by side; each builds its own network and avoids the other.',
     about:
@@ -1312,9 +1629,92 @@ SCENES.push(
       }),
   },
   {
+    id: 'closed-rim',
+    name: 'Closed rim',
+    group: 'looks',
+    source: 'Made for this app',
+    summary: 'A net of thick tubes with round holes grows behind an almost closed rim.',
+    watch:
+      'From step 400 to 2,000, about 7 to 33 seconds after the start, round heads push out at the ends of the tubes, and a fine fringe closes most of the rim between them. Then the rim opens, the net reaches the edges, and by step 8,000 it fills the grid evenly. Press Reset to see the rim again.',
+    about:
+      'Agents creep and look near on thin trail, and run and look far on thick trail. Six settings under More settings of the strain card make these rules, and the card shows them only while agents share cells. It is a look, not a claim about the slime mold. The ideas come from “36 Points” by Sage Jenson and the notes of Etienne Jacob, without their code or numbers.',
+    strainRoles: ['Runs in thick tubes, creeps at the rim'],
+    why: 'Chosen by eye for this app. 1.2 agents per cell give thick tubes and round holes. A Rotation angle just below the Sensor angle gives round heads and a fringe that closes most of the rim. A Random turn of 0.06 leaves fewer gaps than 0.02. With a Look ahead of 5 the colony grows more slowly than with 4, and the rim opens later. The large grid leaves the rim room to grow. Half the usual speed lets you watch it.',
+    settings: () =>
+      settings({
+        lattice: L1536(),
+        layout: 'center',
+        density: 1.2,
+        stepOrder: 'move-first',
+        // No slime: over a long run its film turns the holes grey.
+        slimeLife: 0,
+        speed: 60,
+        ...RIM_LOOK,
+        strains: strains([RIM]),
+      }),
+  },
+  {
+    id: 'siege',
+    name: 'Siege',
+    group: 'looks',
+    source: 'Made for this app',
+    summary: 'Four rival strains in a dish: thick red tubes cut a colony of fine lines into islands.',
+    watch:
+      'By step 300 a red star lies in a fringe of yellow, white and green fingers. By step 1,000 thick red tubes split the colony into wedges of fine lines. At about step 2,000 the colony reaches the wall, and the red tubes close into loops around islands of the other three.',
+    about:
+      'Four strains start together in the middle of a dish and repel each other. Yellow, white and green look near and lose most of their trail in each step, so they draw fine lines. Red looks far ahead and keeps its trail, so it builds thick tubes that cut the others into islands. It is a look, not a claim about the slime mold.',
+    strainRoles: [
+      'Fine yellow lines, looks near',
+      'The same settings as A, white',
+      'Thick red tubes, looks far, keeps its trail',
+      'The same settings as A, green',
+    ],
+    why: 'Made in the app from Closed rim, with four strains in a dish. A weight of −2 on the other strains’ trails keeps them apart. Red has Sensor distance 53.5 and Decay 0.0907, the others Sensor distance 5.5 and Decay 0.9. Agents per cell 1 on 2048 × 2048 cells is the most that WebGL2 runs, and Deposit 10 lays about the trail of a crowd of 4 with Deposit 5.',
+    settings: () =>
+      settings({
+        lattice: L2048(),
+        resolution: 2048,
+        layout: 'center',
+        boundary: 'dish',
+        density: 1,
+        stepOrder: 'move-first',
+        style: 'agents',
+        // The agents style draws 0.4 / density per agent: one agent at 0.4 is twice as bright as the owner's 4 agents
+        // per cell at 0.05 each, so the scene halves it (ADR 0112).
+        exposure: -1,
+        // The look of the gel and the glow (ADR 0113). Yellow, white and green lay about 1/70 of the trail of red, so
+        // without Balance strains only red shows.
+        balance: 1,
+        clearGel: 1,
+        // No slime, as in Closed rim: over a long run its film turns the holes grey.
+        slimeLife: 0,
+        speed: 960,
+        strains: strains(
+          (['#d0950b', '#98e2e6', '#df0f0c', '#35a80b'] as const).map((color, i) => ({
+            color,
+            // Red looks far and keeps its trail; the other three look near and lose 90 % of it in a step.
+            ...(i === 2
+              ? { sensorAngle: 35.5, sensorOffset: 53.5, decay: 0.0907 }
+              : { sensorAngle: 72.5, sensorOffset: 5.5, decay: 0.9 }),
+            rotationAngle: 62,
+            randomTurn: 0.06,
+            sensorAdd: 30,
+            stepSize: 0.45,
+            stepAdd: 4.7,
+            thickTrail: 30,
+            lookAhead: 5,
+            stepNoise: 0.7,
+            crowdLimit: 64,
+            deposit: 10,
+            attraction: Array.from({ length: MAX_STRAINS }, (_, j) => (j === i ? 2 : -2)),
+          })),
+        ),
+      }),
+  },
+  {
     id: 'cyclones',
     name: 'Cyclones',
-    group: 'shared',
+    group: 'looks',
     source: 'Fogleman 2020',
     summary: 'Two species: one builds a coarse honeycomb, the other spins vortices inside it.',
     about:
@@ -1333,7 +1733,7 @@ SCENES.push(
   {
     id: 'dunes',
     name: 'Dunes',
-    group: 'shared',
+    group: 'looks',
     source: 'Fogleman 2020',
     summary: 'Two species: rough ridges like dune crests, with small dots between them.',
     about:
@@ -1347,12 +1747,14 @@ SCENES.push(
           [1.9694986, 1.294038, 0.5384646, 1.1613986, 5, 0.21102181, 1.5123861],
         ],
         2,
+        // The look (ADR 0113): strain A lays half the trail of strain B, and its ridges showed broken and pale.
+        { balance: 1, gelDepth: 1.5, clearGel: 1 },
       ),
   },
   {
     id: 'dot-grid',
     name: 'Dot grid',
-    group: 'shared',
+    group: 'looks',
     source: 'Fogleman 2020',
     summary: 'Three species: a regular lattice of dots inside a network of cells.',
     about:
@@ -1367,8 +1769,180 @@ SCENES.push(
           [0.7959472, 33.977413, 0.5246451, 2.2891424, 5, 0.22549233, 1.4248871],
         ],
         1.3333334,
+        // The look (ADR 0113): the lattice of dots of strain B lays little trail, and shows only with Balance strains.
+        { balance: 0.5, gelDepth: 1.5, clearGel: 1 },
       ),
   },
+);
+
+/** What a scene of a map says beyond its numbers (ADR 0104). */
+interface MapText {
+  map: MapData;
+  name: string;
+  /** The name in a sentence, where it differs: "the USA". */
+  of?: string;
+  /** "Charing Cross": the place in the summary. */
+  area: string;
+  /** The places, for the text About: "the centres of the boroughs and the towns within 50 km". */
+  places: string;
+  /** The hub, for the text About, one sentence. */
+  hub: string;
+  /** What the overlay draws: "the railways, the metro and the light rail". */
+  rails: string;
+  /** The sources of the places, for the text Why. */
+  sources: string;
+  /** The coast or the lakes come from OpenStreetMap (Preset.osmMap). */
+  osmMap?: true;
+}
+
+/** A number of km for a text: whole km from 10 km up, one decimal from 1 km, else two. */
+const km = (v: number) => (v >= 10 ? Math.round(v).toLocaleString('en-US') : v.toFixed(v >= 1 ? 1 : 2));
+
+/**
+ * A scene of a map of a city or a country (ADR 0104): the map of research/maps/ with the settings of the scene Tokyo
+ * rail network, the colony on the hub, and the real rail network of the map to draw over it.
+ */
+function mapScene(group: 'cities' | 'countries', t: MapText): Preset {
+  const { map } = t;
+  const across = 2 * 0.4725 * map.kmPerUnit;
+  // A unit is the short side of the grid.
+  const cell = map.kmPerUnit / map.grid;
+  const places = map.places.length - 1;
+  const hubName = map.places[0]?.[0] ?? '';
+  return {
+    id: map.id,
+    name: t.name,
+    group,
+    source: 'After Tero et al. 2010',
+    summary: `Food at ${String(places)} places around ${t.area}: a colony grows from there and joins them.`,
+    watch: `The colony grows out from ${hubName} until it covers the map. Then the tubes without flow between places starve, and a network remains. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`,
+    about: `In 2010, Atsushi Tero and colleagues fed a slime mold where the cities around Tokyo lie, and it built a network much like the railway. This scene asks the same of ${t.of ?? t.name}: food at ${t.places}. ${t.hub}`,
+    strainRoles: ['Jones’ foraging agent, drawn to food'],
+    why: `The settings of the scene Tokyo rail network: Jones’ agents with growth and shrinkage, and Flow in the tubes with a strength of 2.8. The map is ${km(across)} km across on ${String(map.grid)} × ${String(map.grid)} cells, ${km(cell)} km per cell. The places are the largest by population, each at its main station where it has one, at least ${km(map.spacing * map.kmPerUnit)} km apart. ${t.sources}`,
+    // A grid of 1024 cells keeps the tubes thin beside the map (owner, 2026-12-20).
+    settings: () => tokyo({ lattice: [map.grid, map.grid] }),
+    // The start layout 'food' places the colony on the first food: the hub.
+    env: mapShapes(map),
+    rails: map.id,
+    ...(t.osmMap ? { osmMap: true } : {}),
+  };
+}
+
+const CITY_SOURCES = 'Places: Wikidata. Coast, lakes and rails: © OpenStreetMap contributors.';
+
+SCENES.push(
+  mapScene('cities', {
+    map: LONDON,
+    name: 'London',
+    area: 'Charing Cross',
+    places: 'the centres of the boroughs and the towns within 50 km of Charing Cross',
+    hub: 'Charing Cross, from which the roads of London are measured, is seven foods, as Tokyo in the model of the paper. The estuaries of the Thames and the Medway are walls.',
+    rails: 'the railways, the Underground and the light rail',
+    sources: CITY_SOURCES,
+    osmMap: true,
+  }),
+  mapScene('cities', {
+    map: PARIS,
+    name: 'Paris',
+    area: 'Notre-Dame',
+    places: 'the arrondissements outside the centre and the communes within 35 km',
+    hub: 'Point zéro in front of Notre-Dame, from which the roads of France are measured, is seven foods, as Tokyo in the model of the paper.',
+    rails: 'the railways, the RER, the Métro and the light rail',
+    sources: CITY_SOURCES,
+    osmMap: true,
+  }),
+  mapScene('cities', {
+    map: BERLIN,
+    name: 'Berlin',
+    area: 'the Rotes Rathaus',
+    places: 'the localities of Berlin and the towns within 40 km',
+    hub: 'The Rotes Rathaus, the town hall, is seven foods, as Tokyo in the model of the paper: Berlin has no zero point of its roads in use.',
+    rails: 'the railways, the S-Bahn, the U-Bahn and the light rail',
+    sources: CITY_SOURCES,
+    osmMap: true,
+  }),
+  mapScene('cities', {
+    map: MADRID,
+    name: 'Madrid',
+    area: 'the Puerta del Sol',
+    places: 'the districts of Madrid and the towns within 55 km',
+    hub: 'Kilómetro cero at the Puerta del Sol, from which the roads of Spain are measured, is seven foods, as Tokyo in the model of the paper. Two large reservoirs are walls.',
+    rails: 'the railways, the Cercanías, the Metro and the light rail',
+    sources: CITY_SOURCES,
+    osmMap: true,
+  }),
+  mapScene('cities', {
+    map: ROME,
+    name: 'Rome',
+    area: 'Piazza Venezia',
+    places: 'the municipi and the zones of Rome and the towns within 45 km',
+    hub: 'Piazza Venezia is seven foods, as Tokyo in the model of the paper. The coast of the Tyrrhenian Sea and Lake Bracciano are walls.',
+    rails: 'the railways, the Metro and the light rail',
+    sources: CITY_SOURCES,
+    osmMap: true,
+  }),
+  mapScene('cities', {
+    map: MOSCOW,
+    name: 'Moscow',
+    area: 'Kilometre zero',
+    places: 'the districts of Moscow and the towns within 45 km',
+    hub: 'Kilometre zero at the entrance of Red Square, from which the roads of Russia are measured, is seven foods, as Tokyo in the model of the paper. Three large reservoirs are walls.',
+    rails: 'the railways, the Metro and the light rail',
+    sources: CITY_SOURCES,
+    osmMap: true,
+  }),
+  mapScene('cities', {
+    map: SEOUL,
+    name: 'Seoul',
+    area: 'Seoul City Hall',
+    places: 'the districts of Seoul and Incheon and the cities within 40 km',
+    hub: 'Seoul City Hall is seven foods, as Tokyo in the model of the paper. The coast of the Yellow Sea and Sihwa Lake, a bay closed by a dam, are walls.',
+    rails: 'the railways, the subway and the light rail',
+    sources:
+      'Places: Wikidata and the census of 2025 of Statistics Korea. Coast, lakes and rails: © OpenStreetMap contributors.',
+    osmMap: true,
+  }),
+  mapScene('cities', {
+    map: BEIJING,
+    name: 'Beijing',
+    area: 'Tiananmen',
+    places: 'the subdistricts and towns of Beijing and its neighbours within 45 km',
+    hub: 'Tiananmen is seven foods, as Tokyo in the model of the paper.',
+    rails: 'the railways, the subway and the light rail',
+    sources: 'Places: Wikidata and the census of 2020 of China. Rails: © OpenStreetMap contributors.',
+  }),
+  mapScene('countries', {
+    map: JAPAN,
+    name: 'Japan',
+    area: 'Tokyo Station',
+    places:
+      'its largest cities on the four main islands, with corridors through the sea at the Seikan Tunnel, the Kanmon Tunnel and the Seto-Ōhashi Bridge',
+    hub: 'Tokyo Station is one food: at this scale seven would cover the cities around Tokyo.',
+    rails: 'the lines of the JR companies and the Shinkansen',
+    sources:
+      'Places: Wikidata. Coast and Lake Biwa: Natural Earth (public domain). Rails: © OpenStreetMap contributors.',
+  }),
+  mapScene('countries', {
+    map: GERMANY,
+    name: 'Germany',
+    area: 'Berlin Hauptbahnhof',
+    places: 'its largest cities. The border and the coast are walls, and so are Lake Constance and the Müritz',
+    hub: 'Berlin Hauptbahnhof is one food: at this scale seven would cover the towns around Berlin.',
+    rails: 'the main lines and the high-speed lines of the railway',
+    sources: 'Places: Wikidata. Border and lakes: Natural Earth (public domain). Rails: © OpenStreetMap contributors.',
+  }),
+  mapScene('countries', {
+    map: USA,
+    name: 'USA',
+    of: 'the USA',
+    area: 'Washington, D.C.',
+    places:
+      'the largest metropolitan areas of the 48 states of the mainland. The borders, the coasts and the Great Lakes are walls',
+    hub: 'Washington Union Station is one food: at this scale seven would cover the cities around Washington.',
+    rails: 'the routes of Amtrak',
+    sources:
+      'Places: US Census Bureau and Wikidata. Borders and lakes: Natural Earth. Rails: © OpenStreetMap contributors.',
+  }),
 );
 
 /** Every scene, in the order of the groups, and within a group in the order of the list above. */
@@ -1376,12 +1950,39 @@ export const PRESETS: Preset[] = GROUPS.flatMap((g) => SCENES.filter((p) => p.gr
 
 export const presetById = (id: string) => PRESETS.find((p) => p.id === id);
 
+/** The scene with the settings of an earlier version (Preset.earlier), or as it is today without `version`. */
+export function versionOf(p: Preset, version: Model | undefined): Preset {
+  const settings = version && p.earlier?.[version];
+  return settings ? { ...p, settings } : p;
+}
+
+/** The strains of a scene, in the version that has the most: a link names a strain by its number in its own version. */
+export const mostStrains = (p: Preset) =>
+  Math.max(...[p.settings, p.earlier?.jones, p.earlier?.extended].map((s) => s?.().strains.length ?? 0));
+
+/** The oldest version of a scene that moved: scenes move from Jones to Extended to the joined model. */
+export const oldestVersion = (p: Preset): Model | undefined => MODELS.find((m) => p.earlier?.[m]);
+
+/**
+ * The version of its scene that a link with these settings belongs to (ADR 0138), or undefined for the scene of today.
+ * `rules`: the version that the link names (Drawing.rules). A link from before the scene moved names none, and its
+ * settings tell. The user can have changed the model before the scene moved: without a version on the model of the link,
+ * it is the version that there is.
+ */
+export function versionFor(p: Preset, s: Settings, rules: RuleSet = ruleSet(s)): Model | undefined {
+  if (rules === 'joined' || rules === ruleSet(p.settings())) return undefined;
+  return [rules, ...MODELS].find((m) => p.earlier?.[m]);
+}
+
 /**
  * The step order of a link that names none (ADR 0027): its scene's, or sense first, the order of the code before, for a
- * link without a scene or with a scene this app does not know.
+ * link without a scene or with a scene this app does not know. Such a link is older than every move of a scene to
+ * another model, so it takes the order of the oldest version.
  */
-export const stepOrderOf = (scene: string | undefined): StepOrder =>
-  (scene ? presetById(scene)?.settings().stepOrder : undefined) ?? 'sense-first';
+export function stepOrderOf(scene: string | undefined): StepOrder {
+  const p = scene ? presetById(scene) : undefined;
+  return (p && versionOf(p, oldestVersion(p)).settings().stepOrder) ?? 'sense-first';
+}
 
 /** True for scenes made for Jones' one-agent-per-cell rule. */
 export const usesRule = (p: Preset) => p.settings().collisions;
@@ -1430,19 +2031,23 @@ export function latticeNotice(lattice: Lattice, now: Pick<Settings, 'lattice' | 
   return `This grid has ${gridText(now)}. For this figure, Jones used ${latticeText(lattice)}. Jones gives lengths in cells, as for Sensor distance and Step size. So the pattern keeps its size in cells, and another grid holds more or less of it. The result is then different from the paper.`;
 }
 
-/** Shown below the grid while the device cannot hold the lattice of the scene (ADR 0026): no way back. */
+/** Shown below the grid while the memory does not hold the lattice of the scene (ADR 0026, ADR 0124): no way back. */
 export function latticeLostNotice(
   lattice: Lattice,
   now: Pick<Settings, 'lattice' | 'resolution'>,
   figure = true,
 ): string {
   if (!figure)
-    return `This device cannot hold the scene’s grid of ${latticeText(lattice)}. The scene runs on a grid of ${gridText(now)}, so it can run differently.`;
-  return `This device cannot hold Jones’ grid of ${latticeText(lattice)} for this figure. The scene runs on a grid of ${gridText(now)}, so the result can be different from the paper.`;
+    return `The scene’s grid of ${latticeText(lattice)} does not fit into the memory that the app may use. The scene runs on a grid of ${gridText(now)}, so it can run differently.`;
+  return `Jones’ grid of ${latticeText(lattice)} for this figure does not fit into the memory that the app may use. The scene runs on a grid of ${gridText(now)}, so the result can be different from the paper.`;
 }
 
 export type SourceKind =
-  'jones' | 'fogleman' | 'nakagaki' | 'tero' | 'later' | 'coarsening' | 'tsuda' | 'voronoi' | 'reid' | 'app';
+  'jones' | 'fogleman' | 'nakagaki' | 'tero' | 'later' | 'coarsening' | 'tsuda' | 'voronoi' | 'reid' | 'gates' | 'app';
+
+/** What the link to the figure of a scene leads to: the slime gate takes the idea of its paper, not the plan (ADR 0121). */
+export const figureLead = (p: Preset): string =>
+  sourceKind(p) === 'gates' ? 'The idea in the paper' : 'The result in the paper';
 
 export function sourceKind(p: Preset): SourceKind {
   if (p.source.startsWith('Jones 2010')) return 'jones';
@@ -1454,6 +2059,7 @@ export function sourceKind(p: Preset): SourceKind {
   if (p.source.startsWith('Baumgarten')) return 'coarsening';
   if (p.source.startsWith('Tsuda')) return 'tsuda';
   if (p.source.startsWith('Reid')) return 'reid';
+  if (p.source.startsWith('Idea: Jones and Adamatzky 2010')) return 'gates';
   return 'app';
 }
 
@@ -1492,6 +2098,8 @@ export function sourceText(p: Preset): string {
       };
       return `Reid, Latty, Dussutour and Beekman, PNAS 109: 17490 (2012): a real slime mold avoids ground with its own slime, and it uses the slime as a memory to find its way out of a trap. This scene rebuilds ${what[p.id] ?? 'their dish without the trap'}, at 0.54 mm per cell. The agents, their growth, the flow in the tubes and the rules of the growth front are this app’s: its front takes less flux on slime.`;
     }
+    case 'gates':
+      return 'Jones and Adamatzky, BioSystems 101: 51 (2010, arXiv:1005.2303), let the agents of Jones’ model grow through channels to food and read AND and OR from the foods that they reach. This scene takes the idea and the two outputs. The plan, the settings and the two strains are our own: with the plan of the paper the row with both inputs was right less often.';
     case 'app':
       return 'This scene was made for this app. Its settings are not taken from a paper.';
   }

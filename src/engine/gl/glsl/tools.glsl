@@ -1,8 +1,37 @@
 // The agent tools, after common.glsl, for the agent pass (agents.frag) and the claim points (points.vert kind 1),
 // which both need the cell of a tool's spot. Mirrors openCell and placement in ../../shaders/agents.wgsl.
 
+uniform sampler2D trail; // of the step before, a lane per strain
 uniform sampler2D env;
 uniform sampler2D occ; // agents per cell at the start of the step (collision mode); kind 5: cells taken so far
+
+// The setting Light shuts the way (`//#if SHUT` in ../../shaders/agents.wgsl, ADR 0132) and the supply from the foods
+// (`//#if SUPPLY`): programs.ts compiles the agent pass and the claim points with them only while they are on.
+#ifndef SHUT
+#define SHUT 0
+#endif
+#ifndef SUPPLY
+#define SUPPLY 0
+#endif
+// The joined rules (ADR 0133, ../../joined.ts): growth on the trail (`//#if TRAIL` in ../../shaders/agents.wgsl) and the
+// way back (`//#if BACK`). Only the agent pass has them, since agents share cells there.
+#ifndef TRAIL
+#define TRAIL 0
+#endif
+#ifndef BACK
+#define BACK 0
+#endif
+#if TRAIL
+const float TRAIL_LEAST = 0.45; // low levels of a tube of the strain, as in agents.wgsl
+const float TRAIL_MOST = 18.0;
+#endif
+#if BACK
+const float ON_WAY = -1.0; // the heading of a dead agent on its way back
+const float AHEAD = 6.0;
+const uint WAYS = 8u;
+const float ALIVE_FROM = 0.01;
+const uint HOMEWARD = 22u;
+#endif
 
 // Separate random streams, so a tool or shrinkage never shifts the steering draws.
 const uint STEER = 0u;
@@ -19,7 +48,14 @@ bool vacant(int c) { return texelFetch(occ, cellCoord(c), 0).r < 0.5; }
 
 // A cell a tool may put an agent in: habitable, and with the rule empty at the start of the step (ADR 0008). Only
 // the rule reads `occ`.
+#if SHUT
+// With Light shuts the way also not lit (ADR 0132).
+bool openCell(int c) {
+  return habitable(c) && !isShut(texelFetch(env, cellCoord(c), 0)) && (P.cfg.w == 0u || vacant(c));
+}
+#else
 bool openCell(int c) { return habitable(c) && (P.cfg.w == 0u || vacant(c)); }
+#endif
 
 vec2 randomIn(vec2 center, float radius, inout uint rng) {
   float r = radius * sqrt(rand(rng));
@@ -89,6 +125,16 @@ Spot respawn(vec4 a, uint i) {
   Spot none = Spot(a.xy, a.z, -1);
   if ((bitsOf(a) & ALIVE) != 0u) return none;
   uint rng = rngSeed(i, RESPAWN);
+#if BACK
+  // On its way back an agent comes to life where it is (agents.wgsl, ADR 0133). Until then it draws no other cell.
+  if (a.z < 0.0) {
+    ivec2 at = cellXY(ivec2(floor(a.xy)));
+    if (!openCell(indexOf(at)) || (P.tool.w == 2.0 && toolDistance(a.xy, P.tool.xy) < P.tool.z)) return none;
+    vec4 here = flowMemoryOf(bitsOf(a) & 3u, at);
+    if (cutOff(here.w) || here.y < F.c.z || here.x < ALIVE_FROM) return none;
+    return Spot(a.xy, rand(rng) * TAU, indexOf(at));
+  }
+#endif
   float rx = rand(rng);
   float ry = rand(rng);
   vec2 p = vec2(rx * float(W()), ry * float(H()));
@@ -101,17 +147,38 @@ Spot respawn(vec4 a, uint i) {
   if (!inTerritoryAt(q, bitsOf(a) & 3u)) return none;
 #endif
   vec4 m = flowMemoryOf(bitsOf(a) & 3u, q);
+#if SUPPLY
+  // No dead agent comes to life where the supply is out (ADR 0132). No draw.
+  if (cutOff(m.w)) return none;
+#endif
+#if TRAIL
+  // Growth on the trail (agents.wgsl, ADR 0133).
+  float near = texelFetch(trail, q, 0)[bitsOf(a) & 3u] / P.slimeLow[bitsOf(a) & 3u];
+  if (m.x * m.x >= F.e.y && near >= TRAIL_LEAST && near <= TRAIL_MOST &&
+      rand(rng) < P.electrode.w * (1.0 - P.electrode.y * texelFetch(env, q, 0).b)) {
+    return Spot(wrapPos(p), rand(rng) * TAU, c);
+  }
+#endif
   if (m.y < F.c.z || rand(rng) >= F.e.z * (m.x - F.e.w) / (1.0 - F.e.w)) return none;
   return Spot(wrapPos(p), rand(rng) * TAU, c);
 }
 #endif
 
 // An alive agent whose cell is a wall: a wall was painted onto it (underWall in agents.wgsl, ADR 0038). Only while a
-// wall may lie over an alive agent (P.extra.w, decision 8; gl/sim.ts wallOverAgents).
+// wall may lie over an alive agent (P.extra.w above 0, decision 8; gl/sim.ts painted).
+// With Light shuts the way an agent in a lit cell counts as one under a wall, also without P.extra.w (ADR 0132).
 bool underWall(vec4 a) {
+#if SHUT
+  if ((bitsOf(a) & ALIVE) == 0u) return false;
+  ivec2 q = cellXY(ivec2(floor(a.xy)));
+  if (q.x < 0) return false;
+  vec4 e = texelFetch(env, q, 0);
+  return (P.extra.w > 0u && isWall(e)) || isShut(e);
+#else
   if (P.extra.w == 0u || (bitsOf(a) & ALIVE) == 0u) return false;
   ivec2 q = cellXY(ivec2(floor(a.xy)));
   return q.x >= 0 && isWall(texelFetch(env, q, 0));
+#endif
 }
 
 // While growth runs (P.growth.x: Gf, 0 without growth or without its test), an alive agent in the wound of a held cut
@@ -121,11 +188,15 @@ bool removed(vec4 a) {
   return (P.tool.w == 2.0 && toolDistance(a.xy, P.tool.xy) < P.tool.z) || underWall(a);
 }
 
+// Whether the cell c of the grid holds plasm of strain s (hasPlasm in agents.wgsl, ADR 0131).
+bool hasPlasm(int c, uint s) { return texelFetch(trail, cellCoord(c), 0)[int(s)] >= P.slimeLow[int(s)]; }
+
 // Inoculate takes a dead agent of the tool's strain to a random point of the brush, never a living one; cut takes a
-// living agent in the wound to the first of 8 random points outside it whose cell is open. An agent under a wall goes
-// the cut's way, with or without a tool, and outside the wound while the cut is held (ADR 0038). While growth runs,
-// such an agent is dead already (removed(), ADR 0039). A pure function of the agent after shrinkage, so the claim
-// pass, the claim points and the settle pass find the same spot.
+// living agent in the wound to the first point outside it whose cell is open. An agent under a wall goes the cut's way,
+// with or without a tool, and outside the wound while the cut is held (ADR 0038). In the extended model it goes back
+// into its colony: a cell with plasm of its strain, near it (ADR 0131). In the Jones model it goes to the first of 8 random
+// points of the grid. While growth runs, such an agent is dead already (removed(), ADR 0039). A pure function of the
+// agent after shrinkage, so the claim pass, the claim points and the settle pass find the same spot.
 Spot placement(vec4 a, uint i) {
   bool walled = underWall(a);
 #if FLOW
@@ -142,10 +213,27 @@ Spot placement(vec4 a, uint i) {
     int c = cellOf(p);
     if (openCell(c)) return Spot(wrapPos(p), rand(rng) * TAU, c);
   } else if (walled || (cut && alive && toolDistance(a.xy, P.tool.xy) < P.tool.z)) {
-    for (int k = 0; k < 8; k++) {
-      vec2 p = vec2(rand(rng) * float(W()), rand(rng) * float(H()));
-      int c = cellOf(p);
-      if (openCell(c) && (!cut || toolDistance(p, P.tool.xy) >= P.tool.z)) return Spot(wrapPos(p), a.z, c);
+    if (P.model.z == 0.0) {
+      float reach = 2.0 * (cut ? max(8.0, P.tool.z) : 8.0);
+      if (walled) reach = max(reach, float(P.extra.w));
+      float last = walled ? reach : 2.0 * reach;
+      for (; reach <= last; reach *= 2.0) {
+        for (int k = 0; k < 8; k++) {
+          // One draw after the other: GLSL does not fix the order of two calls in a constructor.
+          float u = rand(rng);
+          float v = rand(rng);
+          vec2 p = a.xy + reach * vec2(2.0 * u - 1.0, 2.0 * v - 1.0);
+          int c = cellOf(p);
+          if (!openCell(c) || (cut && toolDistance(p, P.tool.xy) < P.tool.z)) continue;
+          if (hasPlasm(c, bits & 3u)) return Spot(wrapPos(p), a.z, c);
+        }
+      }
+    } else {
+      for (int k = 0; k < 8; k++) {
+        vec2 p = vec2(rand(rng) * float(W()), rand(rng) * float(H()));
+        int c = cellOf(p);
+        if (openCell(c) && (!cut || toolDistance(p, P.tool.xy) >= P.tool.z)) return Spot(wrapPos(p), a.z, c);
+      }
     }
   }
 #if FLOW

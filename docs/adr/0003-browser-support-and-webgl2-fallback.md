@@ -2,6 +2,7 @@
 
 - Status: accepted (revised 2026-11-09: fences, readback without stalls, exact counts)
 - Date: 2026-11-08
+- Extended by [ADR 0120](0120-the-view-nebula.md) (2026-12-24): the view Nebula runs on WebGPU only.
 
 ## Context
 

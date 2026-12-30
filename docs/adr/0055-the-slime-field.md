@@ -13,6 +13,7 @@
   (decision 9).
 - Extended by [ADR 0060](0060-the-growth-front-in-the-picture.md) (2026-11-17): the field holds a front stamp per
   cell, the step at which plasm came onto ground without slime, and the picture draws the growth front from it.
+- Extended by [ADR 0134](0134-slime-repels.md) (2026-12-26): every cell with slime can give off a repellent.
 - In short: the facts are in
   [`docs/knowledge-base/slime-mazes-and-the-front.md`](../knowledge-base/slime-mazes-and-the-front.md), "Slime", and
   the rule is in `docs/model.md`.

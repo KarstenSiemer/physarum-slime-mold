@@ -1,4 +1,5 @@
 import type { Boundary, Settings } from '../model/params';
+import type { Disc } from './agents-on';
 import type { AgentTool } from './pack';
 import type { FlowSites } from './sites';
 
@@ -146,6 +147,18 @@ export interface Sim {
   finish(): Promise<void>;
   /** Alive agents per strain after the last step or reset (empty if the backend cannot count). */
   alive(): Promise<number[]>;
+  /**
+   * The living agents, of all strains together, on each disc of the grid (agents-on.ts countOn()), after the steps that
+   * were submitted before the call. A reading for the outputs of a slime circuit (ADR 0121): it runs no pass, changes
+   * nothing and does not make the main thread wait for the GPU.
+   */
+  agentsOn(discs: readonly Disc[]): Promise<number[]>;
+  /**
+   * The trail of one strain, one value per cell, rows from y = 0, after the steps that were submitted before the call.
+   * A reading for the lamps of a slime circuit (ADR 0122): it runs no pass, changes nothing and does not make the main
+   * thread wait for the GPU.
+   */
+  strainTrail(strain: number): Promise<Float32Array>;
   readAgents(): Promise<AgentState[]>;
   /** Trail, 4 lanes per cell, rows from y = 0. */
   readTrail(): Promise<Float32Array>;
@@ -191,6 +204,8 @@ export interface Sim {
    * zeros in the Jones model, which has no slime.
    */
   readSlime(): Promise<Uint32Array>;
+  /** For tests: the repellent of slime, one value per cell (ADR 0134); empty while slime does not repel. */
+  readRepellent(): Promise<Float32Array>;
   /**
    * For tests and measurements: the amount of slime of every cell (ADR 0057), one value per cell, rows from y = 0: a
    * whole number from 0 to SLIME_FULL (slime.ts). The picture alone reads it. Only zeros in the Jones model, which has
@@ -301,6 +316,8 @@ export interface Levels {
   gain: number;
   black: number;
   strand: number;
+  /** The white level of each strain, for Balance strains (exposure.ts strainWhites(), ADR 0113); none until measured. */
+  whites?: readonly number[] | undefined;
 }
 
 /** A GPU API: creates simulations and draws them. */
@@ -363,15 +380,28 @@ export interface Backend<S extends Sim = Sim> {
   prepare?(sim: S, settings: Settings, view: View, whole?: boolean): Promise<void>;
   /** `levels`: levels for this picture alone (measured()), in place of those of the frames. */
   capture(sim: S, settings: Settings, view: View, width: number, height: number, levels?: Levels): Promise<ImageData>;
-  /** Measures auto levels now instead of smoothing over frames; resolves with the levels frames now use. */
-  settle(sim: S): Promise<Levels>;
+  /**
+   * Measures auto levels now instead of smoothing over frames; resolves with the levels frames now use. `settings`:
+   * those of the picture, which say whether it needs the white level of each strain (Balance strains, ADR 0113).
+   * Without them the measurement counts what the last frame needed.
+   */
+  settle(sim: S, settings?: Settings): Promise<Levels>;
   /**
    * Measures auto levels now for one picture, an export, and resolves with them; the levels frames use stay as they
    * are, so the scent view's line goes on from its smoothed strand. The levels frames use if nothing could be measured.
+   * `settings`: see settle().
    */
-  measured(sim: S): Promise<Levels>;
+  measured(sim: S, settings?: Settings): Promise<Levels>;
   /** The levels frames use now. */
   levels(): Levels;
+  /** The measurement of the levels that is still on its way, if any: every picture of a film waits for it (ADR 0123). */
+  readonly measurement?: Promise<void> | undefined;
+  /**
+   * Frees the memory of the look that is display only and can go without it, the light of the agents (ADR 0117), and
+   * says whether it held any. The engine calls it before it gives up cells of the grid. The next frame makes it again,
+   * or with `refuse` none does until the settings leave that look.
+   */
+  freeLook?(refuse?: boolean): boolean;
   /** Drops caches tied to a replaced simulation and restarts auto levels. */
   forget(): void;
   destroy(): void;

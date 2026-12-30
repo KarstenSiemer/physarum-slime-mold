@@ -240,7 +240,7 @@ changes no turn.
 - Wrong rules: the first port changed the texts of 33 wrong rules, removed TY170 (its rule is gone) and added PB1 to
   PB15; FP15 of the prototype had a stale text, which follows `sim.ts` again. Parts A and B added PB16 to PB23.
 - The Y-maze with slime takes the blank arm again (10 : 0 on each backend), and the controls show no preference. The
-  e2e test of the Y-maze (`tests/e2e/y-maze.spec.ts`) passes with its margin of 1.2 again.
+  e2e test of the Y-maze (`tests/e2e/reid-y-maze.spec.ts`) passes with its margin of 1.2 again.
 - A young Crown of veins grows slower: in 20 runs (seeds 1 to 10 on each backend) it grew by at least 6 agents in 30
   steps from a first count at step 2 to 7, and by at least 25 in 60 steps. Its e2e test (`tests/e2e/tubes.spec.ts`)
   now waits 60 steps and asks for more than 12 agents more: about 30 s more in the image of CI, about 90 s on GitHub.

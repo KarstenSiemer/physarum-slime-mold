@@ -38,11 +38,11 @@ project read.
 | #   | Behaviour of the organism                        | Status                                  | Scenes                                |
 | --- | ------------------------------------------------ | --------------------------------------- | ------------------------------------- |
 | 1   | Tokyo network: length, distance, fault tolerance | Matches in numbers (MD, FT); TL fitted  | Tokyo rail network                    |
-| 2   | Dead ends lose their tube                        | Partly                                  | Maze                                  |
+| 2   | Dead ends lose their tube                        | Partly                                  | Maze, Living dish                     |
 | 3   | Tubes with much flow get thicker                 | Partly                                  | Maze, Tokyo rail network              |
 | 4   | Time scales of a tube                            | Fitted                                  | every scene with the flow             |
 | 5   | Shortest path through a maze                     | Partly                                  | Maze, Corn maze                       |
-| 6   | Growth front and its speed                       | Partly: about ten times too fast        | Tokyo, Foraging maze, Crown of veins  |
+| 6   | Growth front and its speed                       | Partly: 10 times too fast in Tokyo      | Tokyo, Foraging maze, Crown of veins  |
 | 7   | Speed of the flow                                | Fitted with the time scale              | Tokyo rail network                    |
 | 8   | Network formation and coarsening                 | Partly: coverage, degree, β; not widths | Coarsening network, Transport network |
 | 9   | Shortest path and Steiner tree between foods     | Matches the model only                  | Shortest path, Steiner tree           |
@@ -61,6 +61,8 @@ project read.
 | 22  | A network around repellents: a Voronoi diagram   | Matches the model only                  | Voronoi diagram                       |
 | 23  | Avoidance of its own slime                       | Matches in the Y-maze and the dish      | the Y-maze scenes, Slime everywhere   |
 | 24  | Veins form a tree that follows Murray's law      | Not measured                            | Crown of veins                        |
+| 25  | Gates of channels and food: OR and AND           | Partly: the table only, tuned by hand   | Slime gate: OR and AND                |
+| 26  | A tube as a wire that breaks and heals           | Partly: light as the switch is not      | Stair light and three more circuits   |
 
 Behaviours of the model without a counterpart in the organism: Turing spots and stripes (chemorepulsion) match Jones'
 figures (ADR 0027, Measurements: stripes 15.7 cells against 16.2, 19.7 spots against 20). Several strains with a table
@@ -154,6 +156,15 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   fill for 1,000 to 3,000 steps each and are empty and closed again after it (two seeds to step 220,000). Agents
   still walk off the tube onto closed ground and starve there, as short twigs beside the tube. The experiment of 2000
   had no growth after the food came (row 5), so it does not say what the organism does in either case.
+- **Model, where agents share cells** ([ADR 0133](adr/0133-the-joined-rules-and-living-dish.md); `docs/model.md`, 8.9; the
+  scene Living dish): starved plasm does not die in the dead end. It streams back through its tube toward the food and
+  lives again where flow passes, so the dead end empties from its tip. The organism does this: the wall contracts from
+  the end on, and the plasm goes into the net (Schenz 2019, doctoral thesis, p. 10 to 11 [T]). Invented is the way that
+  it finds, toward the nearest food; in the organism the pressure leads it.
+- **Measured with these rules**: the walls of the Maze, 3 seeds on WebGPU, start full: the dead ends hold 0.042, 0.061 and
+  0.049 of the route's trail at step 14,400, and the way is 1.00 to 1.01 times the shortest.
+- **Limits of that**: about half of the living plasm is gone at step 12,000 of Living dish (below, What the model does
+  not do). Bristles beside thick tubes stay, short twigs that grow and starve again and again.
 
 ### 3. Tubes with much flow get thicker
 
@@ -259,13 +270,25 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   about 11,450 steps, 6.4 h: about 1 cm/h.
   The Foraging maze reaches its far food in 10 of 10 seeds, in a median of 3,151 to 4,601 steps sensing first (ADR
   0027, Growth after the merge of ADR 0025); it has no length or time scale.
-- **Limits**: the model has no sheet at the front and no zones behind it. Its front is the arms of full plasm that
-  the growth rule makes, and no vein forms toward a front, because the flux runs only between foods (row 24). Since
-  ADR 0060 the picture draws a skirt around young ground, a thin veil of slime, by the age of the front stamp of each
-  cell. That is the picture alone: no run changes, and the picture draws no vein. In the organism the veins form in
-  the crown at the head of a tube and stay behind the front; the model must grow them (stage 4 in `TODO.md`). The
-  prototype of stage 4 grows such veins in a sheet at the head of a tube, but no crown: the rim of the sheet is one
-  smooth arc that does not split, and the sheet does not move on. The crown research is paused since 2026-11-21
+- **Measured, the profile behind the front** (2026-12-22, [research/worlds](../research/worlds/README.md), table 1): in
+  the Crown of veins the share of the ground with an agent peaks 5 to 10 cells behind the rim, at 0.53 to 0.54, and
+  falls about 10 times, to 0.05 to 0.06 at 40 to 60 cells (step 16,000, 3 runs). At step 8,000 it falls about 7 times.
+  That is similar in shape to the profile of the organism: a peak near the front, then a fall. In Closed rim, where
+  agents share cells, the agents per cell of ground rise inward: 1.1 at the rim, 6.7 at 25 cells, 9.1 at 100 and 12.0 at
+  200 (step 1,000, 4 seeds, a copy of the scene on the CPU). There is no fall as in the organism.
+- **Limits of this comparison**: agents are not thickness. The fall of the crown is no clean exponential, nobody matched
+  its length in mm, and farther back the share rises again toward the neck. Closed rim starts as a pile in the middle
+  that still lies there, and a round colony is not one front that crawls. So its profile is no proof against shared
+  cells.
+- **Limits**: without the rules of the growth front the model has no sheet at the front and no zones behind it. The
+  front is the arms of full plasm that the growth rule makes, and no vein forms toward it, because the flux runs only
+  between foods (row 24). Five scenes run the rules (`docs/model.md`, 6.10). There the rim is a sink of the flow. In
+  the Crown of veins a sheet of 12.5 to 13.9 cells lies behind the rim at step 16,000, 6.7 to 7.5 mm at 0.54 mm per
+  cell (3 seeds, WebGPU, 2026-12-21). A few main veins fork toward the rim (ADR 0087), and 94 % of the ground behind
+  the sheet holds no agent. But the sheet is thick and even, without the many fine veins of the organism, and its rim is
+  one smooth arc that does not split. Since ADR 0060 the picture also draws a skirt around young ground, a thin veil of
+  slime, by the age of the front stamp of each cell. That is the picture alone. The crown research is paused since
+  2026-11-21
   ([ADR 0085](adr/0085-the-crown-so-far.md)). The front stamps hold the step at which the front reached each cell.
   Nobody measured with them how long after the front a tube between two foods shows, or how a front splits. The
   scene Crown of veins runs the rules of that prototype with the levers of its best form in the app
@@ -336,6 +359,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Model**: the Cut tool. In the Jones model the wound keeps its trail; in the extended model the cut clears it.
   Jones kept agents out of the wound until all were placed elsewhere; the app lets them back as soon as the tool is
   released. The scene has no growth, so the cut places its agents elsewhere, as Jones did (Jones 2010, Sec. 4.3).
+  In a scene of the extended model without growth, as Closed rim, they go back into their own colony, next to the wound
+  (ADR 0131): the mass stays, and no plasm appears far from the colony.
   While growth runs, in other scenes or with the switch on, the cut kills them instead, as a wound takes away the plasm
   of the organism, and the colony grows back from the margin (ADR 0039).
 - **Measured against Jones**: the spot pattern before the cut is less regular than Fig. 22: a spacing variation of
@@ -368,7 +393,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   by a factor below 1 (Jones and Adamatzky 2012, p. 7 [V]). It is not built, and it acts only at the edge of a lit
   region too (ADR 0050). In the extended model light can also stop growth: a birth onto a lit cell fails with the
   chance of the setting Light stops growth times the brightness of the cell
-  ([ADR 0050](adr/0050-light-stops-growth.md)). This rule is this app's own.
+  ([ADR 0050](adr/0050-light-stops-growth.md)). This rule is this app's own. So is Light shuts the way, off by default: no
+  agent moves onto a lit cell ([ADR 0132](adr/0132-light-shuts-the-way.md)). It goes further than the organism, which can
+  leave a main tube in strong light (Nakagaki et al. 2007).
 - **Measured** (ADR 0042, the scene Tokyo with light, WebGPU, 10 seeds): the light covers 23.9 % of the land. At step
   2,000 the network holds 15.9 % of its cells on lit ground (13 to 18), against 21 to 25 % where the light would be in
   the scene without light (3 seeds): the colony grows over lit ground almost as over dark ground. From step 16,000 on
@@ -551,7 +578,7 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Model**: a slime field (ADR 0055; `docs/model.md`, 6.9), which the rules of the growth front read (ADR 0088;
   `docs/model.md`, 6.11): a part of the front with only slime within 6 cells takes 40 times less flux than a part near
   ground without slime (the settings Weight on slime and Reach to fresh ground), and the plasm streams to where the
-  flux goes. Without those rules no rule reads the slime. In the extended model a
+  flux goes. Without those rules only Slime repels reads the slime (below). In the extended model a
   cell gets a stamp in every step in which it holds plasm, and it has slime for the Slime life time after the last
   such step. The field is one for all strains (the owner's decision of 2026-11-16, ADR 0052). A brush paints slime, as
   Reid et al. 2012 coat their agar with it. The picture shows the slime as a wet film on the ground that is thick
@@ -576,7 +603,7 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   (ADR 0088, below). Since ADR 0054 the
   mark of starved ground keeps a colony with growth out of ground that it left: in the Snail maze the blind branches
   stay empty until the mark has faded (row 2). Agents still walk onto such ground.
-- **The scenes of Reid et al. 2012** (ADR 0066, ADR 0088), under Experiments, run the rules of the growth front. The
+- **The scenes of Reid et al. 2012** (ADR 0066, ADR 0088) run the rules of the growth front. The
   Y-maze with slime has the layout of ADR 0056 and slime on its left arm, and its colony starts on the base without
   food, as the plasmodium of the paper; Y-maze, both slimed and Y-maze without slime are the two controls of the paper.
   The dish Slime everywhere is 8.6 cm wide and coated with slime; its colony starts 1 cm inside the rim, and a well of
@@ -589,6 +616,12 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   and 11,387 without it (1.00 and 1.01 times; p 0.88 and 0.41), as the plasmodia of the paper (n = 13 and 16). The
   prototype of stage 4 gives the same numbers (ADR 0074). Not measured: the positions of the start and of the well in
   the dish of the paper, which this app chose; the trap of the paper; old slime, which the paper used.
+- **A second rule, for agents that share cells** ([ADR 0134](adr/0134-slime-repels.md); `docs/model.md`, 6.13; the scene Living
+  dish): every cell with slime gives off a repellent that spreads beyond the slime, and the sensors of every agent flee it. That a
+  substance spreads from slime is an invention; plasmodia on plain agar do turn away at a distance (Tröger et al. 2024).
+  Measured in the same Y-maze, 7 times as fine, on WebGPU: with slime on one arm the blank arm is first in 40 of 40 runs
+  (the organism: 39 of 40). With slime on both arms 42 right, 29 left and 9 at once (80 runs, p 0.15), and
+  the first food comes 1.08 times as late as without slime.
 
 ### 24. Veins form a tree that follows Murray's law
 
@@ -610,6 +643,38 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   where f saturates. This is an inference of this project, not a measurement.
 - **Measured**: nothing. Nobody measured an exponent at the branchings of the app.
 
+### 25. Gates of channels and food
+
+- **Organism**: two plasmodia are the inputs, and an output is 1 when plasmodium grows into its channel. Adamatzky (2010,
+  arXiv:1005.2301) had 32 of 42 trials right for a gate with the outputs AND and OR (our sum): 17 of 22, 9 of 13 and 6 of 7
+  for the inputs 01, 10 and 11. At a crossing without a gradient a plasmodium went straight on in 21 of 28 trials.
+  Tsuda, Aono and Gunji (2004) built gates from channels with food at the ends; a later paper (Whiting et al. 2014,
+  arXiv:1406.2021) gives 100 % for their OR and 69 % for their AND. Nobody here read the paper of 2004 itself.
+- **Model**: another mechanism. One colony covers the nearer food, OR, and stops. With two, y covers OR first. x flees the
+  trail of y, spreads, takes over most of the ground of y and OR, and then finds AND. Without the rule for covered food this
+  fails. The layout, the weights and the growth were tuned by hand until the table was right (ADR 0121).
+- **Measured**: at step 8,000 each of the rows 01, 10 and 11 was right in 160 of 160 runs on WebGPU and in 35 of 35 on
+  WebGL2. This rate is no match with the organism: the app is right more often, because it was built to be. The time of the
+  answer was not compared. With the plan of Jones and Adamatzky (2010), on the CPU, the row 11 was right in 65 % of 400
+  runs with the rules of the app, and in 78 % with the rules of the paper ([research/circuits](../research/circuits/README.md)).
+
+### 26. A tube as a wire that breaks and heals
+
+- **Organism**: a tube carries a current: it fed an array of six LEDs. After a cut it healed in 6 to 9 hours in 12 experiments
+  (Adamatzky 2013, arXiv:1309.3583). Heat opens a tube like a relay contact: at about 40 °C its resistance rose from 3 MΩ to
+  about 10,000 MΩ (Walter and colleagues 2015, arXiv:1512.02483). For light we found no such experiment. Against it speaks
+  Nakagaki et al. (2007, PRL 99, 068104): a main tube between two foods stayed in light of up to 95,000 lux. The slime mold does
+  leave a lit part of its body when it has dark ground beside it (Chen and Alim 2023).
+- **Model**: Light stops growth (ADR 0050) and the light avoidance of the sensors break a tube together. Neither does it alone.
+  But some agents still walked through the light. So these scenes have two more rules, both inventions of this app (ADR 0132): no agent
+  moves through the light, and plasm that no way joins to a food starves. The second has the right direction and the wrong
+  time: what is cut off is gone after 230 to 400 steps, and a real piece lives for days. The channels fill with slime
+  evenly. A living slime mold thins out and pulls back.
+- **Measured** (ADR 0132, 6 seeds on two backends): the lamps of the four scenes were right within 300 steps after 382 of 444 changes,
+  and 570 steps was the longest wait. Behind a closed switch the slime dies, and it must first grow back. After a cut across
+  the tube the lamp was on again after 70 steps. These are rates of the app, not of the organism, and the
+  walls and the light do the computing. The times were not compared: these scenes have no time scale.
+
 ## What the model does not do
 
 - No oscillation and no shuttle streaming (row 17).
@@ -628,10 +693,25 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   10 % from 200 steps after a draw on, 10 to 31 % 100 to 175 steps after it, and about half in the first 50 steps
   (amendment 2026-11-15). A larger radius of its momentum settles a fixed network sooner, but lets the errors of a
   growing colony run off, so the radius stays (same amendment).
-- The growth front has no sheet and no zones by age, and no vein forms toward it: the flux runs only between foods
-  (rows 6 and 24).
-- The slime acts only through the rules of the growth front, which five scenes run: a part of the front with only
-  slime around it takes less flux (row 23). Without those rules no rule reads it. Moves and births do not read it.
+- Without the rules of the growth front, the front has no sheet and no zones by age, and no vein forms toward it: the
+  flux runs only between foods (rows 6 and 24). With the rules, the Crown of veins has a thick even sheet and a few main
+  veins, not the many fine veins of the organism (row 6).
+- The slime acts through two rules (row 23): in the five scenes with the rules of the growth front, a part of the front with
+  only slime around it takes less flux, and in Living dish slime gives off a repellent that the sensors flee. No birth
+  reads it.
+- In Living dish the living plasm falls to 52 to 59 % of its most by step 12,000 (6.7 h of model time) and to 34 to 44 % by step 24,000
+  ([ADR 0133](adr/0133-the-joined-rules-and-living-dish.md)). In the organism the mass read from pictures changes by less than
+  10 % within an hour (Marbach et al. 2023, Appendix 1). The pace of the thinning fits: a net thins over 6 to 13 h
+  (Nakagaki et al. 2004, Fig. 2).
+- Without food, or with one food, the colony of Living dish grows to its Capacity and stays: its flow needs two foods. A real one
+  leaves a place without food, or it shrinks. With two foods close together the full net dissolves within an hour of model time, where
+  the organism takes 6 to 13 h.
+- The rules of shared cells ([ADR 0109](adr/0109-rules-of-agents-that-share-cells.md)): sensors and steps that grow with
+  the trail, uneven steps and the limit of a crowd. Only the scenes Closed rim, Siege and Living dish run them, for their look: a net
+  of thick tubes behind an almost closed rim ([ADR 0110](adr/0110-the-scene-closed-rim.md)), and four rival strains
+  ([ADR 0112](adr/0112-the-scene-siege.md)). Nobody measured the rules against the organism. Row 6
+  compares one thing of Closed rim, the profile behind its rim, and it does not match
+  ([ADR 0115](adr/0115-both-worlds-stay.md)).
 - Light is a repellent source, the rule of Jones' papers for repellents such as salt. The light rule of Jones'
   papers, weaker sensors on a lit agent, is not built (row 13). Dryness is not modelled.
 - Two strains never fuse: no flux passes between strains (row 20; [ADR 0031](adr/0031-a-flow-for-every-strain.md),

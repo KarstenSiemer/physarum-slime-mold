@@ -1,21 +1,31 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { flowOn } from '../engine/flow';
-  import { presetById, sourceKind, sourceText } from '../model/presets';
+  import { joinedOn } from '../engine/joined';
+  import { circuitOf } from '../model/circuits';
+  import { RULE_SET_NAME, ruleSet } from '../model/params';
+  import { figureLead, sourceKind, sourceText } from '../model/presets';
   import { letter, strainNumbers } from '../model/scene';
-  import { app, linkUnchanged, loadPreset, openLearn, sceneChanged, type LearnTab } from './state.svelte';
+  import CircuitCard from './CircuitCard.svelte';
+  import GateCard from './GateCard.svelte';
+  import { app, loadPreset, openLearn, sceneChanged, sceneNote, sceneNow, type LearnTab } from './state.svelte';
+  import { tip } from './tip';
 
-  const scene = $derived(presetById(app.scene));
+  const scene = $derived(sceneNow());
   const changed = $derived(sceneChanged());
-  /** The tests of growth and shrinkage that run (ADR 0025): none while growth is off or both intervals are 0. */
+  const note = $derived(sceneNote());
+  const model = $derived(ruleSet(app.settings));
+  /**
+   * The tests of growth and shrinkage that run (ADR 0025): none while growth is off or both intervals are 0. Where agents
+   * share cells, the growth of the joined rules (ADR 0133).
+   */
   const growthChip = $derived.by(() => {
     const s = app.settings;
+    if (joinedOn(s)) return 'Growth on the trail';
     if (!s.growth || !s.collisions) return '';
     const [grow, shrink] = [s.growthEvery > 0, s.shrinkEvery > 0];
     return grow && shrink ? 'Growth and shrinkage' : grow ? 'Growth' : shrink ? 'Shrinkage by crowding' : '';
   });
-  // A shared link can hold other settings than the scene: until the receiver changes something, the link did it.
-  const byLink = $derived(app.envVersion >= 0 && linkUnchanged());
   let sourceOpen = $state(false);
   let heading = $state<HTMLHeadingElement>();
 
@@ -25,9 +35,9 @@
     return (origin >= 0 ? scene?.strainRoles[origin] : undefined) ?? 'Added strain';
   }
 
-  // Reload scene removes its own button, so the focus moves to the card's heading instead of the page.
-  async function reload(id: string) {
-    loadPreset(id);
+  // The button of the note removes itself, so the focus moves to the card's heading instead of the page.
+  async function reload(id: string, version: typeof app.sceneVersion) {
+    loadPreset(id, version);
     await tick();
     heading?.focus();
   }
@@ -43,6 +53,7 @@
     tsuda: 'Physarum',
     voronoi: 'The model',
     reid: 'Physarum',
+    gates: 'About',
     app: 'Scenes',
   };
 </script>
@@ -53,65 +64,68 @@
       <h3 bind:this={heading} tabindex="-1">{scene.name}</h3>
       {#if changed}<span class="tag">changed</span>{/if}
     </header>
-    <div class="chips">
-      <button
-        type="button"
-        class="chip source"
-        aria-expanded={sourceOpen}
-        aria-controls="scene-source"
-        title="Where these settings come from"
-        onclick={() => (sourceOpen = !sourceOpen)}
-      >
-        {scene.source}
-      </button>
-      <span class="chip">{app.settings.model === 'jones' ? 'Only Jones’ rules' : 'Jones plus this app’s rules'}</span>
-      {#if app.settings.collisions}<span class="chip">One agent per cell</span>{/if}
-      {#if growthChip}<span class="chip">{growthChip}</span>{/if}
-      <!-- The flow in the tubes runs in the extended model only (ADR 0029). -->
-      {#if flowOn(app.settings)}<span class="chip">Flow in the tubes</span>{/if}
-    </div>
-    {#if sourceOpen}
-      <div class="source-text" id="scene-source">
-        <p>{sourceText(scene)}</p>
-        <button
-          type="button"
-          class="ghost"
-          onclick={() => {
-            openLearn(LEARN[sourceKind(scene)]);
-          }}
-        >
-          More in Learn
-        </button>
-      </div>
-    {/if}
     <p class="summary">{scene.summary}</p>
+    {#if scene.gate}<GateCard />{/if}
+    {#if scene.circuit}<CircuitCard circuit={circuitOf(scene.circuit)} />{/if}
     {#if scene.watch}
       <p class="watch"><strong>What to watch:</strong> {scene.watch}</p>
     {/if}
     {#if scene.figure}
       <!-- A link only: no figure has a licence that lets the app show it (ADR 0037). -->
       <p class="figure">
-        The result in the paper:
+        {figureLead(scene)}:
         <a href={scene.figure.href} target="_blank" rel="noreferrer">
           {scene.figure.label}<span class="sr-only"> (opens in a new tab)</span>
         </a>, {scene.figure.note}.
       </p>
     {/if}
-    {#if changed}
+    {#if note}
       <p class="changed">
-        <span>{byLink ? 'This link changes the scene.' : 'You changed the scene.'}</span>
+        <span>{note.text}</span>
         <button
           type="button"
           onclick={() => {
-            void reload(scene.id);
+            void reload(scene.id, note.version);
           }}
         >
-          Reload scene
+          {note.button}
         </button>
       </p>
     {/if}
     <details bind:open={app.sceneAbout}>
       <summary>About this scene</summary>
+      <div class="chips">
+        <button
+          type="button"
+          class="chip source"
+          aria-expanded={sourceOpen}
+          aria-controls="scene-source"
+          {@attach tip('Where these settings come from')}
+          onclick={() => (sourceOpen = !sourceOpen)}
+        >
+          {scene.source}
+        </button>
+        <!-- Slime mold and Jones fix what a cell holds: only Extended names it (ADR 0138). -->
+        <span class="chip">Model: {RULE_SET_NAME[model]}</span>
+        {#if model === 'extended' && app.settings.collisions}<span class="chip">One agent per cell</span>{/if}
+        {#if growthChip}<span class="chip">{growthChip}</span>{/if}
+        <!-- The flow in the tubes runs in the extended model only (ADR 0029). -->
+        {#if flowOn(app.settings)}<span class="chip">Flow in the tubes</span>{/if}
+      </div>
+      {#if sourceOpen}
+        <div class="source-text" id="scene-source">
+          <p>{sourceText(scene)}</p>
+          <button
+            type="button"
+            class="ghost"
+            onclick={() => {
+              openLearn(LEARN[sourceKind(scene)]);
+            }}
+          >
+            More in Learn
+          </button>
+        </div>
+      {/if}
       <p>{scene.about}</p>
       <ul class="strains" aria-label="Strains">
         {#each app.settings.strains as st, i (i)}

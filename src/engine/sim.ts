@@ -1,4 +1,7 @@
-import { BOUNDARIES, type Boundary, type Settings } from '../model/params';
+import { BOUNDARIES, crowdOn, thickOn, type Boundary, type Settings } from '../model/params';
+import { AgentTrace, type TraceScene } from './agent-light';
+import { countOn, laneOf, type Disc } from './agents-on';
+import { traceOn } from './exposure-trace';
 import { at } from './at';
 import { outlineBox, ownHeldEverywhere, paintBox, paintSegments, type Rect } from './brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from './flow';
@@ -7,14 +10,18 @@ import {
   growthOn,
   growthTests,
   packParams,
+  paintedWall,
   PARAMS_BYTES,
   pyramidLevels,
   startRounds,
   trailSaturation,
   type AgentTool,
+  type PaintedWall,
 } from './pack';
 import { readBuffer, readPixels, readTexture } from './readback';
 import { NO_SITES, SITE_BLOCK, type FlowSites } from './sites';
+import { agentRules, type AgentRule } from './agent-rules';
+import { repelsOn } from './repel';
 import { slimeModel, slimeSteps } from './slime';
 import agentsWgsl from './shaders/agents.wgsl?raw';
 import brushWgsl from './shaders/brush.wgsl?raw';
@@ -24,6 +31,7 @@ import flowWgsl from './shaders/flow.wgsl?raw';
 import growthWgsl from './shaders/growth.wgsl?raw';
 import initWgsl from './shaders/init.wgsl?raw';
 import paintWgsl from './shaders/paint.wgsl?raw';
+import repelWgsl from './shaders/repel.wgsl?raw';
 import amountWgsl from './shaders/amount.wgsl?raw';
 import slimePaintWgsl from './shaders/slime-paint.wgsl?raw';
 import slimeWgsl from './shaders/slime.wgsl?raw';
@@ -36,6 +44,7 @@ import wallsWgsl from './shaders/walls.wgsl?raw';
 import { diffusePlanOf, viewTrailOn, type Diffuse } from './sizing';
 import { PAID_COUNT_LANES, PAID_COUNTS_BYTE, PAID_COUNTS_BYTES, PAID_KEYS_BYTE } from './paid';
 import { SINK_STATE_LANES, SINK_SUM_WORDS } from './sinks';
+import { doorRules, lightShutsOn, supplyRules, type DoorRule } from './supply';
 import { packTerritory, territoryOn } from './territory';
 import { grainsShown, STREAM, TUBE_TILE, TUBE_WINDOW, TUBES, tubesShown } from './tubes';
 import {
@@ -69,7 +78,7 @@ const SORT_INTERVAL = 32;
 const SORT_TILE = 8;
 /** Cells per side of a workgroup of the flow passes (flow.wgsl). */
 const FLOW_GROUP = 8;
-/** Cells per side of a workgroup of the pass of the stamps (slime.wgsl). */
+/** Cells per side of a workgroup of the pass of the stamps (slime.wgsl) and of the repellent of slime (repel.wgsl). */
 const SLIME_GROUP = 8;
 
 type Pair<T> = [T, T];
@@ -229,6 +238,8 @@ export class Simulation implements Sim {
   /** The stream of the grains (streamTexture), and whether a change of the state since made it stale. */
   private stream?: StreamState | undefined;
   private streamStale = true;
+  /** The last places of the agents for the style Agents only, from the first frame that draws them (agentTrace()). */
+  private trace?: AgentTrace | undefined;
   readonly counts: GPUBuffer;
   readonly env: GPUBuffer;
   /** Outline distances, light and the walls' shadow, for the renderer only (paint.wgsl `outline`). */
@@ -294,6 +305,11 @@ export class Simulation implements Sim {
    * (brushSlime()): a scene that paints its walls before its first step runs no pass for them.
    */
   private stamped = false;
+  /**
+   * The repellent of slime (repel.wgsl, ADR 0134), 4 B per cell in two textures that the pass writes in turn; `now` is the
+   * current one. Held only while slime repels (repelsOn()), and the fit of the grid counts it then.
+   */
+  private repel?: { textures: Pair<GPUTexture>; views: Pair<GPUTextureView>; now: Bit } | undefined;
   private paintGroup?: GPUBindGroup;
   /**
    * A wall was painted since the last clear: moves and sensors then check every cell they cross (agents.wgsl
@@ -306,11 +322,12 @@ export class Simulation implements Sim {
    */
   private clearanceDue = false;
   /**
-   * An alive agent may stand on a wall cell: a wall was painted, or bytes or an agent were written, since the agents
-   * were last placed on open cells (reset()) or the environment was cleared. Only then does the agent pass read the
-   * wall byte of each agent's cell (agents.wgsl underWall, ADR 0038, decision 8).
+   * The wall that was painted since the agents were last placed on open cells (reset()) or the environment was cleared.
+   * Bytes or an agent that a test writes count as one. Only then may an alive agent stand on a wall cell, and the agent
+   * pass reads the wall byte of each agent's cell (agents.wgsl underWall, ADR 0038, decision 8). Its age and its radius say
+   * how far an agent under it looks for its colony (ADR 0131).
    */
-  private wallOverAgents = false;
+  private painted: PaintedWall | undefined;
   /**
    * A food or a light may lie in `env`: a stroke painted one, or bytes written held one, since the last clear.
    */
@@ -396,6 +413,7 @@ export class Simulation implements Sim {
     // So with the slime field, while the model has it, and with the territory and the sinks while the rules of stage 4
     // run.
     if (slimeModel(settings)) this.ensureSlime();
+    if (repelsOn(settings)) this.ensureRepel();
     if (territoryOn(settings)) {
       this.ensureTerritory();
       this.ensureSinks();
@@ -800,12 +818,51 @@ export class Simulation implements Sim {
     this.device.queue.submit([enc.finish()]);
   }
 
+  /**
+   * The last places of every agent, for a frame that draws the traces (exposure-trace.ts traceOn()). Made at the first
+   * such frame: the agents then count as having rested (restedPlaces()). From then on every run() records its last steps, until
+   * update() gets settings without the look. Display only: no pass of the simulation reads it. Nothing while the GPU
+   * has not said whether it has the memory, and when it has none (traceFull).
+   */
+  agentTrace(enc: GPUCommandEncoder): AgentTrace | undefined {
+    const trace = (this.trace ??= new AgentTrace(this.device, this.agents));
+    if (!trace.fits) return undefined;
+    if (!trace.holds(this.step)) trace.record(enc, this.agentBuffer, this.step, this.groups, this.traceScene);
+    return trace;
+  }
+
+  /** Whether the GPU has the memory for the last places; undefined until it answers. */
+  get traceFits(): boolean | undefined {
+    return this.trace?.fits;
+  }
+
+  /** Makes the memory of agentTrace(), and resolves when the GPU has said whether it fits. */
+  prepareTrace(): Promise<void> {
+    return (this.trace ??= new AgentTrace(this.device, this.agents)).made;
+  }
+
+  private get traceScene(): TraceScene {
+    const { strains, boundary } = this.settings;
+    return { grid: [this.width, this.height], wrap: boundary === 'wrap', strains };
+  }
+
+  private dropTrace() {
+    this.trace?.destroy();
+    this.trace = undefined;
+  }
+
   /** Applies new parameters. Grid size and agent count need a new Simulation instead. */
   update(settings: Settings) {
     const switchedOn = settings.collisions && !this.settings.collisions;
     // Moving first new settings make a new view of the same state, and the scent view's coarse map counts it as a change
     // of the scent (ADR 0027); the step after them changes the step count anyway.
     if (settings.stepOrder === 'move-first' || this.settings.stepOrder === 'move-first') this.revision++;
+    // A trace across the edge of a periodic grid would cross the whole of a closed arena.
+    if (settings.boundary !== this.settings.boundary) this.trace?.forget();
+    if (!traceOn(settings, this.agents, this.width * this.height)) this.dropTrace();
+    // Light may lie over agents when it begins to shut the way: they then look for their colony as under a new wall.
+    if (lightShutsOn(settings) && !lightShutsOn(this.settings) && this.sources)
+      this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
     this.settings = settings;
     this.changed();
     if (switchedOn) this.rebuildOccupancy();
@@ -827,6 +884,8 @@ export class Simulation implements Sim {
     if (!flowOn(settings)) this.dropFlow();
     // The memory fit counts the slime field only in the model that has it (sizing.ts): the Jones model has no slime.
     if (!slimeModel(settings)) this.dropSlime();
+    // And the repellent only while slime repels.
+    if (!repelsOn(settings)) this.dropRepel();
     // The memory fit counts the territory only while the rules of stage 4 run (sizing.ts territoryBytesPerCell()).
     if (!territoryOn(settings)) this.dropTerritory();
     // The memory fit counts the buffers of growth only while it is on (sizing.ts).
@@ -842,10 +901,14 @@ export class Simulation implements Sim {
     this.changed();
     this.revision++;
     // init.wgsl starts every alive agent on an open cell, after the walls (ADR 0038, decision 8).
-    this.wallOverAgents = false;
+    this.painted = undefined;
+    // With Light shuts the way the light of the scene may lie over the start (ADR 0132).
+    if (this.sources && lightShutsOn(this.settings))
+      this.painted = { step: 0, radius: Math.max(this.width, this.height) };
     // The scent textures are cleared below, and without a food or a light no step adds scent.
     this.scentless = !this.sources;
     this.step = 0;
+    this.trace?.forget();
     this.sortedFor = -1;
     this.parity = 0;
     this.agentParity = 0;
@@ -865,6 +928,7 @@ export class Simulation implements Sim {
     if (this.amount) enc.clearBuffer(this.amount);
     if (this.front) enc.clearBuffer(this.front);
     this.stamped = false;
+    if (this.repel) this.clearRepel(enc, this.repel);
     // A reset clears the territory (ADR 0068): the engine writes the start territory after it (Engine.seedAtFood()).
     if (this.territory) this.clearTerritory(enc, this.territory);
     // And the sinks: no cell was a sink before (ADR 0069).
@@ -1157,6 +1221,42 @@ export class Simulation implements Sim {
     for (const key of [...this.bindCache.keys()]) if (key.startsWith('slime')) this.bindCache.delete(key);
   }
 
+  /** The textures of the repellent of slime, made at their first use. New textures hold zeros: no repellent. */
+  private ensureRepel() {
+    if (!this.repel) {
+      const usage =
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.STORAGE_BINDING |
+        GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.COPY_SRC;
+      const make = () => this.device.createTexture({ size: [this.width, this.height], format: 'r32float', usage });
+      const textures: Pair<GPUTexture> = [make(), make()];
+      this.repel = { textures, views: [textures[0].createView(), textures[1].createView()], now: 0 };
+    }
+    return this.repel;
+  }
+
+  private clearRepel(enc: GPUCommandEncoder, repel: NonNullable<Simulation['repel']>) {
+    for (const view of repel.views)
+      enc
+        .beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] })
+        .end();
+    repel.now = 0;
+  }
+
+  /** Frees the repellent of slime, and every bind group that holds it. */
+  private dropRepel() {
+    if (!this.repel) return;
+    for (const t of this.repel.textures) t.destroy();
+    this.repel = undefined;
+    for (const key of [...this.bindCache.keys()]) if (key.includes('repel')) this.bindCache.delete(key);
+  }
+
+  /** For tests and measurements: the repellent of slime of every cell (ADR 0134); empty while slime does not repel. */
+  async readRepellent(): Promise<Float32Array> {
+    return this.repel ? readTexture(this.device, this.repel.textures[this.repel.now], 1) : new Float32Array(0);
+  }
+
   /**
    * For tests and measurements: the stamp of every cell as the field holds it (slime.ts), one value per cell, rows
    * from y = 0: 0 for a cell without a stamp, else the number of the step in which the cell last held plasm, plus 1.
@@ -1192,6 +1292,9 @@ export class Simulation implements Sim {
       this.writeParams(tool);
       const enc = this.device.createCommandEncoder();
       this.encodeStep(enc);
+      // Only the places that the next frame shows.
+      if (this.trace?.fits && k >= steps - this.trace.places)
+        this.trace.record(enc, this.agentBuffer, this.step + 1, this.groups, this.traceScene);
       this.device.queue.submit([enc.finish()]);
       this.step++;
     }
@@ -1321,9 +1424,15 @@ export class Simulation implements Sim {
     for (const stroke of strokes) {
       const boundary = stroke.boundary ?? this.settings.boundary;
       const wrap = boundary === 'wrap';
-      if (stroke.kind === 'wall') [this.walls, this.wallOverAgents] = [true, true];
+      if (stroke.kind === 'wall') {
+        this.walls = true;
+        this.painted = paintedWall(this.painted, this.step, stroke.radius);
+      }
       if (stroke.kind !== 'erase') this.hasEnvironment = true;
       if (isPole(stroke.kind)) this.hasElectrodes = true;
+      // With Light shuts the way an agent under new light looks for its colony as one under a new wall (ADR 0132).
+      if (stroke.kind === 'light' && lightShutsOn(this.settings))
+        this.painted = paintedWall(this.painted, this.step, stroke.radius);
       if (releases(stroke.kind)) [this.sources, this.scentless] = [true, false];
       if (boundary !== this.settings.boundary) foreign = true;
       for (const segment of paintSegments(stroke, this.width, this.height, wrap)) {
@@ -1503,7 +1612,7 @@ export class Simulation implements Sim {
     if (this.front) enc.clearBuffer(this.front);
     this.stamped = false;
     this.device.queue.submit([enc.finish()]);
-    [this.walls, this.wallOverAgents] = [false, false];
+    [this.walls, this.painted] = [false, undefined];
     this.hasEnvironment = false;
     this.hasElectrodes = false;
     // No pole is left: the simulation holds their outlines again from the next pole on.
@@ -1520,6 +1629,16 @@ export class Simulation implements Sim {
   async alive(): Promise<number[]> {
     const counts = new Uint32Array(await readBuffer(this.device, this.stats));
     return Array.from(counts.slice(0, this.settings.strains.length));
+  }
+
+  async agentsOn(discs: readonly Disc[]): Promise<number[]> {
+    const data = await readBuffer(this.device, this.agentBuffer);
+    const bits = new Uint32Array(data);
+    return countOn(new Float32Array(data), (i) => ((bits[i * 4 + 3] ?? 0) & 4) !== 0, discs);
+  }
+
+  async strainTrail(strain: number): Promise<Float32Array> {
+    return laneOf(await readTexture(this.device, this.current.trail, 4), strain);
   }
 
   /** Agents in id order, whatever order the sort left them in; `bits` without the id. */
@@ -1580,8 +1699,10 @@ export class Simulation implements Sim {
     v.setFloat32(4, a.y, true);
     v.setFloat32(8, a.heading, true);
     v.setUint32(12, ((a.bits & 7) | (index << 3)) >>> 0, true);
-    // A test can put an agent anywhere, also on a wall.
-    if (this.walls) this.wallOverAgents = true;
+    // A test can put an agent anywhere, also on a wall or into light that shuts the way.
+    if (this.walls || (this.sources && lightShutsOn(this.settings)))
+      this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
+    this.trace?.forget();
     this.device.queue.writeBuffer(this.replacement, 0, b);
     const k = this.kernels;
     const enc = this.device.createCommandEncoder();
@@ -1623,7 +1744,6 @@ export class Simulation implements Sim {
     this.revision++;
     this.device.queue.writeBuffer(this.env, 0, data);
     this.walls = data.some((v, i) => i % 4 === 0 && v > 0);
-    this.wallOverAgents = this.walls;
     this.hasEnvironment = data.some((v) => v > 0);
     this.hasElectrodes = data.some((v, i) => i % 4 === 3 && v > 0);
     if (!this.hasElectrodes) this.dropPoles();
@@ -1633,12 +1753,17 @@ export class Simulation implements Sim {
     this.device.queue.submit([enc.finish()]);
     this.sources = data.some((v, i) => i % 4 !== 0 && v > 0);
     if (this.sources) this.scentless = false;
+    this.painted =
+      this.walls || (this.sources && lightShutsOn(this.settings))
+        ? { step: this.step, radius: Math.max(this.width, this.height) }
+        : undefined;
     this.shapeHeld = undefined;
     if (this.walls) this.clearanceDue = true;
   }
 
   destroy() {
     this.destroyed = true;
+    this.dropTrace();
     for (const t of [...this.trail, ...this.scent, this.noScent]) t.destroy();
     for (const b of [this.params, this.paintParams, this.brushes, ...this.agentBuffers, this.tiles, this.replacement])
       b.destroy();
@@ -1650,6 +1775,7 @@ export class Simulation implements Sim {
     this.dropTubes();
     this.dropStream();
     this.dropSlime();
+    this.dropRepel();
     // The territory and the sinks of the rules of stage 4 (ADR 0068, ADR 0069).
     this.dropTerritory();
     const g = this.growth;
@@ -1670,7 +1796,7 @@ export class Simulation implements Sim {
       step: this.step,
       tool,
       walls: this.walls,
-      wallOverAgents: this.wallOverAgents,
+      painted: this.painted,
       round,
       start: this.start,
     };
@@ -1701,19 +1827,25 @@ export class Simulation implements Sim {
     const flow = flowOn(s);
     // With walls a step measures their clearance first (encodeClearance()), in both models.
     if (this.walls) sets.push(k.clearanceSet());
-    if (flow) sets.push(k.flowingSet(senseWalls, saturate, territory));
+    const rules = agentRules(s);
+    if (rules.length > 0) sets.push(k.ruledSet(rules, senseWalls, saturate, flow, territory, thickOn(s)));
+    else if (thickOn(s)) sets.push(k.thickSet(senseWalls, saturate, flow));
+    else if (flow) sets.push(k.flowingSet(senseWalls, saturate, territory));
     else sets.push(saturate ? k.saturatedSet(senseWalls) : senseWalls ? k.walledSet() : k.steeringSet());
-    if (col && !flow) sets.push(k.settleSet());
+    if (col && !flow && rules.length === 0) sets.push(k.settleSet());
     if (!col && covered) sets.push(k.occupySet());
-    if (growthOn(s)) sets.push(k.growthSet(flow, territory));
+    if (growthOn(s)) sets.push(k.growthSet(flow, territory, doorRules(s)));
     if (territory) sets.push(k.territorySet(), k.sinkSet());
     if (territory && flow) sets.push(k.flowUpdateSet(true, false));
     const senseFirst = s.stepOrder === 'sense-first';
-    for (const v of diffusePlanOf(s))
-      sets.push(k.diffuseSet(v, senseFirst, covered && (senseFirst ? v.first : v.last)));
+    for (const v of diffusePlanOf(s)) {
+      const withSources = senseFirst ? v.first : v.last;
+      sets.push(k.diffuseSet(v, senseFirst, covered && withSources, false, crowdOn(s) && withSources));
+    }
+    if (repelsOn(s)) sets.push(k.repelSet());
     if (slimeSteps(s) > 0) sets.push(k.slimeSet());
     const eight = flowEight(s);
-    if (flow) sets.push(k.flowPortSet(), k.flowUpdateSet(territory, eight));
+    if (flow) sets.push(k.flowPortSet(), k.flowUpdateSet(territory, eight, supplyRules(s)));
     // What a frame draws from the state of a step.
     if (!senseFirst) for (const v of diffusePlanOf(s)) sets.push(k.diffuseSet(v, false, false, true));
     if (flow && tubesShown(s)) sets.push(k.tubeSet());
@@ -1779,11 +1911,25 @@ export class Simulation implements Sim {
       this.device.queue.writeBuffer(block, 0, data);
     });
     // With the rules of stage 4, the passes of the flow with the lines of the territory (agents.wgsl `//#if TERRITORY`).
-    const flowing = flow ? k.flowing(senseWalls, saturate, territory !== undefined) : undefined;
+    // With a rule of thick trail or uneven steps, `advance` with the lines of THICK in place of every other, also with
+    // the flow. These rules run only where agents share cells, so no `claim` has them (params.ts thickOn()).
+    // With the rules of ADR 0132, the joined rules (ADR 0133) and slime that repels (ADR 0134) the passes with their lines,
+    // and with those of every other rule of the settings.
+    const rules = agentRules(this.settings);
+    const ruled =
+      rules.length > 0
+        ? k.ruled(rules, senseWalls, saturate, flow !== undefined, territory !== undefined, thickOn(this.settings))
+        : undefined;
+    const thick = thickOn(this.settings) && !ruled;
+    const flowing = ruled ?? (flow && !thick ? k.flowing(senseWalls, saturate, territory !== undefined) : undefined);
     const fm = this.flowM;
     const tt = this.territoryT;
     const held = flow ? `flow${fm}${territory ? `terr${tt}` : ''}` : '';
-    const w = `${senseWalls ? 1 : 0}${saturate ? 1 : 0}${this.scentless ? 1 : 0}${held}`;
+    // The sensors read the repellent of slime that the step before left (agents.wgsl `//#if REPEL`).
+    const repel = repelsOn(this.settings) ? this.ensureRepel() : undefined;
+    const repellent = repel ? repel.views[repel.now] : null;
+    const repelKey = repel ? `repel${repel.now}` : '';
+    const w = `${senseWalls ? 1 : 0}${saturate ? 1 : 0}${this.scentless ? 1 : 0}${thickOn(this.settings) ? 'thick' : ''}${held}${rules.join('')}${repelKey}`;
     const territoryView = territory ? territory.views[tt] : null;
     // With the rules of stage 4 the sensors of `claim` read the pressure of the flow of the step before, every layer
     // (agents.wgsl `//#if TERRITORY`, ADR 0070): the key names the texture that holds it. And what the sink of each
@@ -1793,11 +1939,11 @@ export class Simulation implements Sim {
     const takes = pressures && sinks ? sinks.takeArray : null;
     const pressureKey = pressures ? `p${String(this.flowP)}-sinks` : '';
     if (flow && sinks && takes) this.encodeTakes(pass, flow, sinks);
-    const agentPasses = flowing ?? (saturate ? k.saturated(senseWalls) : senseWalls ? k.walled() : k.steering());
+    const agentPasses = () => flowing ?? (saturate ? k.saturated(senseWalls) : senseWalls ? k.walled() : k.steering());
     // The agent passes read only the constants of the block, which every strain has: the block of the first strain.
     const [flowMemory, flowUniform] = flow ? [at(flow.memoryArrays, fm), at(flow.uniforms, 0)] : [null, null];
     if (!col) {
-      const move = agentPasses.move;
+      const move = thick ? k.thick(senseWalls, saturate, flow !== undefined).move : agentPasses().move;
       pass.setPipeline(move);
       pass.setBindGroup(
         0,
@@ -1816,6 +1962,11 @@ export class Simulation implements Sim {
           this.clearance,
           flowMemory,
           flowUniform,
+          null,
+          null,
+          null,
+          null,
+          repellent,
         ]),
       );
       pass.dispatchWorkgroups(...this.groups);
@@ -1829,7 +1980,7 @@ export class Simulation implements Sim {
       }
     } else {
       const next = col.occ[flip(q)];
-      const claim = agentPasses.claim;
+      const claim = agentPasses().claim;
       pass.setPipeline(claim);
       pass.setBindGroup(
         0,
@@ -1852,6 +2003,7 @@ export class Simulation implements Sim {
           pressures,
           takes,
           sinks ? sinks.state : null,
+          repellent,
         ]),
       );
       pass.dispatchWorkgroups(...this.groups);
@@ -1859,28 +2011,32 @@ export class Simulation implements Sim {
       // gives (agents.wgsl `pay`, ADR 0100): the group holds the state of the sinks, which dropSinks() forgets with it.
       // Then those that came to life cost one each (`reborn`).
       if (flowing?.pay && flowing.reborn && sinks) {
-        const resources = [this.params, this.agentBuffer, null, null, this.env, null, null, occ, col.claims];
+        const resources = [this.params, this.agentBuffer, trail, null, this.env, null, null, occ, col.claims];
         const more = [null, null, null, flowMemory, flowUniform, territoryView, null, null, sinks.state];
         for (const [name, pipeline] of [
           ['pay', flowing.pay],
           ['reborn', flowing.reborn],
         ] as const) {
           pass.setPipeline(pipeline);
-          pass.setBindGroup(0, this.bind(`${name}${q}${a}${held}-sinks`, pipeline, [...resources, ...more]));
+          pass.setBindGroup(
+            0,
+            this.bind(`${name}${p}${q}${a}${held}${rules.join('')}-sinks`, pipeline, [...resources, ...more]),
+          );
           pass.dispatchWorkgroups(...this.groups);
         }
       }
       // Without the flow one `settle` serves every variant of the agent passes. With the flow each variant has its
-      // own (Kernels.flowing()), so the key names the variant, as the keys of `move` and `claim` do.
+      // own (Kernels.flowing()), so the key names the variant, as the keys of `move` and `claim` do. It reads the trail of
+      // `claim`, so that both find the same spot for an agent of a cut (agents.wgsl placement(), ADR 0131).
       const settle = flowing?.settle ?? k.settle;
-      const settleKey = flow ? `${held}${senseWalls ? 1 : 0}${saturate ? 1 : 0}` : '';
+      const settleKey = flow || ruled ? `${held}${senseWalls ? 1 : 0}${saturate ? 1 : 0}${rules.join('')}` : '';
       pass.setPipeline(settle);
       pass.setBindGroup(
         0,
-        this.bind(`settle${q}${a}${settleKey}`, settle, [
+        this.bind(`settle${p}${q}${a}${settleKey}`, settle, [
           this.params,
           this.agentBuffer,
-          null,
+          trail,
           null,
           this.env,
           this.counts,
@@ -1904,17 +2060,19 @@ export class Simulation implements Sim {
     }
     let d = p;
     // The pass that adds the step's sources (diffuse.wgsl): the last moving first, the first sensing first (ADR 0027);
-    // with covered food while it is on.
+    // with covered food while it is on, and with the limit of a crowd while a strain has one.
     const senseFirst = this.settings.stepOrder === 'sense-first';
+    const crowd = crowdOn(this.settings);
     // A mean window above 3 × 3 runs two dispatches per pass (ADR 0046): the map then ends in the pair it came from.
     for (const v of diffusePlanOf(this.settings)) {
-      pass.setPipeline(
-        covered && (senseFirst ? v.first : v.last) ? k.covered(v, senseFirst) : k.diffuse(v, senseFirst),
-      );
+      const withSources = senseFirst ? v.first : v.last;
+      pass.setPipeline(k.diffuse(v, senseFirst, covered && withSources, crowd && withSources));
       pass.setBindGroup(0, this.diffuseBind(d, this.occParity));
       pass.dispatchWorkgroups(Math.ceil(this.width / TILE), Math.ceil(this.height / TILE));
       d = flip(d);
     }
+    // The repellent of slime (ADR 0134) before the stamps: it reads the slime as the step before left it.
+    if (repel) this.encodeRepel(pass, repel);
     // The stamps of the slime field, from the trail after the step's diffusion, while the slime has a life time.
     if (slimeSteps(this.settings) > 0) this.encodeSlime(pass, d);
     if (flow) this.encodeFlow(pass, flow, d, territory && sinks ? { territory, sinks } : undefined);
@@ -2213,6 +2371,19 @@ export class Simulation implements Sim {
     this.device.queue.writeTexture({ texture }, padded, { bytesPerRow: row }, [row / 4, this.height]);
   }
 
+  /** The repellent of slime spreads, decays, and gets what every cell with slime gives off (repel.wgsl, ADR 0134). */
+  private encodeRepel(pass: GPUComputePassEncoder, repel: NonNullable<Simulation['repel']>) {
+    const { now, views } = repel;
+    const next = flip(now);
+    const pipeline = this.kernels.repel();
+    pass.setPipeline(pipeline);
+    const resources = [this.params, views[now], views[next], this.env, this.ensureSlime().stamps];
+    pass.setBindGroup(0, this.bind(`repelPass${now}`, pipeline, resources));
+    const groups = [this.width, this.height].map((n) => Math.ceil(n / SLIME_GROUP));
+    pass.dispatchWorkgroups(groups[0] ?? 0, groups[1] ?? 0);
+    repel.now = next;
+  }
+
   /**
    * The pass of the stamps after the diffusion of a step (slime.wgsl, ADR 0055): a cell that holds plasm gets the
    * stamp of the step. `trail`: the texture that holds the trail after the step, as the flow reads it (encodeFlow()).
@@ -2244,9 +2415,11 @@ export class Simulation implements Sim {
     // dropSinks() forgets them. Over 8 neighbours (`//#if EIGHT`, ADR 0086), the update and the pressure of that
     // variant: the key of a group names it, since a group of an 'auto' layout belongs to its pipeline.
     const eight = flowEight(this.settings);
-    const passes = this.kernels.flowPasses(stage4 !== undefined, eight);
+    // With a supply from the foods (`//#if SUPPLY`, ADR 0132) the update that writes it.
+    const supply = supplyRules(this.settings);
+    const passes = this.kernels.flowPasses(stage4 !== undefined, eight, supply);
     const taking = stage4 ? [null, null, stage4.sinks.rates, stage4.sinks.state] : [];
-    const taken = `${stage4 ? '-sinks' : ''}${eight ? '-e8' : ''}`;
+    const taken = `${stage4 ? '-sinks' : ''}${eight ? '-e8' : ''}${supply.length > 0 ? `-${supply.join('-')}` : ''}`;
     const groups = [Math.ceil(this.width / FLOW_GROUP), Math.ceil(this.height / FLOW_GROUP)] as const;
     const [m, next] = [this.flowM, flip(this.flowM)];
     let p = this.flowP;
@@ -2355,8 +2528,12 @@ export class Simulation implements Sim {
     // the sinks, which dropSinks() forgets with the key.
     const flow = flowMemory !== null;
     const paid = territory !== null && sinks !== undefined;
-    const k = this.kernels.growth(flow, territory !== null);
-    const f = flow ? `flow${this.flowM}${territory ? `terr${this.territoryT}${paid ? '-sinks' : ''}` : ''}` : '';
+    // With the rules of ADR 0132 no child in the light, and none far from the supply.
+    const rules = doorRules(this.settings);
+    const k = this.kernels.growth(flow, territory !== null, rules);
+    // What the pipelines and the resources depend on, for the keys of the groups: a group belongs to its pipeline.
+    const flowKey = flow ? `flow${this.flowM}${territory ? `terr${this.territoryT}${paid ? '-sinks' : ''}` : ''}` : '';
+    const f = `${flowKey}${rules.join('')}`;
     const a = this.agentParity;
     const moved = this.occParity;
     const after = this.ensureCollision().occ[moved];
@@ -2786,7 +2963,7 @@ class Kernels {
   private static readonly cache = new WeakMap<GPUDevice, Map<string, Promise<Kernels>>>();
   /** Every set by its name and its variant: a set is built once, whoever asks for it first. */
   private readonly sets = new Map<string, PipelineSet<unknown>>();
-  /** The modules of the flow (flow.wgsl) and of the picture of the tubes (tubes.wgsl), by the blocks of variant.ts. */
+  /** The modules with blocks of variant.ts, by the file and the names: the agents, growth, the diffusion, the flow … */
   private readonly modules = new Map<string, GPUShaderModule>();
 
   private constructor(
@@ -2800,6 +2977,7 @@ class Kernels {
     private readonly brush: GPUShaderModule,
     private readonly sortModule: GPUShaderModule,
     private readonly agentsSource: string,
+    private readonly diffuseSource: string,
   ) {}
 
   /** Builds the sets without blocking; resolves when all are built (PipelineSet.prepare()). */
@@ -2939,6 +3117,56 @@ class Kernels {
     return this.flowingSet(walls, saturate, territory).get();
   }
 
+  /**
+   * `advance` with thick trail and uneven steps (agents.wgsl `//#if THICK`, params.ts thickOn()), built at its first
+   * use or by prepare(). `flow`: with the lines of the flow too. No `claim` and no `settle`: agents share cells there.
+   */
+  thickSet(walls: boolean, saturate: boolean, flow: boolean): PipelineSet<Pick<Steering, 'move'>> {
+    return this.set<Pick<Steering, 'move'>>(`thick${+walls}${+saturate}${+flow}`, () => {
+      const names = flow ? ['FLOW', 'THICK'] : ['THICK'];
+      const module = this.module(`agents ${names.join(' ')}`, () => variant(this.agentsSource, names));
+      const constants = { ...(saturate ? { SATURATE: 1 } : {}), ...(walls ? { SENSE_WALLS: 1 } : {}) };
+      return { move: this.auto(module, 'advance', constants) };
+    });
+  }
+
+  thick(walls: boolean, saturate: boolean, flow: boolean): Pick<Steering, 'move'> {
+    return this.thickSet(walls, saturate, flow).get();
+  }
+
+  /**
+   * The agent passes with the rules of ADR 0132 (agents.wgsl `//#if SHUT`, `//#if SUPPLY`), the joined rules (`//#if
+   * TRAIL`, `//#if BACK`, ADR 0133) and slime that repels (`//#if REPEL`, ADR 0134; agent-rules.ts), and
+   * with the lines of every other rule that runs beside them: the flow, the territory, or thick trail. Built at their
+   * first use or by prepare(). Only `move` runs with thick trail, since agents share cells there.
+   */
+  ruledSet(
+    rules: readonly AgentRule[],
+    walls: boolean,
+    saturate: boolean,
+    flow: boolean,
+    territory: boolean,
+    thick: boolean,
+  ): PipelineSet<Flowing> {
+    const names = [
+      ...(flow ? ['FLOW'] : []),
+      ...(territory ? ['TERRITORY'] : []),
+      ...(thick ? ['THICK'] : []),
+      ...rules,
+    ];
+    return this.set<Flowing>(`ruled${+walls}${+saturate} ${names.join(' ')}`, () => {
+      const module = this.module(`agents ${names.join(' ')}`, () => variant(this.agentsSource, names));
+      const constants = { ...(saturate ? { SATURATE: 1 } : {}), ...(walls ? { SENSE_WALLS: 1 } : {}) };
+      const d = (entryPoint: string) => this.auto(module, entryPoint, constants);
+      const passes = { move: d('advance'), claim: d('claim'), settle: d('settle') };
+      return territory ? { ...passes, pay: d('pay'), reborn: d('reborn') } : passes;
+    });
+  }
+
+  ruled(...args: Parameters<Kernels['ruledSet']>): Flowing {
+    return this.ruledSet(...args).get();
+  }
+
   /** The passes of the ports of the flow (flow.wgsl `blocks` and `sites`): the same in every variant of the flow. */
   flowPortSet(): PipelineSet<Pick<FlowKernels, 'blocks' | 'sites'>> {
     return this.set<Pick<FlowKernels, 'blocks' | 'sites'>>('flowPorts', () => {
@@ -2951,23 +3179,24 @@ class Kernels {
    * The update and the pressure of the flow (flow.wgsl). `sinks`: the ones that take the sinks of the rules of stage
    * 4 (`//#if TERRITORY`, ADR 0070), with `takes`: what the sink of each cell takes over its conductivity, for the
    * sensors of the next step (ADR 0075). `eight`: over 8 neighbours (`//#if EIGHT`, ADR 0086); `takes` reads no edge
-   * and stays the one of the variant over 4. Without the rules and over 4 neighbours the source is the one of the code
-   * before, character for character.
+   * and stays the one of the variant over 4. `supply`: the lines of the supply from the
+   * foods (supply.ts supplyRules(), ADR 0132). Without the rules and over 4 neighbours the source is the one of the
+   * code before, character for character.
    */
-  flowUpdateSet(sinks: boolean, eight: boolean): PipelineSet<FlowUpdate> {
-    return this.set<FlowUpdate>(`flowUpdate${+sinks}${+eight}`, () => {
-      const module = this.flowModule([...(sinks ? ['TERRITORY'] : []), ...(eight ? ['EIGHT'] : [])]);
+  flowUpdateSet(sinks: boolean, eight: boolean, supply: readonly DoorRule[] = []): PipelineSet<FlowUpdate> {
+    return this.set<FlowUpdate>(`flowUpdate${+sinks}${+eight}${supply.join('')}`, () => {
+      const module = this.flowModule([...(sinks ? ['TERRITORY'] : []), ...(eight ? ['EIGHT'] : []), ...supply]);
       const passes = {
         update: this.auto(module, 'update'),
         pressure: [0, 1, 2].map((RECENTRE) => this.auto(module, 'pressure', { RECENTRE })),
       };
-      return sinks && !eight ? { ...passes, takes: this.auto(module, 'takes') } : passes;
+      return sinks && !eight && supply.length === 0 ? { ...passes, takes: this.auto(module, 'takes') } : passes;
     });
   }
 
   /** The passes of the flow in the tubes (flowPortSet(), flowUpdateSet()). */
-  flowPasses(sinks = false, eight = false): FlowKernels {
-    return { ...this.flowPortSet().get(), ...this.flowUpdateSet(sinks, eight).get() };
+  flowPasses(sinks = false, eight = false, supply: readonly DoorRule[] = []): FlowKernels {
+    return { ...this.flowPortSet().get(), ...this.flowUpdateSet(sinks, eight, supply).get() };
   }
 
   /** What the sensors read of the sinks (flowUpdateSet(true, false) `takes`, ADR 0075). */
@@ -3007,6 +3236,20 @@ class Kernels {
 
   slime(): GPUComputePipeline {
     return this.slimeSet().get().pipeline;
+  }
+
+  /** The pass of the repellent of slime (repel.wgsl, ADR 0134), built at its first use. */
+  repelSet(): PipelineSet<One> {
+    return this.set<One>('repel', () => ({
+      pipeline: this.auto(
+        this.module('repel', () => amountWgsl + repelWgsl),
+        'repel',
+      ),
+    }));
+  }
+
+  repel(): GPUComputePipeline {
+    return this.repelSet().get().pipeline;
   }
 
   /**
@@ -3090,13 +3333,13 @@ class Kernels {
   /**
    * The passes of growth and shrinkage (growth.wgsl), built at their first use: only a scene with growth needs them.
    * `flow`: with the lines of the flow in the tubes (`//#if FLOW`, ADR 0029); without them the source is the one of
-   * the code before.
+   * the code before. `rules`: with the lines of the rules of ADR 0132.
    */
-  growthSet(flow: boolean, territory = false): PipelineSet<GrowthKernels> {
-    return this.set<GrowthKernels>(`growth${+flow}${+territory}`, () => {
+  growthSet(flow: boolean, territory = false, rules: readonly DoorRule[] = []): PipelineSet<GrowthKernels> {
+    return this.set<GrowthKernels>(`growth${+flow}${+territory}${rules.join('')}`, () => {
       // The rules of stage 4 run only with the flow (territory.ts territoryOn()): their lines come with those of the
       // flow.
-      const names = territory ? ['FLOW', 'TERRITORY'] : flow ? ['FLOW'] : [];
+      const names = [...(territory ? ['FLOW', 'TERRITORY'] : flow ? ['FLOW'] : []), ...rules];
       const module = this.module(`growth ${names.join(' ')}`, () => variant(growthWgsl, names));
       const d = (entryPoint: string) => this.auto(module, entryPoint);
       const passes = {
@@ -3114,8 +3357,8 @@ class Kernels {
     });
   }
 
-  growth(flow: boolean, territory = false): GrowthKernels {
-    return this.growthSet(flow, territory).get();
+  growth(flow: boolean, territory = false, rules: readonly DoorRule[] = []): GrowthKernels {
+    return this.growthSet(flow, territory, rules).get();
   }
 
   /** The passes of the territory (territory.wgsl, ADR 0068), built at their first use: one scene has them (ADR 0087). */
@@ -3190,12 +3433,15 @@ class Kernels {
   /**
    * A diffusion pass (diffuse.wgsl), built at its first use (ADR 0049): a step runs one to three of the ten variants of
    * 0 to 4 passes in both orders. Built at the start, the ten took about 4 s each on SwiftShader in the image of CI,
-   * most of every start of the app there. `covered`: the last pass with covered food (COVERED); `view`: a pass of the
-   * view of a step that moves first (VIEW). A mean window above 3 × 3 takes the passes of box().
+   * most of every start of the app there. `covered`: the pass that adds the sources, with covered food (COVERED);
+   * `view`: a pass of the view of a step that moves first (VIEW); `crowd`: the pass that adds the sources, with the
+   * limit of a crowd (`//#if CROWD`). A mean window above 3 × 3 takes the passes of boxSet(): it belongs to the Jones
+   * model, which has no limit of a crowd.
    */
-  diffuseSet(v: Diffuse, senseFirst: boolean, covered = false, view = false): PipelineSet<One> {
+  diffuseSet(v: Diffuse, senseFirst: boolean, covered = false, view = false, crowd = false): PipelineSet<One> {
     if (v.box) return this.boxSet(v, v.box, senseFirst, covered, view);
-    const name = `diffuse${variantKey(v, senseFirst)}${covered ? 'covered' : view ? 'view' : ''}`;
+    const kind = `${covered ? 'covered' : view ? 'view' : ''}${crowd ? 'crowd' : ''}`;
+    const name = `diffuse${variantKey(v, senseFirst)}${kind}`;
     return this.set<One>(name, () => {
       const constants = {
         ...variantConstants(v, senseFirst),
@@ -3205,19 +3451,20 @@ class Kernels {
       return {
         pipeline: {
           layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.diffuseLayout] }),
-          compute: { module: this.diffuseModule, entryPoint: 'diffuse', constants },
+          compute: {
+            module: crowd
+              ? this.module('diffuse CROWD', () => variant(this.diffuseSource, ['CROWD']))
+              : this.diffuseModule,
+            entryPoint: 'diffuse',
+            constants,
+          },
         },
       };
     });
   }
 
-  diffuse(v: Diffuse, senseFirst: boolean): GPUComputePipeline {
-    return this.diffuseSet(v, senseFirst).get().pipeline;
-  }
-
-  /** A last diffusion pass with covered food (diffuse.wgsl COVERED). */
-  covered(v: Diffuse, senseFirst: boolean): GPUComputePipeline {
-    return this.diffuseSet(v, senseFirst, true).get().pipeline;
+  diffuse(v: Diffuse, senseFirst: boolean, covered = false, crowd = false): GPUComputePipeline {
+    return this.diffuseSet(v, senseFirst, covered, false, crowd).get().pipeline;
   }
 
   /** A diffusion pass of the view of a step that moves first (diffuse.wgsl VIEW). */
@@ -3329,11 +3576,14 @@ class Kernels {
       // Without the lines of the flow in the tubes (`//#if FLOW`, ADR 0029): the source of the code before.
       module(variant(agentsSource)),
       module(wallsWgsl),
-      module(diffuseSource),
+      // Without the lines of the limit of a crowd (`//#if CROWD`): a marker is a comment to WGSL, so the raw source
+      // would hold both branches and lay every deposit twice.
+      module(variant(diffuseSource)),
       module(initSource),
       module(brushWgsl + paintWgsl),
       module(sortWgsl),
       agentsSource,
+      diffuseSource,
     );
   }
 }

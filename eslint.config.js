@@ -33,4 +33,18 @@ export default defineConfig(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
+  {
+    // Plain scripts whose functions run in a page: no types reach them (ADR 0127).
+    files: ['research/nebula-rim/**/*.mjs'],
+    extends: [ts.configs.disableTypeChecked],
+    rules: { '@typescript-eslint/restrict-template-expressions': 'off' },
+    languageOptions: {
+      globals: Object.fromEntries(
+        ['RimNebula', 'device', 'settings', 'target', 'still', 'post', 'readBuffer', 'readTexture'].map((name) => [
+          name,
+          'readonly',
+        ]),
+      ),
+    },
+  },
 );

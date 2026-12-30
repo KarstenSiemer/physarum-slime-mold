@@ -95,7 +95,7 @@ export const TUBE_TILE = 8;
 
 /**
  * Whether the view draws the picture of the tubes: the setting is on, the flow runs, and the style draws the trail.
- * The agents style draws the agents, and it takes the strain of an agent that stayed from the trail of its cell.
+ * The agents style draws the agents, not the trail (ADR 0114, ADR 0117).
  */
 export const tubesShown = (s: Pick<Settings, 'showTubes' | 'flow' | 'model' | 'style'>) =>
   s.showTubes && flowOn(s) && s.style !== 'agents';

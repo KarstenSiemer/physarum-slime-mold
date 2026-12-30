@@ -52,6 +52,28 @@ fn starved(s: u32, q: vec2i) -> bool {
   return memory * memory < F.e.y;
 }
 //#endif
+//#if SUPPLY
+
+// Whether the cell at q or one of its 8 neighbours has supply for strain s (ADR 0132; flow.wgsl supply()). An agent
+// divides only there. Its own cell alone is not enough: at the rim of the colony the cell may be bare ground.
+fn supplied(s: u32, q: vec2i) -> bool {
+  for (var k = 0; k < 9; k++) {
+    let n = cellXY(q + vec2i(k % 3 - 1, k / 3 - 1));
+    if (n.x >= 0 && !cutOff(textureLoad(flowMemory, n, s, 0).w)) { return true; }
+  }
+  return false;
+}
+//#endif
+
+// Whether no child is born onto the open cell with these bytes because it is closed: a wall, and with Light shuts the
+// way (`//#if SHUT`, ADR 0132) also a lit cell.
+fn closed(e: u32) -> bool {
+//#if SHUT
+  return isWall(e) || isShut(e);
+//#else
+  return isWall(e);
+//#endif
+}
 //#if TERRITORY
 
 // The territory of each strain (ADR 0068, territory.wgsl; `//#if TERRITORY` in agents.wgsl): one byte per cell, 4
@@ -172,13 +194,16 @@ fn divideInto(a: Agent, c: i32) -> i32 {
 //#if FLOW
   if (starved(s, q)) { return -1; }
 //#endif
+//#if SUPPLY
+  if (!supplied(s, q)) { return -1; }
+//#endif
   // Bit k of `open`: neighbour k is habitable and empty. Bit k of `walls`: neighbour k is a wall.
   var open = 0u;
   var walls = 0u;
   for (var k = 0u; k < 8u; k++) {
     let m = cellAt(q + around(k));
     if (m < 0) { continue; }
-    if (isWall(env[m])) {
+    if (closed(env[m])) {
       walls |= 1u << k;
     } else if (occ[m] == 0u) {
 //#if FLOW
@@ -304,7 +329,7 @@ fn bodyless(s: u32, m: i32) -> bool {
 fn atRim(s: u32, q: vec2i) -> bool {
   for (var k = 0u; k < 8u; k++) {
     let m = cellAt(q + around(k));
-    if (m >= 0 && !isWall(env[m]) && occ[m] == 0u && bodyless(s, m)) { return true; }
+    if (m >= 0 && !closed(env[m]) && occ[m] == 0u && bodyless(s, m)) { return true; }
   }
   return false;
 }
@@ -317,7 +342,7 @@ fn freeAround(s: u32, q: vec2i) -> u32 {
   for (var k = 0u; k < 8u; k++) {
     let m = cellAt(q + around(k));
     if (m < 0) { continue; }
-    if (isWall(env[m])) {
+    if (closed(env[m])) {
       walls |= 1u << k;
     } else if (occ[m] == 0u && !starved(s, cellCoord(u32(m))) && inTerritory(m, s)) {
       open |= 1u << k;
@@ -370,6 +395,9 @@ fn paidTest(a: Agent, c: i32) {
   let q = cellCoord(u32(c));
   let rate = abs(rates[s * W() * H() + u32(c)]);
   if (rate == 0.0 || starved(s, q) || !atRim(s, q)) { return; }
+//#if SUPPLY
+  if (!supplied(s, q)) { return; }
+//#endif
   atomicAdd(&paid.counts[s * 10u], 1u);
   let id = agentId(a);
   if (freeAround(s, q) == 0u || key(id) == 0u) { return; }

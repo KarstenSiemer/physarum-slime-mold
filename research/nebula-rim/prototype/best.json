@@ -1,0 +1,42 @@
+{
+  "name": "Closed rim in 3D",
+  "volume": "256^3 cells, repeats at the edges",
+  "agents": 2000000,
+  "agentsPerCell": 0.119,
+  "start": { "layout": "ball in the middle", "radiusOfTheBox": 0.09 },
+  "rules": {
+    "sensorAngle": 34,
+    "rotationAngle": 32,
+    "sensorsOnTheCone": 6,
+    "sensorDistance": 4,
+    "sensorAdd": 30,
+    "stepSize": 0.9,
+    "stepAdd": 4.7,
+    "thickTrail": 30,
+    "lookAhead": 5,
+    "stepNoise": 0.7,
+    "randomTurn": 0.06,
+    "crowdLimit": 64,
+    "deposit": 5,
+    "decay": 0.3,
+    "blurPerAxis": [0.16667, 0.66667, 0.16667]
+  },
+  "flyOut": {
+    "what": "chance per step = chance * (trail / above - 1) where the trail of the own cell is over 'above'; then a random heading and a straight flight without sensing, 1 cell per step, with deposit",
+    "steps": [20, 60],
+    "whileItGrows": { "above": 20, "chance": 0.004 },
+    "later": { "above": 15, "chance": 0.012 },
+    "changesOverSteps": [420, 820]
+  },
+  "stepsPerSecondInTheFilm": 30,
+  "variants": {
+    "fine": {
+      "sensorAngle": 30,
+      "rotationAngle": 28,
+      "stepSize": 1,
+      "note": "more and finer threads, a fuller fringe"
+    },
+    "heads": { "flyOut": "off", "note": "the largest heads in the growth; turns into sheets after about 3000 steps" }
+  },
+  "commandLine": "N=256 agents=2000000 init=1 R0=.09 SA=34 RA=32 SO=4 SS=.9 blur=.5 leave=1 fly=40 swap=420"
+}

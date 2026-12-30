@@ -164,6 +164,9 @@ describe.each(Object.entries(BACKENDS))('%s: a zoom during an export (ADR 0105)'
     // A network to look at.
     engine.frame(performance.now(), 60);
     await engine.sim.finish();
+    // The frame starts a measurement of the levels, and capture() draws with the levels of the moment. A readback that
+    // came between two captures changed the brightness of the picture by about 20 levels, so the levels come first.
+    await engine.settle();
     const scale = engine.view.scale;
     const shot = engine.capture();
     // Out by 8: the view now reads a coarse map of the trail.

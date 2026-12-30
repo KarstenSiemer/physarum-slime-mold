@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { defaultSettings, defaultStrain, type Settings } from './params';
 import { presetById } from './presets';
 import { fmt, modelChanged, relations, strainNumbers } from './scene';
 
@@ -57,6 +58,40 @@ describe('strain lines', () => {
   });
 });
 
+// The rules of thick trail and of crowds act only where agents share cells: the line names them only there.
+describe('the strain line of the rules of thick trail and of crowds', () => {
+  const line = (patch: Partial<Settings['strains'][number]>, more: Partial<Settings> = {}) => {
+    const s: Settings = { ...defaultSettings(), model: 'extended', collisions: false, ...more };
+    s.strains = [{ ...defaultStrain(0), ...patch }];
+    return strainNumbers(s, 0);
+  };
+  const PLAIN = 'sensor angle 22.5°, rotation 45°, sensor distance 9, step 1, decay 0.1, follows its own trail (+1)';
+  const RULES = { sensorAdd: 30, stepAdd: 4.55, thickTrail: 30, lookAhead: 4, stepNoise: 0.5, crowdLimit: 16 };
+
+  it('names each rule that is on, with the reach and the step on thick trail', () => {
+    expect(line({})).toBe(PLAIN);
+    expect(line({ ...RULES, sensorOffset: 1.5, stepSize: 0.45, decay: 0.4 })).toBe(
+      'sensor angle 22.5°, rotation 45°, sensor distance 1.5 (up to 31.5 on thick trail), ' +
+        'step 0.45 (up to 5 on thick trail), thick trail 30, look ahead 4, uneven steps 0.5, decay 0.4, ' +
+        'crowd limit 16, follows its own trail (+1)',
+    );
+    expect(line({ stepAdd: 2 })).toContain('sensor distance 9, step 1 (up to 3 on thick trail), thick trail 40, decay');
+    expect(line({ stepNoise: 0.5 })).toContain('step 1, uneven steps 0.5, decay');
+  });
+
+  it('says what the engine runs: at most 64 cells of reach and 8 cells of step', () => {
+    const text = line({ sensorOffset: 60, sensorAdd: 60, stepSize: 6, stepAdd: 6 });
+    expect(text).toContain('sensor distance 60 (up to 64 on thick trail), step 6 (up to 8 on thick trail)');
+    expect(line({ sensorOffset: 64, sensorAdd: 5 })).toContain('sensor distance 64, step 1, decay');
+  });
+
+  it('names no rule that does not act', () => {
+    expect(line({ thickTrail: 90, lookAhead: 4 })).toBe(PLAIN);
+    expect(line(RULES, { collisions: true })).toBe(PLAIN);
+    expect(line(RULES, { model: 'jones' })).toBe(PLAIN);
+  });
+});
+
 describe('modelChanged', () => {
   it('ignores the seed, the look, the speed and strain colors', () => {
     const { s } = settingsOf('three-strains');
@@ -101,6 +136,8 @@ describe('modelChanged', () => {
     expect(changed((s) => (s.diffusion = 2))).toBe(true);
     expect(changed((s) => (s.scentDecay = 0.01))).toBe(true);
     expect(changed((_, a) => (a.sensorOffset = 10))).toBe(true);
+    expect(changed((_, a) => (a.sensorAdd = 10))).toBe(true);
+    expect(changed((_, a) => (a.crowdLimit = 16))).toBe(true);
     expect(changed((_, a) => (a.attraction = [0.5, -1, -1, -1]))).toBe(true);
     expect(changed((s, a) => s.strains.push(structuredClone(a)))).toBe(true);
   });

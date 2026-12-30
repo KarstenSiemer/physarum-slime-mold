@@ -7,8 +7,9 @@ are in the ADRs it names.
 ## Aims of the owner
 
 - The model behaves like the real slime mold _Physarum polycephalum_ (`docs/fidelity.md` compares the two).
-- Two models: `jones` follows the papers of Jones; `extended` adds growth, the flow in the tubes and more (ADR 0022).
-  The Jones scenes follow their papers.
+- Three models in the panel (ADR 0138): Slime mold, the joined rules and the default for new work; Extended, every other
+  rule as a switch; Jones, only his papers. A setting stores two (`jones`, `extended`, ADR 0022), and `ruleSet()` works
+  out the third. The Jones scenes follow their papers.
 - Every decision is recorded with its date and its reason (ADR 0001, ADR 0040).
 
 ## Where things are
@@ -21,6 +22,8 @@ are in the ADRs it names.
 | `src/engine/*-reference.ts`                  | CPU references that the GPU tests compare with                                         |
 | `src/model/`                                 | settings and their help texts (`params.ts`), scenes (`presets.ts`), links (`link.ts`)  |
 | `src/ui/`                                    | the Svelte panel                                                                       |
+| `src/nebula/`                                | the view Nebula: a small 3D engine of its own, WebGPU only, art (ADR 0120)             |
+| `src/nebula/rim/`                            | its second kind: agents build a net in 3D by the rules of Closed rim (ADR 0127)        |
 | `docs/model.md`                              | the rules of the model in force (ADR 0030)                                             |
 | `docs/fidelity.md`                           | the model against the organism, with sources                                           |
 | `docs/adr/`                                  | the decisions, one file each; `0000-template.md`                                       |
@@ -73,9 +76,9 @@ are in the ADRs it names.
   there: reproduce it in that image before a fix.
 - An e2e test waits for a number of steps, not for a time, before it reads a result of the simulation: a slow runner
   of CI makes few steps per second (`tests/e2e/tubes.spec.ts`).
-- CI shares the e2e tests out to six shards by their count, in the order of the files, and runs the GPU tests in
-  four parts: by the backend in the name of a test, and `src/engine/sim.gpu.test.ts` apart from the other files
-  (ADR 0061). A start of the app builds only the passes that it runs, and a new file of tests that wait for steps can
+- CI shares the e2e tests out to nine shards by their count, in the order of the files, and runs the GPU tests in
+  six parts: by the backend in the name of a test, and `src/engine/sim.gpu.test.ts` apart from the other files, which
+  make two shards (ADR 0061, ADR 0128). A start of the app builds only the passes that it runs, and a new file of tests that wait for steps can
   tip the shards (ADR 0049).
 - Never start a server on the ports 4173, 5173 or 5001. Use another port and do not commit a change of
   `.claude/launch.json`.

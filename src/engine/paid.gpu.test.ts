@@ -78,6 +78,8 @@ interface Case {
   place: (x: number, y: number, rnd: () => number) => number | undefined;
   /** The flow memory and the tube body of a strain at a cell before the step. */
   memory: (strain: number, x: number, y: number) => [number, number];
+  /** The lane w of that memory, which holds the supply (ADR 0132): 0 without it. */
+  supply?: (strain: number, x: number, y: number) => number;
   /** The sink rate of a strain at a cell before the step. */
   rate: (strain: number, x: number, y: number) => number;
   /** Whether a cell lies in the territory of a strain. */
@@ -198,7 +200,10 @@ describe.each(Object.entries(BACKENDS))('the births that the flux pays on %s (AD
       Float32Array.from({ length: n }, (_, i) => of(i % w, Math.floor(i / w)));
     const memory = s.strains.map((_, strain) => {
       const m = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) m.set([...c.memory(strain, i % w, Math.floor(i / w)), 0, 0], i * 4);
+      for (let i = 0; i < n; i++) {
+        const [x, y] = [i % w, Math.floor(i / w)];
+        m.set([...c.memory(strain, x, y), 0, c.supply?.(strain, x, y) ?? 0], i * 4);
+      }
       return m;
     });
     for (const sim of [a, b])
@@ -662,6 +667,46 @@ describe.each(Object.entries(BACKENDS))('the births that the flux pays on %s (AD
         u.both ? undefined : (u.y + u.dy) * w + u.x + u.dx,
       );
     }
+  }, 120_000);
+
+  it('pays no child into the light and none far from the supply (ADR 0132)', async () => {
+    const [w, h] = [48, 40];
+    // Blocks of 6 cells with supply or without it, other ones for each strain, and a lit column every 8 cells.
+    const cut = (strain: number, x: number, y: number) =>
+      (Math.floor(x / 6) + 2 * Math.floor(y / 6) + strain) % 3 === 0;
+    const c: Case = {
+      settings: stage4({
+        seed: 73,
+        growthMin: 1000,
+        growthMax: 2000,
+        lightShuts: true,
+        supplyReach: 300,
+        lightGrowth: 0,
+      }),
+      w,
+      h,
+      strokes: Array.from({ length: 6 }, (_, k) => ({
+        kind: 'light',
+        from: [8 * k + 4.5, 0],
+        to: [8 * k + 4.5, h],
+        radius: 0.75,
+      })),
+      place: (x, y, rnd) => (x % 8 !== 4 && rnd() < 0.2 ? (x + y) % 2 : undefined),
+      memory: () => [0.3, 0],
+      supply: (strain, x, y) => (cut(strain, x, y) ? -1 : -1.4),
+      rate: () => 0.5,
+      inside: () => true,
+      budget: [1000, 1000],
+    };
+    const { keys, own, expected, paid, got, input } = await step(c);
+    expect(keysDiffer(keys, own.keys)).toEqual([]);
+    expect(got).toEqual(expected.agents);
+    const born = [...paid.parents.values()];
+    expect(born.length).toBeGreaterThan(30);
+    expect(born.filter((cell) => cell % 8 === 4)).toEqual([]);
+    // Without either rule the CPU copy gives other children.
+    for (const patch of [{ lightShuts: false }, { supplyReach: 0 }])
+      expect(growthStep({ ...input, settings: { ...c.settings, ...patch } }).agents).not.toEqual(got);
   }, 120_000);
 
   it('pays nothing below a budget of 1, and credits the food only up to the agents of the front', async () => {

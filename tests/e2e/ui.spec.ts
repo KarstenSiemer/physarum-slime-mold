@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { decodeLink } from '../../src/model/url';
-import { openSmallScene, smallScene, watchErrors } from './helpers';
+import { presetById } from '../../src/model/presets';
+import { decodeLink, encodeLink } from '../../src/model/url';
+import { openSmallScene, smallScene, strokesPainted, watchErrors } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await openSmallScene(page);
@@ -58,8 +59,8 @@ test('the Jones model offers only Jones’ settings, and a switch back to it dro
   await expect(light).toHaveCount(0);
   await expect(page.getByRole('radio', { name: 'Repellent' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add strain' })).toHaveCount(0);
-  await expect(rule).toBeChecked();
-  await expect(rule).toBeDisabled();
+  // Jones always has the rule: only Extended has the switch (ADR 0138).
+  await expect(rule).toHaveCount(0);
   await page.locator('summary', { hasText: 'Environment' }).click();
   await expect(covered).toBeVisible();
   // Extended shows its settings beside the choice.
@@ -95,6 +96,103 @@ test('the Jones model offers only Jones’ settings, and a switch back to it dro
   expect(errors).toEqual([]);
 });
 
+// ADR 0138: the third choice. Slime mold has sliders and no switch for a rule, and the scene comes back on its own model.
+test('Slime mold sets the values of the model, hides what it fixes, and Jones brings the scene back', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('network');
+  await page.waitForFunction(() => globalThis.physarum?.settings.model === 'jones');
+  const model = page.getByRole('combobox', { name: 'Model' });
+  const scene = page.getByRole('region', { name: 'Scene', exact: true });
+  await expect(model.getByRole('option')).toHaveText([/^Slime mold /, /^Extended /, /^Jones /]);
+  for (const name of ['Growth', 'Environment']) await page.locator('summary', { hasText: name }).click();
+  await model.selectOption('joined');
+  await expect(page.getByRole('status')).toContainText('This scene has no settings for Slime mold');
+  await page.waitForFunction(() => {
+    const s = globalThis.physarum?.settings;
+    return s?.trailGrowth === 0.01 && s.flow && !s.collisions && s.stepOrder === 'move-first';
+  });
+  await expect(model).toHaveValue('joined');
+  await expect(scene.getByText('changed', { exact: true })).toBeVisible();
+  await page.locator('summary', { hasText: 'Flow' }).click();
+  for (const name of ['Growth on the trail', 'Light stops growth', 'Capacity', 'Flow strength', 'Supply reach'])
+    await expect(page.getByLabel(name, { exact: true })).toBeVisible();
+  for (const name of ['Trail saturation', 'Diffusion passes', 'Random shrinkage', 'Base conductance', 'Mean window'])
+    await expect(page.getByLabel(name, { exact: true })).toHaveCount(0);
+  for (const name of [/^One agent per cell/, /^Growth and shrinkage/, /^Flow/, /^Covered food/])
+    await expect(page.getByRole('checkbox', { name })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Step order' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add strain' }).click();
+  await expect(page.getByText('Two strains break into fine threads where they meet.')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Presets for the new strain' }).getByRole('button')).toHaveCount(1);
+  // The way back is the scene of the paper again.
+  await model.selectOption('jones');
+  await page.waitForFunction(() => globalThis.physarum?.settings.model === 'jones');
+  await expect(scene.getByText('changed', { exact: true })).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+// A link of the day before the three choices can hold Growth on the trail beside other rules than those of the model.
+test('a link with other rules than Slime mold keeps them, and the panel names them', async ({ page }) => {
+  const dish = presetById('living-dish');
+  if (!dish?.env) throw new Error('no scene');
+  const drawing = { scene: dish.id, revision: 0, origins: [0], shapes: dish.env.map(() => true), strokes: [] };
+  const old = { ...dish.settings(), lattice: [160, 160] as [number, number], diffusion: 2, flowEdges: 4 as const };
+  await page.goto(`/#${(await encodeLink(old, drawing)).hash}`);
+  await page.waitForFunction(() => globalThis.physarum?.sim.width === 160);
+  const rules = () =>
+    page.evaluate(() => {
+      const s = globalThis.physarum?.settings;
+      return [s?.diffusion, s?.flowEdges, s?.trailGrowth];
+    });
+  expect(await rules()).toEqual([2, 4, 0.01]);
+  await expect(page.getByText('here: Diffusion passes and Flow over 8 neighbours.')).toBeVisible();
+  const fix = page.getByRole('button', { name: 'Use the rules of Slime mold' });
+  await fix.click();
+  await expect.poll(rules).toEqual([1, 8, 0.01]);
+  await expect(fix).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Model' })).toBeFocused();
+});
+
+// The growth can rest behind One agent per cell in an old link. The switch must not change the model under the pointer.
+test('a link with growth behind One agent per cell stays on Extended when the switch goes off', async ({ page }) => {
+  const dish = presetById('living-dish');
+  if (!dish?.env) throw new Error('no scene');
+  const drawing = { scene: dish.id, revision: 0, origins: [0], shapes: dish.env.map(() => true), strokes: [] };
+  const old = { ...dish.settings(), lattice: [160, 160] as [number, number], collisions: true, density: 0.15 };
+  await page.goto(`/#${(await encodeLink(old, drawing)).hash}`);
+  await page.waitForFunction(() => globalThis.physarum?.sim.width === 160);
+  const rule = page.getByRole('checkbox', { name: /^One agent per cell/ });
+  await rule.focus();
+  await rule.uncheck();
+  await page.waitForFunction(() => {
+    const s = globalThis.physarum?.settings;
+    return s && !s.collisions && s.trailGrowth === 0;
+  });
+  await expect(page.getByRole('combobox', { name: 'Model' })).toHaveValue('extended');
+  await expect(rule).toBeFocused();
+  await expect(page.getByRole('status')).toContainText('only Slime mold has it');
+});
+
+// The way back loads the scene: Back in the browser has the settings that the user changed.
+test('Back brings back the settings that the choice Slime mold replaced', async ({ page }) => {
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('network');
+  await page.waitForFunction(() => globalThis.physarum?.settings.model === 'jones');
+  const angle = () => page.evaluate(() => globalThis.physarum?.settings.strains[0]?.sensorAngle);
+  const field = page.getByRole('article', { name: 'Strain A' }).getByLabel('Sensor angle value');
+  await field.fill('61');
+  await field.press('Enter');
+  await expect.poll(angle).toBe(61);
+  const model = page.getByRole('combobox', { name: 'Model' });
+  await model.selectOption('joined');
+  await expect.poll(angle).toBe(37);
+  await expect(page.getByRole('status')).toContainText('Back in the browser brings back the settings of before.');
+  await page.goBack();
+  await expect.poll(angle).toBe(61);
+  await expect(model).toHaveValue('jones');
+});
+
 // ADR 0036: Scent reach is Scent decay in cells, and no setting of its own.
 test('Scent reach sets Scent decay, and follows it', async ({ page }) => {
   const reach = page.getByLabel('Scent reach value');
@@ -128,6 +226,47 @@ test('a switch to Jones keeps strain A and says what went', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+// ADR 0109: the settings of agents that share cells. The card shows them only where they act.
+test('a strain offers the settings of shared cells only while agents share cells', async ({ page }) => {
+  const errors = watchErrors(page);
+  // The small scene: two strains without the rule, on the extended model.
+  const card = page.getByRole('article', { name: 'Strain A' });
+  const slider = (name: string) => card.getByLabel(name, { exact: true });
+  await card.getByRole('button', { name: 'More settings' }).click();
+  for (const name of ['Crowd limit', 'Extra sensor distance', 'Extra step', 'Uneven steps'])
+    await expect(slider(name)).toBeVisible();
+  // Thick trail and Look ahead act only on the two extras.
+  await expect(slider('Thick trail')).toHaveCount(0);
+  await expect(slider('Look ahead')).toHaveCount(0);
+  await card.getByLabel('Extra step value').fill('3');
+  await card.getByLabel('Extra step value').press('Enter');
+  await expect(slider('Thick trail')).toBeVisible();
+  await expect(slider('Look ahead')).toBeVisible();
+  // The rule reaches the engine and the link; the other strain keeps its settings.
+  await expect
+    .poll(() => page.evaluate(() => globalThis.physarum?.settings.strains.map((st) => st.stepAdd)))
+    .toEqual([3, 0]);
+  await expect
+    .poll(async () => {
+      const s = (await decodeLink((await page.evaluate(() => location.hash)).slice(1)))?.settings;
+      return s?.strains.map((st) => st.stepAdd);
+    })
+    .toEqual([3, 0]);
+  // With One agent per cell they do nothing, so the card hides them.
+  await page.getByRole('checkbox', { name: /^One agent per cell/ }).check();
+  for (const name of [
+    'Crowd limit',
+    'Extra sensor distance',
+    'Extra step',
+    'Thick trail',
+    'Look ahead',
+    'Uneven steps',
+  ])
+    await expect(slider(name)).toHaveCount(0);
+  await expect(slider('Deposit')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 // ADR 0044: the Jones model reads drawn light as a repellent source of its trail map, as Jones' papers have it, and
 // names it so. The tool stays selected through a change of the preset and of the model, and the strength stays.
 test('the Jones model names light a repellent, and drawn light acts as a repellent source', async ({ page }) => {
@@ -141,7 +280,7 @@ test('the Jones model names light a repellent, and drawn light acts as a repelle
   await preset.selectOption('network');
   await expect(light).toHaveCount(0);
   await expect(repellent).toHaveAttribute('aria-checked', 'true');
-  await expect(repellent).toHaveAttribute('title', /salt or a current source/);
+  await expect(repellent).toHaveAttribute('aria-description', /salt or a current source/);
   await preset.selectOption('light');
   await page.waitForFunction(() => globalThis.physarum?.settings.lightStrength === 0.2);
   await expect(light).toHaveAttribute('aria-checked', 'true');
@@ -206,6 +345,7 @@ test('the food tool paints food into the environment', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5, { steps: 5 });
   await page.mouse.up();
+  await strokesPainted(page);
   const foodCells = await page.evaluate(async () => {
     const env = await globalThis.physarum?.sim.readEnv();
     if (!env) throw new Error('no engine');
@@ -237,6 +377,7 @@ test('the Electrode tool paints a cathode and an anode, and the link holds them'
   await anode.click();
   await expect(anode).toHaveAttribute('aria-checked', 'true');
   await drag(0.6);
+  await strokesPainted(page);
   const cells = await page.evaluate(async () => {
     const env = await globalThis.physarum?.sim.readEnv();
     if (!env) throw new Error('no engine');
@@ -308,7 +449,7 @@ test('the Slime tool paints slime, the picture shows it, the link holds it, and 
   await page.keyboard.press('9');
   const slime = page.getByRole('radio', { name: 'Slime' });
   await expect(slime).toHaveAttribute('aria-checked', 'true');
-  await expect(slime).toHaveAttribute('title', /Slime life time/);
+  await expect(slime).toHaveAttribute('aria-description', /Slime life time/);
   const painted = () =>
     page.evaluate(async () => {
       const sim = globalThis.physarum?.sim;
@@ -684,7 +825,8 @@ test('shortcuts work after a click on a toolbar button', async ({ page }) => {
   await expect(page.getByRole('toolbar', { name: 'Simulation controls' })).toBeHidden();
   await page.keyboard.press('h');
   await expect(page.getByRole('toolbar', { name: 'Simulation controls' })).toBeVisible();
-  // Space presses the focused button, not the shortcut.
+  // With the keyboard, Space presses the focused button, not the shortcut.
+  await page.keyboard.press('Tab');
   const paused = await page.evaluate(() => globalThis.physarum?.paused);
   await page.getByRole('button', { name: 'Fit' }).focus();
   await page.keyboard.press(' ');
@@ -925,5 +1067,32 @@ test('the inoculate tool brings dead agents to life in the empty start layout', 
   await expect.poll(alive, { timeout: 60_000 }).toBeGreaterThan(50);
   await page.mouse.up();
   await expect(page.getByRole('status').filter({ hasText: 'are alive' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// The real rail network over a scene (Preset.rails, ui/Rails.svelte): a view option of the scenes that have one, with
+// the credit that the licence of OpenStreetMap asks for.
+test('the real rail network shows over the Tokyo scene with its credit and goes again', async ({ page }) => {
+  const errors = watchErrors(page);
+  const show = page.getByRole('checkbox', { name: 'Show the real rail network' });
+  await expect(show).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('tokyo');
+  await show.check();
+  const overlay = page.locator('canvas.rails');
+  const drawn = () =>
+    overlay.evaluate((c: HTMLCanvasElement) => {
+      const data = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+      let n = 0;
+      for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) n++;
+      return n;
+    });
+  await expect.poll(drawn, { timeout: 30_000 }).toBeGreaterThan(100);
+  await expect(page.locator('p.credit')).toHaveText('Map and rails: © OpenStreetMap contributors (ODbL 1.0)');
+  // A view option: the settings of the scene, and so its link, do not hold it.
+  expect(await page.evaluate(() => JSON.stringify(globalThis.physarum?.settings))).not.toContain('rails');
+  await show.uncheck();
+  await expect(overlay).toHaveCount(0);
+  // The coast of the scene comes from OpenStreetMap too (ADR 0123).
+  await expect(page.locator('p.credit')).toHaveText('Map: © OpenStreetMap contributors (ODbL 1.0)');
   expect(errors).toEqual([]);
 });

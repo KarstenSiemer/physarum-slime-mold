@@ -3,6 +3,7 @@
 // the CPU for the tests. Every strain has a flow of its own (ADR 0031): the passes run once per strain, on the trail
 // of that strain, with a state of their own.
 import { MAX_STRAINS, type Settings, type StepOrder } from '../model/params';
+import { JOINED, joinedOn } from './joined';
 import { SITE_BLOCK, type FlowSites } from './sites';
 
 /**
@@ -41,7 +42,8 @@ export const STEPS_PER_MINUTE = 30;
  * - `trailLow`, `trailFull`: the trail of a strain, in deposits of that strain at Jones' decay of 0.1, below which a
  *   cell holds no plasmodium of the strain and from which it holds a full tube. For another decay the levels follow
  *   the trail that a cell then holds (trailLevels()).
- * - `death`: chance per step that an agent on a starved cell dies; `half`: the flow memory at which it is half that.
+ * - `death`: chance per step that an agent on a starved cell dies; `half`: the flow memory at which it is half that. The
+ *   joined rules have a chance of their own (joined.ts JOINED).
  * - `birth`: the top chance that a dead agent comes to life on the empty cell it draws; from `birthFrom` on.
  * - `head`: the most pressure that a food site works against, per unit of its flux: a site gives or takes less as its
  *   pressure nears this distance from the mean of all sites, and nothing beyond it. `headSoft`: the share of the limit
@@ -172,15 +174,17 @@ export function heldTrail(decay: number, order: StepOrder): number {
  * The trail of a strain below which a cell holds no tube of it, and from which it holds a full tube (ADR 0032): 0.2
  * and 1 deposits at Jones' decay, and in the same ratio to the trail that a cell holds at the decay of the strain. A
  * trail that decays fast stays weak: a strain with a decay of 0.6 holds a thirteenth of the trail, so its levels are
- * a thirteenth too. At a decay of 0.1 the factor is 1, and the levels are those of ADR 0029, bit for bit.
+ * a thirteenth too. At a decay of 0.1 the factor is 1, and the levels are those of ADR 0029, bit for bit. `full`: the
+ * setting Trail of a full tube (`flowFull`, ADR 0132), whose default is the 1 of ADR 0029. Only the flow reads it.
  */
 export function trailLevels(
   strain: Pick<Settings['strains'][number], 'deposit' | 'decay'>,
   order: StepOrder,
+  full: number = FLOW.trailFull,
 ): [low: number, full: number] {
   const deposit = Math.max(strain.deposit, 1e-6);
   const scale = heldTrail(strain.decay, order) / heldTrail(JONES_DECAY, order);
-  return [FLOW.trailLow * deposit * scale, FLOW.trailFull * deposit * scale];
+  return [FLOW.trailLow * deposit * scale, full * deposit * scale];
 }
 
 /**
@@ -214,14 +218,15 @@ export function recoverShare(s: Pick<Settings, 'slimeLife'>): number {
  * (flow-reference.ts) reads it here.
  */
 export function packFlow(
-  s: Pick<Settings, 'flowStrength' | 'strains' | 'stepOrder' | 'slimeLife' | 'flowEdges' | 'flowBase'>,
+  s: Pick<Settings, 'flowStrength' | 'strains' | 'stepOrder' | 'slimeLife' | 'flowEdges' | 'flowBase' | 'flowFull'> &
+    Parameters<typeof joinedOn>[0],
   sites: FlowSites,
   buf = new ArrayBuffer(FLOW_BYTES),
   strain = 0,
 ): ArrayBuffer {
   const f = new Float32Array(buf);
   f.fill(0);
-  const [low, full] = trailLevels(s.strains[strain] ?? { deposit: 5, decay: JONES_DECAY }, s.stepOrder);
+  const [low, full] = trailLevels(s.strains[strain] ?? { deposit: 5, decay: JONES_DECAY }, s.stepOrder, s.flowFull);
   const omega = 2 / (1 + Math.sqrt(1 - FLOW.radius * FLOW.radius));
   const n = Math.min(sites.list.length, FLOW_SITES);
   const limit = FLOW.head * s.flowStrength;
@@ -229,7 +234,7 @@ export function packFlow(
   f.set([s.flowBase, FLOW.food, FLOW.ghost, omega], 4);
   f.set([FLOW.weight, FLOW.bodyRate, FLOW.bodyLow, FLOW.fresh], 8);
   f.set([FLOW.floor, low, 1 / (full - low), n], 12);
-  f.set([FLOW.death, FLOW.half * FLOW.half, FLOW.birth, FLOW.birthFrom], 16);
+  f.set([joinedOn(s) ? JOINED.death : FLOW.death, FLOW.half * FLOW.half, FLOW.birth, FLOW.birthFrom], 16);
   const ref = sites.list[0];
   f.set([ref?.x ?? 0, ref?.y ?? 0, strain, sites.cells.length / SITE_BLOCK], 20);
   f.set([FLOW_HOLD, limit, 1 / (FLOW.headSoft * limit), s.flowEdges === 8 ? 1 : 0], 24);

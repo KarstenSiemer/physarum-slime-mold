@@ -13,6 +13,13 @@
 #ifndef TERRITORY
 #define TERRITORY 0
 #endif
+// The setting Light shuts the way and the supply from the foods (`//#if SHUT` and `//#if SUPPLY` there, ADR 0132).
+#ifndef SHUT
+#define SHUT 0
+#endif
+#ifndef SUPPLY
+#define SUPPLY 0
+#endif
 
 #if PASS == 2 && TERRITORY
 // With the rules of stage 4 the test writes the key of each agent too, into a second target of the agents (ADR 0071).
@@ -101,6 +108,27 @@ bool starved(uint s, ivec2 q) {
   return memory * memory < F.e.y;
 }
 #endif
+#if SUPPLY
+
+// Whether the cell at q or one of its 8 neighbours has supply for strain s (supplied in growth.wgsl, ADR 0132).
+bool supplied(uint s, ivec2 q) {
+  for (int k = 0; k < 9; k++) {
+    ivec2 n = cellXY(q + ivec2(k % 3 - 1, k / 3 - 1));
+    if (n.x >= 0 && !cutOff(flowMemoryOf(s, n).w)) return true;
+  }
+  return false;
+}
+#endif
+
+// Whether the cell with these bytes is closed for a child: a wall, and with Light shuts the way also a lit cell
+// (closed in growth.wgsl).
+bool closed(vec4 e) {
+#if SHUT
+  return isWall(e) || isShut(e);
+#else
+  return isWall(e);
+#endif
+}
 
 // The territory of each strain (ADR 0068; `//#if TERRITORY` in ../../shaders/growth.wgsl): gl/sim.ts uses the program
 // of PASS 2 with it only while the rules of stage 4 run, always with the flow. A child is born only onto a cell of the
@@ -135,7 +163,7 @@ bool bodyless(uint s, int m) { return flowMemoryOf(s, cellCoord(m)).y < F.c.z; }
 bool atRim(uint s, ivec2 q) {
   for (uint k = 0u; k < 8u; k++) {
     int m = cellAt(q + around(k));
-    if (m < 0 || isWall(texelFetch(env, cellCoord(m), 0)) || texelFetch(occ, cellCoord(m), 0).r >= 0.5) continue;
+    if (m < 0 || closed(texelFetch(env, cellCoord(m), 0)) || texelFetch(occ, cellCoord(m), 0).r >= 0.5) continue;
     if (bodyless(s, m)) return true;
   }
   return false;
@@ -149,7 +177,7 @@ uint freeAround(uint s, ivec2 q) {
   for (uint k = 0u; k < 8u; k++) {
     int m = cellAt(q + around(k));
     if (m < 0) continue;
-    if (isWall(texelFetch(env, cellCoord(m), 0))) {
+    if (closed(texelFetch(env, cellCoord(m), 0))) {
       walls |= 1u << k;
     } else if (texelFetch(occ, cellCoord(m), 0).r < 0.5 && !starved(s, cellCoord(m)) &&
                (texelFetch(territory, cellCoord(m), 0).r & (1u << s)) != 0u) {
@@ -233,6 +261,9 @@ bool paidTest(uint bits, int c, uint i, out float key) {
   ivec2 q = cellCoord(c);
   float rate = abs(rateOf(s, q));
   if (rate == 0.0 || starved(s, q) || !atRim(s, q)) return false;
+#if SUPPLY
+  if (!supplied(s, q)) return false;
+#endif
   if (freeAround(s, q) != 0u) {
     uint rng = rngSeed(i, PAID_KEY);
     key = exponential(rand(rng)) / rate;
@@ -252,13 +283,16 @@ int target(uint bits, int c, uint i) {
 #if FLOW
   if (starved(bits & 3u, q)) return -1;
 #endif
+#if SUPPLY
+  if (!supplied(bits & 3u, q)) return -1;
+#endif
   // Bit k of `open`: neighbour k is habitable and empty. Bit k of `walls`: neighbour k is a wall.
   uint open = 0u;
   uint walls = 0u;
   for (uint k = 0u; k < 8u; k++) {
     int m = cellAt(q + around(k));
     if (m < 0) continue;
-    if (isWall(texelFetch(env, cellCoord(m), 0))) {
+    if (closed(texelFetch(env, cellCoord(m), 0))) {
       walls |= 1u << k;
     } else if (texelFetch(occ, cellCoord(m), 0).r < 0.5) {
 #if FLOW

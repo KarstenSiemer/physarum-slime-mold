@@ -59,6 +59,11 @@ age, OSV vulnerability alerts.
 - Auto-merge (squash) for minor, patch, digest and pin updates of packages ≥ 1.0 (versions
   matching `!/^v?0\./`; actions report `v0.8.1`, so the earlier `!/^0/` let 0.x actions
   through), `@webgpu/types` and lockfile maintenance.
+- The CI image of Playwright takes `minimumReleaseAgeBehaviour: timestamp-optional` (2026-12-30, an
+  agent under the owner's delegation). Microsoft's registry gives no release date, so Renovate
+  held the image back forever. Pull request #205 raised only the npm packages, and every test job
+  failed: the old image has no browser for the new version. The digest still pins the image, and
+  the owner still reviews the pull request.
 - Never auto-merged: majors, 0.x, GitHub Actions, pre-commit hooks and Renovate's image. Actions
   and the image run with repository secrets (the App key is in the same job as the Renovate
   action), hooks run on the owner's machine, and their tags can be moved or backdated.

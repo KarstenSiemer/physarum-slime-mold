@@ -307,6 +307,34 @@ describe('the scent view', () => {
       expect(await settled).toEqual(old);
       expect(asked).toEqual([first]);
     });
+
+    // A backend measures the white level of each strain only for settings that need it (Balance strains, ADR 0113).
+    // Before the first frame with new settings only this argument tells it so.
+    it('hands the settings of the moment to the backend, for settle() and for a PNG', async () => {
+      const png = {} as Blob;
+      class Canvas {
+        getContext() {
+          return null;
+        }
+        convertToBlob() {
+          return Promise.resolve(png);
+        }
+      }
+      vi.stubGlobal('OffscreenCanvas', Canvas); // Node has none
+      try {
+        const { backend, engine, settings } = await measuring();
+        const settle = vi.spyOn(backend, 'settle').mockResolvedValue(fresh);
+        const measured = vi.spyOn(backend, 'measured').mockResolvedValue(fresh);
+        vi.spyOn(backend, 'capture').mockResolvedValue({ width: 1, height: 1 } as ImageData);
+        await engine.apply({ ...settings, balance: 1 });
+        await engine.settle();
+        expect(settle).toHaveBeenLastCalledWith(engine.sim, expect.objectContaining({ balance: 1 }));
+        expect(await engine.snapshot()).toBe(png);
+        expect(measured).toHaveBeenLastCalledWith(engine.sim, expect.objectContaining({ balance: 1 }));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
   });
 });
 
@@ -349,6 +377,18 @@ describe('the picture of the tubes', () => {
       expect(engine.fit({ ...base, flow: false, lattice: [tooLarge ?? 0, tooLarge ?? 0] }).lattice).not.toBeNull();
     },
   );
+});
+
+describe('the memory of the repellent of slime (ADR 0134)', () => {
+  it('counts 8 B per cell in the fit of the grid while slime repels', async () => {
+    const canvas = { width: 160, height: 100 } as HTMLCanvasElement;
+    const off: Settings = { ...defaultSettings(), resolution: 256, model: 'extended', density: 0.001 };
+    const engine = await Engine.create(canvas, off, undefined, new CpuBackend());
+    const cells = 160 * 100;
+    const at = (patch: Partial<Settings>) => engine.bytesOf({ ...off, lattice: [160, 100], ...patch });
+    expect(at({ slimeRepels: 0.08 }) - at({})).toBe(8 * cells);
+    expect(at({ slimeRepels: 0.08, slimeLife: 0 }) - at({})).toBe(0);
+  });
 });
 
 describe('the memory of the sinks (ADR 0069)', () => {
@@ -585,6 +625,10 @@ describe('frames that show nothing new', () => {
     'levels that moved': (e, c, b) => {
       b.current = { gain: 1, black: 0.1, strand: 2 };
     },
+    // Balance strains (ADR 0113): the white level of each strain changes the picture alone too.
+    'white levels of the strains that moved': (e, c, b) => {
+      b.current = { ...b.current, whites: [1, 0.5, 0, 0] };
+    },
     'a step by hand': (e) => {
       e.frame(0, 1);
     },
@@ -613,11 +657,14 @@ describe('frames that show nothing new', () => {
   it('keeps the picture while the levels move less than a picture shows', async () => {
     const { engine, backend, frames, rest } = await start();
     engine.paused = true;
-    backend.current = { gain: 1, black: 0.5, strand: 3 };
+    backend.current = { gain: 1, black: 0.5, strand: 3, whites: [2, 1, 0, 0] };
     rest();
-    backend.current = { gain: 1.0005, black: 0.5002, strand: 3.001 };
+    backend.current = { gain: 1.0005, black: 0.5002, strand: 3.001, whites: [2.001, 1, 0, 0] };
     expect(frames(5)).toBe(0);
-    backend.current = { gain: 1.002, black: 0.5002, strand: 3.001 };
+    backend.current = { ...backend.current, gain: 1.002 };
+    expect(frames(1)).toBe(1);
+    rest();
+    backend.current = { ...backend.current, whites: [2.001, 1.01, 0, 0] };
     expect(frames(1)).toBe(1);
   });
 
@@ -685,6 +732,20 @@ describe('frames in flight', () => {
     // 30 ms at 960 steps per second ask for 28.8 steps; the budget allows 4.5.
     expect(engine.sim.step - step).toBe(4);
     expect(engine.frames).toBe(frames + 1);
+  });
+
+  it('says that a stroke is not painted yet while the loop holds the frames back', async () => {
+    const { engine, done } = await start();
+    engine.tick(0);
+    engine.tick(10);
+    expect(engine.allPainted).toBe(true);
+    engine.paint({ kind: 'food', from: [100, 100], to: [100, 100], radius: 5 });
+    engine.tick(20);
+    engine.tick(30);
+    expect(engine.allPainted, 'two in flight').toBe(false);
+    await done();
+    engine.tick(40);
+    expect(engine.allPainted).toBe(true);
   });
 
   it('runs a frame asked for by hand also with two in flight', async () => {
@@ -805,5 +866,124 @@ describe('the sort in a turn of its own', () => {
     );
     for (let k = 0; k <= 6; k++) plain.frame((k * 1000) / 60);
     expect(plain.sim.step).toBe(6);
+  });
+});
+
+// A new window size keeps what the user looks at (ADR 0123). Before, it fitted the view again and lost the zoom.
+describe('a canvas that gets another size', () => {
+  async function start() {
+    const canvas = { width: 1600, height: 1000 } as HTMLCanvasElement;
+    const engine = await Engine.create(canvas, { ...defaultSettings(), resolution: 256 }, undefined, new CpuBackend());
+    const resize = (w: number, h: number) => {
+      const [oldW, oldH] = [canvas.width, canvas.height];
+      [canvas.width, canvas.height] = [w, h];
+      engine.resized(oldW, oldH);
+    };
+    return { engine, resize };
+  }
+
+  it('fits a view again that the user never moved', async () => {
+    const { engine, resize } = await start();
+    const { scale } = engine.view;
+    resize(800, 500);
+    expect(engine.untouched).toBe(true);
+    expect(engine.view.scale).toBeCloseTo(2 * scale, 5);
+    resize(1600, 1000);
+    expect(engine.view.scale).toBeCloseTo(scale, 5);
+  });
+
+  it('keeps the middle and the cells along the short side of a view that the user moved', async () => {
+    const { engine, resize } = await start();
+    engine.zoomAt(300, 200, 3);
+    const { center, scale } = engine.view;
+    expect(engine.untouched).toBe(false);
+    resize(3840, 2160);
+    expect(engine.view.center).toEqual(center);
+    expect(engine.view.scale * 2160).toBeCloseTo(scale * 1000, 5);
+    engine.refit(); // no way back to the fit: the user moved it
+    expect(engine.view.center).toEqual(center);
+    resize(1600, 1000);
+    expect(engine.view.scale).toBeCloseTo(scale, 8);
+  });
+});
+
+// ADR 0124.
+describe('Full power and the largest number of agents', () => {
+  const canvas = { width: 1600, height: 900 } as HTMLCanvasElement;
+  /** Too large for the CPU: the simulation of the test holds a few cells. */
+  const small = (backend: CpuBackend) => {
+    const createSim = backend.createSim.bind(backend);
+    backend.createSim = async (settings, width, height, agents) => {
+      const sim = await createSim(settings, 16, 16, 16);
+      return Object.assign(sim, { width, height, agents });
+    };
+    return backend;
+  };
+  const shared = (patch: Partial<Settings>): Settings => ({ ...defaultSettings(), collisions: false, ...patch });
+  const rim: Settings = { ...(presetById('closed-rim')?.settings() ?? shared({})), lattice: [3840, 2160] };
+
+  it('holds a grid with a cell for each pixel of 4K only with Full power, and says so', async () => {
+    const said: string[] = [];
+    const engine = await Engine.create(canvas, rim, (m) => said.push(m), small(new CpuBackend()));
+    expect(engine.settings.lattice).toBeNull();
+    expect(said).toEqual([
+      expect.stringMatching(/^Without Full power the app cannot hold.*The switch is under Scene\.$/),
+    ]);
+    engine.fullPower = true;
+    await engine.load(rim);
+    expect([engine.sim.width, engine.sim.height, said.length]).toEqual([3840, 2160, 1]);
+    // Off again: the next change fits the grid to the smaller budget.
+    engine.fullPower = false;
+    await engine.apply(rim);
+    expect([engine.settings.lattice, said.length]).toEqual([null, 2]);
+    await engine.apply({ ...rim, lattice: null, resolution: 4096 });
+    expect(said[2]).toMatch(
+      /^Lowered the grid to \d+ cells: without Full power, under Scene, the app cannot hold more\.$/,
+    );
+  });
+
+  it('names no way out that Full power does not have', async () => {
+    const said: string[] = [];
+    const lattice: [number, number] = [4096, 4096];
+    const flow = { ...(presetById('three-networks')?.settings() ?? shared({})), lattice };
+    const engine = await Engine.create(canvas, flow, (m) => said.push(m), small(new CpuBackend()));
+    expect(said).toEqual([expect.stringMatching(/cells on the long side\.$/)]);
+    said.length = 0;
+    engine.fullPower = true;
+    await engine.load(flow);
+    expect(said).toEqual([expect.stringMatching(/^This device cannot hold.*cells on the long side\.$/)]);
+  });
+
+  it('says when the backend runs fewer agents than the settings ask for', async () => {
+    const said: string[] = [];
+    const onCut = (m: string) => said.push(m);
+    const cut = shared({ lattice: [3072, 2048], density: 4 });
+    const engine = await Engine.create(canvas, cut, undefined, small(new CpuBackend()), { fullPower: true, onCut });
+    expect(engine.sim.agents).toBe(2 ** 24);
+    const sentence = 'This scene asks for 25.2 million agents. The app runs 16.8 million, its largest number.';
+    expect(said).toEqual([sentence]);
+    // A load without a new simulation says it too; a grid that holds them all says nothing.
+    await engine.load(cut);
+    expect(said).toEqual([sentence, sentence]);
+    await engine.apply({ ...cut, density: 2 });
+    expect(said).toHaveLength(2);
+
+    const gl = Object.assign(small(new CpuBackend()), { kind: 'webgl2', maxAgents: 2 ** 22 });
+    said.length = 0;
+    await Engine.create(canvas, shared({ lattice: [1536, 960], density: 3 }), undefined, gl, { onCut });
+    expect(said).toEqual(['This scene asks for 4.4 million agents. Without WebGPU the app runs at most 4.2 million.']);
+    said.length = 0;
+    const colony: Settings = {
+      ...(presetById('three-networks')?.settings() ?? shared({})),
+      flow: false,
+      boundary: 'box',
+      lattice: [2560, 2048],
+      capacity: 1,
+      density: 0.01,
+    };
+    await Engine.create(canvas, colony, undefined, gl, { fullPower: true, onCut });
+    expect(said).toEqual([
+      'This scene asks for room for 5.2 million agents. Without WebGPU the app has room for at most 4.2 million.',
+    ]);
   });
 });

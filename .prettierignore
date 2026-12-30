@@ -1,2 +1,4 @@
 package-lock.json
 .claude/skills/
+# Lists of runs with one job per line: Prettier would give each number its own line (8,000 lines for 212 jobs).
+research/strains/jobs/

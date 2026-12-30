@@ -2,7 +2,7 @@
 // picture, as a glow per layer that fades out as the scent gets weaker, on a fixed logarithmic scale, and one line
 // where the food steers an agent across its sensors as hard as a strand holds it (scentSensors()). Display only. render.wgsl and gl/glsl/render.frag hold the same
 // numbers (`scentView`); the legend (ui/ScentLegend.svelte) and the GPU tests take them from here.
-import { MAX_STRAINS, type Settings, type Style } from '../model/params';
+import { MAX_STRAINS, sharesCells, strainSpec, thickAdds, type Settings, type Style } from '../model/params';
 import { trailSaturation } from './pack';
 
 /** log10 of the lowest level drawn: 0.01. Below it the glow is 0. */
@@ -96,11 +96,13 @@ const SENSOR_PAIRS = 4;
  * draw at full strength, their 99th percentile (Levels.strand); with trail saturation K a sensor reads it as
  * T / (1 + T / K). The Jones model weighs food as the strain's own trail, so there the hold is the strand itself. For each strain that follows its own trail and food (weights above 0): its half spread and that hold;
  * strains of the same spread share one pair with the lowest hold. Up to 4 pairs, the rest 0; all 0 without a strand.
+ * Where agents share cells the sensors lie farther ahead on thick trail (agents.wgsl `//#if THICK`): the half spread is
+ * the one on the strand. `strand` sums the trails of all strains, so with rivals it gives the widest spread.
  * The view draws the line where the largest Δ over hold of the pairs is 1: inside it, food steers at least one strain
  * more than a strand holds it.
  */
 export function scentSensors(
-  s: Pick<Settings, 'model' | 'strains' | 'trailSaturation'>,
+  s: Pick<Settings, 'model' | 'collisions' | 'strains' | 'trailSaturation'>,
   strand: number,
 ): { half: number[]; holds: number[] } {
   const half = new Array<number>(SENSOR_PAIRS).fill(0);
@@ -112,7 +114,9 @@ export function scentSensors(
   s.strains.slice(0, MAX_STRAINS).forEach((st, i) => {
     const self = st.attraction[i] ?? 0;
     const food = s.model === 'jones' ? self : st.food;
-    const h = st.sensorOffset * Math.sin((st.sensorAngle * Math.PI) / 180);
+    const thick = Math.min(strand / Math.max(strainSpec.thickTrail.min, st.thickTrail), 1);
+    const far = sharesCells(s) ? thickAdds(st).sensor * thick ** 3 : 0;
+    const h = (st.sensorOffset + far) * Math.sin((st.sensorAngle * Math.PI) / 180);
     if (!(self > 0 && food > 0 && h > 0)) return;
     const hold = (self * trail) / food;
     const same = half.slice(0, n).indexOf(h);

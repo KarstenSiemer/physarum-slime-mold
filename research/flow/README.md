@@ -265,7 +265,7 @@ had a tooth for each cell. No run changes.
 | The rest of this page                              | 1,900 lines | only to run a step again: it is a list of commands      |
 | `prototype/`                                       | 3,300 lines | no: the CPU program that compared the three solvers     |
 | `solvers.ts`, `rules.ts`, `bounded.ts`, `engine/`  | 3,200 lines | no: the scripts that made the other numbers of the ADR  |
-| `logs.tar.gz`                                      | 1.4 MB      | never: the raw output of the runs, which a script reads |
+| `logs.tar.gz`                                      | 3.7 MB      | never: the raw output of the runs, which a script reads |
 | `summary.ts`                                       | 470 lines   | no: it makes the tables of the ADR from the logs        |
 | `research.test.ts`                                 | 300 lines   | no: it checks that the scripts still give the same rows |
 
@@ -2966,9 +2966,57 @@ Result: each fails at least one test. PB16 and PB17 needed a trail in the case o
 `flow-sinks.gpu.test.ts`: without one every sensor reads 0 less the drift times the pressure, and the size of the
 drift changes no turn.
 
+### 37. Do the tests catch wrong rules of agents that share cells? [ADR 0109]
+
+A strain of the extended model can sense farther and step farther on thick trail, look ahead, make uneven steps, and
+have a limit for the deposit of a crowd. These rules run only without One agent per cell.
+`src/engine/thick.gpu.test.ts` compares both backends with the CPU copy (`src/engine/thick-reference.ts`):
+
+```bash
+npx vitest run --project gpu src/engine/thick.gpu.test.ts
+```
+
+**The wrong rules** (about 5 minutes): TH1 to TH47 of thick trail, the look ahead and the uneven steps, CR1 to CR17 of the limit
+of a crowd, and SH1 to SH16 of the settings that both backends share, of the line of the scent view, of the first gain
+and of the links:
+
+```bash
+node --import ./research/flow/register.mjs research/flow/engine/mutate.ts $(seq -f 'TH%g' 1 47) $(seq -f 'CR%g' 1 17) $(seq -f 'SH%g' 1 16)
+```
+
+Result: each of the 80 wrong rules fails at least one test (2026-12-21, M3 Pro). Seven older wrong rules (V56, B12, B13,
+B25, EL69, SL67 and SL69) got a new text, because the code around them had changed, and each fails a test again.
+
+**The bytes of the scenes** (7 minutes): the digests of every scene after 500 steps, of the branch and of `main` at
+`faf6a34`, made in turns in one checkout on the same machine:
+
+```bash
+VITE_FLOW=1 VITE_NAME=g109-digest-branch npx vitest run --config research/vitest.config.ts research/flow/engine/digest.gpu.test.ts
+git switch --detach origin/main
+VITE_FLOW=1 VITE_NAME=g109-digest-main npx vitest run --config research/vitest.config.ts research/flow/engine/digest.gpu.test.ts
+git switch -
+node --import ./research/flow/register.mjs research/flow/summary.ts digests research/flow/out/engine/g109-digest-branch.jsonl research/flow/out/engine/g109-digest-main.jsonl
+```
+
+Result: all 90 runs are equal.
+
+**The time of a step** (3 minutes, on a quiet machine): the scenes of today on the branch and on `main`, twice each in
+turns, and form A of the study with the six rules on and off. `shared-cells.ts` holds the settings of form A:
+
+```bash
+export VITE_WARM=300 VITE_BATCH=50 VITE_BATCHES=11 VITE_FLOWS=off
+VITE_NAME=g109-branch-1 VITE_SCENES=three-strains,cyclones,maze npx vitest run --config research/vitest.config.ts research/flow/engine/bench.gpu.test.ts
+for rules in on off; do
+  VITE_NAME=g109-$rules-1 VITE_SCENES=network VITE_PATCH=$(node --import ./research/flow/register.mjs research/flow/engine/shared-cells.ts $rules) npx vitest run --config research/vitest.config.ts research/flow/engine/bench.gpu.test.ts
+done
+```
+
+Each line of `out/engine/<name>.jsonl` holds one scene and backend. ADR 0109 has the results. The runs of form A start
+from the scene `network`, and the settings replace its model, its grid, its start and its strain.
+
 ## The logs
 
-The logs are one archive in the repository, `logs.tar.gz`: 963 files, 22.8 MB of text. Unpacked,
+The logs are one archive in the repository, `logs.tar.gz`: 1,152 files, 26.9 MB of text. Unpacked,
 they are these folders. After a new campaign, copy its logs from `out/` into `logs/`, and make
 the archive again with `logs.ts pack`. The unit test holds a digest of the archive, so it then
 asks for the new digest.
@@ -3018,6 +3066,15 @@ asks for the new digest.
 | `logs/engine/crown-scene-0087/`                      | the runs of part 34 (ADR 0087): the digests of every scene, the Crown of veins on both backends and against the prototype, SwiftShader, the time of a step                                                                      | 2026-11-21, M3 Pro                                    |
 | `logs/engine/reid-0088/`                             | the runs of part 35 (ADR 0088): the digests of every scene, the scenes of Reid et al. 2012 on both backends, the reach, SwiftShader, the time of a step, the wrong rules SA1 to SA23                                            | 2026-11-21, M3 Pro                                    |
 | `logs/engine/start-scene-0106/`                      | the runs of ADR 0106 (`research/start-scene/`): the start scene on two lattices, the digests, the time of a step                                                                                                                | 2026-12-20, M3 Pro                                    |
+| `logs/engine/closed-rim-0108/`                       | the study of ADR 0108 (`research/front/`): the lists of cases, their settings and scores, the depth of the sheet, the runs in the app                                                                                           | 2026-12-21, M3 Pro                                    |
+| `logs/engine/closed-rim-0110/`                       | the runs behind the values of the scene Closed rim (ADR 0110): the lists of eight rounds, their logs, the measure of the rim, the time of a step                                                                                | 2026-12-21, M3 Pro                                    |
+| `logs/engine/closed-rim-0111/`                       | the runs behind the Look ahead of 5 in the scene Closed rim (ADR 0111): the lists, their logs, the measures of the rim, the time of a step                                                                                      | 2026-12-21, M3 Pro                                    |
+| `logs/engine/siege-0112/`                            | the runs behind the scene Siege (ADR 0112): the owner's link, the eight candidates, their red nets and the time of a step, both backends, the tone of the pictures, the digests                                                 | 2026-12-22, M3 Pro                                    |
+| `logs/engine/looks-0113/`                            | the looks (ADR 0113) and the style Agents (ADR 0114): the detail, the veil, the flicker, the gaps and the times of `research/look/`, and the variants of the prototype                                                          | 2026-12-22, M3 Pro                                    |
+| `logs/engine/worlds-0115/`                           | the two worlds (ADR 0115, `research/worlds/`): the runs of Closed rim with a room per cell on the CPU, their measures, the profiles behind the rim, and births in shared cells                                                  | 2026-12-22, M3 Pro                                    |
+| `logs/engine/worlds-0119/`                           | the study that tried to join the two worlds (ADR 0119, `research/worlds/JOINING.md`): the supply and the rim rules on the CPU; mazes, growth and all rules together in the engine                                               | 2026-12-23 and 2026-12-24, M3 Pro                     |
+| `logs/engine/gates-0121/`                            | the gate OR and AND in the real engine (ADR 0121, `research/circuits/`): two studies, their controls, and an `about.txt`                                                                                                        | 2026-12-24, `run.gpu.test.ts`, `check.gpu.test.ts`    |
+| `logs/engine/looks-0116/`                            | Fine traces and Light and shade (ADR 0116): the detail, the flicker and the times of `research/look/`, and the detail and the flicker of the prototype                                                                          | 2026-12-23, M3 Pro                                    |
 
 The first row of a prototype log holds the arguments of its run, and `s` in a row is the time of
 the run in seconds. The name of an engine run says what it is: `g-mz-webgpu-i8-s3` is the Maze on

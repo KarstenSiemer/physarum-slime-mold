@@ -1,7 +1,8 @@
 // Scene name, scene card, grouped presets, the one-agent-per-cell switch and Learn → Scenes.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { PRESETS } from '../../src/model/presets';
+import { presetById, PRESETS } from '../../src/model/presets';
+import { encodeLink } from '../../src/model/url';
 import { openSmallScene, smallScene, watchErrors } from './helpers';
 
 const serious = async (page: Page, include?: string) => {
@@ -68,16 +69,16 @@ test('the scene card shows after choosing a preset', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Scene: Shortest path/ })).toBeVisible();
   await expect(card(page)).toContainText('the network contracts into one band between them');
   await expect(card(page)).toContainText('What to watch:');
+  // About this scene is collapsed until opened (ADR 0125: it holds the chips too). Its strain line comes from the settings.
+  const about = card(page).getByText('About this scene');
+  await expect(card(page).getByText('Why these settings')).toBeHidden();
+  await about.click();
+  await expect(card(page).getByText('Why these settings')).toBeVisible();
   // The source chip explains Jones 2010.
   const chip = card(page).getByRole('button', { name: 'Jones 2010, Fig. 18' });
   await chip.click();
   await expect(chip).toHaveAttribute('aria-expanded', 'true');
   await expect(card(page)).toContainText('This scene uses the settings of Fig. 18 of the paper');
-  // About this scene is collapsed until opened; its strain line comes from the settings.
-  const about = card(page).getByText('About this scene');
-  await expect(card(page).getByText('Why these settings')).toBeHidden();
-  await about.click();
-  await expect(card(page).getByText('Why these settings')).toBeVisible();
   await expect(card(page).getByRole('list', { name: 'Strains' })).toContainText(
     'sensor angle 45°, rotation 45°, sensor distance 9',
   );
@@ -214,6 +215,9 @@ test('More in Learn opens the topic for the source of the scene', async ({ page 
   });
   await openSmallScene(page);
   const dialog = page.getByRole('dialog', { name: 'Learn' });
+  // The chips lie in About this scene. A link that names no scene has none.
+  await preset(page).selectOption('spots');
+  await card(page).getByText('About this scene').click();
   for (const [id, source, tab] of [
     ['spots', 'Jones 2010, Fig. 16 (top)', 'The model'],
     ['dunes', 'Fogleman 2020', 'About'],
@@ -222,6 +226,7 @@ test('More in Learn opens the topic for the source of the scene', async ({ page 
     ['tokyo-light', 'Tero et al. 2010, Fig. 2B', 'Physarum'],
     ['y-maze', 'Reid et al. 2012', 'Physarum'],
     ['three-strains', 'Made for this app', 'Scenes'],
+    ['closed-rim', 'Made for this app', 'Scenes'],
   ] as const) {
     await preset(page).selectOption(id);
     const chip = card(page).getByRole('button', { name: source, exact: true });
@@ -405,8 +410,8 @@ test('switching the rule off in a Jones scene explains the collapse', async ({ p
   await openSmallScene(page);
   await preset(page).selectOption('spots');
   await page.waitForFunction(() => globalThis.physarum?.settings.collisions === true);
-  // The Jones model always has the rule: only the extended model can switch it off (ADR 0022).
-  await expect(page.getByRole('checkbox', { name: /^One agent per cell/ })).toBeDisabled();
+  // The Jones model always has the rule, so its panel says nothing about it: only Extended has the switch (ADR 0138).
+  await expect(page.getByRole('checkbox', { name: /^One agent per cell/ })).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Model' }).selectOption('extended');
   await page.getByRole('checkbox', { name: 'One agent per cell (Jones 2010)' }).uncheck();
   await expect(page.getByRole('status')).toContainText('Without one agent per cell');
@@ -453,7 +458,7 @@ test('Learn → Scenes loads a scene, and the panel shows it', async ({ page }) 
   await page.getByRole('button', { name: 'Learn', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Learn' });
   await dialog.getByRole('tab', { name: 'Scenes' }).click();
-  for (const group of ['Start here', 'Experiments', 'Jones 2010', 'Paper experiments', 'Agents share cells'])
+  for (const group of ['Start here', 'Mazes', 'Networks', 'Patterns of Jones', 'Looks'])
     await expect(dialog.getByRole('heading', { name: group, exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Details of Turing spots' }).click();
   await expect(dialog).toContainText('Why these settings:');
@@ -501,6 +506,69 @@ for (const viewport of [
   });
 }
 
+// ADR 0118. The scene Closed rim on a small grid, with the preset that has its best tested pair there.
+test('Add strain offers presets: the new strain brings its agents and lives beside the scene', async ({ page }) => {
+  const errors = watchErrors(page);
+  const rim = presetById('closed-rim')?.settings();
+  if (!rim) throw new Error('no scene');
+  const drawing = { scene: 'closed-rim', revision: 0, origins: [0], shapes: [], strokes: [] };
+  const { hash } = await encodeLink({ ...rim, lattice: null, resolution: 256 }, drawing);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/#${hash}`);
+  const steps = (n: number) =>
+    page.waitForFunction((least) => (globalThis.physarum?.sim.step ?? 0) > least, n, { timeout: 120_000 });
+  await steps(5);
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const a = page.getByRole('article', { name: 'Strain A' });
+  await expect(a.getByRole('button', { name: 'Preset Closed rim' })).toBeVisible();
+  const add = page.getByRole('button', { name: 'Add strain' });
+  await add.click();
+  const presets = page.getByRole('group', { name: 'Presets for the new strain' });
+  await expect(presets.getByRole('button').last()).toContainText('Copy of strain A');
+  // The list fits the narrow panel, and Escape closes it.
+  expect(await presets.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await serious(page, '#settings')).toEqual([]);
+  // From the button that opened it, and from an entry.
+  await page.keyboard.press('Escape');
+  await expect(presets).toBeHidden();
+  await add.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await expect(presets).toBeHidden();
+  await expect(add).toBeFocused();
+  await page.keyboard.press('Enter');
+  await presets.getByRole('button', { name: /^Soft net/ }).press('Enter');
+  await expect(presets).toBeHidden();
+  const b = page.getByRole('article', { name: 'Strain B' }).getByRole('button', { name: 'Preset Soft net' });
+  await expect(b).toBeFocused();
+  await expect(page.getByRole('status')).toContainText('Strain B is Soft net. Rivals:');
+
+  // The new strain restarts the scene: the steps before the end of the build are those of the old run.
+  await page.waitForFunction(() => globalThis.physarum?.settings.strains.length === 2 && !globalThis.physarum.busy);
+  await steps(30);
+  const [agents, trails, weights] = await page.evaluate(async () => {
+    const e = globalThis.physarum;
+    const [w, h] = [e?.sim.width ?? 1, e?.sim.height ?? 1];
+    const alive = [...((await e?.sim.alive()) ?? [])].slice(0, 2);
+    const trails = [0, 0];
+    (await e?.sim.readTrail())?.forEach((v, i) => {
+      if (i % 4 < 2) trails[i % 4] = (trails[i % 4] ?? 0) + v;
+    });
+    return [alive.map((n) => n / (w * h)), trails, e?.settings.strains.map((st) => st.attraction.slice(0, 2))];
+  });
+  // 1.2 agents per cell as before, and one more for the net: no agent dies in shared cells.
+  expect(agents[0]).toBeCloseTo(1.2, 1);
+  expect(agents[1]).toBeCloseTo(1, 1);
+  // Both lay their trail.
+  expect(Math.min(...trails)).toBeGreaterThan(0);
+  expect(weights).toEqual([
+    [1, -1],
+    [-1, 1],
+  ]);
+  expect(errors).toEqual([]);
+});
+
 test.describe('on a 375 × 812 phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
@@ -547,10 +615,10 @@ test.describe('on a 375 × 812 phone', () => {
     await openSmallScene(page);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await preset(page).selectOption('shortest-path');
-    await card(page).getByRole('button', { name: 'Jones 2010, Fig. 18' }).click();
     await card(page).getByText('About this scene').click();
+    await card(page).getByRole('button', { name: 'Jones 2010, Fig. 18' }).click();
     await expect(card(page).getByText('Why these settings')).toBeVisible();
-    await page.getByRole('button', { name: 'About One agent per cell' }).click();
+    await page.getByRole('button', { name: 'About Model' }).click();
     expect(await noSideways(page, '.panel')).toEqual({ page: true, inside: true, scroll: true });
     await page.getByRole('button', { name: 'Learn', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Learn' });
@@ -561,4 +629,61 @@ test.describe('on a 375 × 812 phone', () => {
       expect(await noSideways(page, '#learn-panel'), tab).toEqual({ page: true, inside: true, scroll: true });
     }
   });
+});
+
+// ADR 0133 and ADR 0134. The scene on a small grid: the colony grows where agents share cells, joins foods, and its two
+// settings have a slider.
+test('Living dish grows on its trail and joins foods, and its two rules have a slider', async ({ page }) => {
+  const errors = watchErrors(page);
+  const dish = presetById('living-dish');
+  if (!dish?.env) throw new Error('no scene');
+  const drawing = { scene: dish.id, revision: 0, origins: [0], shapes: dish.env.map(() => true), strokes: [] };
+  const { hash } = await encodeLink({ ...dish.settings(), lattice: [160, 160] }, drawing);
+  await page.goto(`/#${hash}`);
+  await page.waitForFunction(() => globalThis.physarum?.sim.width === 160, undefined, { timeout: 150_000 });
+  await expect(card(page).getByRole('heading', { name: 'Living dish' })).toBeVisible();
+  await card(page).getByText('About this scene').click();
+  for (const chip of ['Model: Slime mold', 'Growth on the trail', 'Flow in the tubes'])
+    await expect(card(page).getByText(chip, { exact: true })).toBeVisible();
+  const model = page.getByRole('combobox', { name: 'Model' });
+  await expect(model).toHaveValue('joined');
+  await page.locator('summary', { hasText: 'Growth' }).click();
+  await expect(page.getByLabel('Growth on the trail value')).toHaveValue('0.010');
+  await page.locator('summary', { hasText: 'Slime' }).click();
+  await expect(page.getByLabel('Slime repels value')).toHaveValue('0.08');
+
+  // The test makes the steps itself, until the colony has grown by 2 % and holds a tube on all its food. Without the
+  // rule it is smaller than at the start until step 500.
+  const grown = await page.evaluate(async () => {
+    const engine = globalThis.physarum;
+    if (!engine) return;
+    engine.paused = true;
+    const { sim } = engine;
+    const count = async () => [...(await sim.alive())].reduce((a, b) => a + b, 0);
+    const started = 1.2 * sim.width * sim.height;
+    for (;;) {
+      sim.run(50);
+      await sim.finish();
+      const [alive, env, flow] = [await count(), await sim.readEnv(), await sim.readFlow()];
+      let bare = 0;
+      for (let c = 0; c < sim.width * sim.height; c++)
+        if ((env[c * 4 + 1] ?? 0) > 0 && (flow[c * 4 + 1] ?? 0) < 0.05) bare++;
+      if ((alive > 1.02 * started && bare === 0) || sim.step > 400)
+        return { step: sim.step, share: alive / started, bare };
+    }
+  });
+  expect(grown?.bare).toBe(0);
+  expect(grown?.share).toBeGreaterThan(1.02);
+
+  // The slider ends above 0: without the growth it is another model. Extended turns it off.
+  const slider = page.getByLabel('Growth on the trail value');
+  await slider.fill('0');
+  await slider.press('Enter');
+  await expect(slider).toHaveValue('0.001');
+  await model.selectOption('extended');
+  await expect(slider).toHaveCount(0);
+  await expect(card(page).getByText('Model: Extended', { exact: true })).toBeVisible();
+  await expect(card(page).getByText('Growth on the trail', { exact: true })).toHaveCount(0);
+  await expect(card(page).getByText('changed', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
 });

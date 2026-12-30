@@ -3,6 +3,8 @@
 Comput = "Comput"
 # GLSL ES 3.0 texture lookup with an explicit level of detail.
 Lod = "Lod"
+# The box of a track in an MP4 file (src/ui/film/mp4.ts).
+trak = "trak"
 
 [default]
 # The owner's decision on the scent view, quoted in German in ADR 0009 (revision of 2026-11-11).
@@ -12,9 +14,9 @@ extend-ignore-re = [
   '"nehm gerne einfach deine empfehlungen und frage\s+mich weniger oder gar nicht"',
   # The owner's wish of 2026-11-21, quoted in German in ADR 0086.
   '"mindestens eine neue Szene und das Verhalten einstellbar"',
-  # A link of the app (src/model/url.ts): the settings, compressed, in base64url. research/front/levels.gpu.test.ts
-  # holds the owner's link of 2026-11-22.
-  's=[A-Za-z0-9_-]{100,}&e=[A-Za-z0-9_-]+',
+  # A link of the app (src/model/url.ts): the settings, compressed, in base64url, and the drawing if it has one.
+  # research/front/levels.gpu.test.ts holds the owner's link of 2026-11-22, src/model/old-links.json many links.
+  's=[A-Za-z0-9_-]{100,}(&e=[A-Za-z0-9_-]+)?',
   # The owner's wish of 2026-11-26, quoted in German in ADR 0099.
   '"Der\s+Prototyp erzeugt Venen in leicht dunklerer Farbe als dem Rest des Strains, sieht eigentlich ganz gut aus\. Können wir\s+das auch in die App bringen\?"',
   # The owner's feedback of 2026-11-26, quoted in German in ADR 0098.
@@ -25,3 +27,8 @@ extend-ignore-re = [
   # The owner's stop of 2026-11-21, quoted in German in ADR 0089.
   '"ich probiere gerade\s+die growth Front Krone aus und denke, dass das feature noch nicht bereit ist es in andere mazes einzubauen, die\s+meisten Sachen funktionieren noch nicht so richtig\. Also noch nicht in anderen presets einschalten bitte"',
 ]
+
+[files]
+# The names of places of the map scenes, in their own languages (research/maps/SPEC.md), and the hex digests of the
+# lock of the downloads: data, not English text.
+extend-exclude = ["research/maps/regions/*.json", "research/maps/sources.lock.json", "src/model/maps/*.ts"]

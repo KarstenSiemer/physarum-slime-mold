@@ -19,6 +19,7 @@ import { AgentToolKind, growthOn, stepChance, strainAgents, type AgentTool } fro
 import {
   agentCount,
   capacityCount,
+  estimateBytes,
   fitResolution,
   fits,
   gridOf,
@@ -28,6 +29,7 @@ import {
   GROWTH_BYTES_PER_CELL,
   memoryBudget,
   paidBytesPerAgent,
+  repelBytesPerCell,
   slimeBytesPerCell,
   sinkBytesPerCell,
   driftBytesPerCell,
@@ -35,11 +37,12 @@ import {
   tubesBytesPerCell,
   VIEW_BYTES_PER_CELL,
   viewTrailOn,
+  type Limits,
 } from './sizing';
 import { slimeModel } from './slime';
 import { compact, Placement, sweeping } from './sweep';
 import { TERRITORY, territoryOn } from './territory';
-import { paints, type Backend, type Levels, type Sim, type Stroke, type View } from './types';
+import { paints, paintsEnv, type Backend, type Levels, type Sim, type Stroke, type View } from './types';
 
 /**
  * Most frames in flight at which the loop still starts a frame (ADR 0028): with two frames on the GPU a third would
@@ -58,6 +61,9 @@ export const SETTLE_FRAMES = 30;
 /** Levels this close draw the same picture: a share of 1/1024 is below half a step of 8 bits. */
 const LEVELS_NEAR = 1 / 1024;
 const near = (a: number, b: number) => Math.abs(a - b) <= LEVELS_NEAR * Math.max(Math.abs(a), Math.abs(b));
+/** The white levels of the strains (Balance strains, ADR 0113), none on both sides or each one near. */
+const nearAll = (a: readonly number[] = [], b: readonly number[] = []) =>
+  a.length === b.length && a.every((v, i) => near(v, b[i] ?? 0));
 
 /** Everything a frame shows apart from the levels (Engine.frame). */
 interface Shown {
@@ -147,6 +153,8 @@ export class Engine {
   sim!: Sim;
   view: View = { center: [0, 0], scale: 1 };
   paused = false;
+  /** Steps per second in place of the setting Speed: the frame of a film runs as fast as the film will (ADR 0123). */
+  pace: number | undefined;
   /**
    * Frames since start whose picture was current: drawn, or with nothing new to show (frame()). The UI derives frames
    * per second from it, and the startup check reads it (ui/tune.ts). A frame that the loop did not start because the
@@ -188,6 +196,8 @@ export class Engine {
   /** The sweep that runs on `placement`, over several frames when it is long, and the clearing strokes after it. */
   private running: Generator<number, Set<number>, void> | undefined;
   private queue: EnvEdit[] = [];
+  /** The view as fitView() last set it: refit() moves only a view that is still this one. */
+  private fitted: View | undefined;
   /** The grid the view shows (fitView()): strokes from the canvas are in its cells, also during a rebuild. */
   private viewGrid: [number, number] | undefined;
   /** False from freeing a simulation until the next one exists. */
@@ -228,6 +238,8 @@ export class Engine {
     readonly canvas: HTMLCanvasElement,
     public settings: Settings,
     private readonly prepares: boolean,
+    /** The larger memory budget (memoryBudget(), ADR 0124). The next apply(), load() or fit() counts with it. */
+    public fullPower: boolean,
   ) {}
 
   /**
@@ -235,16 +247,21 @@ export class Engine {
    * automatic choice (tests: WebGL2 in the browser, a CPU backend in Node). `prepare`: the steps of a new simulation,
    * the colonies of the start layout Food among them, wait for the build of their passes, which runs beside the frames
    * (ADR 0105); the app sets it. Without it every pass is built at its first use, and a step runs at once.
+   * `onCut` hears when the backend runs fewer agents than the settings ask for.
    */
   static async create(
     canvas: HTMLCanvasElement,
     settings: Settings,
     onAdjust?: Adjust,
     backend?: Backend,
-    { prepare = false }: { prepare?: boolean } = {},
+    {
+      prepare = false,
+      fullPower = false,
+      onCut,
+    }: { prepare?: boolean; fullPower?: boolean; onCut?: (message: string) => void } = {},
   ): Promise<Engine> {
-    const engine = new Engine(backend ?? (await createBackend(canvas)), canvas, settings, prepare);
-    engine.onAdjust = onAdjust;
+    const engine = new Engine(backend ?? (await createBackend(canvas)), canvas, settings, prepare, fullPower);
+    [engine.onAdjust, engine.onCut] = [onAdjust, onCut];
     engine.backend.onOutOfMemory = (message) => {
       engine.outOfMemory(new OutOfMemoryError(message));
     };
@@ -302,13 +319,57 @@ export class Engine {
     // Also without an edit to paint: the simulation still has the sites of the scene before.
     this.syncSites();
     this.reset();
+    this.tellCut();
   }
 
   /** Called with the new grid when the engine had to lower it to fit the device. */
   onAdjust: Adjust | undefined;
 
+  /** Called after the engine built a simulation with fewer agents than the settings ask for (Backend.maxAgents). */
+  onCut: ((message: string) => void) | undefined;
+
   /** Called after every change of the edit list: a recorded stroke and the sweep after it, a Clear, a load. */
   onEdits: (() => void) | undefined;
+
+  /**
+   * The canvas pixels that the page covers at each edge, such as with an open panel at the right: fitView() fits the grid into the rest. Without it the grid takes the whole canvas.
+   */
+  covered: (() => { left: number; right: number; top: number; bottom: number }) | undefined;
+
+  /** Ends the sweeps that wait for frames, so that the edit list holds no edit that a later one cleared. */
+  finishSweep() {
+    if (this.sweepFor()) this.onEdits?.();
+  }
+
+  /**
+   * Replaces the edit list while the run goes on: a circuit turns the light of its switches on and off (ADR 0122). The
+   * shapes and the strokes are those of load(). The list then holds only what lies on the ground, so it does not grow
+   * with the switches, and a link of it starts with the same ground.
+   *
+   * The simulation gets an erase in place of each edit that goes, and then the whole new list in its order. That gives
+   * the ground of a load of the list, byte for byte: outside the erases every cell held the old list, and the strokes
+   * of the new one either write a cell anew or find what they wrote. Painted slime is not painted again: its stamp
+   * would be a new one.
+   */
+  swap(env: readonly EnvShape[], arena: Boundary, strokes: readonly EnvEdit[]) {
+    const old = this.edits;
+    this.edits = [...env.map((e) => fromShape(e, arena)), ...strokes];
+    this.placement = undefined;
+    [this.running, this.queue] = [undefined, []];
+    if (this.live) {
+      const { width, height } = this.sim;
+      const gone = old.slice(0, this.painted).filter((e) => !this.edits.some((now) => sameEdit(e, now)));
+      const list = [
+        ...gone.map((e): EnvEdit => ({ ...e, kind: 'erase' })),
+        ...this.edits.filter((e) => paintsEnv(e.kind)),
+      ];
+      this.sim.paint(list.flatMap((e) => strokeOn(e, width, height) ?? []));
+      this.painted = this.edits.length;
+      this.syncSites();
+      this.prepareSteps();
+    }
+    this.onEdits?.();
+  }
 
   /** The edit list as it is now, for a shared link (model/link.ts). The engine changes it; read it at once. */
   envList(): readonly EnvEdit[] {
@@ -331,10 +392,27 @@ export class Engine {
 
   /**
    * Settings this device can hold: collisions need a backend feature, memory caps the grid. A lattice keeps its cells
-   * (ADR 0026): it runs as it is, or the grid becomes one shaped like the screen that fits.
+   * (ADR 0026): it runs as it is, or the grid becomes one shaped like the screen that fits. `fullPower`: another memory
+   * budget than that of the engine.
    */
-  fit(s: Settings): Settings {
+  fit(s: Settings, fullPower = this.fullPower): Settings {
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+    // With the rule the capacity is at most one agent per cell (capacityOf()): count what this backend runs.
+    const run = { ...s, collisions: s.collisions && this.backend.supportsCollisions };
+    const limits = this.limits(s, fullPower);
+    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return constrain(run);
+    return constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
+  }
+
+  /** The bytes that the simulation of these settings takes on the graphics card, as fit() counts them. */
+  bytesOf(s: Settings): number {
+    const [w, h] = gridOf(s, this.canvas.width / Math.max(1, this.canvas.height));
+    const { maxAgents, bytesPerCell, bytesPerAgent } = this.limits(s);
+    return estimateBytes(w, h, Math.min(maxAgents, capacityCount(s, w, h)), bytesPerCell, bytesPerAgent);
+  }
+
+  /** What this device can hold, and the bytes per cell and per agent of these settings. */
+  private limits(s: Settings, fullPower = this.fullPower): Limits {
     const memory = (navigator as { deviceMemory?: number }).deviceMemory;
     const { maxAgents, maxBufferBytes, maxGridSide, coveredBytesPerCell, tubeMapBytesPerCell } = this.backend;
     const collisions = s.collisions && this.backend.supportsCollisions;
@@ -351,6 +429,7 @@ export class Engine {
       // The slime field by the model that runs (ADR 0055): on a backend without the rule, a scene of the Jones model
       // runs on the extended model (constrain()).
       slimeBytesPerCell(constrain({ ...s, collisions })) +
+      repelBytesPerCell(constrain({ ...s, collisions })) +
       // The rules of stage 4 by the rule that the backend runs: they need growth (ADR 0068).
       territoryBytesPerCell({ ...s, collisions }) +
       sinkBytesPerCell({ ...s, collisions }, this.backend.sinkBytesPerCell) +
@@ -360,24 +439,26 @@ export class Engine {
     // The key of the births that the flux pays while the rules of stage 4 run (ADR 0071).
     const bytesPerAgent =
       this.backend.bytesPerAgent + (growth ? GROWTH_BYTES_PER_AGENT : 0) + paidBytesPerAgent({ ...s, collisions });
-    const budget = memoryBudget(memory);
-    const limits = { maxAgents, maxBufferBytes, maxGridSide, bytesPerCell, bytesPerAgent, budget };
-    // With the rule the capacity is at most one agent per cell (capacityOf()): count what this backend runs.
-    const run = { ...s, collisions };
-    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return constrain(run);
-    return constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
+    const budget = memoryBudget(memory, fullPower);
+    return { maxAgents, maxBufferBytes, maxGridSide, bytesPerCell, bytesPerAgent, budget };
   }
 
   private supported(s: Settings): Settings {
     const f = this.fit(s);
-    if (s.lattice && !f.lattice)
+    const holds = (g: Settings) => sameLattice(g.lattice, s.lattice) && g.resolution === s.resolution;
+    // The smaller budget is the reason, and a person can change it (ADR 0124).
+    const power = !holds(f) && !this.fullPower && holds(this.fit(s, true));
+    if (s.lattice && !f.lattice) {
+      const [who, where] = power ? ['Without Full power the app', ' The switch is under Scene.'] : ['This device', ''];
       this.onAdjust?.(
-        `This device cannot hold a lattice of ${latticeText(s.lattice)}. The scene runs on a grid of ${f.resolution} cells on the long side.`,
+        `${who} cannot hold a lattice of ${latticeText(s.lattice)}. The scene runs on a grid of ${f.resolution} cells on the long side.${where}`,
         f.resolution,
         s.lattice,
       );
-    else if (f.resolution !== s.resolution)
-      this.onAdjust?.(`Lowered the grid to ${f.resolution} cells to fit this device.`, f.resolution);
+    } else if (f.resolution !== s.resolution) {
+      const why = power ? ': without Full power, under Scene, the app cannot hold more.' : ' to fit this device.';
+      this.onAdjust?.(`Lowered the grid to ${f.resolution} cells${why}`, f.resolution);
+    }
     return f;
   }
 
@@ -427,6 +508,8 @@ export class Engine {
         const start = Math.min(agents, agentCount(this.settings, w, h));
         const capacity = capacityOf(this.settings);
         this.live = false;
+        // The light of a look stands beside the simulation: the new one must not fail for want of its memory.
+        this.backend.freeLook?.();
         old?.destroy();
         old = undefined;
         // Nothing is built until the new one exists.
@@ -455,8 +538,24 @@ export class Engine {
       this.startSteps();
       this.backend.forget();
       this.restarts++;
+      this.tellCut();
     })().finally(() => (this.rebuilding = undefined));
     return this.rebuilding;
+  }
+
+  /** Tells of agents that the backend cannot hold: it runs its largest number of them (ADR 0124). */
+  private tellCut() {
+    const { width, height } = this.sim;
+    const [wanted, most] = [capacityCount(this.settings, width, height), this.backend.maxAgents];
+    if (wanted <= most) return;
+    const million = (n: number) => `${(n / 1e6).toFixed(1)} million`;
+    // With growth the settings ask for the capacity, and the colony may never fill it.
+    const [room, has] = growthOn(this.settings) ? ['room for ', 'has room for'] : ['', 'runs'];
+    const app =
+      this.backend.kind === 'webgl2'
+        ? `Without WebGPU the app ${has} at most ${million(most)}.`
+        : `The app ${has} ${million(most)}, its largest number.`;
+    this.onCut?.(`This scene asks for ${room}${million(wanted)} agents. ${app}`);
   }
 
   /**
@@ -489,12 +588,13 @@ export class Engine {
    * or texture at its first use (the flow, growth, the picture of the tubes, the view of a step that moves first, the
    * maps of the view), outside the scope of createSim(). The WebGPU backend hears of it from the device
    * (Backend.onOutOfMemory), the WebGL2 backend throws it from the step or the draw (frame()). The engine steps the
-   * grid down and builds a new simulation, as for a failed createSim() (ADR 0028, amendment of 2026-11-14). While a
-   * new simulation is built, nothing is done: it allocates afresh.
+   * grid down and builds a new simulation, as for a failed createSim() (ADR 0028, amendment of 2026-11-14). A look
+   * that is display only gives its memory back first, and then the grid stays (ADR 0117). While a new simulation is
+   * built, nothing is done: it allocates afresh.
    */
   private outOfMemory(err: OutOfMemoryError) {
     if (this.rebuilding) return;
-    if (!this.lowerGrid(this.sim.width, this.sim.height)) {
+    if (!this.backend.freeLook?.(true) && !this.lowerGrid(this.sim.width, this.sim.height)) {
       this.stop(); // the smallest grid does not fit either: nothing is left to draw
       this.onError?.(err);
       return;
@@ -639,6 +739,11 @@ export class Engine {
     this.stale = true;
   }
 
+  /** Whether the last frame drew its whole picture: a part of it can still be being built (Drawn). */
+  get whole(): boolean {
+    return !this.stale;
+  }
+
   fitView() {
     // The page calls this after it set the size of the canvas, which clears the canvas.
     this.stale = true;
@@ -646,10 +751,49 @@ export class Engine {
     // The sweeps that wait judge the grid on screen until now: they finish before it changes.
     if ((this.viewGrid?.[0] !== width || this.viewGrid[1] !== height) && this.sweepFor()) this.onEdits?.();
     this.viewGrid = [width, height];
-    this.view = {
-      center: [width / 2, height / 2],
-      scale: Math.max(width / this.canvas.width, height / this.canvas.height),
+    this.view = this.fittedView();
+    this.fitted = { center: [...this.view.center], scale: this.view.scale };
+  }
+
+  /** The view that shows the whole grid in the free part of the canvas (`covered`). */
+  fittedView(): View {
+    const { width, height } = this.sim;
+    const { left, right, top, bottom } = this.covered?.() ?? { left: 0, right: 0, top: 0, bottom: 0 };
+    const free = [
+      Math.max(1, this.canvas.width - left - right),
+      Math.max(1, this.canvas.height - top - bottom),
+    ] as const;
+    const scale = Math.max(width / free[0], height / free[1]);
+    return {
+      center: [width / 2 + ((right - left) / 2) * scale, height / 2 + ((bottom - top) / 2) * scale],
+      scale,
     };
+  }
+
+  /** Whether the view is the one that fitView() set: the user has not moved it since. */
+  get untouched(): boolean {
+    const { center, scale } = this.view;
+    const { fitted } = this;
+    return scale === fitted?.scale && center[0] === fitted.center[0] && center[1] === fitted.center[1];
+  }
+
+  /** Fits the view again after `covered` changed, unless the user moved it. A rebuild fits it by itself. */
+  refit() {
+    if (!this.rebuilding && this.untouched) this.fitView();
+  }
+
+  /**
+   * The canvas has another size now; `oldW` × `oldH` is the size before. A view that the user moved keeps its middle and
+   * the cells along the short side of the canvas, so that a new window size loses no zoom. A fitted view fits again.
+   */
+  resized(oldW: number, oldH: number) {
+    this.stale = true;
+    if (this.untouched) {
+      this.fitView();
+      return;
+    }
+    const short = Math.min(this.canvas.width, this.canvas.height);
+    this.view.scale *= Math.min(oldW, oldH) / Math.max(1, short);
   }
 
   /** Grid position (cells) under a canvas pixel. */
@@ -754,6 +898,14 @@ export class Engine {
     this.placement?.remove(gone);
     if (this.live) this.syncSites();
     return true;
+  }
+
+  /**
+   * Whether the simulation holds every edit made so far. An edit waits for the next frame, and a turn of the loop runs
+   * no frame while the GPU is behind (tick()). A read of the environment is complete only after this is true.
+   */
+  get allPainted(): boolean {
+    return this.painted === this.edits.length;
   }
 
   /**
@@ -884,7 +1036,10 @@ export class Engine {
       if (this.sweepFor(Infinity, performance.now() + FRAME_MS)) this.onEdits?.();
       this.flushEnv();
     }
-    const planned = this.budget.next(now, this.paused || forceSteps !== undefined || waits ? 0 : this.settings.speed);
+    const planned = this.budget.next(
+      now,
+      this.paused || forceSteps !== undefined || waits ? 0 : (this.pace ?? this.settings.speed),
+    );
     const pausedHold = this.paused && forceSteps === undefined;
     const held = this.pendingTool && !(pausedHold && this.pendingTool.idle) ? this.pendingTool : undefined;
     this.pendingTool = undefined;
@@ -927,7 +1082,8 @@ export class Engine {
       s.height === height &&
       near(s.levels.gain, levels.gain) &&
       near(s.levels.black, levels.black) &&
-      near(s.levels.strand, levels.strand);
+      near(s.levels.strand, levels.strand) &&
+      nearAll(s.levels.whites, levels.whites);
     if (!same) this.settling = SETTLE_FRAMES;
     if (this.settling === 0) return; // the canvas shows this frame already
     this.settling--;
@@ -989,7 +1145,7 @@ export class Engine {
 
   /** Measures auto levels now instead of waiting for the smoothed per-frame measurement. */
   settle(): Promise<Levels> {
-    return this.ofRun((sim) => this.backend.settle(sim));
+    return this.ofRun((sim) => this.backend.settle(sim, this.settings));
   }
 
   /**
@@ -1004,7 +1160,7 @@ export class Engine {
     const view: View = { center: [this.view.center[0], this.view.center[1]], scale: this.view.scale };
     const img = await this.ofRun(async (sim) => {
       const measure = this.settings.style !== 'agents' || this.settings.showScent;
-      const levels = measure ? await this.backend.measured(sim) : undefined;
+      const levels = measure ? await this.backend.measured(sim, this.settings) : undefined;
       return this.backend.capture(sim, this.settings, view, width, height, levels);
     });
     const canvas = new OffscreenCanvas(img.width, img.height);

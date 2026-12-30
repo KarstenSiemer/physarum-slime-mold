@@ -21,15 +21,22 @@ layout(std140) uniform Params {
   vec4 tool;           // x, y, radius, kind (0 none, 1 inoculate, 2 cut)
   vec4 tool2;          // strain, chance per step to place a dead agent (inoculate), 1 if a cut keeps the chemicals, unused
   uvec4 strainEnd;
-  uvec4 extra;         // layout, walls (1 if the environment may hold walls), start claim round, 1 if a wall may lie over an alive agent (ADR 0038)
-  vec4 model;          // trail saturation K (0 off), covered food factor (1 off), 1 if walls diffuse (Jones), 1 if a step senses first (ADR 0022, 0027)
+  uvec4 extra;         // layout, walls (1 if the environment may hold walls), start claim round, 0 or, while a wall may lie over agents, how many cells to each side an agent under it looks for its colony (ADR 0038, 0131)
+  vec4 model;          // trail saturation K (0 off), covered food factor (1 off), 1 in the Jones model (walls diffuse, a cut scatters its agents), 1 if a step senses first (ADR 0022, 0027)
   uvec4 growth;        // growth test every Gf steps (0 off), window Gw, Gmin, Gmax (ADR 0025)
   uvec4 shrinkage;     // shrinkage test every Sf steps (0 off), window Sw, Smin, Smax (ADR 0025)
   uvec4 startEnd;      // exclusive end index of each strain's agents alive at the start (ADR 0025)
-  vec4 electrode;      // the source of a cell of an electrode (ADR 0047); y: Light stops growth (ADR 0050)
+  vec4 electrode;      // the source of a cell of an electrode (ADR 0047); y: Light stops growth (ADR 0050); z: the supply that a hop costs (ADR 0132); w: Growth on the trail (ADR 0133)
   vec4 slimeLow;       // per strain the trail from which a cell holds plasm (ADR 0055; flow.ts trailLevels())
-  uvec4 slime;         // the life time of the slime in steps, 0 for no slime (ADR 0055); y, z, w unused
+  uvec4 slime;         // the life time of the slime in steps, 0 for no slime (ADR 0055); y: the repellent of a cell with slime in grains (ADR 0134); z, w unused
   vec4 drift;          // per strain the weight of the pressure in the sensors, with the rules of stage 4 (ADR 0070)
+  // Per strain the rules of agents that share cells; 0 without them (pack.ts, thick-reference.ts).
+  vec4 sensorAdd;      // cells that the sensors lie farther ahead on thick trail
+  vec4 stepAdd;        // cells that a step is longer on thick trail
+  vec4 thickTrail;     // the trail from which both extras act in full
+  vec4 lookAhead;      // cells ahead of the agent where it reads that trail
+  vec4 stepNoise;      // the share by which a step is randomly shorter or longer
+  vec4 crowdLimit;     // the most agents of a cell whose deposit counts, under a root; 0 for no limit and no root
 } P;
 
 const float PI = 3.14159265358979;
@@ -134,6 +141,17 @@ uint bitsOf(vec4 a) { return uint(a.w + 0.5); }
 // A cell is a wall when its wall byte is at least 128 (0.5), as isWall in common.wgsl. `e` is a texel of the
 // RGBA8 environment, so its red channel is the wall byte / 255.
 bool isWall(vec4 e) { return e.r * 255.0 >= 127.5; }
+
+// With the setting Light shuts the way (ADR 0132) a cell whose light byte is at least 128 is shut: no agent enters it
+// (isShut in common.wgsl).
+bool isShut(vec4 e) { return e.b * 255.0 >= 127.5; }
+
+// The supply of a cell from the foods (ADR 0132), as the lane w of the flow memory holds it while Supply reach is above
+// 0 (SUPPLY in the passes): −1 − R, R the part of the reach that is left, 0 to 1. A value above 0 is the role of a site at its port, whose supply is
+// full. 0 is a cell that no pass of the rule wrote yet: it has full supply, so that nothing starves at the start or
+// when the rule comes on in a running scene.
+float supplyOf(float w) { return w >= 0.0 ? 1.0 : -1.0 - w; }
+bool cutOff(float w) { return w == -1.0; }
 
 // Cells per side of a clearance tile (walls.frag, ADR 0020), as CLEAR_TILE in common.wgsl.
 const int CLEAR_TILE = 8;

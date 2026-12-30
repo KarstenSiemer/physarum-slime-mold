@@ -1,7 +1,7 @@
 // The Y-maze of Reid et al. 2012 with the rules of the growth front (ADR 0088): with slime on one arm, the colony
-// grows into the other arm. The file sorts after ui.spec.ts, so CI runs its test last, in the fourth shard, beside the
-// short tests of ui.spec.ts: CI shares the e2e tests out to its shards by their count, in the order of the files
-// (ADR 0049, ADR 0061).
+// grows into the other arm. CI shares the e2e tests out to its shards by their count, in the order of the files. The
+// name of the file puts this test, which takes 7 minutes and more there, beside short tests, and apart from the slow
+// test of veins.spec.ts (ADR 0128).
 import { expect, test, type Page } from '@playwright/test';
 import { decodeLink } from '../../src/model/url';
 import { yMaze } from '../../src/model/y-maze';
@@ -66,7 +66,9 @@ test('the Y-maze with slime: the colony grows into the blank arm, and the Slime 
   await page.getByRole('checkbox', { name: 'Rules of the growth front', exact: true }).uncheck();
   await expect(page.getByLabel('Weight on slime value')).toHaveCount(0);
   await expect(page.getByLabel('Reach to fresh ground value')).toHaveCount(0);
-  await expect(page.getByText(/The avoidance of slime needs the switch Rules of the growth front/)).toBeVisible();
+  await expect(
+    page.getByText(/The weight of slime for the growth front needs the switch Rules of the growth front/),
+  ).toBeVisible();
   await expect.poll(async () => (await linked(page))?.slimeWeight).toBe(0.025);
   expect(errors).toEqual([]);
 });

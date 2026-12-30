@@ -1,8 +1,18 @@
 import type { Settings } from '../../model/params';
 import { at } from '../at';
-import { levels, type Measured, measureSoon, smooth, strandLevel, whiteFloor } from '../exposure';
+import {
+  levels,
+  type Measured,
+  measureSoon,
+  smooth,
+  strainGains,
+  strainWhites,
+  strandLevel,
+  whiteFloor,
+} from '../exposure';
+import { traceOn } from '../exposure-trace';
 import { GpuUnavailableError, OutOfMemoryError } from '../gpu';
-import { FRONT_LEVEL, packView, trailLevel, VIEW_BYTES } from '../render';
+import { agentExposure, balanced, FRONT_LEVEL, packView, readsHeights, trailLevel, VIEW_BYTES } from '../render';
 import { levelSize, scentLevel, scentLevelSize } from '../scent';
 import { frontShown, slimeShown, slimeSteps } from '../slime';
 import {
@@ -16,6 +26,7 @@ import {
   TUBE_MAP_BYTES_PER_CELL_GL,
 } from '../sizing';
 import type { Backend, Drawn, Levels, View } from '../types';
+import { GlAgentLight } from './agent-light';
 import {
   allOrNothing,
   clear,
@@ -27,7 +38,15 @@ import {
   type GL,
   type Target,
 } from './gl';
-import { compile, VIEW_BINDING, viewPrograms, whenBuilt, type Program, type Programs } from './programs';
+import {
+  compile,
+  VIEW_BINDING,
+  viewPrograms,
+  whenBuilt,
+  type LightPrograms,
+  type Program,
+  type Programs,
+} from './programs';
 import { GlSim } from './sim';
 
 const BLOOM_LEVELS = 5;
@@ -66,6 +85,8 @@ export class WebGl2Backend implements Backend<GlSim> {
   private readonly prog: Programs;
   /** For tests: the render programs of another version of render.frag that draw every frame (renderFrom()). */
   private fixed: [Program, Program] | undefined;
+  /** For tests: the gel height pass of renderFrom(), or the shipped one. */
+  private fixedHeight: [Program, Program] | undefined;
   private readonly viewUbo: WebGLBuffer;
   private readonly viewData = new ArrayBuffer(VIEW_BYTES);
   private bloomChain: Target[] = [];
@@ -91,6 +112,14 @@ export class WebGl2Backend implements Backend<GlSim> {
   /** What it holds: it is filled again only when the trail changed, or the level (render.ts `trailHolds`). */
   private trailHolds: { sim: GlSim; trail: WebGLTexture; step: number; revision: number; level: number } | undefined;
   private frame = 0;
+  /** The light of the agents in the style Agents only with one agent per cell (exposure-trace.ts). */
+  private light: GlAgentLight | undefined;
+  /** There was no memory for that light: the style draws the tent of ADR 0114 until forget() or another look. */
+  private lightFull = false;
+  /** The engine took the memory of that light back (freeLook()): the tent stays until the settings leave the look. */
+  private lightRefused = false;
+  /** For tests: false draws that style as above the limits of TRACE (render.frag agentsAt(), ADR 0114). */
+  traces = true;
   private gain = 0;
   private black = 0;
   /** The trail of a strand (Levels.strand). */
@@ -98,6 +127,10 @@ export class WebGl2Backend implements Backend<GlSim> {
   /** The floor of the last measurement, and whether the trail under a new colony still builds up (exposure.ts Frames). */
   private floor = 0;
   private building = false;
+  /** The white level of each strain (Levels.whites), while the measurements count them (`perStrain`). */
+  private whites: readonly number[] | undefined;
+  /** Whether a measurement also samples the trail of each strain, for Balance strains (ADR 0113). */
+  private perStrain = false;
   /** The auto-levels measurement whose readback is still on its way. */
   private measuring: Promise<void> | undefined;
   /** Measure in the next frame, not only in every 15th one (exposure.ts measureSoon()). */
@@ -186,8 +219,50 @@ export class WebGl2Backend implements Backend<GlSim> {
     return fanned && sim.slimeFrontTexture ? 2 : filmy ? 1 : 0;
   }
 
+  private dropLight() {
+    this.light?.drop();
+    this.lightFull = false;
+  }
+
+  /**
+   * The light of the agents, or nothing when there is no memory for it. The error must not reach the engine: it would
+   * restart the scene on a smaller grid for a look.
+   */
+  private lightOf(programs: LightPrograms, sim: GlSim, s: Settings, view: View, canvas: [number, number]) {
+    if (this.lightFull) return undefined;
+    try {
+      return (this.light ??= new GlAgentLight(this.gl)).run(programs, sim.agentTrace(), {
+        canvas,
+        view,
+        grid: [sim.width, sim.height],
+        wrap: s.boundary === 'wrap',
+        strains: s.strains,
+      });
+    } catch (err) {
+      if (!(err instanceof OutOfMemoryError)) throw err;
+      sim.dropTrace();
+      this.light?.drop();
+      this.lightFull = true;
+      return undefined;
+    }
+  }
+
+  /** Whether a frame of `sim` with these settings draws the light of the traces. */
+  private traced(sim: GlSim, s: Settings): boolean {
+    return this.traces && !this.lightRefused && traceOn(s, sim.agents, sim.width * sim.height);
+  }
+
+  freeLook(refuse = false) {
+    const held = this.light?.holds === true;
+    this.light?.drop();
+    if (refuse && held) this.lightRefused = true;
+    return held;
+  }
+
   draw(sim: GlSim, settings: Settings, view: View, measure: boolean): Drawn {
     const gl = this.gl;
+    // Balance strains needs the white level of each strain (ADR 0113).
+    this.perStrain = balanced(settings);
     if (measure) {
       // As on WebGPU (exposure.ts AutoExposure.update()): the frames start from the fixed gain until the first
       // measurement, and a measurement brightens them by a quarter of the way. A first measurement that jumped drew a
@@ -225,9 +300,12 @@ export class WebGl2Backend implements Backend<GlSim> {
         (!settings.showScent || (this.prog.scent() && this.prog.viewed(this.below(sim, settings)))));
     const built = () => (trailLevel(asked.scale) === 0 || this.prog.trailDown()) && parts();
     while (!built() && !gl.isContextLost()) await new Promise((r) => setTimeout(r, 2));
+    if (this.traced(sim, settings)) await whenBuilt(gl, [this.prog.later.light], () => sim.destroyed);
     // A rebuild can destroy the simulation during that wait. Then nothing is left to draw, and the engine asks
     // again for the new one (Engine.ofRun()).
     if (sim.destroyed) return new ImageData(width, height);
+    // As a frame does, and as a capture on WebGPU does: the next measurements count the white level of each strain.
+    this.perStrain = balanced(settings);
     const t = target(gl, width, height, gl.RGBA8);
     this.encode(sim, settings, asked, width, height, t, levels);
     const pixels = new Uint8ClampedArray(width * height * 4);
@@ -240,28 +318,37 @@ export class WebGl2Backend implements Backend<GlSim> {
     return new ImageData(out, width, height);
   }
 
-  async settle(sim: GlSim): Promise<Levels> {
+  async settle(sim: GlSim, settings?: Settings): Promise<Levels> {
+    if (settings) this.perStrain = balanced(settings);
     await this.measure(sim, 1);
     return this.levels();
   }
 
-  levels(): Levels {
-    return { gain: this.gain, black: this.black, strand: this.strand };
+  get measurement() {
+    return this.measuring;
   }
 
-  async measured(sim: GlSim): Promise<Levels> {
+  levels(): Levels {
+    const { gain, black, strand, whites } = this;
+    return { gain, black, strand, ...(whites ? { whites } : {}) };
+  }
+
+  async measured(sim: GlSim, settings?: Settings): Promise<Levels> {
+    if (settings) this.perStrain = balanced(settings);
     return (await this.read(sim)) ?? this.levels();
   }
 
   /**
    * For tests: draws every frame with another version of render.frag from now on, as the code before the scent view
-   * did, or as shipped again when `frag` is undefined.
+   * did, or as shipped again when `frag` is undefined. `height`: another version of height.frag too, for the gel.
    */
-  renderFrom(frag?: string) {
+  renderFrom(frag?: string, height?: string) {
     this.fixed = frag === undefined ? undefined : viewPrograms(this.gl, frag);
+    this.fixedHeight = frag === undefined || height === undefined ? undefined : viewPrograms(this.gl, height);
   }
 
   forget() {
+    this.dropLight();
     this.coarseHolds = undefined;
     this.trailHolds = undefined;
     [this.filmHolds, this.filmCoarseHolds] = [undefined, undefined];
@@ -273,10 +360,12 @@ export class WebGl2Backend implements Backend<GlSim> {
     this.strand = 0;
     this.floor = 0;
     this.building = false;
+    this.whites = undefined;
     this.generation++;
   }
 
   destroy() {
+    this.light?.destroy();
     for (const t of this.bloomChain) destroyTarget(this.gl, t);
     if (this.sampleTarget) destroyTarget(this.gl, this.sampleTarget);
     if (this.heights) destroyTarget(this.gl, this.heights);
@@ -303,6 +392,7 @@ export class WebGl2Backend implements Backend<GlSim> {
       strand: this.strand,
       floor: this.floor,
       building: this.building,
+      whites: this.whites,
     } = smooth(now, l, blend));
   }
 
@@ -347,22 +437,27 @@ export class WebGl2Backend implements Backend<GlSim> {
     // Without the rule: the cells that an agent moved into in the step (ADR 0090).
     const occ = agentCells ?? sim.movedCells;
     const p = this.prog.sample;
-    const read = (trail: WebGLTexture) => {
+    const perStrain = this.perStrain;
+    const read = (trail: WebGLTexture, strains = false) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
       gl.viewport(0, 0, t.width, t.height);
       gl.useProgram(p.program);
       // A sampler that the program does not read still needs a texture: the trail stands in for the agents per cell.
       textures(gl, p.program, { trail, occ: occ ?? trail });
       gl.uniform1i(p.loc('held'), agentCells ? 1 : occ ? 2 : 0);
+      gl.uniform1i(p.loc('strains'), strains ? 1 : 0);
       gl.uniform2f(p.loc('outSize'), t.width, t.height);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // The pixels go to a buffer of their own now, so the next draw into the target does not change them.
       return readTargetAsync(gl, t);
     };
     const reads = drawn === model ? [read(drawn)] : [read(drawn), read(model)];
+    // The trail of each strain of the trail that the frame draws (ADR 0113).
+    const byStrain = perStrain ? read(drawn, true) : undefined;
     let px: Float32Array[];
+    let strainPx: Float32Array | undefined;
     try {
-      px = await Promise.all(reads);
+      [px, strainPx] = await Promise.all([Promise.all(reads), byStrain]);
     } catch {
       return undefined; // context lost: nothing to measure
     }
@@ -384,7 +479,21 @@ export class WebGl2Backend implements Backend<GlSim> {
     const held = occ && binsOf(at(px, 0), true);
     const l = levels(bins, n, held, agentCells !== undefined);
     const strand = strandLevel(px[1] ? binsOf(px[1]) : bins, n, whiteFloor(px[1] ? occ && binsOf(px[1], true) : held));
-    return l && { ...l, strand, floor: whiteFloor(held) };
+    // One histogram of each strain from its channel of the samples, as histogram.wgsl `strains` counts it.
+    const strainBins = (samples: Float32Array) =>
+      [0, 1, 2, 3].map((k) => {
+        const b = new Array<number>(BINS).fill(0);
+        for (let i = k; i < samples.length; i += 4) {
+          const v = samples[i] ?? 0;
+          if (v > 0) {
+            const j = Math.min(BINS - 1, Math.max(0, Math.floor((Math.log2(v) + 10) * 2)));
+            b[j] = (b[j] ?? 0) + 1;
+          }
+        }
+        return b;
+      });
+    const whites = strainPx ? strainWhites(strainBins(strainPx), n) : undefined;
+    return l && { ...l, strand, floor: whiteFloor(held), ...(whites ? { whites } : {}) };
   }
 
   /**
@@ -418,9 +527,20 @@ export class WebGl2Backend implements Backend<GlSim> {
     const agents = s.style === 'agents';
     const fallback = 0.4 / equilibrium(s);
     const l = given ?? this.levels();
-    const exposure = (agents ? 0.4 / s.density : l.gain || fallback) * 2 ** s.exposure;
+    // The style Agents only with one agent per cell: until the programs of the light are built, and without memory for
+    // it, the frame draws the style as above the limits of TRACE. The light holds its own levels, so only the Exposure is
+    // left. The light takes the unit of the bloom, which this style does not use (render.frag agentsAt()).
+    const traced = this.traced(sim, s);
+    const lightSet = this.prog.later.light;
+    if (traced) lightSet.start();
+    else this.dropLight();
+    if (!traceOn(s, sim.agents, sim.width * sim.height)) this.lightRefused = false;
+    const built = traced && lightSet.done() && !gl.isContextLost();
+    const lit = built ? this.lightOf(lightSet(), sim, s, view, [width, height]) : undefined;
+    const exposure = (lit ? 1 : agents ? agentExposure(s) : l.gain || fallback) * 2 ** s.exposure;
     const black = agents ? 0 : l.black;
-    const bloom = this.runBloom(sim, s, exposure, black, trail);
+    const gains = balanced(s) ? strainGains(l.whites, s.balance) : undefined;
+    const bloom = lit ?? this.runBloom(sim, s, exposure, black, trail, gains);
     // Collision mode keeps the occupancy up to date; without float blending there is none (and no collisions).
     const occ = s.collisions ? sim.occupancyTexture : undefined;
     // The stream of the plasm, while the view draws the grains: with the picture of the tubes or without it (ADR 0095).
@@ -456,6 +576,8 @@ export class WebGl2Backend implements Backend<GlSim> {
       sim.hasElectrodes,
       (wet ?? grown) ? sim.step : undefined,
       veins !== undefined,
+      gains,
+      lit !== undefined,
     );
     gl.bindBufferBase(gl.UNIFORM_BUFFER, VIEW_BINDING, this.viewUbo);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, new Uint8Array(this.viewData));
@@ -465,10 +587,10 @@ export class WebGl2Backend implements Backend<GlSim> {
     const variant = sim.hasEnvironment ? 1 : 0;
     // A sampler that the program never reads still needs a texture: the counts stand in for the occupancy.
     const cells = { trail, shape: sim.shapeTexture, occ: occ ?? sim.countsTexture };
-    // The gel style samples its height field nine times per pixel: once per frame at grid
-    // resolution here, instead of nine full trail filters per pixel.
-    if (s.style === 'gel') {
-      const h = this.prog.height[variant];
+    // The gel reads its height field 9 times per pixel, and 37 times with Light and shade; the glow reads the factor of
+    // Fine traces from it. So the pass runs once per frame at grid resolution, in place of that many trail filters.
+    if (readsHeights(s)) {
+      const h = (this.fixedHeight ?? this.prog.height)[variant];
       gl.bindFramebuffer(gl.FRAMEBUFFER, heights.fbo);
       gl.viewport(0, 0, heights.width, heights.height);
       gl.useProgram(h.program);
@@ -608,7 +730,8 @@ export class WebGl2Backend implements Backend<GlSim> {
     const more = { ...(top ? { scent: viewScent, scentLevels } : {}), ...maps };
     textures(gl, p.program, { ...all, ...more });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const whole = !(s.showScent && !this.fixed && !top) && !(stamps && filmy && !wet) && !(fronts && !grown);
+    const whole =
+      !(s.showScent && !this.fixed && !top) && !(stamps && filmy && !wet) && !(fronts && !grown) && !(traced && !built);
     return whole ? 'whole' : 'part';
   }
 
@@ -678,7 +801,14 @@ export class WebGl2Backend implements Backend<GlSim> {
   }
 
   /** Glow chain (bloom.frag); returns level 0, or an empty one when the glow is off. */
-  private runBloom(sim: GlSim, s: Settings, gain: number, black: number, trail: WebGLTexture): Target {
+  private runBloom(
+    sim: GlSim,
+    s: Settings,
+    gain: number,
+    black: number,
+    trail: WebGLTexture,
+    gains?: readonly number[],
+  ): Target {
     const gl = this.gl;
     const w = Math.ceil(sim.width / 2);
     const h = Math.ceil(sim.height / 2);
@@ -726,6 +856,7 @@ export class WebGl2Backend implements Backend<GlSim> {
     };
     gl.uniform1f(p.loc('gain'), gain);
     gl.uniform1f(p.loc('black'), black);
+    gl.uniform4f(p.loc('gains'), gains?.[0] ?? 1, gains?.[1] ?? 1, gains?.[2] ?? 1, gains?.[3] ?? 1);
     draw(0, first, undefined, false);
     for (let i = 1; i < BLOOM_LEVELS; i++) draw(1, at(chain, i), at(chain, i - 1), false);
     for (let i = BLOOM_LEVELS - 2; i >= 0; i--) draw(2, at(chain, i), at(chain, i + 1), true);

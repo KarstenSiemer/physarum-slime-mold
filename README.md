@@ -18,11 +18,18 @@ the Gel style, Show slime, and the tubes drawn by their flow._
 ## What you can do
 
 - Watch the **start scene**: three rival strains grow from three foods, and each builds a network
-  of tubes of its own. The scenes under Start here and Experiments run the rules of the organism:
+  of tubes of its own. Most experiments run the same rules of the organism:
   one agent per cell, growth and shrinkage, the flow in the tubes and the slime
-  ([ADR 0064](docs/adr/0064-the-scenes-run-the-rules-of-the-organism.md)).
+  ([ADR 0064](docs/adr/0064-the-scenes-run-the-rules-of-the-organism.md)). The scenes stand in groups by theme.
 - Place up to **four strains** side by side, give each a color and its own behaviour, and set
-  how strongly each strain follows or flees the others.
+  how strongly each strain follows or flees the others. **Add strain** offers presets of single
+  strains, such as Honeycomb, Soft net or Labyrinth: each brings its agents and fits its trail to
+  the scene ([ADR 0118](docs/adr/0118-presets-of-single-strains.md)).
+- Choose one of **three models** in every scene. **Slime mold** is this app's own model of the
+  organism: agents share cells, the colony grows on its trail (an invention of this app), the flow
+  chooses its tubes, and it turns away from its own slime. It is new, and only the scene Living dish
+  starts with it. **Extended** has every other rule as a switch. **Jones** has only the rules that Jeff Jones
+  published ([ADR 0138](docs/adr/0138-one-default-model-and-versions-of-a-scene.md)).
 - Change every parameter of the Jones (2010) model live: sensor angle, sensor distance,
   rotation angle, step size, deposit, decay, random turns, population, diffusion.
 - Paint **food** (attracts), **light** (repels), **walls**, **slime**, inoculate agents, or **cut**
@@ -33,6 +40,12 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   al. (2000) with its protocol, and from the papers on Jones' model the shortest path, Steiner
   tree, shrinking plasmodium, wound healing, a coarsening network, electrotaxis and a Voronoi
   diagram.
+- Let two colonies **compute**: in the Slime gate they are the inputs x and y, and the foods that
+  they cover are the outputs OR and AND. It computes with growth, and we tuned it by hand
+  ([ADR 0121](docs/adr/0121-a-slime-gate-that-computes-by-growing.md)).
+- Switch a **lamp** with slime as the wire: a stair light, a vote of three, and two circuits that
+  add numbers. Light breaks the tube, and in the dark it heals. The walls and the light do the
+  computing ([ADR 0122](docs/adr/0122-slime-circuits-with-light-as-the-switch.md)).
 - Turn on **flow in the tubes**: tubes that carry flow between foods stay, the others starve.
   The Maze then keeps one tube along a short route. The picture draws every tube as wide as its
   flow memory says: a tube that keeps much flow stays thick, the others get thin and faint. Small
@@ -40,6 +53,17 @@ the Gel style, Show slime, and the tubes drawn by their flow._
 - Turn on the **rules of the growth front**: the colony pushes its ground open at its rim, the
   rim draws the flow, and the flow pays the growth. Veins grow in one sheet and fork toward the
   rim (below).
+- Let agents that share cells follow **thick trail**: they look and step farther on it, make uneven
+  steps, and leave less trail each in a crowd. The scene Closed rim runs these rules: thick tubes
+  with round holes grow behind an almost closed rim. In the scene Siege, thick red tubes of one
+  strain cut the fine lines of three others into islands. The model is Extended, with the switch One agent per cell off
+  ([ADR 0109](docs/adr/0109-rules-of-agents-that-share-cells.md),
+  [ADR 0110](docs/adr/0110-the-scene-closed-rim.md), [ADR 0112](docs/adr/0112-the-scene-siege.md)).
+- Watch a colony that shares cells **grow, join foods and thin out**: the scene Living dish. A drop fills the dish with the net
+  of Closed rim. Then the flow chooses, and a tube without flow empties from its tip toward the food, as in the real slime mold.
+  The colony turns away from its own slime: in a Y-maze it takes the arm without slime first in 40 of 40 runs, as the slime mold
+  of Reid et al. did ([ADR 0133](docs/adr/0133-the-joined-rules-and-living-dish.md),
+  [ADR 0134](docs/adr/0134-slime-repels.md)).
 - See the **slime** that a colony leaves behind: a wet film on the ground shows where the colony
   was. The film is thick where a tube stayed, so you still see the shape of a tube after it is
   gone, and it gets thinner as the slime gets older. A brush coats ground with slime. With the
@@ -47,9 +71,29 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   than near fresh ground, so a colony grows away from slime, as the slime mold of Reid et al.
   (2012) does ([ADR 0055](docs/adr/0055-the-slime-field.md),
   [ADR 0088](docs/adr/0088-the-scenes-of-reid-run-the-rules-and-the-avoidance-of-slime-is-a-setting.md)).
+- Open **Nebula**: agents build a net of glowing tubes in 3D, by the rules of the scene Closed rim, and you fly through it.
+  A second kind, the star web, lights up threads between bright points. Both are art, no simulation of a real nebula, and
+  they need WebGPU ([ADR 0120](docs/adr/0120-the-view-nebula.md), [ADR 0127](docs/adr/0127-the-growing-net-in-the-view-nebula.md)).
+- Pick a scene by its picture: **Scenes** (key G) shows twelve pictures and the names of all scenes. **Back** in the browser
+  returns the scene before, with your drawing but without agents that you placed
+  ([ADR 0125](docs/adr/0125-a-choice-of-scenes-with-pictures.md)).
 - Read what each scene shows: where its settings come from, what to watch, and why it uses them.
 - Switch looks (glow, gel relief, paper, agents), pan and zoom, save a PNG, share the settings,
   the scene and its food, light and walls as a link.
+- Make a film ([ADR 0123](docs/adr/0123-films-of-the-simulation.md)):
+  - **Export a file** (Chrome or Edge on a computer): press **Video**, choose the size and the length, move the picture
+    in the frame, and press **Export video**. The film is an MP4 with 60 pictures per second, up to 4K. Where the card
+    says “soft in 4K”, press **New run, sharp in 4K** before. Keep the tab in front, and leave room on the disk: 60 s in
+    4K take up to 900 MB. The view Nebula has its own card **Video** with an export
+    ([ADR 0129](docs/adr/0129-films-of-the-nebula.md)): from the first step with up to 7.5 million agents, or from now.
+  - **Record the screen**, for a film in which you play: press **H**. All controls go away. Then start the recorder of
+    your computer. The keys 1 to 9 choose a tool. H brings the controls back.
+  - **Show without end** ([ADR 0126](docs/adr/0126-the-show-without-end.md)): press **P**. Nine scenes and the growing
+    net of the Nebula play one after another, each time with a new start, for a live stream or a screen on the wall. N goes
+    on, Escape ends it. [A live stream with OBS](docs/live-stream.md) says how to send it to YouTube.
+- Use a strong graphics card ([ADR 0124](docs/adr/0124-full-power-the-wide-weave-and-a-test-of-the-computer.md)): the
+  switch **Full power**, under Scene, lets the grid use up to 4 GB of memory in place of 1 GB. **Test this computer** then
+  measures how fast it is. The scene **Wide weave** has the shape of a film and 8 million agents.
 - Learn: the biology, the paper behind the model and its six steps, every control and every
   scene, with references.
 
@@ -150,16 +194,20 @@ scaled down. It names the scene, the settings on top, the seed, the step and the
 Each agent has three forward sensors. In every step all agents sense the trail and turn toward
 the strongest sensor (Jones' rule), move and deposit trail, then the trail spreads to neighbor
 cells and decays. The scenes of Jones 2010 move first and sense after, as that paper orders a
-step. Strong trails attract more agents, which strengthen the trail: a network forms.
+step, and so does Closed rim. Strong trails attract more agents, which strengthen the trail: a
+network forms.
 
 - Simulation: WebGPU compute shaders (WGSL) with integer atomics; deterministic for a seed.
   Optional one-agent-per-cell rule as in the paper, with a deterministic GPU claim method.
-- Flow in the tubes (optional, extended model): a pressure field on the grid after Tero,
-  Kobayashi and Nakagaki (2007), solved by 16 local passes per step
+- Flow in the tubes (always in Slime mold, a switch in Extended): a pressure field on the grid
+  after Tero, Kobayashi and Nakagaki (2007), solved by 16 local passes per step
   ([ADR 0029](docs/adr/0029-flow-in-the-tubes.md)).
 - Growth front (optional, extended model with growth and the flow): a territory for each strain,
   sinks of the flow at its edge, and births that the flux pays
   ([model, 6.10, 6.11, 8.7 and 9.1](docs/model.md#610-the-territory-of-each-strain)).
+- Thick trail and crowds (in Slime mold, and in Extended without one agent per cell): sensors and steps
+  that grow with the trail ahead of the agent, and a deposit by the root of the agents in a cell
+  ([model, 6.12 and 7.8](docs/model.md#78-thick-trail-and-uneven-steps)).
 - Fallback: a WebGL2 backend with the same model for browsers without WebGPU.
 - Rendering: auto levels from a GPU histogram, glow (bloom), dithering against banding. Food
   and walls keep smooth outlines at any zoom: the brush also stores distances to their outlines,
@@ -176,12 +224,14 @@ flow in the tubes, with a command for each step).
 
 WebGPU in current Chrome, Edge, Safari 26+ and Firefox (Windows, Apple Silicon macOS). Other
 browsers with WebGL2 (for example Firefox on Linux) use the fallback automatically. Force it
-with `?backend=webgl2`.
+with `?backend=webgl2`. The view Nebula needs WebGPU.
 
 ## Keyboard
 
 Space play/pause · `.` single step · R reset · 1–9 tools · `[` `]` brush size · F fit view ·
-S scent view · H hide panels · L learn
+S scent view · H hide all controls · V video · L learn
+
+In Nebula: Space pause · N another nebula · arrow keys turn · `+` `-` zoom · H hide all controls · V video · Escape close
 
 Shift and two clicks paint a straight line with Food, Light, Wall, Erase, Electrode or Slime. While Shift is held, each further click
 adds a line from the last end. Escape or letting go of Shift stops the line.
@@ -227,6 +277,12 @@ GitHub Actions builds, tests and deploys to GitHub Pages from `main`
   [doi:10.1162/artl.2010.16.2.16202](https://doi.org/10.1162/artl.2010.16.2.16202)
   ([free PDF](https://web.archive.org/web/20260923011704/https://uwe-repository.worktribe.com/preview/980585/artl.2010.16.2.pdf)).
 - GPU approach and inspiration: [Sage Jenson](https://cargocollective.com/sagejenson/physarum).
+- The idea that settings of an agent depend on the trail: "36 Points" by
+  [Sage Jenson](https://www.sagejenson.com/36points) and the notes of Etienne Jacob (Bleuje;
+  [explanation](https://bleuje.com/physarum-explanation/),
+  [code](https://github.com/Bleuje/interactive-physarum)). His notes also describe a read of the
+  trail ahead of the agent, and a crowd that leaves the root of its deposits up to a largest number
+  of agents. Both are CC BY-NC-SA 3.0. No code and no numbers come from there.
 - Multiple species and the presets Cyclones, Dunes and Dot grid:
   [Michael Fogleman](https://github.com/fogleman/physarum) (MIT).
 - Flow in the tubes: A. Tero, R. Kobayashi, T. Nakagaki, _A mathematical model for adaptive

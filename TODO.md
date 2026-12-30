@@ -98,6 +98,7 @@ Plan: [docs/design.md](docs/design.md). Decisions: [docs/adr/](docs/adr/). Sourc
 - [ ] North stays up on the Tokyo scene on its lattice. A grid shaped like a tall screen, chosen in the panel, turns the map by 90°, as every scene (ADR 0019, ADR 0024 decision 4): keep, or give a scene a frame that never turns (owner decision)
 - [x] Starved ground stays closed to the colony for about 18 h of model time (ADR 0029, decision 7): a colony does not grow back into a region that it lost. Keep, or let the mark fade faster (owner decision). Plan: measure 18, 6, 3 and 1 h and take the shortest without faint strands (ADR 0029, decision 19 of 2026-11-14). Measured on 2026-11-15 and kept (ADR 0029, amendment 2026-11-15 (2)): with 12, 6, 3 or 1 h the mesh of the growth rule comes back between the tubes of the Tokyo scene, and its network is longer (TL 1.95 to 2.55 against 1.84 over the samples from step 16,000 on); with 1 h the dead ends of the Maze fill again while it thins. With 18 h the colony grows back into a region that it lost: the network taken off four cities joins them again within 7 to 13 min of model time, and foods that were away for 100 min are joined again within 10 to 33 min after they come back. What stays closed is the ground between the tubes. Changed on 2026-11-17 (ADR 0054): a starved tube that vanishes leaves its ground at the floor of the flow memory, and the time is 6 days, so that a colony with growth does not grow back into a dead end that it left; the Tokyo scenes run a flow strength of 2.8 with it
 - [x] The Cut tool moves the agents of its wound to random open points of the whole grid (ADR 0023), and so does the rule for an agent under a painted wall (ADR 0038). On the Tokyo map these points lie also in the sea beyond the coast, and with growth they become colonies there: 100 steps of the Cut tool over four cities at step 24,000 made 3,997 agents into 19,946 and left trail in 50,001 cells of the sea, 6,475 of them still at step 48,000 (ADR 0029, amendment 2026-11-15 (2)). Where a cut agent goes: anywhere open, only on the ground that it can reach, or nowhere (it dies) (owner decision). Decided on 2026-11-15 under the owner's delegation and built (ADR 0039): while growth runs (growth on and Gf > 0), the cut and a painted wall kill these agents, and the colony grows back from the margin; without growth they are placed as before. The same Tokyo run on the branch: 3,594 agents after the cut, no cell of the sea with trail up to step 48,000, all 33 stations joined again by step 24,600. Every scene keeps its bytes (42 of 42 digests after 500 steps, flow off and as each scene has it)
+- [x] Without growth the Cut tool and a painted wall sent their agents to random points of the whole grid. In Closed rim they made new colonies there, and the scene was lost (owner, 2026-12-25). In the extended model they go back into their own colony now, near the wound (ADR 0131, `research/cut/README.md`); the scenes of the Jones model keep the rule of the paper
 - [x] An agent under a wall that was painted onto it was not moved off the wall (`docs/model.md`, section 7.5, found while the specification was written, 2026-11-13). It could step out of the wall, and deep in a thick wall it stayed there alive for good, with every move blocked. Decided on 2026-11-15 under the owner's delegation and built (ADR 0038): such an agent is placed as the Cut tool places its agents, at the first of 8 random points whose cell is open, with its heading, so the population stays. Only a wall painted during a run puts an agent there, so every scene keeps its bytes (42 of 42 digests after 500 steps, flow off and as each scene has it)
 - [x] The cost of a step with decision 8 of ADR 0038 was not measured: other GPU campaigns ran the whole time on 2026-11-15, and the runs in one page scattered by up to 16 %. Measured on a free GPU on 2026-11-15 (ADR 0038, check of 2026-11-15): the Maze and the Foraging maze with the flow off take what they took before the rule, within 1 % on WebGPU and 4 % on WebGL2, also with the flag set (12 rounds in turns); the first build of the rule costs nothing either (8 rounds), so the 0.02 ms of decision 8 did not come again. Decision 8 stays. The rule of ADR 0039, which reads the tool and the wall byte while growth runs, costs nothing either: the Maze, the Foraging maze and the Tokyo scene within 4 % on both backends, with the flag clear and set (8 rounds, ADR 0039, check of 2026-11-15)
 - [x] Respawn (flow on) can bring a dead agent to life in the wound of a held cut: it draws its point anywhere on the grid, and the cut clears neither the flow memory nor the tube body there (found on 2026-11-15, ADR 0039). While growth runs, the agent dies in the next step without a move or a deposit; without growth the cut moves it to a random point of the grid in the next step. Not measured how often. Decided on 2026-11-15 (ADR 0041, the coordinator under the owner's delegation of 2026-11-12): while the cut is held, a point in its wound is no respawn point, with and without growth, as the placement of ADR 0038 skips the wound. Both backends; no scene changes a byte
@@ -513,6 +514,200 @@ Also open for the owner:
 - The description of pull request #126 keeps an old revision with a `Signed-off-by:` line in its edit history. GitHub
   keeps every edit of a description, so only a deletion of that revision on GitHub removes it.
 
+## Rules of agents that share cells (ADR 0109)
+
+- [x] Thick trail, uneven steps and the limit of a crowd: six settings per strain of the extended model, off by default,
+      on both backends (owner decision 2026-12-21).
+- [x] A scene that runs them: Closed rim (ADR 0110, 2026-12-21). The owner decided that it is built, and asked for the
+      look of the video with a closed wall around the whole colony.
+- [ ] The owner's word on the look of Closed rim. The owner saw the comparison pictures on 2026-12-21, also those with a
+      Random turn of 0.06; there is no answer to them yet.
+- [x] Fewer gaps in the young rim: a Random turn of 0.06 in place of 0.02 (ADR 0110, 2026-12-21). At step 700 the share
+      of closed rays is 0.60 against 0.52; at step 1,500 there is no gain.
+- [ ] Wider heads: in the video they are fans, in the scene round knobs. The fringe between them still has some bays. 17
+      changes of the scene did not widen the heads (ADR 0110, round 6).
+- [x] A rim that opens later: a Look ahead of 5 in place of 4 (ADR 0111, 2026-12-21). It stands until about step 2,000
+      in place of 1,500, mostly because the colony grows more slowly. The young rim is less smooth (0.52 against 0.60 of
+      the rays closed at step 700).
+- [ ] A rim that stays. From about step 2,000 on it opens, and from step 8,000 on an even net fills the grid. More
+      agents add little. Research code has two ways to a full edge: rules that move plasm, and births at the front in
+      shared cells (ADR 0119). Neither is in the app: the outline keeps a trace of the grid, and in Closed rim the first
+      way makes the middle thin (1.5 agents per cell at a radius of 600, 5.3 to 5.5 today, seeds 7 to 9).
+- [x] Which of the two worlds is closer to the organism, and can they be joined? Neither is closer as a whole; both
+      stay, and the app gets no limit per cell (ADR 0115, 2026-12-22, `research/worlds/`).
+- [x] The next experiment on the two worlds (ADR 0119, 2026-12-24): in Closed rim, for each agent that disappears far
+      behind the edge, one appears at the edge. The edge is fuller in all 8 seeds, but a closed ring tube forms. The
+      owner: the edge looks a little better, but the ring disturbs the likeness, and the look is more angular, and so
+      unnatural.
+- [x] Can both worlds be joined, so that all experiments are solved with the look of Closed rim (the owner's question of
+      2026-12-23; ADR 0119, `research/worlds/JOINING.md`)? Not yet. Three mazes and growth work in shared cells, by the
+      flow and a new birth rule. The look holds only in part. The rim rules do not go into the app now, and both worlds
+      stay.
+- [x] The joined rules in the app (ADR 0133 and ADR 0134, 2026-12-26, `research/joined-rules/`): the scene Living dish
+      grows, has flow, empties dead ends through their tube and turns away from its slime.
+- [ ] What Living dish still does wrong (ADR 0133):
+  - Bristles beside thick tubes from step 6,000 on: twigs that grow and starve again. The owner accepts them for now
+    (2026-12-26).
+  - Late crumbs: pieces without a food hold 0.9 to 1.5 % of the tube cells at step 12,000, and up to 2.6 % at 24,000.
+  - The living plasm falls to about half by step 12,000. The organism keeps its mass. First find where it dies: in fine
+    veins, whose supply ends after a few cells, or on the way back.
+  - Plasm that is cut off dies within some hundred steps. A real piece lives for days (ADR 0132).
+  - Without food, or with one food, the colony grows to its Capacity and does not thin. A real one leaves or shrinks.
+  - Two foods close together: the full net stands for 1,000 steps and then loses 41 to 48 % of its living plasm within 500, since
+    all weak tubes reach the limit of the flow memory at the same time.
+  - The net keeps growing: fine veins go on branching into the holes, and the picture never comes to rest.
+  - WebGL2 needs 15 to 19 ms per step. The way back tests 8 directions for each agent on it; look there first.
+- [ ] Not tried with the joined rules: Tokyo, two strains over a whole scene, the U-shaped trap of Reid et al. 2012, and a
+      Flow strength that fits every grid.
+- [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
+- [ ] The next step: the joined rules as the rules of the other scenes. Each scene needs its own campaign. A scene that
+      moves keeps its settings of before in `earlier` (ADR 0138).
+- [ ] Living dish on Jones makes only small grains. It needs a version of its own for Jones, or an agent of Jones (ADR 0138).
+- [ ] The research goes on, in this order (ADR 0119). First the Flow strength. We set 24 in the mazes and 90 in a dish of
+      1,536 cells, where 24 is too weak. The mazes also hold at 48 (one seed each). Try one value from 48 to 90 in all
+      scenes; if none holds, find a rule that follows the open ground. Second the trace of the grid in the outline: flat
+      sides, and tubes that lie parallel on them. Third the middle of the dish, which empties at about step 3,500, with
+      growth alone too. Then Tokyo. The Y-maze works since ADR 0134.
+- [x] Growth and flow in shared cells as a stage of their own in the app: built as ADR 0133 (2026-12-26). Open from its
+      list: the diamond of a colony in the open, and the Flow strength.
+- [x] Closed by ADR 0138 (2026-12-27): the panel has three models, and the switch One agent per cell shows only under Extended.
+      Before: name the setting by what an agent stands for (owner decision): a choice "What an agent stands for", a piece of
+      area or an amount of plasm, in place of the switch One agent per cell. Texts and panel only; no stored value and
+      no link changes (ADR 0115).
+- [x] A notice when the app runs fewer agents than a scene asks for, on both backends (ADR 0124, 2026-12-24). WebGL2
+      holds at most 4,194,304 agents and WebGPU 16,777,216. The grid stays as it is.
+- [x] The scene Siege (ADR 0112, 2026-12-22): the owner made it in the app from Closed rim with four strains. Agents per
+      cell 1 on 2,048 × 2,048 cells and Deposit 10 in place of his 4 agents per cell, so that it runs on WebGL2 too.
+- [ ] The owner's word on Siege: 1 agent per cell on both backends (grainier red tubes, fewer closed red loops), or his
+      run with 16.8 million agents on WebGPU only.
+- [ ] Siege holds its lattice only in Chromium with a memory hint of 8 GB; in Firefox, Safari and with less memory its
+      dish is smaller on every screen (ADR 0112).
+- [x] A run without the look ahead (the heads and the sharp edge go, so the setting stays), and WebGL2 against WebGPU over
+      a whole run: equal byte for byte (ADR 0108, 2026-12-21).
+- [x] Looks that keep the detail of shared cells: Balance strains, Gel depth and Clear thin gel, display only (ADR
+      0113, 2026-12-22). Closed rim, Siege, Dot grid and Dunes set them. Detail from agents was tried and dropped: it
+      drew an afterimage of tubes that had moved.
+- [x] Fine traces and Light and shade, display only (ADR 0116, 2026-12-23): the thin lines in the holes of Closed rim
+      show as lines and not as balls, and its tubes look round. Only Closed rim sets them.
+- [ ] The owner's word on the pictures of ADR 0116.
+- [ ] The owner's word on the looks of ADR 0113, also whether Siege opens in the gel now that all its strains show (its
+      fine lines flicker there at 960 steps per second).
+- [x] The style Agents only with one agent per cell looked coarse: each agent is now a fine line of its last places with a
+      dot, display only (ADR 0117, 2026-12-24).
+- [x] The owner's word on the pictures of ADR 0117: "Sieht gut aus" ("looks good"), 2026-12-24, to the merged picture. The
+      owner said nothing on the light apart: Wound and Stripes have about 0.4 of the mean light of before.
+- [ ] Cyclones: the thin gel at the edges of its yellow strands shows dark brown patches of the ground. Clear thin
+      gel takes the pale fringe away but fades the thin links, so the scene keeps the defaults (ADR 0113). Look at it
+      with the owner.
+
+## Presets of single strains (ADR 0118)
+
+- [x] Presets on each strain card and in Add strain, 10 for shared cells and 11 for one agent per cell; the buttons at the matrix keep the own weight,
+      and Chase differs from Merge with two strains (2026-12-24, `research/strains/`).
+- [ ] The owner's word: Sponge is the weakest, and beside a net Labyrinth, Islands and Whirls (one agent per cell) look
+      much alike. Drop some?
+- [ ] The owner's word on the presets, on the default relation Lodger, and on names and order in the list.
+- [ ] Pictures in the list, in the color of the strain: a name and a sentence alone say little.
+- [ ] Search good sets of three and four presets, and test the presets on WebGL2 over long runs, with more seeds, and
+      with food and light in shared cells.
+- [ ] Later, if the owner likes the presets: a button for a random tested set, a way back from the last pick, and a
+      short text under the relation that runs.
+- [ ] More than four strains: four are enough for now (the owner, 2026-12-23). The plan lies in
+      `research/strains/MORE-STRAINS.md`.
+
+## Slime circuits (ADR 0121)
+
+- [x] The scene Slime gate: OR and AND, with switches, outputs and a truth table (2026-12-24).
+- [ ] A half adder. The one try with a third colony was right in 0 of 12 runs of row 01: the colony goes on to the last food
+      ([NOTES.md](research/circuits/app/NOTES.md)). Next: keep that food out of the lane of y.
+- [ ] A faster answer with both inputs on. x needs 3,000 to 8,000 steps to spread and find AND.
+- [ ] An AND that needs both signals. Now AND means that OR is taken already.
+- [ ] A gate that feeds the next one. An output is now a covered food, not a signal that a next gate can use.
+- [ ] The plan of the paper with one strain. With both inputs on it is right in 65 % with the rules of the app and in 78 %
+      with those of the paper, on the CPU ([RESULT.md](research/circuits/RESULT.md)).
+
+### Circuits with light as the switch (ADR 0122, ADR 0132)
+
+- [x] Stair light, Two votes of three, One plus one, Adds 0 to 3, with toggles, lamps and a table (2026-12-24).
+- [x] The owner saw agents behind a lit switch. Now nothing gets through, and what is cut off starves (ADR 0132, 2026-12-26).
+- [ ] A shorter wait after a rest: the slime must grow back through an empty channel, up to 570 steps in Adds 0 to 3.
+- [ ] Supply reach with several strains and with many foods, counted over a whole scene.
+- [ ] The full adder and three bits plus three bits. Both were right in every counted run, and their layouts exist
+      ([circuits.ts](research/light-circuits/circuits.ts), [ladder.ts](research/light-circuits/ladder.ts)). They need an explanation and a picture with less text.
+- [ ] A latch: a lamp that holds itself on. The app must then turn a light on when the lamp is on, and the text must say so.
+- [ ] A lamp that switches the light of the next circuit, for a chain or a counter. The same step of the app.
+- [ ] Own circuits: a person draws channels, a battery, lamps and switches, and the app reads them.
+- [ ] A living counterpart. In the sources that we found, only heat has opened a tube between two places, not light.
+- [ ] The rows of the four scenes again after a change of growth, light, the supply or the sensors
+      (`bash research/switches/go.sh built`).
+
+## The view Nebula (ADR 0120, ADR 0127)
+
+- [x] The nebula in the app, with its explanation and with clouds (the owner asked for it, 2026-12-24).
+- [x] The rules of Closed rim in 3D as a second kind of nebula (the owner asked for it, 2026-12-25).
+- [ ] The owner's word on the growing net: its colors, its speed, and whether it is the right one to open first.
+- [ ] The growing net on the owner's PC: does the volume of 384 cells run live with Full power?
+- [ ] More dark room in the growing net after step 1,000, and in the dive around step 210 to 240.
+- [ ] WebGL2: sums per pixel by blending of points, and the volume as slices of a 2D texture.
+- [ ] A real phone: speed, heat and touch. So far only a phone screen in Chromium on a Mac.
+- [ ] Tubes of the growing net look a little like soft plastic in a large window: 224 cells set the limit, not the pixels.
+      An export should take 384 cells.
+- [ ] Runs of more than 5 minutes, and more seeds than 21 and 42.
+- [ ] The owner's word on the clouds: how bright, and how many folds.
+
+## Films (ADR 0123)
+
+- [x] Hide all controls, the card Video, and the export as MP4 (2026-12-24).
+- [ ] One upload to YouTube by the owner: do the threads and the dark ground survive? Then fix the sizes and the rates.
+- [ ] One export on the owner's PC (Windows, NVIDIA): does the encoder of Chrome take 3840 × 2160 at 60 pictures per second?
+- [x] An export of the Nebula, both kinds, and 1440p for every film (ADR 0129, 2026-12-25).
+- [ ] One film of the Nebula on the owner's PC: does the encoder take 4K, and how long does it take with 7.5 million agents?
+- [ ] A frame in the shape of the film before the start. Until then an upright film from now shows less at the sides.
+- [ ] The star web in 4K: its near threads look like sand. It needs more agents or wider points. Its films end at 1440p.
+- [ ] Switches that turn during an export: a list of steps at which a switch turns. Until then flip first and choose From now.
+- [ ] A log of the strokes of the user, so that an export can paint them again at the same steps.
+- [ ] A real phone: does its recorder give a clean picture once the button Show controls went away?
+- [ ] A camera that moves from one view to another in a film.
+- [ ] A smoother automatic exposure. It moves in small steps every six pictures, on the page and in a film. In one film of
+      Closed rim the largest step was 1.5 % of the light.
+- [ ] Firefox and Safari: write to the private files of the page, then offer a download. It needs twice the room on the disk.
+- [ ] A full disk loses the film, since the browser drops the file. The same way over private files could keep it.
+
+## The show without end (ADR 0126)
+
+- [x] Scenes one after another with `#show`, the slow camera, the address for OBS, and a fade for the export (2026-12-25).
+- [ ] One stream by the owner with [the guide for OBS](docs/live-stream.md): 30 minutes, then a night, both Unlisted. Does the
+      Browser source run WebGPU? How many Mbit/s do the fine threads need? Does the memory stay level?
+- [x] The growing net of the Nebula as an entry, one turn of 65 s in each round (ADR 0130, 2026-12-25).
+- [ ] The growing net in the show with Full power, on the owner's PC: it starts with 1.5 million agents and may go up to 7.5
+      million, one size each round (ADR 0130). Does it get there, and does it keep 60 pictures per second?
+- [ ] The fades of Three strains stutter on a shared graphics card (ADR 0130). Do they on a free one? If so, let the scene
+      make fewer steps per second while it fades.
+- [ ] A film that repeats with a crossfade, for scenes that look the same all the time. The first 2.5 s must wait on the disk.
+- [ ] A real loss of the graphics device, by hand with `about:gpucrash`.
+- [ ] The speeds and the steps of the program again on the owner's PC. Three strains can then run longer.
+      Does it start too empty at step 60? On a slow computer a later step costs more time in the dark.
+
+## Full power (ADR 0124)
+
+- [x] The switch Full power, 3,840 cells in the list of grids, the scene Wide weave and Test this computer (2026-12-24).
+- [ ] The numbers of the owner's PC (RTX 4080 Super): turn on Full power, press Test this computer, and send the text. It
+      also says whether Chrome takes the right graphics card. Then choose which grids and scenes to name for that PC.
+- [ ] More than 16.8 million agents, only if a picture asks for it. The number of an agent has 24 bits today.
+- [ ] Nebula in 4K: first find the cause of its fine lines, which look like a comb.
+- [ ] Wide weave on the graphics card of a PC, on a phone, and in Firefox and Safari.
+
+## A better UI (ADR 0125)
+
+- [x] The dialog Scenes with twelve pictures, Back to the last scene with its drawing, keys after a click, Style and Speed
+      at the top of the panel, a line of help (2026-12-25).
+- [ ] The first two seconds of the start scene are three small dots, longer on a slow computer. A close camera did not
+      help (ADR 0125). Try more agents per colony at the start: it changes the scene, so the owner decides.
+- [ ] Agents of the tool Inoculate do not come back with Back: a notice says so (ADR 0125).
+- [ ] The pictures of the dialog go stale when the look changes: run `research/look/scene-pictures.mjs` again.
+- [ ] Back returns a new run, not the old one. The state of the agents would take up to 1 GB for each scene.
+- [ ] A phone, a tablet and Safari: only emulated so far.
+
 ## From the papers read on 2026-11-15
 
 Findings of three readers of the papers in `papers/` (untracked) and of later papers of Jones and colleagues; the free links and licences are in [docs/knowledge-base/papers.md](docs/knowledge-base/papers.md). Ordered by value. Check every value on its page before it goes into code.
@@ -528,11 +723,31 @@ Findings of three readers of the papers in `papers/` (untracked) and of later pa
 - [ ] A strength for each food and sources that change at a given step, and with them the scene Learning array (Whiting, Jones, Bull, Levin and Adamatzky 2016, Sci. Rep. 6, CC BY 4.0, p. 5 to 9): 8,000 agents, SA 60, RA 60, SO 9, deposit 5, a 5 × 5 mean with damping 0.9, a 5 × 5 array of point sources at 5 per step, a stimulus of 500 per step at two nodes from step 500 to 2,500, the occupancy per node as the measure. Today every food has the byte 255 and one global strength (`docs/model.md` 6). The lattice size is not in the text (read Fig. 6). A strength per food also answers the owner's question of 2026-11-15 about a scent per food
 - [ ] A TSP scene (Jones and Adamatzky 2014, Natural Computing 13, arXiv 1303.4969): 200 × 200 cells, 20 nodes at least 25 cells apart, a node projects 1.275 into its 3 × 3 window and 0.01275 while an agent is in it, a 3 × 3 mean times 0.95, SO 7, SA = RA = 60, deposit 5, 10,000 to 15,000 agents inside the convex hull, agents outside the hull removed, growth every 5 (9 × 9, 1 to 10), shrinkage every 10 (9 × 9, 0 to 80), stop when every node has fewer than 15 agents in its 5 × 5 window (p. 8, 22 to 25). Result: tours 1.04 to 1.09 times the optimum, mean 1.07 (p. 1). Needs: a start layout inside a polygon, removal outside it, the stop test, a read-out of the tour. Note: the paper tests the 3 × 3 around the node centre for all 9 cells; `docs/model.md` 6.5 tests each food cell's own 3 × 3. The organism itself does not form a tour (p. 5)
 
+## The closed rim of the owner's video (2026-12-21)
+
+The owner showed a video of a simulation and wants its look: thick tubes, large holes, and filled fans that join to a
+closed rim ([how-the-closed-rim-forms.md](research/front/how-the-closed-rim-forms.md)). The owner approved the rules
+and the scene, and said to keep researching until the look is reached.
+
+- [x] The study and the form of the rules (ADR 0108, 2026-12-21): six settings per strain for agents that share cells.
+      No change of the rules of the growth front gave the look (40 changes in Crown of veins).
+- [x] The rules in the app, on both backends (ADR 0109, 2026-12-21).
+- [x] The scene Closed rim (ADR 0110, 2026-12-21), without slime: the slime that a colony leaves made the holes grey from
+      step 4,000 on. What the look still misses stands in the section on ADR 0109.
+- [x] The algorithm of 36 Points itself, from a disc (2026-12-22, [36-points-test.md](research/front/36-points-test.md)):
+      no parameter set keeps a closed rim while its colony grows, so copying it would not give the look.
+- [ ] The closed rim in a box or a dish. Two runs in a dish (Look ahead 4): at step 4,000 a tube lies along nearly the
+      whole wall (ADR 0111). Not run: later steps, a Look ahead of 5, a box.
+- [ ] A thin margin with many fine veins in the scenes with the rules of the growth front (point 6 of
+      [models-from-the-web.md](docs/knowledge-base/models-from-the-web.md)): levers for parts of 1.1, 1.3, 1.6 and
+      1.7 did not give it. Still to try: 1.1 with patches per lane that switch every 30 to 60 steps, the background
+      term of 1.3, and 1.2, 1.4 and 1.5.
+
 ## Later (not in scope now)
 
 - HDR canvas when supported (optional)
 - A replay of 100,000 strokes whose kind changes with every stroke at one place takes 4.8 to 4.9 s on WebGL2 (0.10 s without outlines; on a busy host after the rebase 7.2 s against 0.11 to 0.12 s for PR 2 alone; ADR 0019): every stroke is a run of outlines of its own. Look again only if real edit lists do this
-- Jenson-style contagion between strains; adaptive sensing ("36 Points" idea, own parameters only, license note in knowledge base)
+- Jenson-style contagion between strains; adaptive angles by the trail ("36 Points" idea, own parameters only, license note in knowledge base; sensors and steps by the trail are built, ADR 0109)
 - MCPM steering (the oscillation of Jones 2012 is an item of "From the papers read on 2026-11-15")
 - Tracer agent with path history (shuttle streaming, Jones Fig. 7); video recording
 - A modelled back and forth of the plasm (shuttle streaming, `docs/fidelity.md`, 17): a pumping of the tubes that drives the flux, with waves along the network (Alim et al. 2013, PNAS 110: 13306, not yet read for this project; Kramar and Alim 2021), or the oscillation of Jones above. Today the model holds the mean flow (Tero et al. 2007), and the picture of the tubes swings its grains with one fixed period, in the picture alone (ADR 0034, second amendment of 2026-11-14). The owner asked to note it for later (2026-11-14) Test targets from the papers of 2026-11-15: a period of 60 to 200 s, 30 to 100 steps at 2 s per step (Whiting, de Lacy Costello and Adamatzky 2014, arXiv 1406.2021, p. 1, cited there); a frequency about 12 % higher within 10 min of a new oat flake (Table 1, p. 4); a phase that differs along the network, up to neighbours in anti-phase (Miranda, Adamatzky and Jones 2011, arXiv 1212.1203, p. 5)

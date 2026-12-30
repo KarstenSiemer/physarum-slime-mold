@@ -66,6 +66,11 @@
       "matchPackageNames": ["@playwright/test", "playwright", "mcr.microsoft.com/playwright"],
       "groupName": "Playwright",
       "automerge": false
+    },
+    {
+      "description": "Microsoft's registry gives no release date, so Renovate held the image back forever and the npm packages came alone. The digest pins the image, and the owner reviews the pull request (docs/adr/0015-renovate.md).",
+      "matchPackageNames": ["mcr.microsoft.com/playwright"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     }
   ]
 }

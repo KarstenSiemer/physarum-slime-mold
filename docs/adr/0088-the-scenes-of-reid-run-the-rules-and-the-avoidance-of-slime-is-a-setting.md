@@ -14,6 +14,7 @@
   point: the Y-maze without slime over 40 seeds in the engine).
 - Extended by [ADR 0089](0089-the-rules-of-the-growth-front-stay-in-their-five-scenes-for-now.md) (2026-11-21): no
   other scene turns the rules on until the owner finds them ready.
+- Extended by [ADR 0134](0134-slime-repels.md) (2026-12-26): a second rule, for the sensors of every agent.
 - In short: [`research/front/ENGINE.md`](../../research/front/ENGINE.md) has the part E4;
   [`research/flow/README.md`](../../research/flow/README.md), part 35, has the checks and their commands. The records
   are in the archive under `logs/engine/reid-0088/`.
@@ -81,7 +82,7 @@ both arms (1.05 times as late as without slime), 15 : 24 and a split without sli
    2.15 steps per second in the app, which draws in every step, and at 16.2 steps per second without the picture, in
    the image of CI on 4 cores of an M3 Pro; GitHub is about three times slower (ADR 0010). The first food comes after
    2,825 to 3,670 steps: 66 to 85 minutes on GitHub in the app, too long for a shard of 30 minutes (ADR 0061), and up
-   to 11 minutes with `Sim.run()`. So `tests/e2e/y-maze.spec.ts` loads the scene from the panel, checks the rules and
+   to 11 minutes with `Sim.run()`. So `tests/e2e/reid-y-maze.spec.ts` loads the scene from the panel, checks the rules and
    the two settings, pauses the app and steps the scene with `Sim.run()` to step 1,800, as the measure does, and asks
    that the territory covers more than 1.2 times as much of the blank arm as of the arm with slime: at step 1,800 the
    least of 40 runs is 1.47 (1.07 at step 1,500). That tells the avoidance with a margin at half the cost of the first

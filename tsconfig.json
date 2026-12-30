@@ -18,5 +18,6 @@
     "allowImportingTsExtensions": true,
     "allowJs": true
   },
-  "include": ["src", "tests", "research", "*.ts", "*.js"]
+  "include": ["src", "tests", "research", "*.ts", "*.js"],
+  "exclude": ["research/**/out", "research/**/logs"]
 }

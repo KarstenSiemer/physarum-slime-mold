@@ -1,4 +1,5 @@
 // Single source of truth for every parameter: UI controls, URL validation and GPU packing read this.
+import { joinedOn } from '../engine/joined';
 import type { EnvTool } from '../engine/types';
 
 export const MAX_STRAINS = 4;
@@ -41,6 +42,14 @@ export const strainSpec = {
     step: 0.5,
     ref: 'Jones 2010, Fig. 10',
   },
+  sensorAdd: {
+    label: 'Extra sensor distance',
+    unit: 'cells',
+    help: 'Only where agents share a cell: in Slime mold, and in Extended without One agent per cell. On thick trail the sensors of an agent lie this many cells farther ahead. On bare ground they keep the Sensor distance. In between the extra distance grows slowly at first: at half of Thick trail it is an eighth. So an agent looks near at a thin edge and far in a thick tube. Only the strain’s own trail counts. The sensors never lie farther than 64 cells away. 0 turns it off.',
+    min: 0,
+    max: 63,
+    step: 0.5,
+  },
   rotationAngle: {
     label: 'Rotation angle',
     unit: '°',
@@ -59,6 +68,36 @@ export const strainSpec = {
     step: 0.05,
     ref: 'Jones 2010, Table 1',
   },
+  stepAdd: {
+    label: 'Extra step',
+    unit: 'cells',
+    help: 'Only where agents share a cell: in Slime mold, and in Extended without One agent per cell. On thick trail an agent moves this many cells farther in each step. On bare ground it moves by the Step size, and in between the extra step grows in proportion to the trail. With a small Step size, agents creep at the edge and run in a thick tube. Only the strain’s own trail counts. A step is never longer than 8 cells. 0 turns it off.',
+    min: 0,
+    max: 7.9,
+    step: 0.05,
+  },
+  thickTrail: {
+    label: 'Thick trail',
+    help: 'Only where agents share a cell: in Slime mold, and in Extended without One agent per cell. The trail from which Extra sensor distance and Extra step act in full. At half of it the extra step is half, and the extra sensor distance an eighth. Only the strain’s own trail counts. A higher Deposit and a lower Decay leave more trail, so they need a higher value here.',
+    min: 1,
+    max: 1000,
+    step: 1,
+  },
+  lookAhead: {
+    label: 'Look ahead',
+    unit: 'cells',
+    help: 'Only where agents share a cell: in Slime mold, and in Extended without One agent per cell. How far ahead of itself an agent reads the trail for Extra sensor distance and Extra step. At 0 it reads the cell that it is in. With a few cells an agent slows down before it leaves a thick tube. Walls do not block this look. It changes only the speed and the reach of an agent: walls still stop its moves and block its sensors.',
+    min: 0,
+    max: 16,
+    step: 0.5,
+  },
+  stepNoise: {
+    label: 'Uneven steps',
+    help: 'Only where agents share a cell: in Slime mold, and in Extended without One agent per cell. Each step of an agent gets a random length, up to this share shorter or longer. At 0.5 a step is between half and one and a half times as long. So agents that walk side by side spread out along their way. A step is never longer than 8 cells. 0 turns it off.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
   deposit: {
     label: 'Deposit',
     help: 'Chemoattractant an agent leaves after a successful move (depT).',
@@ -66,6 +105,14 @@ export const strainSpec = {
     max: 50,
     step: 0.5,
     ref: 'Jones 2010, Table 1',
+  },
+  crowdLimit: {
+    label: 'Crowd limit',
+    unit: 'agents',
+    help: 'Only where agents share a cell: in Slime mold, and in Extended without One agent per cell. Agents of a strain that move into the same cell leave less trail each. With a limit of 16, for example, 4 agents together leave the deposit of 2, and 16 agents or more leave that of 4: agents above the limit add no more trail. Without a limit the trail of a crowd grows with every agent. At 1 a cell with a crowd gets the deposit of one agent. 0 turns it off.',
+    min: 0,
+    max: 1000,
+    step: 1,
   },
   decay: {
     label: 'Decay',
@@ -86,14 +133,14 @@ export const strainSpec = {
   },
   food: {
     label: 'Food attraction',
-    help: 'How strongly the strain follows the scent of food. Negative values make food repel. Only the extended model has this setting: in the Jones model a strain weighs food as it weighs its own trail.',
+    help: 'How strongly the strain follows the scent of food. Negative values make food repel. Jones does not have this setting: there a strain weighs food as it weighs its own trail.',
     min: -2,
     max: 2,
     step: 0.05,
   },
   light: {
     label: 'Light avoidance',
-    help: 'How strongly the strain flees light. Physarum avoids light. Only the extended model has this setting: in the Jones model a strain weighs the repellent as it weighs its own trail, with the opposite sign.',
+    help: 'How strongly the strain flees light. Physarum avoids light. Jones does not have this setting: there a strain weighs the repellent as it weighs its own trail, with the opposite sign.',
     min: -2,
     max: 2,
     step: 0.05,
@@ -131,7 +178,8 @@ export const BOUNDARIES = ['wrap', 'box', 'dish'] as const;
 export const STYLES = ['glow', 'gel', 'paper', 'agents'] as const;
 /** How the gel style colours thin gel against thick gel (ADR 0009 of 2026-11-14, ADR 0107; GEL_FX in render.ts). */
 export const GEL_COLORS = ['mild', 'strong'] as const;
-export const RESOLUTIONS = [256, 512, 768, 1024, 1536, 2048, 3072, 4096] as const;
+/** Cells on the long side of a grid shaped like the screen. 3,840 is one cell for each pixel of a 4K picture (ADR 0124). */
+export const RESOLUTIONS = [256, 512, 768, 1024, 1536, 2048, 3072, 3840, 4096] as const;
 /**
  * A grid of fixed size, width × height cells, that does not follow the screen (ADR 0026). Its sides are those of the
  * grids that gridSize() gives (engine/sizing.ts): 16 to 4096.
@@ -143,7 +191,9 @@ export const MODELS = ['jones', 'extended'] as const;
 /**
  * The order of a step (ADR 0027). Move first: every agent moves and deposits, then every agent senses and turns, then
  * the map diffuses (Jones 2010, p. 133). Sense first: every agent senses and turns, then moves and deposits, then the
- * map diffuses (Jones 2011, p. 1350, and his later papers; Fogleman 2020). Each scene uses the order of its paper.
+ * map diffuses (Jones 2011, p. 1350, and his later papers; Fogleman 2020). A scene from a paper uses the order of its
+ * paper. The scene Closed rim moves first, the order in which its values were found (ADR 0110), and so do Siege
+ * and Living dish, which were made from it (ADR 0112, ADR 0133).
  */
 export const STEP_ORDERS = ['move-first', 'sense-first'] as const;
 export type StepOrder = (typeof STEP_ORDERS)[number];
@@ -163,7 +213,7 @@ export type Model = (typeof MODELS)[number];
 export const globalSpec = {
   density: {
     label: 'Agents per cell',
-    help: 'Agents per cell of the grid. In a dish it counts the cells of the square around the dish, as Jones counts his population (%p) over a square lattice. His dish spans 0.945 of its side, and so does this app’s. Jones uses 0.03–0.15 (%p 3–15) with one agent per cell; GPU versions without the rule use 1–5. With One agent per cell, a value near 1 blocks almost every agent. Jones’ networks need free cells: a blocked agent turns, and its turns start new branches. With Growth on, this value sets only the start: Growth then sets the size of the colony, up to Capacity.',
+    help: 'Agents per cell of the grid. In a dish it counts the cells of the square around the dish, as Jones counts his population (%p) over a square lattice. His dish spans 0.945 of its side, and so does this app’s. Jones uses 0.03–0.15 (%p 3–15) with one agent per cell; GPU versions without the rule use 1–5. With One agent per cell, a value near 1 blocks almost every agent. Jones’ networks need free cells: a blocked agent turns, and its turns start new branches. With Growth or Growth on the trail, this value sets only the start: that growth then sets the size of the colony, up to Capacity.',
     min: 0.01,
     max: 8,
     step: 0.01,
@@ -190,7 +240,7 @@ export const globalSpec = {
   },
   foodStrength: {
     label: 'Food strength',
-    help: 'Scent that each food cell releases per step (wProj): 255 × this value. In the Jones model the scent spreads and decays like the trail, as food in Jones’ trail map does. In the extended model, Scent decay scales it. With a decay of 0.1 the scent fades within a few cells, so agents find food only when a sensor comes close. In a dense network, food becomes a hub with paths that lead in, and the rest goes on as before. With few agents, higher values pull the network tighter onto the food.',
+    help: 'Scent that each food cell releases per step (wProj): 255 × this value. In the Jones model the scent spreads and decays like the trail, as food in Jones’ trail map does. In the other models, Scent decay scales it. With a decay of 0.1 the scent fades within a few cells, so agents find food only when a sensor comes close. In a dense network, food becomes a hub with paths that lead in, and the rest goes on as before. With few agents, higher values pull the network tighter onto the food.',
     min: 0,
     max: 0.5,
     step: 0.005,
@@ -207,7 +257,7 @@ export const globalSpec = {
   // The default is 1 (the owner, 2026-11-16): no agent is born on a fully lit cell.
   lightGrowth: {
     label: 'Light stops growth',
-    help: 'Only the extended model has this setting. A birth onto a lit cell fails with this chance, times the brightness of the cell. At 0 growth does not read light, and a colony grows over lit ground as over dark ground. At 1, the default, no agent is born on a fully lit cell, so the colony grows around the light. Agents can still walk onto lit ground: Light avoidance of a strain turns them at the edge. The real plasmodium grows away from bright light. The rule is this app’s own: Jones’ papers have none for growth and light.',
+    help: 'Jones does not have this setting. A birth onto a lit cell fails with this chance, times the brightness of the cell. At 0 growth does not read light, and a colony grows over lit ground as over dark ground. At 1, the default, no agent is born on a fully lit cell, so the colony grows around the light. Agents can still walk onto lit ground: Light avoidance of a strain turns them at the edge. The real plasmodium grows away from bright light. The rule is this app’s own: Jones’ papers have none for growth and light.',
     min: 0,
     max: 1,
     step: 0.01,
@@ -216,7 +266,7 @@ export const globalSpec = {
   // repellent do not reach: so the electrodes have a strength of their own.
   electrodeStrength: {
     label: 'Electrode strength',
-    help: 'Each cell of an electrode releases 255 × this value per step: the cathode an attractant and the anode a repellent. At 1 these are the +255 of a current sink and the −255 of a current source in the model of Tsuda, Jones and colleagues. In the Jones model both go into Jones’ trail map, above and below 0. In the extended model the field of the cathode spreads with the food scent and that of the anode with the repellent of light, Scent decay scales them, and a strain weighs them with Food attraction and Light avoidance. An electrode is no food: the flow in the tubes, Covered food and the start on food do not count it. Paint the poles with the Electrode tool.',
+    help: 'Each cell of an electrode releases 255 × this value per step: the cathode an attractant and the anode a repellent. At 1 these are the +255 of a current sink and the −255 of a current source in the model of Tsuda, Jones and colleagues. In the Jones model both go into Jones’ trail map, above and below 0. In the other models the field of the cathode spreads with the food scent and that of the anode with the repellent of light, Scent decay scales them, and a strain weighs them with Food attraction and Light avoidance. An electrode is no food: the flow in the tubes, Covered food and the start on food do not count it. Paint the poles with the Electrode tool.',
     min: 0,
     max: 1,
     step: 0.01,
@@ -226,7 +276,7 @@ export const globalSpec = {
   // keeps it (ADR 0022, decision 26).
   scentDecay: {
     label: 'Scent decay',
-    help: 'Only the extended model has this setting: in the Jones model the scent decays with the strain’s Decay. It is the fraction of the food and light scent that disappears every step. Lower values spread the scent farther. With one diffusion pass, the scent beside a long food falls to a tenth within 4 cells at 0.1 and within 24 cells at 0.003: Scent reach shows it in cells. Food and light release less at a lower decay. So the scent on a large food stays as strong as at 0.1, and the scent on a small food gets weaker.',
+    help: 'Jones does not have this setting: there the scent decays with the strain’s Decay. It is the fraction of the food and light scent that disappears every step. Lower values spread the scent farther. With one diffusion pass, the scent beside a long food falls to a tenth within 4 cells at 0.1 and within 24 cells at 0.003: Scent reach shows it in cells. Food and light release less at a lower decay. So the scent on a large food stays as strong as at 0.1, and the scent on a small food gets weaker.',
     min: 0.0001,
     max: 0.9,
     step: 0.0001,
@@ -269,7 +319,7 @@ export const globalSpec = {
   growthEvery: {
     label: 'Growth test every',
     unit: 'steps',
-    help: 'How often each agent tests whether it divides (Gf). 0 turns the growth test off: then no agent divides, and the Cut tool and a wall painted onto agents move them elsewhere, as without Growth and shrinkage. Jones uses 3 (2011, 2017), 5 (2014) and 10 (2015).',
+    help: 'How often each agent tests whether it divides (Gf). 0 turns the growth test off: then no agent divides, and the Cut tool and a wall painted onto agents move them back into their colony, in the Jones model to random places, as without Growth and shrinkage. Jones uses 3 (2011, 2017), 5 (2014) and 10 (2015).',
     min: 0,
     max: 100,
     step: 1,
@@ -339,18 +389,29 @@ export const globalSpec = {
   slimeLife: {
     label: 'Slime life time',
     unit: 'hours',
-    help: 'Only the extended model has this setting. Slime is the layer that a slime mold leaves on the ground where it was. A cell gets slime in every step in which it holds plasmodium: the trail of a strain there is strong enough for a tube to grow. The slime stays for this many hours of model time after the last such step. An hour is 1,800 steps. At 0 the model has no slime. The picture shows the slime as a wet film on the ground, which gets thinner until this time is over (the switch Show slime). Without the rules of the growth front no rule reads the slime, so the slime changes no run. With the rules, the growth front takes less flux on slime (Weight on slime). With Flow in the tubes the setting does one more thing: it says how long the ground that a starved tube left stays marked. That ground is fresh again after about this time, and children can be born onto it after about six tenths of this time: after 6 days and 3.7 days at the default of 144 hours. At 0 the mark keeps these times. A shorter time lets a colony grow back sooner: Food ring held 2,809 agents at step 20,000 with 12 hours, and 2,085 with 144. The papers report no life time of slime: 144 hours is the longest time for which one of them reports that a slime mold avoids slime.',
+    help: 'Jones does not have this setting. Slime is the layer that a slime mold leaves on the ground where it was. A cell gets slime in every step in which it holds plasmodium: the trail of a strain there is strong enough for a tube to grow. The slime stays for this many hours of model time after the last such step. An hour is 1,800 steps. At 0 the model has no slime. The picture shows the slime as a wet film on the ground, which gets thinner until this time is over (the switch Show slime). Two rules read the slime, and without them it changes no run. With Slime repels every cell with slime gives off a repellent that the colony flees. With the rules of the growth front, that front takes less flux on slime (Weight on slime). With Flow in the tubes the setting does one more thing: it says how long the ground that a starved tube left stays marked. That ground is fresh again after about this time, and children can be born onto it after about six tenths of this time: after 6 days and 3.7 days at the default of 144 hours. At 0 the mark keeps these times. A shorter time lets a colony grow back sooner: Food ring held 2,809 agents at step 20,000 with 12 hours, and 2,085 with 144. The papers report no life time of slime: 144 hours is the longest time for which one of them reports that a slime mold avoids slime.',
     min: 0,
     max: 240,
     step: 1,
     ref: 'Reid et al. 2012, PNAS 109: 17490; Reid et al. 2013, Behav. Ecol. 24: 812, as Tröger et al. 2024 cite it',
+  },
+  // Slime repels (ADR 0134; engine/repel.ts): with one or several agents per cell, and without the rules of stage 4 too.
+  // 0 is the code before. With slime on both arms of a Y-maze the first food comes 8 % later at 0.08, 5 % later at 0.1 and
+  // 3 % earlier at 0.3 than without slime.
+  slimeRepels: {
+    label: 'Slime repels',
+    help: 'Jones does not have this setting, and it needs a Slime life time above 0. A real slime mold avoids the slime that it left. Here every cell with slime gives off this much of a repellent in each step. It spreads, one hundredth of it decays in each step, and the sensors of every strain flee it. Beside the slime it falls to about a third every 6 cells. Where slime lies everywhere the repellent is even and turns nobody. So the colony turns to fresh ground first, and it still crosses slime when there is no other way. In a Y-maze with slime on one arm, 40 of 40 colonies that shared cells took the other arm first. With slime on both arms the first food came 8 % later than without slime. That slime works through a repellent that spreads is an invention of this app. This is another rule than Weight on slime, which acts only on the growth front. At 0, the default, the setting is off. The scene Living dish has 0.08.',
+    min: 0,
+    max: 0.3,
+    step: 0.01,
+    ref: 'Reid et al. 2012, PNAS 109: 17490',
   },
   // The avoidance of slime of the rules of stage 4 (ADR 0088): the weight of a sink on slime (ADR 0065, decision 5)
   // and the reach of its test for ground without slime (ADR 0067, decision 10), only with the rules. The panel shows
   // both in the Slime section below Slime life time while the rules run. One value for all strains.
   slimeWeight: {
     label: 'Weight on slime',
-    help: 'Only the extended model has this setting, and only with the rules of the growth front. The growth front takes flux from the foods at its parts with free ground beside them. A part near ground without slime (Reach to fresh ground) takes it with the weight 1, and a part with only slime around it with this weight. So at 0.025 a part on slime takes 40 times less flux than a part near fresh ground, and the plasm streams to the fresh ground: the colony avoids slime. In a Y-maze with slime on one arm it takes the other arm. At 1 the slime changes nothing. The weight sets only the shares: where every part of the front lies on slime, as in a dish with slime everywhere, each takes as much as without slime, and the colony grows as fast. 0.025 is the value of the rules.',
+    help: 'Only the extended model has this setting, and only with the rules of the growth front. It is another rule than Slime repels, which acts on the sensors of every agent. The growth front takes flux from the foods at its parts with free ground beside them. A part near ground without slime (Reach to fresh ground) takes it with the weight 1, and a part with only slime around it with this weight. So at 0.025 a part on slime takes 40 times less flux than a part near fresh ground, and the plasm streams to the fresh ground: the colony avoids slime. In a Y-maze with slime on one arm it takes the other arm. At 1 the slime changes nothing. The weight sets only the shares: where every part of the front lies on slime, as in a dish with slime everywhere, each takes as much as without slime, and the colony grows as fast. 0.025 is the value of the rules.',
     min: 0.001,
     max: 1,
     step: 0.001,
@@ -385,6 +446,34 @@ export const globalSpec = {
     max: 0.1,
     step: 0.0001,
     log: true,
+  },
+  // The trail of a full tube (ADR 0132; engine/flow.ts trailLevels()), in the unit of FLOW.trailFull, whose value is the
+  // default. Its least value stays above the low level of a tube, 0.2.
+  flowFull: {
+    label: 'Trail of a full tube',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes. A cell holds a full tube from this much trail on. At a decay of 0.1 the unit is the trail that one agent leaves in one step; at another decay it changes with the trail that a cell then holds. A tube begins at 0.2 of this unit. At a low value a thin tube already counts as full, so it conducts well, and Supply reach passes through it without the extra loss of thin trail. At a high value only thick tubes count as full. 1 is the value of the model. The scenes with light switches have 0.5: there the wire comes back a little sooner after a rest.',
+    min: 0.25,
+    max: 12,
+    step: 0.25,
+  },
+  // The supply from the foods (ADR 0132; engine/supply.ts), a rule of this app. 0 is the code before. The most is above
+  // the reach of 2,200 cells of the joined rules (ADR 0133) on a grid of 2,048 in place of 896 cells.
+  supplyReach: {
+    label: 'Supply reach',
+    unit: 'cells',
+    help: 'Jones does not have this setting, and it needs Flow in the tubes. It is an invention of this app: no paper gives such a rule. Plasm that no way of plasm joins to a food within this many cells starves. Each food that the colony covers gives full supply. From there the supply goes through the plasm, 3 cells in each step, and it falls with every step on its way, much faster where the trail is thin. Plasm without supply starves with the full chance, and nothing is born there. After a cut the supply of the part that is cut off runs out in about a third of this many steps, and then its agents die within a few hundred steps, at half that speed with Growth on the trail. While the colony covers no food, all of its plasm has supply. At 0, the default, the rule is off. The value must be larger than the longest way from a food along the plasm, or the far end of the colony dies too. The scenes with light switches have 900, the scene Living dish has 2,200, and with another grid the app sets the value that fits it. A piece of a real slime mold lives much longer: it can go on for days.',
+    min: 0,
+    max: 6000,
+    step: 50,
+  },
+  // The joined rules of the body (ADR 0133; engine/joined.ts): one setting for four rules, because they were measured as one
+  // set. 0 is the code before.
+  trailGrowth: {
+    label: 'Growth on the trail',
+    help: 'Only Slime mold has this setting. It is an invention of this app: no paper gives such a rule. In each step every dead agent picks a random cell. If plasm of its strain lies there and the ground is not starved, it comes to life with this chance. So the colony grows where it already is, up to its Capacity. Light stops growth makes the chance smaller on a lit cell. The setting turns on three more rules. Plasm starves at half the speed. With a Supply reach, plasm that would starve streams back through its tube toward the food and lives again where flow passes, so a dead end empties from its tip, as in the real slime mold. How it finds its way is an invention too. And while the colony covers fewer than two foods, its tubes recover and do not starve, since no flow then says which ones it needs. That is also an invention. The choice Extended turns all four off. The scene Living dish has 0.01.',
+    min: 0,
+    max: 0.02,
+    step: 0.001,
   },
   // The drift of the rules of stage 4 (ADR 0065, decision 6; ADR 0070): the weight of the pressure of the flow in the
   // sensors of an agent. The panel shows it with the rules (ADR 0087). Whether each strain gets a weight of its own
@@ -431,9 +520,56 @@ export const globalSpec = {
     max: 2,
     step: 0.05,
   },
+  balance: {
+    label: 'Balance strains',
+    help: 'Display only. At 1 each strain is drawn against its own brightest trail, so a strain with little trail shows as clearly as one with much. At 0 all strains share one scale, and a strain with little trail looks faint. Values between mix the two. It changes nothing with one strain.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
+  gelDepth: {
+    label: 'Gel depth',
+    help: 'Display only, in the gel style. How high the gel is. Above 1 thin lines show clearer and the light and shade get stronger. Below 1 the gel is flatter, and thin lines fade.',
+    min: 0.5,
+    max: 3,
+    step: 0.05,
+  },
+  clearGel: {
+    label: 'Clear thin gel',
+    help: 'Display only, in the gel style. At 1 gel is as clear as it is thin, and holds no white: thick tubes stand out from the thin sheet around them, and the holes of a fine net stay open. At 0 almost all gel hides the ground, and the Gel color says how pale thin gel is.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
+  fineTraces: {
+    label: 'Fine traces',
+    help: 'Display only, in the gel and glow styles. Draws the thin lines that single agents walk higher and brighter, so that a fine net shows as lines and not as little balls. Thick tubes and single dots stay as they are. At 0 it is off.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
+  relief: {
+    label: 'Light and shade',
+    help: 'Display only, in the gel style. Lights the gel by its shape over a wider area: thick tubes look round, throw a soft shadow, and the gel in the hollows beside them is darker. At 0 it is off.',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
 } as const satisfies Record<string, Spec>;
 
 export type GlobalKey = keyof typeof globalSpec;
+
+/**
+ * The settings of the looks (ADR 0113, ADR 0116): display only, and at their defaults the picture is the one of before
+ * them. A link holds them only when they are not at their defaults (linkSettings() in url.ts).
+ */
+export const LOOK_KEYS = [
+  'balance',
+  'gelDepth',
+  'clearGel',
+  'fineTraces',
+  'relief',
+] as const satisfies readonly GlobalKey[];
 
 /**
  * The reach of the food scent and the light repellent in the extended model (ADR 0036): the cells over which the scent
@@ -461,7 +597,7 @@ export function decayForReach(reach: number, passes: number): number {
 export function scentReachSpec(passes = 1): Spec {
   return {
     label: 'Scent reach',
-    help: 'Only the extended model has this setting. It sets Scent decay in another way: as the number of cells over which the scent beside a long food falls to a tenth. Around a small dab the scent falls faster, because it spreads in all directions. More diffusion passes give a longer reach at the same decay, and the repellent of light has the same reach. A longer reach widens the scent, but it hardly steers agents from farther away: in the measurements, food steered agents only up to about 12 to 14 cells from it, at every decay. A higher Trail saturation lets food steer agents from farther away.',
+    help: 'Jones does not have this setting. It sets Scent decay in another way: as the number of cells over which the scent beside a long food falls to a tenth. Around a small dab the scent falls faster, because it spreads in all directions. More diffusion passes give a longer reach at the same decay, and the repellent of light has the same reach. A longer reach widens the scent, but it hardly steers agents from farther away: in the measurements, food steered agents only up to about 12 to 14 cells from it, at every decay. A higher Trail saturation lets food steer agents from farther away.',
     min: scentReach(globalSpec.scentDecay.max, passes),
     max: scentReach(globalSpec.scentDecay.min, passes),
     step: 0.1,
@@ -486,15 +622,25 @@ export const repellentSpec = {
 /** Help for the model choice (ADR 0022); Learn → Controls lists it with the sliders. */
 export const modelHelp = {
   label: 'Model',
-  help: 'Jones has only the rules that Jeff Jones published: one strain, one agent per cell, and food and repellents in the trail map. Extended adds this app’s rules: several strains, agents that share a cell, a weight of its own for food and for light, no diffusion or more diffusion passes, a scent decay of its own, sensors that walls block, walls that take in the trail, a Cut that also removes the trail, and Trail saturation. With Scent decay 0.1, a strain decay of 0.1 and Trail saturation 0, Extended runs a scene of Jones exactly as Jones does, until you paint a wall or use the Cut tool. Every scene of Jones has a decay of 0.1. The scenes from Jones’ papers start with Jones, and all other scenes with Extended.',
+  help: 'Three models. Slime mold is this app’s own model of the organism, with one fixed set of rules: agents share cells, the colony grows, the flow in the tubes decides which of them stay, and the colony turns away from its own slime. That a colony grows on its own trail is an invention of this app: no paper gives such a rule. The model is new. It passes the experiment with the Y-maze: the colony takes the arm without slime first. Many experiments are not done with it yet, and most scenes still run on Extended or Jones. Extended has every other rule as a switch, to try things: Jones’ rules and those of this app, with one agent per cell or with agents that share a cell. Jones has only the rules that Jeff Jones published: one strain, one agent per cell, and food and repellents in the trail map. Your food, light and walls stay when you change the model. On the way to Slime mold and back, the settings that the scene has for the model load. If the scene has none for Slime mold, the app sets the values of the model, and the scene can then run worse than on its own model. Between Jones and Extended your settings stay, as far as the model has them. Only a scene with an earlier version for the model loads that version. With Scent decay 0.1, a strain decay of 0.1 and Trail saturation 0, Extended runs a scene of Jones exactly as Jones does, until you paint a wall or use the Cut tool. Every scene of Jones has a decay of 0.1.',
   ref: 'Jones 2010; Adamatzky and Jones 2010; Jones and Adamatzky 2014; Jones and Adamatzky 2015',
 } as const;
 
 /** Help for the choice "Step order" (ADR 0027); Learn → Controls lists it with the sliders. */
 export const stepOrderHelp = {
   label: 'Step order',
-  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. Each scene uses the order of its paper: the scenes of Jones 2010 move first, all other scenes and the default settings sense first.',
+  help: 'Move first: all agents move and leave trail, then all sense and turn, then the trail spreads. The agents then sense fresh trail before it spreads, as in Jones 2010. Sense first: all agents sense and turn, then move and leave trail, then the trail spreads, as in Jones’ later papers and in Michael Fogleman’s version. A scene from a paper uses the order of its paper. The scenes of Jones 2010 and the scenes Closed rim, Siege and Living dish of this app move first. All other scenes and the default settings sense first.',
   ref: 'Jones 2010, p. 133; Jones 2011, p. 1350; Fogleman 2020',
+} as const;
+
+/**
+ * Help for the switch "Light shuts the way" (`lightShuts`, ADR 0132) below Light strength; Learn → Controls lists it with
+ * the sliders.
+ */
+export const lightShutsHelp = {
+  label: 'Light shuts the way',
+  help: 'Jones does not have this rule. It is an invention of this app: a lit cell works as a closed door. No agent moves onto a cell that is lit at half brightness or more, none jumps over it, no child is born there, and no tool puts an agent there. When light comes on over agents, they do what agents under a new wall do: with Growth and shrinkage they die, and without it they go back into their own colony. The sensors still read over the light, and the trail still spreads into it. The real slime mold flees light, and strong light harms it, but light is no closed door for it: in one experiment a thick tube between two foods stayed in the light. Without the rule, light only pushes agents away, and some of them walk through it. The scenes with light switches have the rule.',
+  ref: 'Nakagaki et al. 2007, Phys. Rev. Lett. 99: 068104 (a tube that stays in the light)',
 } as const;
 
 /** Help for the switch "Covered food releases less"; Learn → Controls lists it with the sliders. */
@@ -507,14 +653,14 @@ export const coveredFoodHelp = {
 /** Help for the switch "Flow in the tubes" (ADR 0029); Learn → Controls lists it with the sliders. */
 export const flowHelp = {
   label: 'Flow in the tubes',
-  help: 'Only the extended model has this rule. It follows the slime mold: a tube that carries much flow gets thicker, and a tube with little flow decays. Each food that the colony covers gives or takes a fixed flux, and as many foods give as take. The flux runs through the tubes from the foods that give to the foods that take (Kirchhoff’s law, as in the model of Tero, Kobayashi and Nakagaki). Each strain is a slime mold of its own and has its own flow: its flux runs only through its own tubes, between the foods that it covers. With two foods, the first one gives and the other takes. With more, the app draws again every ten minutes of model time which foods give and which take. Each cell remembers the flux that passed it. Where that memory is low, the tube starves: its agents die. With Growth and shrinkage they do not divide there, and no child is born there. A tube without any flux starves after about half an hour of model time. The ground that it leaves stays closed for children for about six tenths of the Slime life time: for 3.7 days of model time at 144 hours. This ends the growth of most scenes: after its peak a colony loses the tubes that carry no flux, and it cannot grow back onto their ground. A shorter Slime life time lets it grow back sooner. Where the memory is high, dead agents come back to life, so the tube gets wider. Thirty steps are one minute of model time. With two foods, one thick tube along a short route remains. With many foods, a network with loops remains. While the colony covers fewer than two foods, no flux runs between foods, and the memory stays as it is. On fresh ground few agents starve: without Growth and shrinkage, half of a colony is gone after about 8 hours of model time. In the picture small grains move in each tube with the flow of the plasm, and they move faster where the flow is faster. They go back and forth, as the plasm of the real slime mold does about every 2 minutes; the model holds only the mean flow, so this swing is in the picture alone. The grains show with Draw the tubes by their flow on or off, in every style but Agents only. The rule costs time: the app solves the pressure in the tubes with 16 passes over the grid at each step, for each strain.',
+  help: 'Slime mold always has this rule, and Extended has a switch for it. It follows the slime mold: a tube that carries much flow gets thicker, and a tube with little flow decays. Each food that the colony covers gives or takes a fixed flux, and as many foods give as take. The flux runs through the tubes from the foods that give to the foods that take (Kirchhoff’s law, as in the model of Tero, Kobayashi and Nakagaki). Each strain is a slime mold of its own and has its own flow: its flux runs only through its own tubes, between the foods that it covers. With two foods, the first one gives and the other takes. With more, the app draws again every ten minutes of model time which foods give and which take. Each cell remembers the flux that passed it. Where that memory is low, the tube starves: its agents die. With Growth and shrinkage they do not divide there, and no child is born there. A tube without any flux starves after about half an hour of model time. The ground that it leaves stays closed for children for about six tenths of the Slime life time: for 3.7 days of model time at 144 hours. This ends the growth of most scenes: after its peak a colony loses the tubes that carry no flux, and it cannot grow back onto their ground. A shorter Slime life time lets it grow back sooner. Where the memory is high, dead agents come back to life, so the tube gets wider. Thirty steps are one minute of model time. With two foods, one thick tube along a short route remains. With many foods, a network with loops remains. While the colony covers fewer than two foods, no flux runs between foods, and the memory stays as it is. On fresh ground few agents starve: without Growth and shrinkage, half of a colony is gone after about 8 hours of model time. In the picture small grains move in each tube with the flow of the plasm, and they move faster where the flow is faster. They go back and forth, as the plasm of the real slime mold does about every 2 minutes; the model holds only the mean flow, so this swing is in the picture alone. The grains show with Draw the tubes by their flow on or off, in every style but Agents only. The rule costs time: the app solves the pressure in the tubes with 16 passes over the grid at each step, for each strain.',
   ref: 'Tero, Kobayashi and Nakagaki 2007, J. Theor. Biol. 244: 553; Tero et al. 2010, Science 327: 439; Marbach et al. 2023, eLife 12: e78100',
 } as const;
 
 /** Help for the switch "Flow over 8 neighbours" (`flowEdges`, ADR 0086) below Flow strength (ADR 0087). */
 export const flowEdgesHelp = {
   label: 'Flow over 8 neighbours',
-  help: 'Only the extended model has this setting, and only with Flow in the tubes. With 4 neighbours the flux runs from each cell to the 4 cells that share a side with it. With 8 it also runs to the 4 cells at its corners, but not past the corner of a wall. With 4, a broad flow reads up to 1.41 times more flux along a diagonal of the grid than along an axis, and a thin vein on a diagonal is a staircase, so the veins prefer the directions of the grid. With 8, a broad flow and a thin vein read their flux the same in every direction to within 8 %, and the veins follow the flow, not the grid. Every scene but the Crown of veins has 4.',
+  help: 'Only the extended model has this setting, and only with Flow in the tubes. With 4 neighbours the flux runs from each cell to the 4 cells that share a side with it. With 8 it also runs to the 4 cells at its corners, but not past the corner of a wall. With 4, a broad flow reads up to 1.41 times more flux along a diagonal of the grid than along an axis, and a thin vein on a diagonal is a staircase, so the veins prefer the directions of the grid. With 8, a broad flow and a thin vein read their flux the same in every direction to within 8 %, and the veins follow the flow, not the grid. Slime mold always has 8. Of the scenes on Extended only the Crown of veins has 8.',
 } as const;
 
 /**
@@ -551,7 +697,7 @@ export const tubeViewHelp = {
 /** Help for the view switch "Scent" (ADR 0009, amendments of 2026-11-11 and 2026-11-12); Learn → Controls lists it. */
 export const scentViewHelp = {
   label: 'Scent',
-  help: 'Shows the scent of food as a green glow and the repellent as a pink glow over the picture. The glow is stronger where the scent is stronger, from 0.01 to 10,000 per cell. The scale does not change, so you can compare two scenes or the two models. A green line shows where food steers an agent as strongly as a strand of trail holds it: inside the line, food steers it more. The simulation does not change.',
+  help: 'Shows the scent of food as a green glow and the repellent as a pink glow over the picture. The glow is stronger where the scent is stronger, from 0.01 to 10,000 per cell. The scale does not change, so you can compare two scenes or two models. A green line shows where food steers an agent as strongly as a strand of trail holds it: inside the line, food steers it more. The simulation does not change.',
 } as const;
 
 /** Help for the view switch "Show slime" (ADR 0055, decision 8); Learn → Controls lists it. */
@@ -586,14 +732,14 @@ export function emissionScale(scentDecay: number, order: StepOrder): number {
 /** Help for the switch "Growth and shrinkage"; Learn → Controls lists it with the sliders (ADR 0025). */
 export const growthHelp = {
   label: 'Growth and shrinkage',
-  help: 'Jones’ rule from 2011 for the size of the population. Every few steps, each agent that moved counts the agents in a square around it, itself included. If the count lies between Growth minimum and Growth maximum, the agent divides: a dead agent comes to life in a random empty cell next to it. Every few steps, each agent also counts the agents in its shrinkage square. If that count is below Shrinkage minimum or above Shrinkage maximum, the agent dies. So a colony grows at its thin edge, and crowded paths stay thin. The rule holds a density, not a mass: a colony stops growing when it covers its ground, as in the Crown of veins without the rules of the growth front. With Flow in the tubes the growth ends sooner. Once the colony covers two foods, the tubes without flux starve, and their ground stays closed for children. So the count falls after its peak: in the scenes of this app, to between a fifth and four fifths of the peak by step 20,000. The rules of the growth front let a colony go on growing, at a rate that Flow strength sets. A child needs a dead agent: Capacity sets how many agents the simulation holds. No scene with growth filled it. In a full scene with the default Capacity, growth only replaces the agents that shrinkage removes, and in a dense scene of Jones shrinkage first removes many agents. With the rule, the Cut tool and a wall painted onto agents kill them, as a wound takes away the plasm of the slime mold, and the colony grows back from the edge; without it, they move the agents elsewhere. The rule needs one agent per cell, because the counts assume it. On a device with little memory, the switch can lower the grid, which restarts the scene. The scene Foraging maze uses the rule.',
+  help: 'Jones’ rule from 2011 for the size of the population. Every few steps, each agent that moved counts the agents in a square around it, itself included. If the count lies between Growth minimum and Growth maximum, the agent divides: a dead agent comes to life in a random empty cell next to it. Every few steps, each agent also counts the agents in its shrinkage square. If that count is below Shrinkage minimum or above Shrinkage maximum, the agent dies. So a colony grows at its thin edge, and crowded paths stay thin. The rule holds a density, not a mass: a colony stops growing when it covers its ground, as in the Crown of veins without the rules of the growth front. With Flow in the tubes the growth ends sooner. Once the colony covers two foods, the tubes without flux starve, and their ground stays closed for children. So the count falls after its peak: in the scenes of this app, to between a fifth and four fifths of the peak by step 20,000. The rules of the growth front let a colony go on growing, at a rate that Flow strength sets. A child needs a dead agent: Capacity sets how many agents the simulation holds. No scene with growth filled it. In a full scene with the default Capacity, growth only replaces the agents that shrinkage removes, and in a dense scene of Jones shrinkage first removes many agents. With the rule, the Cut tool and a wall painted onto agents kill them, as a wound takes away the plasm of the slime mold, and the colony grows back from the edge; without it, they move the agents back into their colony, in the Jones model to random places. The rule needs one agent per cell, because the counts assume it. On a device with little memory, the switch can lower the grid, which restarts the scene. The scene Foraging maze uses the rule.',
   ref: 'Jones 2011, Nat. Comput. 10: 1345, Sec. 5.1; Jones and Adamatzky 2014; Jones 2015; Jones, Mayne and Adamatzky 2017',
 } as const;
 
 /** Help for the switch "One agent per cell (Jones 2010)"; Learn → Controls lists it with the sliders. */
 export const collisionsHelp = {
   label: 'One agent per cell',
-  help: 'Jones’ rule: a cell holds at most one agent. A blocked agent leaves no trail and turns to a random direction. These turns start new branches, so Jones’ networks need the rule: without it, agents pile up and the Transport network contracts into a few straight lines within a few thousand steps. The Jones model always has the rule, and only the extended model can switch it off. A switch restarts the population. With the rule, Agents per cell is the share of the cells that hold an agent, 1 at most. At 1 every cell is full and no agent can move. So a switch to the rule from 1 agent per cell or more sets Agents per cell to 0.15, Jones’ value, and a switch back puts the value of before back.',
+  help: 'Jones’ rule: a cell holds at most one agent. A blocked agent leaves no trail and turns to a random direction. These turns start new branches, so Jones’ networks need the rule: without it, agents pile up and the Transport network contracts into a few straight lines within a few thousand steps. The Jones model always has the rule, Slime mold never has it, and Extended has a switch for it. A switch restarts the population. With the rule, Agents per cell is the share of the cells that hold an agent, 1 at most. At 1 every cell is full and no agent can move. So a switch to the rule from 1 agent per cell or more sets Agents per cell to 0.15, Jones’ value, and a switch back puts the value of before back. Without the rule, More settings of a strain card shows the settings for agents that share cells, such as Crowd limit and Extra step.',
   ref: 'Jones 2010, p. 133 and 135',
 } as const;
 
@@ -621,10 +767,15 @@ export interface Settings extends Record<GlobalKey, number> {
    * one agent per cell (constrain()).
    */
   growth: boolean;
-  /** The order of a step (STEP_ORDERS, stepOrderHelp), in both models: each scene sets the order of its paper. */
+  /** The order of a step (STEP_ORDERS, stepOrderHelp), in both models: each scene sets its own. */
   stepOrder: StepOrder;
   /** Flow in the tubes (flowHelp, ADR 0029), with `flowStrength`. Only in the extended model (constrain()). */
   flow: boolean;
+  /**
+   * A lit cell works as a wall for moves and births (lightShutsHelp, ADR 0132). Only in the extended model
+   * (constrain()).
+   */
+  lightShuts: boolean;
   /**
    * The neighbours of a cell in the flow (flowEdgesHelp, ADR 0086), with `flowBase`: in force while the flow is on.
    * The Jones model binds it to 4 (constrain()).
@@ -668,14 +819,153 @@ export function defaultStrain(index: number, count = MAX_STRAINS): Strain {
     share: 1,
     sensorAngle: 22.5,
     sensorOffset: 9,
+    sensorAdd: 0,
     rotationAngle: 45,
     stepSize: 1,
+    stepAdd: 0,
+    thickTrail: 40,
+    lookAhead: 0,
+    stepNoise: 0,
     deposit: 5,
+    crowdLimit: 0,
     decay: 0.1,
     randomTurn: 0,
     food: 1,
     light: 1,
     attraction: Array.from({ length: count }, (_, j) => (j === index ? 1 : -1)),
+  };
+}
+
+/**
+ * The settings of a strain that act only where agents share cells (sharesCells()): the reach and the step on thick
+ * trail, the uneven steps and the limit of a crowd (ADR 0109). The Jones model has none of them (asJones()).
+ */
+export const SHARED_CELL_KEYS = [
+  'sensorAdd',
+  'stepAdd',
+  'thickTrail',
+  'lookAhead',
+  'stepNoise',
+  'crowdLimit',
+] as const satisfies readonly StrainKey[];
+
+/** Whether agents share cells under the rules of the extended model: the gate of the settings in SHARED_CELL_KEYS. */
+export const sharesCells = (s: Pick<Settings, 'model' | 'collisions'>) => s.model === 'extended' && !s.collisions;
+
+/** The three models that the app offers (ADR 0138). A link and the engine know only the two of `model`. */
+export const RULE_SETS = [...MODELS, 'joined'] as const;
+export type RuleSet = (typeof RULE_SETS)[number];
+
+/** The model that settings run: the joined one is the extended model with the joined rules on (ADR 0133, ADR 0138). */
+export const ruleSet = (s: Settings): RuleSet => (joinedOn(s) ? 'joined' : s.model);
+
+/** The names of the models in the panel (ADR 0138). */
+export const RULE_SET_NAME: Record<RuleSet, string> = { joined: 'Slime mold', extended: 'Extended', jones: 'Jones' };
+
+/**
+ * The joined model (ADR 0133, ADR 0134, ADR 0138): the scene Living dish and the switch to Slime mold (toJoined()) read
+ * this one table.
+ * - `fixed`: what the model fixes. The panel offers no control for it under Slime mold.
+ * - `start`: the values that the runs of the model chose. The panel shows a slider for each.
+ * - `side`: the long side of the grid of those runs, for the Supply reach on another grid (reachOn()).
+ * - `agent`: the behaviour of a strain. The scene Closed rim has it too (ADR 0110), so a change here changes that scene.
+ */
+export const JOINED_MODEL = {
+  fixed: {
+    collisions: false,
+    growth: false,
+    territory: false,
+    stepOrder: 'move-first',
+    diffusion: 1,
+    trailSaturation: 0,
+    shrink: 0,
+    coveredFood: false,
+    flow: true,
+    flowEdges: 8,
+    flowBase: 0.02,
+    flowFull: 1,
+  },
+  start: {
+    density: 1.2,
+    capacity: 1.68,
+    foodStrength: 0.03,
+    scentDecay: 0.1,
+    flowStrength: 24,
+    supplyReach: 2200,
+    trailGrowth: 0.01,
+    slimeLife: 144,
+    slimeRepels: 0.08,
+  },
+  side: 896,
+  agent: {
+    sensorAngle: 37,
+    rotationAngle: 35,
+    randomTurn: 0.06,
+    sensorOffset: 1,
+    sensorAdd: 30,
+    stepSize: 0.3,
+    stepAdd: 4.7,
+    thickTrail: 30,
+    lookAhead: 5,
+    stepNoise: 0.7,
+    crowdLimit: 64,
+    decay: 0.3,
+    deposit: 5,
+  },
+} as const satisfies { fixed: Partial<Settings>; start: Partial<Settings>; side: number; agent: Partial<Strain> };
+
+/** The cells on the long side of the grid, or of its lattice. */
+export const longSide = ({ lattice, resolution }: Pick<Settings, 'lattice' | 'resolution'>) =>
+  lattice ? Math.max(...lattice) : resolution;
+
+/**
+ * A Supply reach that was chosen for a grid of `from` cells on the long side, on a grid of `to` cells: the ways of a plan
+ * get longer in cells with the grid (ADR 0132, ADR 0133).
+ */
+export function reachOn(reach: number, from: number, to: number): number {
+  const { min, max, step } = globalSpec.supplyReach;
+  return Math.min(max, Math.max(min + step, Math.ceil((reach * to) / from / step) * step));
+}
+
+/**
+ * The names of the rules that Slime mold fixes and that these settings hold in another way. A link from before the three
+ * choices can hold them, and it keeps them (ADR 0136). The panel names them, as it shows no control for them.
+ */
+export function offJoined(s: Settings): string[] {
+  const { fixed } = JOINED_MODEL;
+  const names = [
+    [s.stepOrder !== fixed.stepOrder, stepOrderHelp.label],
+    [s.diffusion !== fixed.diffusion, globalSpec.diffusion.label],
+    [s.trailSaturation !== fixed.trailSaturation, globalSpec.trailSaturation.label],
+    [s.shrink !== fixed.shrink, globalSpec.shrink.label],
+    [s.coveredFood !== fixed.coveredFood, coveredFoodHelp.label],
+    [s.flowEdges !== fixed.flowEdges, flowEdgesHelp.label],
+    [s.flowBase !== fixed.flowBase, globalSpec.flowBase.label],
+    [s.flowFull !== fixed.flowFull, globalSpec.flowFull.label],
+  ] as const;
+  return ruleSet(s) === 'joined' ? names.flatMap(([off, name]) => (off ? [name] : [])) : [];
+}
+
+type Shared = Pick<Settings, 'model' | 'collisions' | 'strains'>;
+const someStrain = (s: Shared, test: (st: Strain) => boolean) =>
+  sharesCells(s) && s.strains.slice(0, MAX_STRAINS).some(test);
+
+/** Whether the agent passes run the rules of thick trail and of the uneven steps: built with THICK then. */
+export const thickOn = (s: Shared) => someStrain(s, (st) => st.sensorAdd > 0 || st.stepAdd > 0 || st.stepNoise > 0);
+
+/** Whether the deposit of a crowd has a limit: the diffusion is built with CROWD then. A limit below 1 is off. */
+export const crowdOn = (s: Shared) => someStrain(s, (st) => st.crowdLimit >= 1);
+
+/**
+ * Extra sensor distance and Extra step as the engine runs them: the sensors lie at most 64 cells away and a step is
+ * at most 8 cells long, the limits of Sensor distance and Step size. The settings keep the values that the user set,
+ * so a move of Sensor distance up and back does not lose the extra. Whatever shows or uses a sum takes it from here.
+ */
+export function thickAdds(st: Pick<Strain, 'sensorOffset' | 'sensorAdd' | 'stepSize' | 'stepAdd'>) {
+  const room = (add: number, base: number, max: number) => Math.max(0, Math.min(add, max - base));
+  return {
+    sensor: room(st.sensorAdd, st.sensorOffset, strainSpec.sensorOffset.max),
+    step: room(st.stepAdd, st.stepSize, strainSpec.stepSize.max),
   };
 }
 
@@ -710,6 +1000,7 @@ export function defaultSettings(): Settings {
     growth: false,
     stepOrder: 'sense-first',
     flow: false,
+    lightShuts: false,
     flowEdges: 4,
     territory: false,
     style: 'gel',
@@ -749,6 +1040,12 @@ export function defaultSettings(): Settings {
     flowStrength: 8,
     // The base conductance of ADR 0029 (engine/flow.ts FLOW.base; ADR 0086).
     flowBase: 0.02,
+    // The full level of ADR 0029 (engine/flow.ts FLOW.trailFull), and no supply from the foods (ADR 0132).
+    flowFull: 1,
+    supplyReach: 0,
+    // No joined rules of the body (ADR 0133), and slime that repels nothing (ADR 0134).
+    trailGrowth: 0,
+    slimeRepels: 0,
     // The crown of ADR 0065, decision 6: provisional until the scenes take the rules of stage 4 up (ADR 0070).
     drift: 1.5,
     // The sinks take 2 · I0 together (ADR 0065, decision 1; ADR 0086).
@@ -760,6 +1057,12 @@ export function defaultSettings(): Settings {
     speed: 120,
     exposure: 0,
     bloom: 1,
+    // The looks of ADR 0113 at the values that draw the picture of before them.
+    balance: 0,
+    gelDepth: 1,
+    clearGel: 0,
+    fineTraces: 0,
+    relief: 0,
     strains: [defaultStrain(0)],
   };
 }
@@ -869,6 +1172,10 @@ export function sanitize(input: unknown, drawn: Drawn = new Set(), order: StepOr
   out.flow = raw.flow === true;
   // So with the neighbours of the flow (ADR 0086): a link without them runs with 4, as it was made.
   out.flowEdges = raw.flowEdges === 8 ? 8 : 4;
+  // So with the two rules of ADR 0132: a link without them runs without them, and with the full level of a tube of
+  // before. The reach is a whole number of cells: 1e-300 would be a supply that no cell passes on.
+  out.lightShuts = raw.lightShuts === true;
+  out.supplyReach = Math.round(out.supplyReach);
   // So with the rules of stage 4 (ADR 0068): a link without the setting runs without them, as it was made.
   out.territory = raw.territory === true;
   // The reach to fresh ground counts the steps of a path, a whole number (ADR 0088). A link without it, or without the
@@ -882,6 +1189,9 @@ export function sanitize(input: unknown, drawn: Drawn = new Set(), order: StepOr
     const def = defaultStrain(i);
     const st = { ...def };
     for (const k of Object.keys(strainSpec) as StrainKey[]) st[k] = num(s[k], def[k], strainSpec[k]);
+    // Whole numbers, as K. A link without the settings of shared cells runs without their rules.
+    st.thickTrail = Math.round(st.thickTrail);
+    st.crowdLimit = Math.round(st.crowdLimit);
     st.color = typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? s.color.toLowerCase() : def.color;
     const row = Array.isArray(s.attraction) ? s.attraction : [];
     st.attraction = def.attraction.map((v, j) => num(row[j], v, attractionSpec));
@@ -909,17 +1219,19 @@ function latticeOf(v: unknown): Lattice | null {
 export const sameLattice = (a: Lattice | null, b: Lattice | null) => a?.[0] === b?.[0] && a?.[1] === b?.[1];
 
 /**
- * Whether the Jones model runs the settings of a link made before the model switch as that code ran them (owner rule
- * of 2026-11-11, ADR 0022, decision 24). That code ran every link with this app's additions, as the extended model at
- * a source factor of 1 does. The link must fit Jones' model (jonesFits()), and what Jones' model binds or leaves out
- * must have had no effect: food weighed as the strain's own trail with the strain's decay, no light with an effect,
- * no trail saturation, no flow in the tubes, which only the extended model has (ADR 0029), and no walls, because only
- * the extended model's sensors check walls on their way. A link whose light had an effect stays extended, as before
- * ADR 0044: there its light keeps the weight and the scent decay that the link holds.
+ * Whether the Jones model runs the settings of a link made before the model switch as that code ran them (owner rule of
+ * 2026-11-11, ADR 0022, decision 24). That code ran every link with this app's additions, as the extended model at a
+ * source factor of 1 does. The link must fit Jones' model (jonesFits()), and what Jones' model binds or leaves out must
+ * have had no effect: food weighed as the strain's own trail with the strain's decay, no light with an effect, no trail
+ * saturation, no flow in the tubes, which only the extended model has (ADR 0029), no rule of shared cells
+ * (SHARED_CELL_KEYS), and no walls, because only the extended model's sensors check walls on their way. A link whose
+ * light had an effect stays extended, as before ADR 0044: there its light keeps the weight and the scent decay that the
+ * link holds.
  */
 export function runsAsJones(s: Settings, drawn: Drawn = new Set()): boolean {
   const st = s.strains[0];
   if (!st || !jonesFits(s) || s.trailSaturation !== 0 || s.flow || drawn.has('wall')) return false;
+  if (st.sensorAdd > 0 || st.stepAdd > 0 || st.stepNoise > 0 || st.crowdLimit > 0) return false;
   const food =
     !drawn.has('food') || s.foodStrength === 0 || (st.food === st.attraction[0] && s.scentDecay === st.decay);
   const light = !drawn.has('light') || s.lightStrength === 0 || st.light === 0;
@@ -998,12 +1310,13 @@ export function jonesFits(s: Settings): boolean {
 }
 
 /**
- * The Jones model's values of the settings that are not Jones' own (ADR 0022). Food goes into his one trail map
- * (Jones 2010, p. 144): its scent decays with the strain's decay, and the strain weighs it as its own trail. A
- * repellent source goes into the same map with a value below 0 (Jones and Adamatzky 2015, Sec. 4.1; ADR 0044): the
- * strain weighs it as its own trail too, and its strength stays the user's. Jones' papers have neither trail
- * saturation, nor a flow in the tubes, nor light that stops growth, nor slime, nor a territory, so their values return
- * to the defaults, and a link holds none of them. Returns `s` itself when it holds these values already.
+ * The Jones model's values of the settings that are not Jones' own (ADR 0022). Food goes into his one trail map (Jones
+ * 2010, p. 144): its scent decays with the strain's decay, and the strain weighs it as its own trail. A repellent
+ * source goes into the same map with a value below 0 (Jones and Adamatzky 2015, Sec. 4.1; ADR 0044): the strain weighs
+ * it as its own trail too, and its strength stays the user's. Jones' papers have neither trail saturation, nor a flow
+ * in the tubes, nor light that stops growth, nor slime, nor a territory, nor the rules of shared cells
+ * (SHARED_CELL_KEYS), so their values return to the defaults, and a link holds none of them. Returns `s` itself when it
+ * holds these values already.
  */
 function asJones(s: Settings): Settings {
   const d = defaultSettings();
@@ -1011,20 +1324,27 @@ function asJones(s: Settings): Settings {
   if (!st) return s;
   const self = st.attraction[0] ?? 1;
   // One population: a share means nothing for one strain, and the panel offers none in the Jones model.
-  const strainOk = st.food === self && st.light === self && st.share === 1;
+  const plain = defaultStrain(0);
+  const unshared = SHARED_CELL_KEYS.every((k) => st[k] === plain[k]);
+  const strainOk = st.food === self && st.light === self && st.share === 1 && unshared;
   const bound = s.scentDecay === st.decay && s.trailSaturation === 0;
   // The flow in the tubes is this app's rule (ADR 0029): the Jones model never has it, and a link holds none of it.
   // Light stops growth is this app's rule too (ADR 0050): the Jones model packs none of it (packParams()).
   // So is the slime (ADR 0055): the Jones model has none, and packs a life time of 0 (engine/slime.ts slimeSteps()).
   // So are the rules of stage 4 (ADR 0068): they need the flow, and a link of the Jones model holds none of them, nor
   // their drift (ADR 0070), nor the flux of their front (ADR 0086), nor their weight on slime and reach to fresh ground
-  // (ADR 0088). Nor the neighbours and the base conductance of the flow (ADR 0086).
+  // (ADR 0088). Nor the neighbours and the base conductance of the flow (ADR 0086), nor the full level of a tube, the
+  // supply and the light that shuts the way (ADR 0132), nor the joined rules (ADR 0133) and slime that repels (ADR 0134).
   const slime = s.slimeWeight === d.slimeWeight && s.freshReach === d.freshReach;
   const stage4 = !s.territory && s.drift === d.drift && s.frontFlux === d.frontFlux && slime;
   const own = s.lightGrowth === d.lightGrowth && s.slimeLife === d.slimeLife && stage4;
   const flow = !s.flow && s.flowStrength === d.flowStrength && s.flowEdges === d.flowEdges && s.flowBase === d.flowBase;
-  const ok = strainOk && bound && flow && own;
+  const supply = !s.lightShuts && s.flowFull === d.flowFull && s.supplyReach === d.supplyReach;
+  const joined = s.trailGrowth === d.trailGrowth && s.slimeRepels === d.slimeRepels;
+  const ok = strainOk && bound && flow && own && supply && joined;
   if (ok) return s;
+  const strain = { ...st, food: self, light: self, share: 1 };
+  for (const k of SHARED_CELL_KEYS) strain[k] = plain[k];
   return {
     ...s,
     scentDecay: st.decay,
@@ -1032,6 +1352,11 @@ function asJones(s: Settings): Settings {
     flow: false,
     flowEdges: d.flowEdges,
     flowBase: d.flowBase,
+    flowFull: d.flowFull,
+    supplyReach: d.supplyReach,
+    trailGrowth: d.trailGrowth,
+    slimeRepels: d.slimeRepels,
+    lightShuts: false,
     territory: false,
     drift: d.drift,
     frontFlux: d.frontFlux,
@@ -1040,7 +1365,7 @@ function asJones(s: Settings): Settings {
     flowStrength: d.flowStrength,
     lightGrowth: d.lightGrowth,
     slimeLife: d.slimeLife,
-    strains: strainOk ? s.strains : [{ ...st, food: self, light: self, share: 1 }],
+    strains: strainOk ? s.strains : [strain],
   };
 }
 
@@ -1060,6 +1385,22 @@ export function withRule(s: Settings): Settings {
 }
 
 /**
+ * The settings as a browser runs them that cannot run one agent per cell (ADR 0008). A strain can hold rules of shared
+ * cells that rest behind that rule (SHARED_CELL_KEYS). They go back to their defaults with it: otherwise they would act
+ * in this browser alone, in a scene or a link that never ran them (ADR 0109). Settings without the rule keep theirs.
+ */
+export function withoutRule(s: Settings): Settings {
+  if (!s.collisions) return constrain(s);
+  const plain = defaultStrain(0);
+  const strains = s.strains.map((st) => {
+    const next = { ...st };
+    for (const k of SHARED_CELL_KEYS) next[k] = plain[k];
+    return next;
+  });
+  return constrain({ ...s, collisions: false, strains });
+}
+
+/**
  * The settings in Jones' model: strain A alone, which follows or flees its own trail with weight 1, one agent per
  * cell (withRule()), one mean per step, and the bound values of asJones(). The panel's switch to Jones uses it.
  */
@@ -1068,4 +1409,20 @@ export function toJones(s: Settings): Settings {
   const self = (st.attraction[0] ?? 1) < 0 ? -1 : 1;
   const attraction = st.attraction.map((v, j) => (j === 0 ? self : v));
   return constrain({ ...withRule(s), model: 'jones', diffusion: 1, strains: [{ ...st, attraction }] });
+}
+
+/**
+ * The settings in the joined model (ADR 0138): its rules and its values (JOINED_MODEL), and its agent in every strain. A
+ * strain keeps its color, its share of the agents and its weights on the other strains, and it follows its own trail.
+ * The panel's switch to Slime mold uses it in a scene that has no settings of its own for the model.
+ */
+export function toJoined(s: Settings): Settings {
+  const { fixed, start, side, agent } = JOINED_MODEL;
+  const { food, light } = defaultStrain(0);
+  const strains = s.strains.map((st, i) => {
+    const attraction = st.attraction.map((v, j) => (j === i ? 1 : v));
+    return { ...st, ...agent, food, light, attraction };
+  });
+  const supplyReach = reachOn(start.supplyReach, side, longSide(s));
+  return constrain({ ...s, ...fixed, ...start, model: 'extended', supplyReach, strains });
 }

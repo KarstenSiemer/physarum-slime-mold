@@ -25,6 +25,14 @@ override SENSE_WALLS: bool = false;
 // t / (1 + t / K), K = P.model.x. sim.ts builds `advance` and `claim` with it only while K > 0, so the passes without
 // it keep the agents and trail of the code before it, bit for bit (sim.gpu.test.ts).
 override SATURATE: bool = false;
+//#if SHUT
+
+// Light shuts the way (ADR 0132). The lines between `//#if SHUT` and `//#endif` are part of the source only while the
+// setting is on (variant.ts). A lit cell (isShut()) then works as a wall for every move and for every spot of a tool or
+// a respawn. The sensors still read over it. This is true while a move walks its way (openWay()), so that wallIn() and
+// clearPath() count the light too.
+var<private> moving: bool = false;
+//#endif
 //#if FLOW
 
 // Flow in the tubes (ADR 0029, flow.wgsl). The lines between `//#if FLOW` and `//#endif` are part of the source only
@@ -80,6 +88,28 @@ struct Paid {
 @group(0) @binding(17) var<storage, read_write> paid: Paid;
 const PAY_RESPAWN = 13u; // the draw of a respawn that waits for the budget (paid.ts PAY_RESPAWN)
 //#endif
+//#if TRAIL
+
+// Growth on the trail (ADR 0133, joined.ts), where agents share cells and the flow runs. A dead agent comes to life on
+// trail of its strain from TRAIL_LEAST to TRAIL_MOST low levels of a tube (P.slimeLow).
+const TRAIL_LEAST = 0.45;
+const TRAIL_MOST = 18.0;
+//#endif
+//#if BACK
+
+// The way back (ADR 0133, joined.ts): a dead agent with a heading below 0 is on its way back through its tube to where
+// flow passes. Every start and every birth gives a heading of 0 or more, so the mark is free. Only with TRAIL and SUPPLY.
+const ON_WAY = -1.0;
+const AHEAD = 6.0;   // cells of one step of the way
+const WAYS = 8u;     // directions of a step
+const ALIVE_FROM = 0.01; // the flow memory from which the agent comes to life
+const HOMEWARD = 22u; // the random stream of the first direction
+//#endif
+//#if REPEL
+
+// The repellent of slime (ADR 0134, repel.wgsl), as the step before left it.
+@group(0) @binding(18) var repellent: texture_2d<f32>;
+//#endif
 
 // Separate random streams, so a tool or shrinkage never shifts the steering draws.
 const STEER = 0u;
@@ -98,7 +128,12 @@ fn habitable(c: i32) -> bool { return c >= 0 && !isWall(env[c]); }
 fn wallIn(w: vec2i) -> bool {
   let size = vec2i(i32(W()), i32(H()));
   if (any(w < vec2i(0)) || any(w >= size)) { return false; }
+//#if SHUT
+  let e = env[w.y * size.x + w.x];
+  if (!isWall(e) && !(moving && isShut(e))) { return false; }
+//#else
   if (!isWall(env[w.y * size.x + w.x])) { return false; }
+//#endif
   return P.cfg.z != 2u || distance(vec2f(w) + 0.5, 0.5 * vec2f(size)) <= dishRadius();
 }
 
@@ -133,12 +168,21 @@ fn clearanceAt(p: vec2f) -> i32 {
 // cell of the walk lies at most max(|Δx|, |Δy|) cells from the start cell (Chebyshev distance), so below `clear`, the
 // start cell's clearance (clearanceAt()), the walk cannot meet a wall. Skipped while the environment holds no walls.
 fn clearPath(p: vec2f, q: vec2f, clear: i32) -> bool {
+//#if SHUT
+  // The clearance counts the walls alone, so a move walks every cell on its way for the light.
+  if (P.extra.y == 0u && !moving) { return true; }
+//#else
   if (P.extra.y == 0u) { return true; }
+//#endif
   var c = vec2i(floor(p));
   let end = vec2i(floor(q));
   let span = abs(end - c);
   // The end cell is the start cell or beside it, so there is no cell in between, or no wall is near enough.
+//#if SHUT
+  if (span.x + span.y < 2 || (!moving && max(span.x, span.y) < clear)) { return true; }
+//#else
   if (span.x + span.y < 2 || max(span.x, span.y) < clear) { return true; }
+//#endif
   let d = q - p;
   let s = vec2i(sign(d));
   let len = length(d);
@@ -176,6 +220,17 @@ fn clearPath(p: vec2f, q: vec2f, clear: i32) -> bool {
   }
   return true;
 }
+//#if SHUT
+
+// Whether an agent may move from p to q, in the cell c: neither c nor a cell on the way is a wall or shut by light.
+fn openWay(p: vec2f, q: vec2f, c: i32, clear: i32) -> bool {
+  if (!habitable(c) || isShut(env[c])) { return false; }
+  moving = true;
+  let clean = clearPath(p, q, clear);
+  moving = false;
+  return clean;
+}
+//#endif
 
 // What the sensor at p of an agent at pos reads for strain s. A wall, a cell outside a closed arena and a wall
 // between the agent and the sensor read BLOCKED (ADR 0020). `clear` is the agent's clearance (clearPath).
@@ -238,10 +293,49 @@ fn sense(pos: vec2f, p: vec2f, s: u32, clear: i32, d: Drift) -> f32 {
 }
 //#endif
 
+//#if THICK
+// Thick trail and uneven steps (ADR 0109), where agents share cells (params.ts thickOn()). The lines between `//#if THICK` and
+// `//#endif` are part of the source only while a strain has a rule of them (variant.ts), and never with those of the
+// territory. thick-reference.ts is the CPU copy.
+// A step is at most this long, the limit of Step size in params.ts (variant.test.ts): clearPath() walks no farther.
+const STEP_MAX = 8.0;
+
+// k: the trail of strain s in the cell Look ahead cells from p along the heading h, as a share of Thick trail, at most
+// 1. It is 0 outside a closed arena. It takes the trail as it is, without the saturation of the sensors, and walls do
+// not block the look: it changes only the reach and the speed of the agent.
+fn thickness(p: vec2f, h: f32, s: u32) -> f32 {
+  let q = cellXY(vec2i(floor(p + P.lookAhead[s] * dir(h))));
+  if (q.x < 0) { return 0.0; }
+  return min(textureLoad(trail, q, 0)[s] / P.thickTrail[s], 1.0);
+}
+
+//#endif
+//#if REPEL
+// The repellent of slime at the sensor at p that reads `read` (ADR 0134); none at a blocked sensor. Every strain flees it
+// alike, with the weight 1: with the weight on light a strain that seeks light would seek slime.
+fn slimeAt(p: vec2f, read: f32) -> f32 {
+  if (read == BLOCKED) { return 0.0; }
+  return textureLoad(repellent, cellXY(vec2i(floor(p))), 0).x;
+}
+
+// Whether a sensor that reads a over the repellent ra lies better than one that reads b over rb. The repellent is up to
+// thousands of times as strong as the trail beside a colony, and a float32 of both would lose that trail. So the two
+// differences are compared, and where the repellent is even, the sensors turn the agent as if there were none.
+fn better(a: f32, ra: f32, b: f32, rb: f32) -> bool {
+  return select(a - b > ra - rb, a > b, ra == rb);
+}
+
+//#endif
 // Sense and rotate (Jones 2010, Fig. 3), then the random turn pCD. Returns the new heading.
 fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
   let sa = P.sensorAngle[s];
+//#if THICK
+  // On thick trail the sensors lie farther ahead, by the cube of k at the heading before the turn.
+  let k = thickness(a.pos, a.heading, s);
+  let so = P.sensorOffset[s] + P.sensorAdd[s] * (k * k * k);
+//#else
   let so = P.sensorOffset[s];
+//#endif
   let ra = P.rotationAngle[s];
 //#if TERRITORY
   // The cell of the agent, read once for its three sensors (ADR 0075).
@@ -255,6 +349,20 @@ fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
   let r = sense(a.pos, a.pos + so * dir(a.heading + sa), s, clear);
 //#endif
   var h = a.heading;
+//#if REPEL
+  let sf = slimeAt(a.pos + so * dir(a.heading), f);
+  let sl = slimeAt(a.pos + so * dir(a.heading - sa), l);
+  let sr = slimeAt(a.pos + so * dir(a.heading + sa), r);
+  if (better(f, sf, l, sl) && better(f, sf, r, sr)) {
+    // keep heading
+  } else if (better(l, sl, f, sf) && better(r, sr, f, sf)) {
+    h += select(-ra, ra, rand(rng) < 0.5);
+  } else if (better(r, sr, l, sl)) {
+    h += ra;
+  } else if (better(l, sl, r, sr)) {
+    h -= ra;
+  }
+//#else
   if (f > l && f > r) {
     // keep heading
   } else if (f < l && f < r) {
@@ -264,6 +372,7 @@ fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
   } else if (r < l) {
     h -= ra;
   }
+//#endif
   if (rand(rng) < P.randomTurn[s]) {
     h = rand(rng) * TAU;
   }
@@ -291,13 +400,58 @@ fn starved(a: Agent, id: u32) -> bool {
   if (q.x < 0) { return false; }
   let d = textureLoad(flowMemory, q, a.bits & 3u, 0).x;
   var r = rngSeed(id, STARVE);
+//#if SUPPLY
+  // Without supply an agent starves with the full chance, whatever the flow memory says (ADR 0132).
+  if (cutOff(textureLoad(flowMemory, q, a.bits & 3u, 0).w)) { return rand(&r) < F.e.x; }
+//#endif
   return rand(&r) < F.e.x * F.e.y / (d * d + F.e.y);
+}
+
+//#endif
+//#if BACK
+// The direction of WAYS in which the supply of its strain AHEAD cells away is greatest, or −1 where no free way leads to
+// more supply than here. The draw picks the first direction, so that equal ways are fair.
+fn homeward(a: Agent, id: u32) -> f32 {
+  let s = a.bits & 3u;
+  let clear = clearanceAt(a.pos);
+  var best = supplyOf(textureLoad(flowMemory, cellXY(vec2i(floor(a.pos))), s, 0).w);
+  var h = -1.0;
+  var r = rngSeed(id, HOMEWARD);
+  let first = u32(rand(&r) * f32(WAYS));
+  for (var k = 0u; k < WAYS; k++) {
+    let t = f32((first + k) % WAYS) * (TAU / f32(WAYS));
+    let p = a.pos + AHEAD * dir(t);
+    let q = cellXY(vec2i(floor(p)));
+    if (q.x < 0) { continue; }
+    let there = supplyOf(textureLoad(flowMemory, q, s, 0).w);
+//#if SHUT
+    if (there > best && openWay(a.pos, p, indexOf(q), clear)) {
+//#else
+    if (there > best && clearPath(a.pos, p, clear)) {
+//#endif
+      best = there;
+      h = t;
+    }
+  }
+  return h;
+}
+
+// One step of a dead agent on its way back. Without supply, or with no more of it near, it joins the reserve.
+fn goBack(a: ptr<function, Agent>, id: u32) {
+  let q = cellXY(vec2i(floor((*a).pos)));
+  var h = -1.0;
+  if (q.x >= 0 && !cutOff(textureLoad(flowMemory, q, (*a).bits & 3u, 0).w)) { h = homeward(*a, id); }
+  if (h < 0.0) {
+    (*a).heading = 0.0;
+    return;
+  }
+  (*a).pos = wrapPos((*a).pos + AHEAD * dir(h));
 }
 
 //#endif
 // While growth runs (P.growth.x: Gf, 0 without growth or without its test), the cut and a painted wall take the plasm
 // away (ADR 0039): an alive agent in the wound of a held cut, or under a wall, dies, and the colony grows back from the
-// margin. Without growth, placement() puts it elsewhere (ADR 0023, ADR 0038). The agent as the step found it.
+// margin. Without growth, placement() puts it elsewhere (ADR 0131). The agent as the step found it.
 fn removed(a: Agent) -> bool {
   if (P.growth.x == 0u) { return false; }
   return (P.tool.w == 2.0 && toolDistance(a.pos, P.tool.xy) < P.tool.z) || underWall(a);
@@ -311,8 +465,15 @@ fn shrinkage(a: ptr<function, Agent>, id: u32) -> bool {
     var r = rngSeed(id, SHRINK);
     alive = rand(&r) >= P.scent.w;
   }
+//#if BACK
+  if (alive) {
+    alive = !starved(*a, id);
+    if (!alive) { (*a).heading = ON_WAY; }
+  }
+//#else
 //#if FLOW
   if (alive) { alive = !starved(*a, id); }
+//#endif
 //#endif
   if (alive) { alive = !removed(*a); }
   (*a).bits = ((*a).bits & ~ALIVE) | select(0u, ALIVE, alive);
@@ -328,7 +489,12 @@ struct Spot {
 
 // A cell a tool may put an agent in: habitable, and with the rule empty at the start of the step (ADR 0008). Only
 // the rule reads `occ`, which `advance` binds but never reads.
+//#if SHUT
+// With Light shuts the way also not lit: no tool and no respawn puts an agent into the light (ADR 0132).
+fn openCell(c: i32) -> bool { return habitable(c) && !isShut(env[c]) && (P.cfg.w == 0u || occ[c] == 0u); }
+//#else
 fn openCell(c: i32) -> bool { return habitable(c) && (P.cfg.w == 0u || occ[c] == 0u); }
+//#endif
 
 //#if FLOW
 // Where the flow brings a dead agent to life (ADR 0029), or cell −1: the agent draws one random point of the grid. If
@@ -343,6 +509,17 @@ fn respawn(a: Agent, id: u32) -> Spot {
   let none = Spot(a.pos, a.heading, -1);
   if ((a.bits & ALIVE) != 0u) { return none; }
   var rng = rngSeed(id, RESPAWN);
+//#if BACK
+  // On its way back an agent comes to life where it is, once the cell is open, has supply, and holds a tube through which
+  // flow passes (ADR 0133). Until then it draws no other cell.
+  if (a.heading < 0.0) {
+    let at = cellXY(vec2i(floor(a.pos)));
+    if (!openCell(indexOf(at)) || (P.tool.w == 2.0 && toolDistance(a.pos, P.tool.xy) < P.tool.z)) { return none; }
+    let here = textureLoad(flowMemory, at, a.bits & 3u, 0);
+    if (cutOff(here.w) || here.y < F.c.z || here.x < ALIVE_FROM) { return none; }
+    return Spot(a.pos, rand(&rng) * TAU, indexOf(at));
+  }
+//#endif
   let p = vec2f(rand(&rng) * f32(W()), rand(&rng) * f32(H()));
   if (P.tool.w == 2.0 && toolDistance(p, P.tool.xy) < P.tool.z) { return none; }
   let q = cellXY(vec2i(floor(p)));
@@ -353,28 +530,57 @@ fn respawn(a: Agent, id: u32) -> Spot {
   if (!inTerritoryAt(q, a.bits & 3u)) { return none; }
 //#endif
   let m = textureLoad(flowMemory, q, a.bits & 3u, 0);
+//#if SUPPLY
+  // No dead agent comes to life where the supply is out (ADR 0132). No draw.
+  if (cutOff(m.w)) { return none; }
+//#endif
+//#if TRAIL
+  // Growth on the trail (ADR 0133): on trail of its strain, neither too thin nor too thick, and on ground that is not
+  // starved. Light stops growth makes the chance smaller on a lit cell, as for a birth (growth.wgsl lightStops()).
+  let near = textureLoad(trail, q, 0)[a.bits & 3u] / P.slimeLow[a.bits & 3u];
+  if (m.x * m.x >= F.e.y && near >= TRAIL_LEAST && near <= TRAIL_MOST &&
+      rand(&rng) < P.electrode.w * (1.0 - P.electrode.y * envOf(env[c]).z)) {
+    return Spot(wrapPos(p), rand(&rng) * TAU, c);
+  }
+//#endif
   if (m.y < F.c.z || rand(&rng) >= F.e.z * (m.x - F.e.w) / (1.0 - F.e.w)) { return none; }
   return Spot(wrapPos(p), rand(&rng) * TAU, c);
 }
 
 //#endif
 // An alive agent whose cell is a wall: a wall was painted onto it (ADR 0038). Only while a wall may lie over an alive
-// agent (P.extra.w, decision 8): a wall painted, or bytes or an agent written, since the agents were placed on open
+// agent (P.extra.w above 0, decision 8): a wall painted, or bytes or an agent written, since the agents were placed on open
 // cells (sim.ts reset()). So a scene with its own walls reads nothing more.
+// With Light shuts the way an agent in a lit cell counts as one under a wall (ADR 0132). This needs no P.extra.w: the
+// light of a scene may lie over the start of the agents.
 fn underWall(a: Agent) -> bool {
+//#if SHUT
+  if ((a.bits & ALIVE) == 0u) { return false; }
+  let c = cellOf(a.pos);
+  return c >= 0 && ((P.extra.w > 0u && isWall(env[c])) || isShut(env[c]));
+//#else
   if (P.extra.w == 0u || (a.bits & ALIVE) == 0u) { return false; }
   let c = cellOf(a.pos);
   return c >= 0 && isWall(env[c]);
+//#endif
 }
 
+// Whether the cell c of the grid holds plasm of strain s: its trail at the start of the step is at least the low
+// level of the strain (ADR 0131).
+fn hasPlasm(c: i32, s: u32) -> bool { return textureLoad(trail, cellCoord(u32(c)), 0)[s] >= P.slimeLow[s]; }
+
 // Inoculate takes a dead agent of the tool's strain, with the chance P.tool2.y, to a random point of the brush, and
-// never a living one. Cut takes a living agent in the wound to the first of 8 random points outside it whose cell
-// is open (Jones 2010, Sec. 4.3). An agent under a wall goes the cut's way, with or without a tool, and outside the
-// wound while the cut is held (ADR 0038): one loop of the stream TOOL, so an agent draws its points once in a step.
-// While growth runs, such an agent is dead here already (removed(), ADR 0039), and the loop places none.
-// After shrinkage, so a pure function of the agent as `claim` leaves it, the parameters, `env` and `occ`: `claim` and
-// `settle` find the same spot. With the rule the agent claims the cell like a move (`claim`), and only the winner goes
-// there (`settle`).
+// never a living one. Cut takes a living agent in the wound to the first point outside it whose cell is open. An agent
+// under a wall goes the cut's way, with or without a tool, and outside the wound while the cut is held (ADR 0038).
+// - In the extended model it goes back into its colony (ADR 0131): the cell must also hold plasm of its strain,
+//   and the points come from a square around the agent. Of the cut: 8 of a square of two radii to each side, then 8 of
+//   one twice as large. Under a wall: 8 of one square that reaches P.extra.w cells to each side, and at least as far as
+//   the first square of a held cut. It grows with the time since the wall was painted (pack.ts searchReach()).
+// - In the Jones model it goes to the first of 8 random points of the grid (Jones 2010, Sec. 4.3).
+// While growth runs, such an agent is dead here already (removed(), ADR 0039), and the loops place none.
+// After shrinkage, so a pure function of the agent as `claim` leaves it, the parameters, `env`, `occ` and the trail of the
+// step before: `claim` and `settle` find the same spot. With the rule the agent claims the cell like a move (`claim`),
+// and only the winner goes there (`settle`).
 fn placement(a: Agent, id: u32) -> Spot {
   let walled = underWall(a);
 //#if FLOW
@@ -390,10 +596,24 @@ fn placement(a: Agent, id: u32) -> Spot {
     let c = cellOf(p);
     if (openCell(c)) { return Spot(wrapPos(p), rand(&rng) * TAU, c); }
   } else if (walled || (cut && alive && toolDistance(a.pos, P.tool.xy) < P.tool.z)) {
-    for (var k = 0u; k < 8u; k++) {
-      let p = vec2f(rand(&rng) * f32(W()), rand(&rng) * f32(H()));
-      let c = cellOf(p);
-      if (openCell(c) && (!cut || toolDistance(p, P.tool.xy) >= P.tool.z)) { return Spot(wrapPos(p), a.heading, c); }
+    if (P.model.z == 0.0) {
+      var reach = 2.0 * select(8.0, max(8.0, P.tool.z), cut);
+      if (walled) { reach = max(reach, f32(P.extra.w)); }
+      let last = select(2.0 * reach, reach, walled);
+      for (; reach <= last; reach *= 2.0) {
+        for (var k = 0u; k < 8u; k++) {
+          let p = a.pos + reach * vec2f(2.0 * rand(&rng) - 1.0, 2.0 * rand(&rng) - 1.0);
+          let c = cellOf(p);
+          if (!openCell(c) || (cut && toolDistance(p, P.tool.xy) < P.tool.z)) { continue; }
+          if (hasPlasm(c, a.bits & 3u)) { return Spot(wrapPos(p), a.heading, c); }
+        }
+      }
+    } else {
+      for (var k = 0u; k < 8u; k++) {
+        let p = vec2f(rand(&rng) * f32(W()), rand(&rng) * f32(H()));
+        let c = cellOf(p);
+        if (openCell(c) && (!cut || toolDistance(p, P.tool.xy) >= P.tool.z)) { return Spot(wrapPos(p), a.heading, c); }
+      }
     }
   }
 //#if FLOW
@@ -433,9 +653,21 @@ fn advance(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) g
       let clear = clearanceAt(a.pos);
       var h = a.heading;
       if (senses()) { h = steer(a, s, &rng, clear); }
+//#if THICK
+      // On thick trail the step is longer, by k at the heading after the turn. Then a draw of the stream STEER, after
+      // those of steer(), makes it shorter or longer.
+      let base = P.stepSize[s] + P.stepAdd[s] * thickness(a.pos, h, s);
+      let uneven = 1.0 + P.stepNoise[s] * (2.0 * rand(&rng) - 1.0);
+      let p = a.pos + min(base * uneven, STEP_MAX) * dir(h);
+//#else
       let p = a.pos + P.stepSize[s] * dir(h);
+//#endif
       let c = cellOf(p);
+//#if SHUT
+      if (openWay(a.pos, p, c, clear)) {
+//#else
       if (habitable(c) && clearPath(a.pos, p, clear)) {
+//#endif
         a.pos = wrapPos(p);
         a.heading = h;
         atomicAdd(&counts[u32(c) * 4u + s], 1u);
@@ -444,6 +676,9 @@ fn advance(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) g
         a.heading = rand(&b) * TAU;
       }
     }
+//#if BACK
+    if (!alive && a.heading < 0.0) { goBack(&a, id); }
+//#endif
     agents[i] = a;
     count(alive, s);
   }
@@ -461,7 +696,11 @@ fn canClaim(a: Agent, c: i32, clear: i32) -> bool {
   // While the rules of stage 4 run, also a cell of the territory of the agent's strain (ADR 0068).
   if (!inTerritory(c, a.bits & 3u)) { return false; }
 //#endif
+//#if SHUT
+  return c != cellOf(a.pos) && openWay(a.pos, destination(a), c, clear) && occ[c] == 0u;
+//#else
   return habitable(c) && c != cellOf(a.pos) && occ[c] == 0u && clearPath(a.pos, destination(a), clear);
+//#endif
 }
 
 @compute @workgroup_size(256)
@@ -528,6 +767,10 @@ fn settle(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) gr
       let c = cellOf(p);
       // Moving inside the own cell is always allowed; otherwise the claim must have won.
       var ok = habitable(c) && c == cellOf(a.pos);
+//#if SHUT
+      // In a lit cell not even that, as under a wall.
+      ok = ok && !isShut(env[c]);
+//#endif
       if (!ok && canClaim(a, c, clearanceAt(a.pos))) { ok = atomicLoad(&claims[c]) == key(id); }
       if (ok) {
         a.pos = wrapPos(p);

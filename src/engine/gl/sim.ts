@@ -1,22 +1,30 @@
-import { BOUNDARIES, type Boundary, type Settings } from '../../model/params';
+import { BOUNDARIES, crowdOn, thickOn, type Boundary, type Settings } from '../../model/params';
+import { traceOn } from '../exposure-trace';
+import { GlTrace, type TraceScene } from './agent-light';
+import { countOn, laneOf, type Disc } from '../agents-on';
 import { at } from '../at';
 import { outlineRects, paintSegments, PendingOutlines, scissorRects, unionRects, type Rect } from '../brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from '../flow';
 import { NO_CELL, NO_SITES, SITE_BLOCK, type FlowSites } from '../sites';
+import { agentRules } from '../agent-rules';
+import { repelsOn } from '../repel';
 import { slimeModel, slimeSteps } from '../slime';
 import {
   CLEAR_TILE,
   growthOn,
   growthTests,
   packParams,
+  paintedWall,
   PARAMS_BYTES,
   pyramidLevels,
   startRounds,
   trailSaturation,
   type AgentTool,
+  type PaintedWall,
 } from '../pack';
 import { PAID_COUNT_LANES, PAID_COUNTS } from '../paid';
 import { SINK_STATE_LANES, SINK_SUM_WORDS } from '../sinks';
+import { doorRules, lightShutsOn, supplyOn, supplyRules } from '../supply';
 import { diffusePlanOf, sinkLevels, viewTrailOn } from '../sizing';
 import { packTerritory, territoryOn } from '../territory';
 import { grainsShown, TUBE_TILE, tubesShown } from '../tubes';
@@ -410,6 +418,11 @@ export class GlSim implements Sim {
   private front: Target | undefined;
   private am: Bit = 0;
   /**
+   * The repellent of slime (repel.frag, ADR 0134), 4 B per cell in two targets that the pass writes in turn; `now` is the
+   * current one. Held only while slime repels (repelsOn()), and the fit of the grid counts it then.
+   */
+  private repel: { targets: Pair<Target>; now: Bit } | undefined;
+  /**
    * The territory of each strain and the owners (ADR 0068; territory.frag; `territory` in ../sim.ts), while the rules
    * of stage 4 run: two targets of unsigned integers (R8UI), one byte per cell, that the push writes in turn, `tt` the
    * one that holds the territory now, and the owners in a third.
@@ -468,6 +481,8 @@ export class GlSim implements Sim {
    */
   private stream: Target | undefined;
   private streamStale = true;
+  /** The last places of the agents for the style Agents only, from the first frame that draws them (agentTrace()). */
+  private trace: GlTrace | undefined;
   /**
    * A wall was painted since the last clear: moves and sensors then check every cell they cross (agents.frag
    * clearPath, ADR 0020).
@@ -479,11 +494,12 @@ export class GlSim implements Sim {
    */
   private clearanceDue = false;
   /**
-   * An alive agent may stand on a wall cell: a wall was painted, or bytes or an agent were written, since the agents
-   * were last placed on open cells (reset()) or the environment was cleared. Only then does the agent pass read the
-   * wall byte of each agent's cell (tools.glsl underWall, ADR 0038, decision 8).
+   * The wall that was painted since the agents were last placed on open cells (reset()) or the environment was cleared.
+   * Bytes or an agent that a test writes count as one. Only then may an alive agent stand on a wall cell, and the agent
+   * pass reads the wall byte of each agent's cell (tools.glsl underWall, ADR 0038, decision 8). Its age and its radius say
+   * how far an agent under it looks for its colony (ADR 0131).
    */
-  private wallOverAgents = false;
+  private painted: PaintedWall | undefined;
   /** Per clearance tile: whether it holds a wall cell, and how far the nearest wall lies at least (walls.frag). */
   private readonly walled: Target;
   private readonly clearance: Target;
@@ -552,6 +568,7 @@ export class GlSim implements Sim {
         this.amount = [t(width, height, gl.R16UI), t(width, height, gl.R16UI)];
         this.front = t(width, height, gl.R32UI);
       }
+      if (repelsOn(settings)) this.repel = { targets: [t(width, height, gl.R32F), t(width, height, gl.R32F)], now: 0 };
       // So with the territory and the sinks while the rules of stage 4 run: no cell lies in a territory, and none was
       // a sink.
       if (territoryOn(settings)) {
@@ -868,8 +885,33 @@ export class GlSim implements Sim {
     return this.settings.collisions ? undefined : this.counts.texture;
   }
 
+  /** The last places of every agent, for a frame that draws the traces (sim.ts agentTrace()). */
+  agentTrace(): GlTrace {
+    const { width, height } = this.agentsTex[0];
+    const trace = (this.trace ??= new GlTrace(this.gl, this.prog.later.light().remember, this.agents, width, height));
+    if (!trace.holds(this.step)) trace.record(this.agentsTex[this.a].texture, this.step, this.traceScene);
+    return trace;
+  }
+
+  private get traceScene(): TraceScene {
+    const { strains, boundary } = this.settings;
+    return { grid: [this.width, this.height], wrap: boundary === 'wrap', strains };
+  }
+
+  /** Frees the last places: the look is off, or there is no memory for it. */
+  dropTrace() {
+    this.trace?.destroy();
+    this.trace = undefined;
+  }
+
   update(settings: Settings) {
     const switchedOn = settings.collisions && !this.settings.collisions;
+    // Light may lie over agents when it begins to shut the way: they then look for their colony as under a new wall.
+    if (lightShutsOn(settings) && !lightShutsOn(this.settings) && this.sources)
+      this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
+    // As sim.ts update().
+    if (settings.boundary !== this.settings.boundary) this.trace?.forget();
+    if (!traceOn(settings, this.agents, this.width * this.height)) this.dropTrace();
     // Moving first new settings make a new view of the same state, and the scent view's coarse map counts it as a change
     // of the scent (ADR 0027); the step after them changes the step count anyway.
     if (settings.stepOrder === 'move-first' || this.settings.stepOrder === 'move-first') this.revision++;
@@ -895,6 +937,8 @@ export class GlSim implements Sim {
     if (!flowOn(settings) && this.flow) this.dropFlow();
     // The memory fit counts the slime field only in the model that has it: the Jones model has no slime.
     if (!slimeModel(settings)) this.dropSlime();
+    // And the repellent only while slime repels.
+    if (!repelsOn(settings)) this.dropRepel();
     // It counts the territory only while the rules of stage 4 run (sizing.ts territoryBytesPerCell()).
     if (!territoryOn(settings)) this.dropTerritory();
     // The picture of the tubes holds its targets only while the settings show it, and the stream only while the view
@@ -1056,6 +1100,26 @@ export class GlSim implements Sim {
     this.stamped = false;
   }
 
+  /** The targets of the repellent of slime (../sim.ts ensureRepel()), made at their first use: no repellent. */
+  private ensureRepel() {
+    const { gl, width, height } = this;
+    this.repel ??= { targets: [target(gl, width, height, gl.R32F), target(gl, width, height, gl.R32F)], now: 0 };
+    return this.repel;
+  }
+
+  /** Frees the repellent of slime. */
+  private dropRepel() {
+    for (const t of this.repel?.targets ?? []) destroyTarget(this.gl, t);
+    this.repel = undefined;
+  }
+
+  /** For tests and measurements: the repellent of slime of every cell (ADR 0134; ../sim.ts readRepellent()). */
+  readRepellent(): Promise<Float32Array> {
+    if (!this.repel) return Promise.resolve(new Float32Array(0));
+    const rgba = readTarget(this.gl, this.repel.targets[this.repel.now]);
+    return Promise.resolve(Float32Array.from({ length: this.width * this.height }, (_, c) => rgba[c * 4] ?? 0));
+  }
+
   /**
    * For tests and measurements: the stamp of every cell as the field holds it (../slime.ts), one value per cell; only
    * zeros in the Jones model, which has no slime (../sim.ts readSlime()).
@@ -1149,10 +1213,14 @@ export class GlSim implements Sim {
     const gl = this.gl;
     this.changed();
     // init.frag starts every alive agent on an open cell, after the walls (ADR 0038, decision 8).
-    this.wallOverAgents = false;
+    this.painted = undefined;
+    // With Light shuts the way the light of the scene may lie over the start (ADR 0132).
+    if (this.sources && lightShutsOn(this.settings))
+      this.painted = { step: 0, radius: Math.max(this.width, this.height) };
     // The scent targets are cleared below, and without a food or a light no step adds scent.
     this.scentless = !this.sources;
     this.step = 0;
+    this.trace?.forget();
     this.sortedFor = -1;
     this.a = 0;
     this.p = 0;
@@ -1164,6 +1232,10 @@ export class GlSim implements Sim {
     for (const t of this.amount ?? []) clearUint(gl, t);
     if (this.front) clearUint(gl, this.front);
     this.stamped = false;
+    if (this.repel) {
+      for (const t of this.repel.targets) clear(gl, t);
+      this.repel.now = 0;
+    }
     // A reset clears the territory (ADR 0068): the engine writes the start territory after it (Engine.seedAtFood()).
     if (this.territory) for (const t of [...this.territory.copies, this.territory.owners]) clearUint(gl, t);
     this.tt = 0;
@@ -1235,6 +1307,9 @@ export class GlSim implements Sim {
       }
       this.encodeStep();
       this.step++;
+      // Only the places that the next frame shows.
+      if (this.trace && k >= steps - this.trace.places)
+        this.trace.record(this.agentsTex[this.a].texture, this.step, this.traceScene);
     }
   }
 
@@ -1366,7 +1441,13 @@ export class GlSim implements Sim {
       const k = EnvKind[stroke.kind];
       const pole = isPole(stroke.kind);
       if (b !== this.settings.boundary) foreign = true;
-      if (k === EnvKind.wall) [this.walls, this.wallOverAgents] = [true, true];
+      if (k === EnvKind.wall) {
+        this.walls = true;
+        this.painted = paintedWall(this.painted, this.step, stroke.radius);
+      }
+      // With Light shuts the way an agent under new light looks for its colony as one under a new wall (ADR 0132).
+      if (k === EnvKind.light && lightShutsOn(this.settings))
+        this.painted = paintedWall(this.painted, this.step, stroke.radius);
       if (releases(stroke.kind)) [this.sources, this.scentless] = [true, false];
       if (k !== EnvKind.erase) this.hasEnvironment = true;
       if (pole) this.hasElectrodes = true;
@@ -1521,7 +1602,7 @@ export class GlSim implements Sim {
     for (const t of this.amount ?? []) clearUint(this.gl, t);
     if (this.front) clearUint(this.gl, this.front);
     this.stamped = false;
-    [this.walls, this.wallOverAgents] = [false, false];
+    [this.walls, this.painted] = [false, undefined];
     this.hasEnvironment = false;
     this.hasElectrodes = false;
     // The scent that the targets hold stays until the next reset.
@@ -1586,6 +1667,17 @@ export class GlSim implements Sim {
     return sums.slice(0, strains).map(Math.round);
   }
 
+  async agentsOn(discs: readonly Disc[]): Promise<number[]> {
+    const { agents } = this;
+    const data = await readTargetAsync(this.gl, this.agentsTex[this.a]);
+    // The target can hold more texels than agents.
+    return countOn(data.subarray(0, agents * 4), (i) => (Math.round(data[i * 4 + 3] ?? 0) & 4) !== 0, discs);
+  }
+
+  async strainTrail(strain: number): Promise<Float32Array> {
+    return laneOf(await readTargetAsync(this.gl, this.currentTrail), strain);
+  }
+
   readAgents(): Promise<AgentState[]> {
     const data = readTarget(this.gl, this.agentsTex[this.a]);
     return Promise.resolve(
@@ -1641,8 +1733,10 @@ export class GlSim implements Sim {
     if (!Number.isInteger(index) || index < 0 || index >= this.agents) throw new RangeError(`No agent ${index}.`);
     const x = index % this.agentWidth;
     const y = Math.floor(index / this.agentWidth);
-    // A test can put an agent anywhere, also on a wall.
-    if (this.walls) this.wallOverAgents = true;
+    // A test can put an agent anywhere, also on a wall or into light that shuts the way.
+    if (this.walls || (this.sources && lightShutsOn(this.settings)))
+      this.painted = { step: this.step, radius: Math.max(this.width, this.height) };
+    this.trace?.forget();
     writeTarget(this.gl, this.agentsTex[this.a], x, y, 1, 1, new Float32Array([a.x, a.y, a.heading, a.bits & 7]));
   }
 
@@ -1671,7 +1765,6 @@ export class GlSim implements Sim {
     clear(this.gl, this.shape);
     const any = (channel: number) => data.some((v, i) => i % 4 === channel && v > 0);
     this.walls = any(0);
-    this.wallOverAgents = this.walls;
     [0, 1, 2].forEach((c) => (this.layers[c] = any(c)));
     this.hasElectrodes = any(3);
     this.dropPoles();
@@ -1683,12 +1776,17 @@ export class GlSim implements Sim {
     this.hasEnvironment = this.layers.some(Boolean) || this.hasElectrodes;
     this.sources = any(1) || any(2) || any(3);
     if (this.sources) this.scentless = false;
+    this.painted =
+      this.walls || (this.sources && lightShutsOn(this.settings))
+        ? { step: this.step, radius: Math.max(this.width, this.height) }
+        : undefined;
     this.shapeHeld = undefined;
     if (this.walls) this.clearanceDue = true;
   }
 
   destroy() {
     this.destroyed = true;
+    this.dropTrace();
     const gl = this.gl;
     const all = [...this.agentsTex, ...this.trail, ...this.scent, this.counts, this.env, this.shape, this.tally];
     all.push(this.noScent, ...this.order, ...this.orderLevels);
@@ -1705,6 +1803,7 @@ export class GlSim implements Sim {
     this.dropTubes();
     this.dropStream();
     this.dropSlime();
+    this.dropRepel();
     // The territory and the sinks of the rules of stage 4 (ADR 0068, ADR 0069).
     this.dropTerritory();
     gl.deleteBuffer(this.ubo);
@@ -1784,7 +1883,7 @@ export class GlSim implements Sim {
       step: this.step,
       tool,
       walls: this.walls,
-      wallOverAgents: this.wallOverAgents,
+      painted: this.painted,
       round,
       start: this.start,
     };
@@ -1798,6 +1897,18 @@ export class GlSim implements Sim {
    */
   private agentProgram(): Program {
     const senseWalls = this.walls && this.settings.model === 'extended';
+    // With the rules of ADR 0132, the joined rules (ADR 0133) and slime that repels (ADR 0134) the pass with their lines,
+    // and with those of every other rule of the settings.
+    const rules = agentRules(this.settings);
+    if (rules.length > 0) {
+      const territory = this.settings.collisions && territoryOn(this.settings);
+      const [saturate, thick] = [trailSaturation(this.settings) > 0, thickOn(this.settings)];
+      return this.prog.ruled(rules, senseWalls, saturate, flowOn(this.settings), territory, thick);
+    }
+    // With a rule of thick trail or uneven steps, the pass with THICK in place of every other, also with the flow. These
+    // rules run only where agents share cells, and there the rules of stage 4 do not run (thickOn(), territoryOn()).
+    if (thickOn(this.settings))
+      return this.prog.thick(senseWalls, trailSaturation(this.settings) > 0, flowOn(this.settings));
     // With the flow in the tubes, the pass in which agents starve and come to life by the flow memory (ADR 0029), and
     // with the rules of stage 4 move and come to life only onto the territory (ADR 0068).
     if (flowOn(this.settings)) {
@@ -1853,23 +1964,32 @@ export class GlSim implements Sim {
     const territory = s.collisions && territoryOn(s);
     // With walls a step measures their clearance first (updateClearance()), in both models.
     if (this.walls) sets.push(later.clearance);
-    if (flow) sets.push(later.flowing(senseWalls, saturate, territory));
+    // Of the rules of the agent pass only those of ADR 0132 act in the claim points and in growth.
+    const [rules, doors] = [agentRules(s), doorRules(s)];
+    if (doors.length > 0 && s.collisions) sets.push(later.ruledPoints(doors, flow, territory));
+    if (doors.length > 0 && growthOn(s)) sets.push(later.ruledGrowth(doors, flow, territory));
+    if (rules.length > 0) sets.push(later.ruled(rules, senseWalls, saturate, flow, territory, thickOn(s)));
+    else if (thickOn(s)) sets.push(later.thick(senseWalls, saturate, flow));
+    else if (flow) sets.push(later.flowing(senseWalls, saturate, territory));
     else if (saturate) sets.push(later.saturated);
     else if (senseWalls) sets.push(later.walled);
     // The rules of stage 4: the territory, the sinks, and the passes of the flow that take them.
     if (territory) sets.push(later.territory, later.sinks);
     if (growthOn(s)) sets.push(later.growth);
-    if (growthOn(s) && flow && !territory) sets.push(later.growthFlowing);
+    if (growthOn(s) && flow && !territory && doors.length === 0) sets.push(later.growthFlowing);
     const covered = s.coveredFood;
     const senseFirst = s.stepOrder === 'sense-first';
     for (const v of diffusePlanOf(s)) {
       const withCovered = covered && (senseFirst ? v.first : v.last);
       if (v.box) sets.push(later.box(withCovered, false));
+      else if (crowdOn(s) && (senseFirst ? v.first : v.last)) sets.push(later.crowd(covered));
       else if (withCovered) sets.push(later.covered);
     }
+    if (repelsOn(s)) sets.push(later.repel);
     if (slimeSteps(s) > 0) sets.push(later.slimeAmount, later.slimeFront, later.slime);
     if (flow) sets.push(later.flow);
     if (flow && flowEight(s)) sets.push(later.flowEight(territory));
+    if (supplyOn(s)) sets.push(later.flowSupply(supplyRules(s), territory, flowEight(s)));
     // What a frame draws from the state of a step.
     if (!senseFirst) for (const v of diffusePlanOf(s)) sets.push(v.box ? later.box(false, true) : later.view);
     if (flow && tubesShown(s)) sets.push(later.tubes);
@@ -1895,15 +2015,17 @@ export class GlSim implements Sim {
     const sinks = territory ? this.ensureSinks() : undefined;
     // With the rules the sensors read the mean pressure of the flow of the step before and what the sink of each cell
     // takes over its conductivity, of each strain (TERRITORY in agents.frag, ADR 0070, ADR 0075), which PASS 5 of
-    // flow.frag writes first, and the state and the counts of the paid births (ADR 0100): 16 samplers in all, the 16
-    // that every device has.
+    // flow.frag writes first, and the state of the paid births (ADR 0100): 15 samplers in all, of the 16 that every
+    // device has.
     if (flow && sinks) this.encodeDrift(flow, sinks);
     const pressures: Record<string, WebGLTexture> =
       flow && sinks ? { pressures: sinks.pressures.texture, takes: sinks.takes.texture } : {};
-    // With the rules of stage 4, mode 3 reads the budget and the counts of the step (ADR 0100): 16 samplers in all.
-    const paidTextures: Record<string, WebGLTexture> = sinks
-      ? { paidState: sinks.state[this.st].texture, paidCounts: sinks.counts.texture }
-      : {};
+    // With the rules of stage 4, mode 3 reads the budget and, through `claims`, the counts of the step (ADR 0100).
+    const paidTextures: Record<string, WebGLTexture> = sinks ? { paidState: sinks.state[this.st].texture } : {};
+    // The sensors read the repellent of slime that the step before left (REPEL in agents.frag, ADR 0134). With the rules
+    // of stage 4 that is the 16th sampler, and every device has 16.
+    const repel = repelsOn(this.settings) ? this.ensureRepel() : undefined;
+    const repellent: Record<string, WebGLTexture> = repel ? { repellent: repel.targets[repel.now].texture } : {};
     const agentPass = (mode: number, src: Target, dst: Target, occ: WebGLTexture, claims: WebGLTexture) => {
       this.pass(
         agentProgram,
@@ -1920,6 +2042,7 @@ export class GlSim implements Sim {
           ...held,
           ...pressures,
           ...paidTextures,
+          ...repellent,
         },
         { agentWidth: this.agentWidth, mode },
       );
@@ -1938,13 +2061,18 @@ export class GlSim implements Sim {
       if (sinks) {
         clear(gl, sinks.counts);
         this.countPaid(sinks, B, [MARKS.waits, MARKS.died]);
-        agentPass(3, B, A, occ.texture, dummy);
+        agentPass(3, B, A, occ.texture, sinks.counts.texture);
         claimed = A;
       }
       clear(gl, col.claims);
-      // A tool's spot needs the occupancy (tools.glsl placement), and a spot of the flow its memory and the territory.
-      const claimPoints = territory ? this.prog.territory().points : flow ? this.prog.flow().points : this.prog.points;
-      const spots = { occ: occ.texture, ...flowMemory, ...held };
+      // A tool's spot needs the occupancy and the trail of the agent passes (tools.glsl placement), and a spot of the flow
+      // its memory and the territory.
+      const rules = doorRules(this.settings);
+      const plain = () =>
+        territory ? this.prog.territory().points : flow ? this.prog.flow().points : this.prog.points;
+      const claimPoints =
+        rules.length > 0 ? this.prog.ruledPoints(rules, flow !== undefined, territory !== undefined) : plain();
+      const spots = { occ: occ.texture, trail: this.trail[this.p].texture, ...flowMemory, ...held };
       this.points(1, col.claims, gl.MAX, claimed, [0, 0, 0, 0], spots, claimPoints);
       if (sinks) {
         // Settle into B, and count the respawns that came to life.
@@ -1974,9 +2102,13 @@ export class GlSim implements Sim {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.mrt[out]);
       gl.viewport(0, 0, this.width, this.height);
       // The pass that adds the step's sources (diffuse.frag): the last moving first, the first sensing first (ADR 0027);
-      // with covered food while it is on.
-      const withCovered = covered && (senseFirst ? v.first : v.last);
-      const d = v.box ? this.prog.box(withCovered, false) : withCovered ? this.prog.covered() : this.prog.diffuse;
+      // with covered food while it is on, and with the limit of a crowd while a strain has one. The window above 3 × 3
+      // belongs to the Jones model, which has no such limit.
+      const withSources = senseFirst ? v.first : v.last;
+      const withCovered = covered && withSources;
+      const plain = () => (withCovered ? this.prog.covered() : this.prog.diffuse);
+      const crowd = crowdOn(this.settings) && withSources;
+      const d = v.box ? this.prog.box(withCovered, false) : crowd ? this.prog.crowd(covered) : plain();
       gl.useProgram(d.program);
       textures(gl, d.program, {
         trailIn: this.trail[this.p].texture,
@@ -1994,6 +2126,17 @@ export class GlSim implements Sim {
       }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.p = out;
+    }
+    // The repellent of slime (ADR 0134) before the stamps: it reads the slime as the step before left it (repel.frag).
+    if (repel) {
+      const { targets, now } = repel;
+      const read = {
+        fieldIn: targets[now].texture,
+        env: this.env.texture,
+        stamps: this.ensureSlime().stamps.texture,
+      };
+      this.pass(this.prog.repel(), targets[flip(now)], read, {});
+      repel.now = flip(now);
     }
     // The stamps of the slime field, from the trail after the step's diffusion, while the slime has a life time
     // (slime.frag; encodeSlime in ../sim.ts, ADR 0055): a cell that holds plasm gets the stamp of the step, and the
@@ -2406,7 +2549,11 @@ export class GlSim implements Sim {
     // Over 8 neighbours (EIGHT in flow.frag, ADR 0086), the update and the pressure of that variant, with the sinks or
     // without them.
     const eight = flowEight(this.settings) ? this.prog.flowEight(stage4 !== undefined) : undefined;
-    const update = eight?.update ?? taking?.update ?? programs.update;
+    // With a supply from the foods the update that writes it (SUPPLY in flow.frag, ADR 0132).
+    const supply = supplyOn(this.settings)
+      ? this.prog.flowSupply(supplyRules(this.settings), stage4 !== undefined, eight !== undefined)
+      : undefined;
+    const update = supply ?? eight?.update ?? taking?.update ?? programs.update;
     const iterate = eight?.pressure ?? taking?.pressure ?? programs.pressure;
     const env = this.env.texture;
     const [m, next] = [this.flowM, flip(this.flowM)];
@@ -2505,7 +2652,11 @@ export class GlSim implements Sim {
     // ADR 0068): it reads the territory that the agent pass of the step read. It also marks the agents of the front of
     // the births that the flux pays and writes their keys, from the sink rates of the step before (ADR 0071).
     const paid = territory.territory ? sinks : undefined;
-    const test = paid ? this.prog.territory().test : flow ? this.prog.growthFlowing() : p.test;
+    // With the rules of ADR 0132 no child in the light, and none far from the supply.
+    const rules = doorRules(this.settings);
+    const ruled = rules.length > 0 ? this.prog.ruledGrowth(rules, flow !== undefined, paid !== undefined) : undefined;
+    const plain = () => (paid ? this.prog.territory().test : flow ? this.prog.growthFlowing() : p.test);
+    const test = ruled ? ruled.test : plain();
     this.pass(
       test,
       paid ? this.withKeys(tested, paid) : tested,
@@ -2530,7 +2681,7 @@ export class GlSim implements Sim {
       // points below claim the neighbour for it. It reads the budget of the state of the step before.
       const stage4 = this.prog.territory();
       this.pass(
-        stage4.rank,
+        ruled?.rank ?? stage4.rank,
         this.agentsTex[flip(this.a)],
         {
           agentsIn: this.agentsTex[this.a].texture,
@@ -2729,9 +2880,11 @@ export class GlSim implements Sim {
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
     gl.viewport(0, 0, dst.width, dst.height);
     gl.useProgram(p.program);
-    // Kinds 1 and 5 read env and occ. Both are bound always: an active sampler on the target is a feedback loop.
+    // Kinds 1 and 5 read env and occ, and kind 1 the trail. All are bound always: an active sampler on the target is a
+    // feedback loop.
     const order = this.order[this.o].texture;
-    textures(gl, p.program, { agents: agents.texture, order, env: this.env.texture, occ: this.env.texture, ...more });
+    const env = this.env.texture;
+    textures(gl, p.program, { agents: agents.texture, order, env, occ: env, trail: env, ...more });
     gl.uniform1i(p.loc('agentWidth'), this.agentWidth);
     gl.uniform1i(p.loc('kind'), kind);
     gl.uniform1i(p.loc('tallySide'), TALLY_SIDE);

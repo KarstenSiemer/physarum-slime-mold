@@ -8,6 +8,7 @@ uniform vec2 texel;      // 1 / source size
 uniform vec2 outSize;    // target size
 uniform float gain;
 uniform float black;
+uniform vec4 gains; // the factor of each strain for Balance strains (ADR 0113)
 uniform int mode;
 
 out vec4 result;
@@ -23,7 +24,8 @@ void main() {
     for (int y = 0; y < 2; y++) {
       for (int x = 0; x < 2; x++) sum += texelFetch(trail, min(base + ivec2(x, y), size), 0);
     }
-    vec4 avg = 0.25 * sum;
+    // Each strain times its factor of Balance strains first, then the black level off (bloom.wgsl).
+    vec4 avg = 0.25 * sum * gains;
     float t = avg.x + avg.y + avg.z + avg.w;
     vec4 v = avg * (max(t - black, 0.0) / max(t, 1e-20)) * gain;
     vec4 bright = max(v - vec4(THRESHOLD), vec4(0.0));

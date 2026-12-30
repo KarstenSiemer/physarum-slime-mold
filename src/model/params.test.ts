@@ -4,6 +4,7 @@ import {
   capacityOf,
   constrain,
   CROWN_LEVERS,
+  crowdOn,
   crownLevers,
   decayForReach,
   defaultSettings,
@@ -19,11 +20,19 @@ import {
   sanitize,
   scentReach,
   scentReachSpec,
+  SHARED_CELL_KEYS,
+  offJoined,
+  ruleSet,
+  sharesCells,
   snap,
   STEP_ORDERS,
   strainLike,
   strainSpec,
+  thickAdds,
+  thickOn,
+  toJoined,
   toJones,
+  withoutRule,
   withRule,
   type Settings,
   type Spec,
@@ -231,9 +240,10 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
   });
 
   it('keeps growth off in the patterns, in the scenes where agents share cells and in a link without it', () => {
-    // The scenes of Start here and of Experiments run the rules of the organism, with growth (ADR 0064): each starts
+    // Most scenes run the rules of the organism, with growth (ADR 0064): each starts
     // as a small colony on a food and grows from it (ADR 0025, 0029, 0031). The Coarsening network and the Voronoi
-    // diagram have the growth and shrinkage of their papers (ADR 0045, ADR 0048). The Maze does not grow (ADR 0052).
+    // diagram have the growth and shrinkage of their papers (ADR 0045, ADR 0048). The slime circuits grow too (ADR 0121, ADR 0122).
+    // The Maze does not grow (ADR 0052). Living dish grows by another rule, on its trail (ADR 0133).
     const grows = [
       'three-networks',
       'two-networks',
@@ -253,11 +263,27 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
       'y-maze-blank',
       'slime-everywhere',
       'crown',
+      'gate-or-and',
+      'stair-light',
+      'two-of-three',
+      'one-plus-one',
+      'adds-0-to-3',
+      'city-london',
+      'city-paris',
+      'city-berlin',
+      'city-madrid',
+      'city-rome',
+      'city-moscow',
+      'city-seoul',
+      'city-beijing',
+      'country-japan',
+      'country-germany',
+      'country-usa',
     ];
     for (const p of PRESETS) {
       const s = p.settings();
       expect(s.growth, p.id).toBe(grows.includes(p.id));
-      if (!grows.includes(p.id)) expect(s.capacity, p.id).toBe(0);
+      if (!grows.includes(p.id)) expect(s.capacity, p.id).toBe(p.id === 'living-dish' ? 1.68 : 0);
       const old = Object.fromEntries(
         Object.entries(s).filter(([k]) => !k.startsWith('growth') && !k.startsWith('shrink') && k !== 'capacity'),
       );
@@ -373,7 +399,7 @@ describe('flow in the tubes (ADR 0029)', () => {
     expect(globalSpec.flowStrength).toMatchObject({ min: 0.1, max: 32, log: true });
   });
 
-  it('is on in every scene of Start here and of Experiments, and in the Maze (ADR 0029, ADR 0032, ADR 0064)', () => {
+  it('is on in every scene with the rules of the organism, in the Maze, in the light circuits and in Living dish (ADR 0029, 0064, 0104, 0132, 0133)', () => {
     const flowing = [
       'three-networks',
       'two-networks',
@@ -391,9 +417,25 @@ describe('flow in the tubes (ADR 0029)', () => {
       'y-maze-blank',
       'slime-everywhere',
       'crown',
+      'stair-light',
+      'two-of-three',
+      'one-plus-one',
+      'adds-0-to-3',
+      'city-london',
+      'city-paris',
+      'city-berlin',
+      'city-madrid',
+      'city-rome',
+      'city-moscow',
+      'city-seoul',
+      'city-beijing',
+      'country-japan',
+      'country-germany',
+      'country-usa',
       'maze',
     ];
-    expect(PRESETS.filter((p) => p.settings().flow).map((p) => p.id)).toEqual(flowing);
+    const flows = PRESETS.filter((p) => p.settings().flow).map((p) => p.id);
+    expect(flows.sort()).toEqual([...flowing, 'living-dish'].sort());
     for (const p of PRESETS) if (p.settings().flow) expect(p.settings().model, p.id).toBe('extended');
   });
 
@@ -447,15 +489,29 @@ describe('Slime life time (ADR 0055)', () => {
     expect(globalSpec.slimeLife).toMatchObject({ label: 'Slime life time', min: 0, max: 240, step: 1 });
     // The help says what 0 means, and what the time does with the flow.
     expect(globalSpec.slimeLife.help).toContain('At 0 the model has no slime.');
-    // The picture draws the slime (decision 8), and only the rules of the growth front read it (ADR 0088).
+    // The picture draws the slime (decision 8). Two rules read it: slime that repels (ADR 0134) and those of the growth
+    // front (ADR 0088).
     expect(globalSpec.slimeLife.help).toContain('as a wet film on the ground');
-    expect(globalSpec.slimeLife.help).toContain('Without the rules of the growth front no rule reads the slime');
-    expect(globalSpec.slimeLife.help).toContain('the growth front takes less flux on slime (Weight on slime)');
+    expect(globalSpec.slimeLife.help).toContain('Two rules read the slime, and without them it changes no run.');
+    expect(globalSpec.slimeLife.help).toContain('that front takes less flux on slime (Weight on slime)');
     expect(globalSpec.slimeLife.help).toContain('With Flow in the tubes');
   });
 
-  it('is the default in every scene, so a scene keeps the time of its starved ground', () => {
-    for (const p of PRESETS) expect(p.settings().slimeLife, p.id).toBe(144);
+  it('is the default in every scene but Closed rim, Siege, Wide weave and the slime circuits, so a scene keeps the time of its starved ground', () => {
+    // Closed rim has no slime: over a long run its film turns the holes of the net grey (ADR 0110). Siege was made
+    // from it (ADR 0112). Wide weave has none for the same reason (ADR 0124).
+    // The slime circuits were measured without the slime (ADR 0121, ADR 0122).
+    const none = [
+      'closed-rim',
+      'siege',
+      'wide-weave',
+      'gate-or-and',
+      'stair-light',
+      'two-of-three',
+      'one-plus-one',
+      'adds-0-to-3',
+    ];
+    for (const p of PRESETS) expect(p.settings().slimeLife, p.id).toBe(none.includes(p.id) ? 0 : 144);
   });
 
   it('is 0 for a link from before the slime field, in the extended model', () => {
@@ -641,6 +697,12 @@ describe('the Jones model', () => {
         food: pick([-1, 0, 0.4, 1]),
         light: pick([0, 1, 2]),
         share: pick([0.5, 1]),
+        sensorAdd: pick([0, 0, 20]),
+        stepAdd: pick([0, 0, 4]),
+        thickTrail: pick([40, 40, 90]),
+        lookAhead: pick([0, 0, 4]),
+        stepNoise: pick([0, 0, 0.5]),
+        crowdLimit: pick([0, 0, 64]),
         attraction: [pick([-1, -0.5, 0, 0.5, 1]), 0, 0, 0],
       }));
       const s = constrain({
@@ -660,6 +722,7 @@ describe('the Jones model', () => {
       expect(jonesFits(s)).toBe(true);
       expect([s.scentDecay, s.trailSaturation, s.density <= 1]).toEqual([st?.decay, 0, true]);
       expect([st?.food, st?.light, st?.share]).toEqual([st?.attraction[0], st?.attraction[0], 1]);
+      for (const k of SHARED_CELL_KEYS) expect(st?.[k], k).toBe(defaultStrain(0)[k]);
       expect(toJones(s)).toEqual(s);
     }
   });
@@ -712,6 +775,193 @@ describe('runsAsJones (links from before the model switch)', () => {
     expect(runsAsJones({ ...s, flow: true })).toBe(false);
     expect(runsAsJones({ ...s, diffusion: 2 })).toBe(false);
     expect(runsAsJones({ ...s, collisions: false })).toBe(false);
+  });
+});
+
+// The rules of agents that share cells: a longer reach and longer steps on thick trail, uneven steps and the limit of
+// a crowd. They belong to the extended model without One agent per cell.
+describe('the rules of shared cells', () => {
+  const rules = { sensorAdd: 30, stepAdd: 4.55, thickTrail: 60, lookAhead: 4, stepNoise: 0.5, crowdLimit: 16 };
+  const off = { sensorAdd: 0, stepAdd: 0, thickTrail: 40, lookAhead: 0, stepNoise: 0, crowdLimit: 0 };
+  const base: Settings = { ...defaultSettings(), model: 'extended', collisions: false };
+  const withRules = (patch: Partial<Strain>, s = base): Settings => ({
+    ...s,
+    strains: [{ ...defaultStrain(0), ...patch }],
+  });
+  const shared = (s: Settings, i = 0) => Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, s.strains[i]?.[k]]));
+
+  it('are off by default, in every scene but Living dish, Closed rim and Siege and for a link without them', () => {
+    expect([...SHARED_CELL_KEYS].sort()).toEqual(Object.keys(rules).sort());
+    expect(shared(defaultSettings())).toEqual(off);
+    // Closed rim (ADR 0110), Siege (ADR 0112) and Living dish (ADR 0133) are the scenes of these rules; presets.test.ts
+    // holds their values.
+    for (const p of PRESETS.filter((x) => !['living-dish', 'closed-rim', 'siege'].includes(x.id)))
+      for (const s of [p.settings(), sanitize(p.settings())]) {
+        expect([thickOn(s), crowdOn(s)], p.id).toEqual([false, false]);
+        s.strains.forEach((_, i) => {
+          expect(shared(s, i), p.id).toEqual(off);
+        });
+      }
+    expect(shared(sanitize({ model: 'extended', strains: [{ sensorOffset: 3 }] }))).toEqual(off);
+  });
+
+  it('come from a link inside their ranges, Thick trail and Crowd limit as whole numbers', () => {
+    const read = (strain: Record<string, unknown>) => shared(sanitize({ model: 'extended', strains: [strain] }));
+    expect(read(rules)).toEqual(rules);
+    expect(read(Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, 1e9])))).toEqual({
+      sensorAdd: 63,
+      stepAdd: 7.9,
+      thickTrail: 1000,
+      lookAhead: 16,
+      stepNoise: 1,
+      crowdLimit: 1000,
+    });
+    expect(read(Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, -1e9])))).toEqual({ ...off, thickTrail: 1 });
+    expect(read(Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, 'x'])))).toEqual(off);
+    for (const [v, thick, crowd] of [
+      [1e-300, 1, 0],
+      [0.4, 1, 0],
+      [0.6, 1, 1],
+      [29.5, 30, 30],
+    ] as const)
+      expect(read({ thickTrail: v, crowdLimit: v }), `${v}`).toMatchObject({ thickTrail: thick, crowdLimit: crowd });
+  });
+
+  it('run only in the extended model without One agent per cell', () => {
+    for (const model of ['jones', 'extended'] as const)
+      for (const collisions of [false, true]) {
+        const s = withRules(rules, { ...base, model, collisions });
+        const on = model === 'extended' && !collisions;
+        expect([sharesCells(s), thickOn(s), crowdOn(s)], `${model} ${collisions}`).toEqual([on, on, on]);
+      }
+  });
+
+  // ADR 0138: the joined model is the extended one with shared cells, the flow and Growth on the trail.
+  it('make the joined model with the flow and Growth on the trail', () => {
+    const joined: Settings = { ...base, model: 'extended', collisions: false, flow: true, trailGrowth: 0.1 };
+    expect(ruleSet(joined)).toBe('joined');
+    for (const patch of [{ collisions: true }, { flow: false }, { trailGrowth: 0 }])
+      expect(ruleSet({ ...joined, ...patch }), JSON.stringify(patch)).toBe('extended');
+    expect(ruleSet({ ...joined, model: 'jones' })).toBe('jones');
+  });
+
+  // The table is the source of the scene Living dish too, so these numbers are written out here once.
+  it('have one table for the joined model, and toJoined() gives it to every scene', () => {
+    const rules = {
+      ...{ model: 'extended', collisions: false, growth: false, territory: false, stepOrder: 'move-first' },
+      ...{ diffusion: 1, meanWindow: 3, trailSaturation: 0, shrink: 0, coveredFood: false, flow: true },
+      ...{ flowEdges: 8, flowBase: 0.02, flowFull: 1, density: 1.2, capacity: 1.68, foodStrength: 0.03 },
+      ...{ scentDecay: 0.1, flowStrength: 24, trailGrowth: 0.01, slimeLife: 144, slimeRepels: 0.08 },
+    };
+    const dish = PRESETS.find((p) => p.id === 'living-dish')?.settings();
+    expect(dish).toMatchObject({ ...rules, supplyReach: 2200 });
+    const { color: _, share: __, attraction: ___, ...agent } = dish?.strains[0] ?? defaultStrain(0);
+    for (const p of PRESETS) {
+      const s = p.settings();
+      const t = toJoined(s);
+      expect([ruleSet(t), offJoined(t)], p.id).toEqual(['joined', []]);
+      expect(t, p.id).toMatchObject(rules);
+      expect(toJoined(t), p.id).toEqual(t);
+      expect(sanitize(JSON.parse(JSON.stringify(t))), p.id).toEqual(t);
+      expect([t.lattice, t.resolution, t.layout, t.boundary, t.style, t.lightShuts], p.id).toEqual(
+        [s.lattice, s.resolution, s.layout, s.boundary, s.style, s.lightShuts], // the scene stays the scene
+      );
+      t.strains.forEach((st, i) => {
+        const [was, others] = [s.strains[i], (a?: number[]) => a?.filter((_v, j) => j !== i)];
+        expect(st, p.id).toMatchObject({ ...agent, color: was?.color, share: was?.share });
+        expect([st.attraction[i], others(st.attraction)], p.id).toEqual([1, others(was?.attraction)]);
+      });
+    }
+  });
+
+  it('give the joined model a Supply reach that fits the grid', () => {
+    const reach = (patch: Partial<Settings>) => toJoined({ ...base, ...patch }).supplyReach;
+    expect(reach({ lattice: [896, 896] })).toBe(2200);
+    expect(reach({ lattice: [200, 100] })).toBe(500);
+    expect(reach({ lattice: null, resolution: 2048 })).toBe(5050);
+    expect(reach({ lattice: [3072, 1728] })).toBe(6000);
+  });
+
+  it('name what differs from the rules that the joined model fixes, and only there', () => {
+    const joined = toJoined(base);
+    const other: Partial<Settings> = { stepOrder: 'sense-first', diffusion: 2, trailSaturation: 30, shrink: 0.001 };
+    expect(offJoined({ ...joined, ...other, coveredFood: true, flowEdges: 4, flowBase: 0.002, flowFull: 0.5 })).toEqual(
+      [
+        ...['Step order', 'Diffusion passes', 'Trail saturation', 'Random shrinkage', 'Covered food releases less'],
+        ...['Flow over 8 neighbours', 'Base conductance', 'Trail of a full tube'],
+      ],
+    );
+    // The values with a slider are free.
+    expect(offJoined({ ...joined, density: 0.5, flowStrength: 90, supplyReach: 0, slimeRepels: 0 })).toEqual([]);
+    expect(offJoined({ ...joined, ...other, trailGrowth: 0 })).toEqual([]);
+  });
+
+  it('turn on with their own settings, for any of the first four strains', () => {
+    const on = (patch: Partial<Strain>) => [thickOn(withRules(patch)), crowdOn(withRules(patch))];
+    expect(on({ sensorAdd: 0.5 })).toEqual([true, false]);
+    expect(on({ stepAdd: 0.05 })).toEqual([true, false]);
+    expect(on({ stepNoise: 0.05 })).toEqual([true, false]);
+    expect(on({ crowdLimit: 1 })).toEqual([false, true]);
+    // Thick trail and Look ahead do nothing alone, and a crowd limit below 1 is off.
+    expect(on({ thickTrail: 7, lookAhead: 4, crowdLimit: 0.4 })).toEqual([false, false]);
+    for (const at of [1, 3, 4]) {
+      const s = { ...base, strains: Array.from({ length: 5 }, (_, i) => ({ ...defaultStrain(i), ...off })) };
+      s.strains[at] = { ...defaultStrain(at), ...rules };
+      expect([thickOn(s), crowdOn(s)], `${at}`).toEqual([at < MAX_STRAINS, at < MAX_STRAINS]);
+    }
+  });
+
+  it('keep the values while One agent per cell is on', () => {
+    const s = constrain(withRules(rules));
+    const back = constrain({ ...constrain({ ...s, collisions: true }), collisions: false });
+    expect(shared(constrain({ ...s, collisions: true }))).toEqual(rules);
+    expect(shared(back)).toEqual(rules);
+    // A strain added to such a scene takes them from strain A.
+    expect(strainLike({ ...defaultStrain(0), ...rules }, 1)).toMatchObject(rules);
+  });
+
+  it('go with One agent per cell in a browser that cannot run it, and stay without it (withoutRule)', () => {
+    const resting = constrain({ ...withRules(rules), collisions: true, density: 0.5 });
+    resting.strains.push({ ...defaultStrain(1), ...rules });
+    const s = withoutRule(resting);
+    expect([s.collisions, s.density, thickOn(s), crowdOn(s)]).toEqual([false, 0.5, false, false]);
+    expect([shared(s, 0), shared(s, 1)]).toEqual([off, off]);
+    expect(shared(resting)).toEqual(rules);
+    // Agents shared their cells for the sender too: the rules acted there and act here.
+    const acting = constrain(withRules(rules));
+    expect(withoutRule(acting)).toEqual(acting);
+    // Growth needs the rule and goes with it (constrain()).
+    expect(withoutRule({ ...resting, growth: true }).growth).toBe(false);
+  });
+
+  it('are no settings of the Jones model: the model binds them to their defaults', () => {
+    const network = presetById('network')?.settings();
+    if (!network) throw new Error('no preset network');
+    const st = network.strains[0] ?? defaultStrain(0);
+    for (const k of SHARED_CELL_KEYS) {
+      const s = constrain({ ...network, strains: [{ ...st, [k]: rules[k] }] });
+      expect(s, k).toEqual(network);
+      expect(constrain(s), k).toBe(s);
+    }
+    expect(shared(toJones(withRules(rules)))).toEqual(off);
+  });
+
+  it('keep a link without a model extended when one of them acts (runsAsJones)', () => {
+    const s = { ...base, collisions: true, density: 0.15 };
+    expect(runsAsJones(withRules({ thickTrail: 7, lookAhead: 4 }, s))).toBe(true);
+    for (const k of ['sensorAdd', 'stepAdd', 'stepNoise', 'crowdLimit'] as const)
+      expect(runsAsJones(withRules({ [k]: rules[k] }, s)), k).toBe(false);
+  });
+
+  it('keep the sums inside the ranges of Sensor distance and Step size (thickAdds)', () => {
+    const adds = (sensorOffset: number, sensorAdd: number, stepSize: number, stepAdd: number) => {
+      const { sensor, step } = thickAdds({ sensorOffset, sensorAdd, stepSize, stepAdd });
+      return [sensor, step];
+    };
+    expect(adds(1.5, 30, 0.45, 4.55)).toEqual([30, 4.55]);
+    expect(adds(60, 60, 6, 6)).toEqual([4, 2]);
+    expect(adds(64, 1, 8, 1)).toEqual([0, 0]);
+    expect(adds(70, 1, 9, 1)).toEqual([0, 0]);
   });
 });
 
@@ -972,11 +1222,13 @@ describe('the levers that the switch of the rules sets (ADR 0098)', () => {
 // in every scene with Flow in the tubes. Every scene but the Crown of veins has 4 neighbours and 0.02; the Crown has
 // the 8 and 0.002 of the crown of ADR 0084 (ADR 0087).
 describe('the neighbours and the base conductance of the flow (ADR 0086)', () => {
-  it('are 4 and 0.02 by default and in every scene but the Crown of veins', () => {
+  it('are 4 and 0.02 by default and in every scene but the Crown of veins and Living dish', () => {
     const d = defaultSettings();
     expect([d.flowEdges, d.flowBase]).toEqual([4, 0.02]);
     for (const p of PRESETS)
-      expect([p.settings().flowEdges, p.settings().flowBase], p.id).toEqual(p.id === 'crown' ? [8, 0.002] : [4, 0.02]);
+      expect([p.settings().flowEdges, p.settings().flowBase], p.id).toEqual(
+        { crown: [8, 0.002], 'living-dish': [8, 0.02] }[p.id] ?? [4, 0.02],
+      );
   });
 
   it('read 4 or 8 neighbours and a base from 0.001 to 0.1 from a link, and the defaults otherwise', () => {
@@ -1000,5 +1252,23 @@ describe('the neighbours and the base conductance of the flow (ADR 0086)', () =>
     if (!maze) throw new Error('no Maze');
     expect(toJones({ ...maze, flowEdges: 8, flowBase: 0.002 })).toMatchObject({ flow: false, flowEdges: 4 });
     expect(toJones({ ...maze, flowEdges: 8, flowBase: 0.002 }).flowBase).toBe(0.02);
+  });
+
+  it('go with the rules of the light switches in a switch to Jones (ADR 0132)', () => {
+    const stairs = presetById('stair-light')?.settings();
+    if (!stairs) throw new Error('no Stair light');
+    const off = { lightShuts: false, flowFull: 1, supplyReach: 0 };
+    expect(toJones(stairs)).toMatchObject({ model: 'jones', ...off });
+    expect(constrain({ ...toJones(stairs), lightShuts: true, flowFull: 0.5, supplyReach: 1800 })).toMatchObject(off);
+    expect(defaultSettings()).toMatchObject(off);
+  });
+  it('go with the joined rules and slime that repels in a switch to Jones (ADR 0133, ADR 0134)', () => {
+    const s = { ...defaultSettings(), flow: true, supplyReach: 2200, trailGrowth: 0.01, slimeRepels: 0.08 };
+    const off = { trailGrowth: 0, slimeRepels: 0 };
+    expect(constrain(s)).toBe(s);
+    expect(toJones(s)).toMatchObject({ model: 'jones', ...off });
+    for (const patch of [{ trailGrowth: 0.01 }, { slimeRepels: 0.08 }])
+      expect(constrain({ ...toJones(s), ...patch })).toMatchObject(off);
+    expect(defaultSettings()).toMatchObject(off);
   });
 });

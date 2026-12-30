@@ -3,7 +3,7 @@
 
 uniform sampler2D counts;
 uniform sampler2D bloom;
-uniform sampler2D heights; // gel style: written by height.frag each frame
+uniform sampler2D heights; // written by height.frag each frame (render.ts readsHeights)
 uniform sampler2D stream;  // the direction of the flow of the plasm times its speed (tubes.frag PASS 2)
 uniform sampler2D trailLevels; // the trail on a coarser map (trail-down.frag), zoomed out
 // The fourth root of the strength across the tube of each cell and strain (tubes.frag PASS 0); read for the veins only
@@ -73,12 +73,14 @@ vec4 trailFiltered(vec2 p) {
   return trailArea(p);
 }
 
+// Auto levels: subtract the black level from the summed trail, keep the strain ratios. The trail comes in with each
+// strain times its factor of Balance strains (levels in render.wgsl, ADR 0113).
 vec4 levels(vec4 v) {
   float t = v.x + v.y + v.z + v.w;
   return v * (max(t - V.fx.y, 0.0) / max(t, 1e-20));
 }
 
-// The strain ratios of a trail value; strain A where there is no trail.
+// The share of each strain in the trail v; strain A where there is none.
 vec4 strainMix(vec4 v) {
   float t = v.x + v.y + v.z + v.w;
   return t > 1e-6 ? v / t : vec4(1.0, 0.0, 0.0, 0.0);
@@ -193,6 +195,83 @@ struct Flake {
 
 const float GEL_CLEAR = 0.6; // how much of a flake of food shows through the gel style's trail
 const float GEL_HIGH = 4.0;  // cells of height for one unit of the gel's thickness
+// Clear thin gel (ADR 0113): the thickness of gel that hides the ground wholly, and the heights between which it ends.
+const float CLEAR_FULL = 1.2;
+const vec2 CLEAR_EDGE = vec2(0.06, 0.2);
+
+// ---- Light and shade (ADR 0116, see render.wgsl) ----
+const float RELIEF_NEAR = 6.0;     // the two rings of points around p
+const float RELIEF_WIDE = 13.0;
+const float RELIEF_SLOPE = 3.5;    // how much of the slope over the rings the light takes, beside the slope at p
+const float RELIEF_WET = 0.5;      // and how much of it the highlight takes
+const float RELIEF_HOLLOW = 1.4;   // how much darker p is where the gel around it is higher by 1
+const float RELIEF_CAST = 0.55;    // how much darker the shadow of a higher tube is
+const int RELIEF_STEPS = 12;       // the points on the way to the light
+const float RELIEF_STEP = 1.75;    // and the way between two of them
+const float RELIEF_FALL = 0.03;    // how much lower the shadow lies with each cell from what throws it
+const float RELIEF_GLOSS = 0.3;    // how much weaker the small highlight is, of 0.9
+const float RELIEF_EDGE = 3.0;     // the way before a wall over which the gel goes over to that at p (formAt)
+
+const vec2 RELIEF_RING[8] = vec2[8](vec2(1.0, 0.0), vec2(0.70710678, 0.70710678), vec2(0.0, 1.0),
+  vec2(-0.70710678, 0.70710678), vec2(-1.0, 0.0), vec2(-0.70710678, -0.70710678), vec2(0.0, -1.0),
+  vec2(0.70710678, -0.70710678));
+
+#if ENV
+// The distance from the centre of cell c to the outline of the walls, in cells, above 0 in a wall (shape.frag).
+float wallAt(ivec2 c) { return (shapeAt(c).r - 0.5) * 2.0 * SHAPE_RANGE; }
+#endif
+
+// How far q lies beyond the edge of the arena or inside a wall, in cells (see render.wgsl).
+float beyond(vec2 q) {
+  vec2 s = vec2(gridSize());
+  float d = -SHAPE_RANGE;
+  if (V.boundary != 0u) {
+    vec2 past = max(-q, q - s);
+    d = max(d, max(past.x, past.y));
+  }
+  if (V.boundary == 2u) d = max(d, distance(q, 0.5 * s) - DISH_FILL * 0.5 * min(s.x, s.y));
+#if ENV
+  if (V.frame.z != 0u) {
+    ivec2 c = ivec2(floor(q - 0.5));
+    vec2 u = fract(q - 0.5);
+    d = max(d, mix(mix(wallAt(c), wallAt(c + ivec2(1, 0)), u.x),
+                   mix(wallAt(c + ivec2(0, 1)), wallAt(c + ivec2(1, 1)), u.x), u.y));
+  }
+#endif
+  return d;
+}
+
+// The thickness of the gel at q; a wall and the ground beyond the edge count as `h` (see render.wgsl).
+float formAt(vec2 q, float h) {
+  return mix(thick(heightAt(q)), h, smoothstep(-RELIEF_EDGE, 0.0, beyond(q)));
+}
+
+struct Relief {
+  vec2 slope;  // the slope of the gel over the rings, per cell
+  float light; // the share of the light that p gets: 1 without a shadow
+};
+
+Relief reliefAt(vec2 p, float h) {
+  Relief form = Relief(vec2(0.0), 1.0);
+  float around = 0.0;
+  for (int i = 0; i < 8; i++) {
+    vec2 a = RELIEF_RING[i];
+    vec2 b = vec2(0.92387953 * a.x - 0.38268343 * a.y, 0.38268343 * a.x + 0.92387953 * a.y);
+    float near = formAt(p + RELIEF_NEAR * a, h);
+    float wide = formAt(p + RELIEF_WIDE * b, h);
+    form.slope += near * a / (8.0 * RELIEF_NEAR) + wide * b / (8.0 * RELIEF_WIDE);
+    around += (near + wide) / 16.0;
+  }
+  float over = 0.0;
+  for (int i = 1; i <= RELIEF_STEPS; i++) {
+    float t = RELIEF_STEP * float(i);
+    over = max(over, formAt(p + t * vec2(-0.6, -0.8), h) - h - RELIEF_FALL * t);
+  }
+  float k = V.look.w;
+  form.light =
+      (1.0 - k * RELIEF_HOLLOW * clamp(around - h, 0.0, 0.5)) * (1.0 - k * RELIEF_CAST * smoothstep(0.0, 0.45, over));
+  return form;
+}
 
 // A gel with a wet surface (see gel in render.wgsl). Over a flake of food the gel takes in its colour.
 vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
@@ -203,27 +282,36 @@ vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
   vec2 south = vec2(thick(heightFiltered(p + vec2(b, a))), thick(heightFiltered(p + vec2(-b, a))));
   vec2 north = vec2(thick(heightFiltered(p + vec2(b, -a))), thick(heightFiltered(p + vec2(-b, -a))));
   vec2 rise = vec2(east.x + east.y - west.x - west.y, south.x + south.y - north.x - north.y) / (4.0 * a);
+  float here = heightFiltered(p);
+  // Light and shade (ADR 0116): off, the light takes the slope at p alone.
+  float relief = V.look.w;
+  Relief form = Relief(vec2(0.0), 1.0);
+  if (relief > 0.0) form = reliefAt(p, thick(here));
   // A vein is a low ridge on the gel (ADR 0099).
-  vec3 n = normalize(vec3(-GEL_HIGH * rise - VEIN_RISE * vein.slope, 1.0));
+  vec3 n = normalize(vec3(-GEL_HIGH * (rise + relief * RELIEF_SLOPE * form.slope) - VEIN_RISE * vein.slope, 1.0));
+  vec3 wet = normalize(vec3(-GEL_HIGH * (rise + relief * RELIEF_WET * form.slope) - VEIN_RISE * vein.slope, 1.0));
   vec3 l = normalize(vec3(-0.45, -0.6, 0.65));
   float diffuse = clamp((dot(n, l) + 0.35) / 1.35, 0.0, 1.0);
-  float shine = max(dot(n, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0);
-  float spec = 0.9 * pow(shine, 120.0) + 0.1 * pow(shine, 14.0);
+  float shine = max(dot(wet, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0);
+  float spec = (0.9 - RELIEF_GLOSS * relief) * pow(shine, 120.0) + 0.1 * pow(shine, 14.0);
   float total = v.x + v.y + v.z + v.w;
   vec3 albedo = total > 1e-6 ? veined(v, vein.deep) / total : V.colors[0].rgb;
 #if ENV
   if (f.cover > 0.0) albedo = mix(albedo, mix(f.body, f.edge, f.rim * 0.85), GEL_CLEAR * f.cover);
 #endif
-  float here = heightFiltered(p);
   vec2 around = max(max(east, west), max(south, north));
   float full = smoothstep(0.05, 0.5, max(thick(here), max(around.x, around.y)));
-  vec3 lit = mix(albedo, vec3(1.0), V.gelFx.x * (1.0 - full)) * (0.3 + 0.8 * diffuse);
-  float body = smoothstep(0.02, 0.14, here);
-  return mix(base, lit, body * mix(V.gelFx.y, 1.0, full)) + spec * body;
+  // Clear thin gel (ADR 0113): no white, an edge a little higher, and it hides and shines by its thickness at p.
+  float clear = V.look.y;
+  vec3 lit = mix(albedo, vec3(1.0), V.gelFx.x * (1.0 - full) * (1.0 - clear)) * (0.3 + 0.8 * diffuse) * form.light;
+  float body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);
+  float t = min(thick(here) / CLEAR_FULL, 1.0);
+  float hides = t * (2.0 - t);
+  return mix(base, lit, body * mix(mix(V.gelFx.y, 1.0, full), hides, clear)) + spec * body * mix(1.0, hides, clear);
 }
 
 // ---- The stream of the plasm (see render.wgsl) ----
-const float STREAM_GRAIN = 2.2;  // cells between two points of the pattern of the grains
+const float STREAM_GRAIN = 2.2;  // cells of the side of a square of the pattern, which holds one grain
 const float STREAM_REACH = 10.0; // cells that a grain goes on in one period of the pattern where the speed is 1
 const float STREAM_SWING = 12.0; // cells that a grain goes to each side in a swing where the speed is 1
 const float STREAM_GAIN = 1.5;   // how much more trail a grain shows where the speed is 1
@@ -234,19 +322,25 @@ vec2 streamCell(ivec2 c) {
   return q.x < 0 ? vec2(0.0) : texelFetch(stream, q, 0).xy;
 }
 
-float grainAt(ivec2 i) {
+uint grainBits(ivec2 i) {
   uint x = uint(i.x) * 1664525u + uint(i.y) * 1013904223u;
   x = (x ^ (x >> 16u)) * 0x7feb352du;
   x = (x ^ (x >> 15u)) * 0x846ca68bu;
-  return float((x ^ (x >> 16u)) >> 8u) * (1.0 / 16777216.0);
+  return x ^ (x >> 16u);
 }
 
+// The brightest of the round grains near x (grains in render.wgsl).
 float grains(vec2 x) {
   ivec2 i = ivec2(floor(x));
   vec2 f = x - floor(x);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(grainAt(i), grainAt(i + ivec2(1, 0)), u.x),
-             mix(grainAt(i + ivec2(0, 1)), grainAt(i + ivec2(1, 1)), u.x), u.y);
+  float most = 0.0;
+  for (int k = 0; k < 9; k++) {
+    ivec2 o = ivec2(k % 3 - 1, k / 3 - 1);
+    uint b = grainBits(i + o);
+    vec2 at = vec2(o) + vec2(float(b & 1023u), float((b >> 10u) & 1023u)) / 1024.0;
+    most = max(most, (1.0 - 0.9 * distance(at, f)) * (0.55 + 0.45 * float(b >> 20u) / 4096.0));
+  }
+  return most;
 }
 
 // How much of a grain lies at p, 0 to 1 (streaming in render.wgsl).
@@ -266,14 +360,55 @@ float streaming(vec2 p) {
   return sqrt(speed) * smoothstep(0.45, 0.8, n) * clamp(3.0 - 2.0 * V.scale, 0.0, 1.0);
 }
 
-// Agents in the cell, per strain; in collision mode also those that stayed put (see render.wgsl).
-vec4 agentsAt(vec2 p) {
-  ivec2 q = cellXY(ivec2(floor(p)));
+// Agents in cell c, per strain; in collision mode also those that stayed put (agentCell in render.wgsl).
+vec4 agentCell(ivec2 c) {
+  ivec2 q = cellXY(c);
   if (q.x < 0) return vec4(0.0);
   vec4 moved = texelFetch(counts, q, 0);
   if (V.frame.w == 0u) return moved;
   float stayed = max(texelFetch(occ, q, 0).r - (moved.x + moved.y + moved.z + moved.w), 0.0);
-  return moved + strainMix(trailAt(ivec2(floor(p)))) * stayed;
+  return moved + strainMix(trailAt(c)) * stayed;
+}
+
+// The light of the traces of the agents, per strain, at this pixel, from agent-light.frag (lightAt in render.wgsl).
+vec4 lightAt() {
+  ivec2 room = textureSize(bloom, 0);
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  ivec2 at = pixel + (room - ivec2(V.canvas)) / 2;
+  if (V.boundary != 0u) return texelFetch(bloom, at, 0);
+  vec2 side = max(floor(vec2(gridSize()) / V.scale + 0.5), vec2(1.0));
+  vec2 d = vec2(pixel) + 0.5 - 0.5 * V.canvas;
+  vec2 turn = floor(d / side + 0.5);
+  ivec2 first = at - ivec2(turn * side);
+  ivec2 other = first - ivec2(d.x >= turn.x * side.x ? side.x : -side.x, d.y >= turn.y * side.y ? side.y : -side.y);
+  vec4 sum = vec4(0.0);
+  for (int k = 0; k < 4; k++) {
+    ivec2 q = ivec2((k & 1) == 1 ? other.x : first.x, k > 1 ? other.y : first.y);
+    if (all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, room))) sum += texelFetch(bloom, q, 0);
+  }
+  return sum;
+}
+
+// The agents style at p (agentsAt in render.wgsl, ADR 0114): with one agent per cell the share of the cells near p
+// that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each side.
+vec4 agentsAt(vec2 p) {
+  if (V.gelFx.w != 0.0) return lightAt();
+  if (V.frame.w == 0u) return agentCell(ivec2(floor(p)));
+  float r = clamp(0.5 + V.scale, 1.5, 4.5);
+  ivec2 lo = ivec2(floor(p - r));
+  ivec2 hi = ivec2(floor(p + r));
+  vec4 sum = vec4(0.0);
+  float weight = 0.0;
+  for (int y = lo.y; y <= hi.y; y++) {
+    for (int x = lo.x; x <= hi.x; x++) {
+      vec2 d = abs(vec2(float(x), float(y)) + 0.5 - p);
+      float w = max(r - d.x, 0.0) * max(r - d.y, 0.0);
+      if (w <= 0.0) continue;
+      sum += w * agentCell(ivec2(x, y));
+      weight += w;
+    }
+  }
+  return sum / max(weight, 1e-6);
 }
 
 // ---- Shared by the food, the walls and the film of the slime (see render.wgsl) ----
@@ -845,11 +980,6 @@ vec3 skirtOn(vec3 bg, vec2 p, Skirt k) {
 }
 
 #if ENV
-// The distance from the centre of cell c to the outline of the walls, in cells, above 0 in a wall (shape.frag).
-float wallAt(ivec2 c) {
-  return (texelFetch(shape, shapeTexel(c), 0).r - 0.5) * 2.0 * SHAPE_RANGE;
-}
-
 // How much of the skirt of the growth front shows at p, 0 to 1: nothing where a wall stands between p and the young
 // ground that the skirt comes from, up the slope `up` of the young ground around p (skirtOpen in render.wgsl).
 float skirtOpen(vec2 p, vec2 up) {
@@ -865,7 +995,7 @@ float skirtOpen(vec2 p, vec2 up) {
     float b = mix(wallAt(c + ivec2(0, 1)), wallAt(c + ivec2(1, 1)), u.x);
     open = min(open, 1.0 - smoothstep(-1.0, 0.0, mix(a, b, u.y)));
     if (open <= 0.0) break;
-    vec4 t = trailAt(ivec2(floor(q + 0.5)));
+    vec4 t = trailAt(ivec2(floor(q + 0.5))) * V.gains;
     if (k > 0 && (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure > 0.14) break;
   }
   return open;
@@ -1106,7 +1236,10 @@ vec3 scene(vec2 p, vec2 s) {
 #else
   vec4 raw = trailFiltered(p);
 #endif
-  vec4 v = levels(raw);
+  // Balance strains (ADR 0113): each strain times its factor, 1 while it is off, before the black level goes off.
+  vec4 v = levels(raw * V.gains);
+  // Fine traces in the glow (ADR 0116): the height field holds the factor of each cell. In the gel it is in the height.
+  if (V.style == 0u && V.look.z > 0.0) v *= heightFiltered(p);
   float grain = V.streamFx.x != 0.0 ? streaming(p) : 0.0;
   v *= 1.0 + STREAM_GAIN * grain;
   vec4 halo = texture(bloom, p / s);

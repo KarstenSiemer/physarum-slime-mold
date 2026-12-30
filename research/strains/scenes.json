@@ -1,0 +1,185 @@
+[
+  {
+    "name": "good-rim",
+    "mode": "shared",
+    "scene": "closed-rim",
+    "lattice": [768, 768],
+    "steps": 1500
+  },
+  {
+    "name": "good-siege",
+    "mode": "shared",
+    "scene": "siege",
+    "lattice": [768, 768],
+    "steps": 1500
+  },
+  {
+    "name": "good-two",
+    "mode": "shared",
+    "scene": "two-strains",
+    "lattice": [768, 768],
+    "steps": 1500
+  },
+  {
+    "name": "good-net",
+    "mode": "one",
+    "scene": "network",
+    "lattice": [768, 768],
+    "steps": 1500
+  },
+  {
+    "name": "good-spots",
+    "mode": "one",
+    "scene": "spots",
+    "lattice": [768, 768],
+    "steps": 1500
+  },
+  {
+    "name": "good-stripes",
+    "mode": "one",
+    "scene": "stripes",
+    "lattice": [768, 768],
+    "steps": 1500
+  },
+  {
+    "name": "bad-dust",
+    "mode": "shared",
+    "density": 1.2,
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "randomTurn": 0.06,
+        "sensorOffset": 9,
+        "sensorAdd": 0,
+        "stepSize": 1,
+        "stepAdd": 0,
+        "thickTrail": 30,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "decay": 0.3,
+        "deposit": 5
+      }
+    ],
+    "weights": [[0]],
+    "steps": 1500
+  },
+  {
+    "name": "bad-lines",
+    "mode": "shared",
+    "density": 0.15,
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 9,
+        "decay": 0.1
+      }
+    ],
+    "steps": 1500
+  },
+  {
+    "name": "bad-jam",
+    "mode": "one",
+    "density": 0.95,
+    "strains": [
+      {
+        "sensorAngle": 22.5,
+        "rotationAngle": 45,
+        "sensorOffset": 9
+      }
+    ],
+    "steps": 1500
+  },
+  {
+    "name": "bad-drown",
+    "mode": "shared",
+    "density": 2.4,
+    "global": {
+      "layout": "mixed"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "randomTurn": 0.06,
+        "sensorOffset": 1,
+        "sensorAdd": 30,
+        "stepSize": 0.3,
+        "stepAdd": 4.7,
+        "thickTrail": 30,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "decay": 0.3,
+        "deposit": 5
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "randomTurn": 0.06,
+        "sensorOffset": 1,
+        "sensorAdd": 30,
+        "stepSize": 0.3,
+        "stepAdd": 4.7,
+        "thickTrail": 30,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "decay": 0.3,
+        "deposit": 0
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [1, 0]
+    ],
+    "steps": 1500
+  },
+  {
+    "name": "add-rim-two",
+    "mode": "shared",
+    "density": 1.2,
+    "global": {
+      "layout": "center"
+    },
+    "strains": [
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "randomTurn": 0.06,
+        "sensorOffset": 1,
+        "sensorAdd": 30,
+        "stepSize": 0.3,
+        "stepAdd": 4.7,
+        "thickTrail": 30,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "decay": 0.3,
+        "deposit": 5
+      },
+      {
+        "sensorAngle": 37,
+        "rotationAngle": 35,
+        "randomTurn": 0.06,
+        "sensorOffset": 1,
+        "sensorAdd": 30,
+        "stepSize": 0.3,
+        "stepAdd": 4.7,
+        "thickTrail": 30,
+        "lookAhead": 5,
+        "stepNoise": 0.7,
+        "crowdLimit": 64,
+        "decay": 0.3,
+        "deposit": 5
+      }
+    ],
+    "weights": [
+      [1, -1],
+      [-1, 1]
+    ],
+    "steps": 1500
+  }
+]

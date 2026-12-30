@@ -22,7 +22,8 @@ Quality bar:
 4. Interaction: every parameter changes live; tools work with mouse, touch and keyboard.
 5. Runs in current Chrome, Edge, Safari and Firefox. Static hosting, no backend.
 
-Non-goals: 3-D simulation, server-side rendering, user accounts, analytics.
+Non-goals: a 3-D simulation of the slime mold, server-side rendering, user accounts, analytics. The view Nebula is in
+3D, but it is art (ADR 0120).
 
 ## 2. Architecture
 
@@ -34,6 +35,7 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
                                     ├── flow.ts, tubes.ts, scent.ts   constants and CPU code of the flow, the picture of the tubes, the scent view
                                     ├── *-reference.ts   CPU copies of GPU passes, for the tests
                                     └── gl/         WebGL2 fallback: sim.ts, backend.ts, glsl/*.{vert,frag} (ADR 0003)
+                             ├── nebula/     the view Nebula: engine, web, camera, shaders and its own components, loaded when it opens (ADR 0120); rim/ is its growing net (ADR 0127)
                              model/ params.ts (schema = single source of truth), presets.ts, scene.ts, tokyo.ts, url.ts, link.ts, color.ts
 ```
 
@@ -71,7 +73,8 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
   quarter (to at least 1), with the GPU idle for over a third of the last frame interval it rises
   by 1/8 (to at most 16). It starts at 1 and stays at most one step above the steps of the last
   frame, so it rises past the speed only while it is the limit. A slow GPU then lowers the
-  simulation speed instead of the frame rate. Steps it could not run are dropped, not caught up
+  simulation speed instead of the frame rate, until one step per frame is left. When that one step
+  takes longer than a frame, the frame rate drops too. Steps it could not run are dropped, not caught up
   later: after a pause in rendering (a hidden tab) or a speed raise, a frame runs at most one
   step more than the frame before, and the steps follow a raise at 1/8 step per frame.
 - A startup check (`src/ui/tune.ts`) lowers the grid one step, at most twice and not below 512
@@ -87,11 +90,14 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
   picked or a lattice.
 - The scenes of Jones run on the lattice of their figure (ADR 0026): 200 × 200 cells for Fig. 4, 5,
   16, 18 and 19, 300 × 300 for Fig. 21 and 22, on every screen, because Jones' lengths are in cells.
-  The other scenes use `resolution` cells on the long side of a grid shaped like the screen. The
-  view fits a lattice into the canvas with free space beside it; around a periodic lattice its
-  copies show dimmed. Below the grid choice, a scene on another grid says why its result differs
-  from the paper and offers its lattice again. A lattice that the device cannot hold becomes a grid
-  shaped like the screen, and a notice says so.
+  Many scenes of this app have a lattice of their own. The others use `resolution` cells on the long
+  side of a grid shaped like the screen. The view fits a lattice into the canvas with free space
+  beside it; around a periodic lattice its copies show dimmed. Below the grid choice, a scene on
+  another grid says why its result differs from the paper and offers its lattice again. A lattice
+  that the device cannot hold becomes a grid shaped like the screen, and a notice says so.
+- The memory for the grid is an eighth of the memory hint of the browser, at most 1 GiB. With the switch Full power it is
+  half of the hint, at most 4 GiB, and the startup check is off (ADR 0124; `memoryBudget()`, `app.fullPower`). When a
+  scene asks for more agents than the backend can hold, a notice says how many run (`Engine.onCut`).
 
 ## 3. Simulation on the GPU
 
@@ -170,6 +176,8 @@ these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
    by the flow or off a wall painted onto the agent, sense, turn and move (model.md, section 7). A successful move runs
    `atomicAdd(counts[cell][strain], 1)`; WebGL2 marks the agent and counts it with additive points. With covered food
    and without one agent per cell, an `occupy` pass then marks the cells that hold an agent (model.md, section 6.5).
+   Thick trail and uneven steps (model.md, section 7.8; ADR 0109) are a variant of this pass, the lines between
+   `//#if THICK` markers. A run without these rules compiles from the source without them.
 3. **Claim pass** (collision mode only, Jones' one agent per cell): pass 2a sets the heading and calls
    `atomicMax(claims[target], key)` with a unique per-step key, pass 2b moves the winners (model.md, section 7.6).
    Integer atomics and unique keys make it deterministic.
@@ -182,12 +190,17 @@ these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
    repeated `passes` times (model.md, section 6). WebGPU builds its variants with pipeline constants: the first and the
    last pass, the mean, the order of the step, covered food and the view. WebGL2 uses uniforms for the first and the
    last pass, the mean and the order (`P.model.w`), and separate programs for covered food and the view. The cut is a
-   uniform on both.
+   uniform on both. The limit of a crowd (model.md, section 6.12; ADR 0109) is a variant of the pass that adds the
+   sources, the lines between `//#if CROWD` markers.
 6. **Stamp pass of the slime**, only in the extended model while the Slime life time is above 0 (model.md,
    section 6.9; ADR 0055): a cell that holds plasm after the diffusion gets the stamp of the step. WebGPU writes
    the stamp into a storage buffer. WebGL2 draws into a target of unsigned integers and discards the fragment of
    every other cell, so that cell keeps its stamp. The same pass on WebGPU, and a pass before it on WebGL2, writes
-   the front stamp of a cell that gets plasm on ground without slime (ADR 0060).
+   the front stamp of a cell that gets plasm on ground without slime (ADR 0060). While Slime repels is above 0 (ADR 0134),
+   the pass of the repellent runs just before it (`repel.wgsl`, `repel.frag`): two textures of 4 B per cell that it writes
+   in turn, held only then. The agents read the texture of the step before. The lines of their sensors stand between
+   `//#if REPEL` markers, and those of the joined rules (ADR 0133) between `//#if TRAIL` and `//#if BACK`
+   (`agent-rules.ts`).
 7. **Flow passes**, only while Flow in the tubes is on (model.md, section 8; ADR 0029): `update`, then 16 `pressure`
    iterations, once per strain (ADR 0031). On WebGPU each texture of the flow has a layer per strain, and the agent and
    growth passes read the layer of the agent's strain from a `texture_2d_array`; on WebGL2 each strain has its own
@@ -218,24 +231,79 @@ periodic grid over all its cells.
 
 ## 4. Interaction
 
-| Area                | Controls                                                                                                                                     |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Playback            | play/pause, single step, reset (toolbar)                                                                                                     |
-| Scene               | presets, scene card, agent count, grid, layout, boundary, the rule, model, step order; extended: scent decay and its reach in cells, K       |
-| Strains (1–4 cards) | color, SA, SO, RA, SS, deposit, decay, random turn, sensor diagram; extended: share, food and light weight                                   |
-| Interactions        | strain × strain attraction matrix (−2 … +2) with quick presets (extended model, several strains)                                             |
-| Environment         | food strength, light strength (Jones: repellent strength), covered food, random shrinkage; extended: diffusion passes                        |
-| Growth              | growth and shrinkage (Jones 2011) with Gf, Gw, Gmin, Gmax, Sf, Sw, Smin, Smax; capacity                                                      |
-| Flow                | flow in the tubes, flow strength, draw the tubes by their flow (extended model only)                                                         |
-| Slime               | slime life time, show slime, show growth front (extended model only)                                                                         |
-| Tools               | pan/zoom, inoculate (dead agents of a strain), food, light (Jones: repellent), wall, erase, cut, electrode, slime; brush; lines (Shift)      |
-| Look                | style (glow, gel relief, paper, agents), gel color (mild, strong), exposure (auto), bloom, speed (steps per second); scent view (toolbar, S) |
-| Learn               | what Physarum is, Jones 2010 and the six sub-steps, parameter help, every scene with its source and settings                                 |
-| Share               | the page address as a link: settings, scene and the drawing (ADR 0021, ADR 0047); PNG export                                                 |
+| Area                | Controls                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Playback            | play/pause, single step, reset (toolbar)                                                                                                |
+| Top of the panel    | style (glow, gel relief, paper, agents), speed (steps per second)                                                                       |
+| Scene               | presets, scene card, agent count, grid, layout, boundary, model, step order; not in Jones: scent decay and its reach in cells, K        |
+| Strains (1–4 cards) | color, SA, SO, RA, SS, deposit, decay, random turn, sensor diagram; extended: presets (ADR 0118), share, weights, shared cells (below)  |
+| Interactions        | strain × strain attraction matrix (−2 … +2) with quick presets (not in Jones, several strains)                                          |
+| Environment         | food strength, light strength (Jones: repellent strength), covered food, random shrinkage; extended: diffusion passes                   |
+| Growth              | growth and shrinkage (Jones 2011) with Gf, Gw, Gmin, Gmax, Sf, Sw, Smin, Smax; capacity                                                 |
+| Flow                | flow in the tubes, flow strength, draw the tubes by their flow (extended model only)                                                    |
+| Slime               | slime life time, show slime, show growth front (extended model only)                                                                    |
+| Tools               | pan/zoom, inoculate (dead agents of a strain), food, light (Jones: repellent), wall, erase, cut, electrode, slime; brush; lines (Shift) |
+| Look                | gel color (mild, strong), exposure (auto), bloom; scent view (toolbar, S)                                                               |
+| Learn               | what Physarum is, Jones 2010 and the six sub-steps, parameter help, every scene with its source and settings                            |
+| Share               | the page address as a link: settings, scene and the drawing (ADR 0021, ADR 0047); PNG export                                            |
+
+**The three models** (ADR 0138). The table names the controls, and “extended” there means that Jones does not have
+them. The choice Model decides which of them show:
+
+- Slime mold: no switch for a rule. The section Growth has Growth on the trail, Light stops growth and Capacity. The section
+  Flow has Flow strength, Supply reach and the picture of the tubes. Hidden: One agent per cell, step order, diffusion passes,
+  K, covered food, random shrinkage, growth and shrinkage with its sliders, the rules of the growth front, the 8 neighbours,
+  the base conductance and the trail of a full tube.
+- Extended: all but Growth on the trail, since that rule makes the model Slime mold. One agent per cell is a switch only here.
+- Jones: his settings only. It has the mean window in place of the diffusion passes.
+
+The rules of shared cells (ADR 0109; Extra sensor distance, Extra step, Thick trail, Look ahead, Uneven steps, Crowd
+limit) show under More settings of a strain while agents share cells: in Slime mold, and in Extended without One agent
+per cell. Thick trail and Look ahead show only while one of the two extras is above 0.
+
+The section Look also holds the looks of ADR 0113 and ADR 0116, each shown in the styles that it changes: Balance
+strains (not in the agents style, and only with more than one strain), Gel depth, Clear thin gel and Light and shade
+(gel), and Fine traces (gel and glow).
+
+**The choice of a scene** (ADR 0125). The button Scenes, the button All scenes with pictures in the panel and the key G
+open a dialog over the page (`src/ui/Scenes.svelte`). It shows twelve pictures, one of each kind first, and below them
+every scene by its name in its group. The arrows go through all of them, Enter opens one and Escape closes the dialog. A
+click on a button of the header closes the dialog and does what the button says. The scene on screen has a light frame and
+the label On screen. The list of the pictures is `src/ui/scene-pictures.ts`. The files are WebP, 600 × 350 pixels, below 500 kB together, and the
+browser loads them only when the dialog opens. `research/look/scene-pictures.mjs` makes them again: run it after a
+change of the look. The list Preset in the panel stays.
+
+**Back** (ADR 0125). Each scene that the user picks is an entry of the browser's history (`keepForBack()` in
+`src/App.svelte`). The page keeps the settings and the drawing of the last 10 scenes that it left
+(`src/ui/visits.ts`), and Back or Forward loads them as a new run. After a reload, and for an older entry, the page starts
+again with the link of the entry, or with a newer one from `sessionStorage` when the scene went before its address was
+written (`LateLinks`). A scene that goes within 2 s and unchanged gets no entry of its own: with the arrows
+one passes many scenes in the list. When another scene takes the place of a drawing or of agents that the user placed, a
+notice says what Back brings back: the drawing, not the agents.
+
+A line of help stands under the scene name until the first stroke of a tool; a circuit has none. The chips of the
+scene card (its source and its rules) lie in About this scene.
+
+Every box over the picture closes (ADR 0139). A notice, the legend of the scent, the line of help and the message of a failure
+have a cross (`src/ui/Close.svelte`). The text about a control is its `aria-description`. `src/ui/Tip.svelte` draws it
+and takes it away, so no element has a `title`.
 
 Scenes (each sets a preset, an environment, a text that says what to watch and, where a figure of its paper shows its
 result, a link to that figure, ADR 0037): the list is `PRESETS` in
 `src/model/presets.ts`, and the summary of [fidelity.md](fidelity.md) says how close each one comes to its source.
+
+The scene Slime gate has more on its card (`src/ui/GateCard.svelte`, ADR 0121): two switches for its inputs, its two
+outputs with a verdict from step 8,000 on, and a truth table with the runs of this visit. The picture shows the same
+values and the state of the run (`src/ui/GateLabels.svelte`), also while the panel is closed. In this scene the picture
+takes the part of the canvas that the open panel leaves free (`Engine.covered`). On a phone the panel covers it.
+
+The four circuits with light as the switch (ADR 0122) come as nodes and wires (`src/model/circuits.ts`), which give the
+shapes, the switches and the tables. `src/model/wire.ts` holds the flood fill, the steady rule and the phases, and
+`src/ui/circuit.svelte.ts` reads the run every 10 steps. The card (`src/ui/CircuitCard.svelte`) has the switches, the result and
+the table with ticks. The layer over the picture (`src/ui/CircuitLayer.svelte`, `src/ui/tube-light.ts`) draws the joined
+tube, the pulse to a lamp, the lamps, the battery, the names of the patches and, while the panel is closed, the switches.
+Its state counts only for the scene and the row that were read (`shown()`). Save PNG draws it over the picture
+(`src/ui/film/layers.ts`). With the tool Move, a tap on a patch turns its switch.
 
 While the pointer is held, inoculate and cut act on every step. Inoculate uses only dead agents. It
 places an amount per second of holding at any frame rate. With none left, a notice says so. A
@@ -245,7 +313,8 @@ paused, a held tool runs 60 steps per second; inoculate runs none while every ag
 lives (ADR 0023), and no tool runs any beside a closed arena, where it reaches no cell. On a
 periodic grid the tools act on the cells under the pointer, also on a copy of the grid and across
 its edges (ADR 0026). Cut moves the agents of its wound to open cells outside it, and a wall
-painted onto agents moves them off it (ADR 0038). While growth runs, both kill these agents
+painted onto agents moves them off it (ADR 0038): in the extended model back into their colony, in
+the Jones model anywhere on the grid (ADR 0131). While growth runs, both kill these agents
 instead, and growth fills the wound from its margin (model.md, section 7.1; ADR 0039).
 
 With Shift held, the brush tools Food, Light, Wall, Erase, Electrode and Slime draw straight lines (ADR 0035): a click sets the start,
@@ -253,10 +322,68 @@ and the next click paints the line from it as one stroke, as wide as the brush. 
 next while Shift is held. A preview over the canvas shows the line until the second click. Escape, letting go of
 Shift, a click without Shift or another tool ends a start that waits. The agent tools ignore Shift.
 
-Keyboard: Space pause, `.` step, R reset, 1–9 tools, `[`/`]` brush size, F fit view, S scent view, H hide UI, L Learn,
-Shift and two clicks a straight line, Escape ends it.
+Keyboard: Space pause, `.` step, R reset, 1–9 tools, `[`/`]` brush size, F fit view, S scent view, H hide controls, V
+Video, P the show without end, G Scenes, L Learn, Shift and two clicks a straight line, Escape ends it.
 A key is a shortcut unless the focused element uses it: a field takes every key, a button Space and Enter, a slider
-the arrows.
+the arrows. After a press of the mouse, a pen or a finger the picture has the keys (ADR 0125): a list that is closed
+again, a button and a checkbox then give up theirs, but for Enter. A field for a number or a text keeps every key. Tab or
+an arrow ends that. A letter without a shortcut then does nothing in the list.
+
+The button Nebula beside Learn opens the view of ADR 0120 over the whole page (`src/nebula/`). Two buttons under its
+title choose the kind: Growing net (ADR 0127, the default) or Star web. The address holds kind and seed:
+`#nebula=growing,42` or `#nebula=stars,7`. `#nebula` alone opens the kind used last and then names it, and
+`#nebula=42` the star web of seed 42. The slime mold rests until the view closes. The view has the glass groups of the
+toolbar: Pause (Space), New nebula (N), the speed, the number of agents, the colors (growing net only), Save PNG, Hide
+controls and What is this?, which opens the explanation. When pictures come late for some seconds, the picture gets
+smaller once or twice, says so, and goes back when there is room again (ADR 0127). The explanation lies at the right
+on a large screen and in the lower part on a phone. Drag, wheel, pinch, the arrow keys, `+` and `-` move the camera;
+Escape or Back closes the view. `?nebula=tiny` makes it small for the tests.
+
+**Films** (ADR 0123). H or the button Hide controls hides all controls, here and in the Nebula. The class of an element
+says what goes: `ui` is a control and goes, `names` are names and results over the picture and go unless the user keeps
+them, and everything else is the picture. The pointer hides while it rests. `src/ui/HiddenControls.svelte` brings the
+controls back.
+
+The button Video (key V) opens a card in place of the settings (`src/ui/film/VideoCard.svelte`). The canvas and its
+layers lie in one box, the stage. While the card is open, the stage is the frame of the film, and the run has the speed
+of the film (`Engine.pace`). The layers then lie on a page with a long side of 1,280 pixels, scaled to the frame
+(`filmPage()`): a line has the same share of the film in every window. `makeFilm()` in `src/ui/film/film.ts` gives the
+canvas the size of the film, runs the same number of steps between all pictures, and hands each picture to the H.264
+encoder of the browser; `src/ui/film/mp4.ts` writes the file while it runs. Every layer over the canvas registers itself
+in `src/ui/film/layers.ts`: Save PNG and a film draw them from there, and in a film they advance by its time, not by the
+clock. `?film=tiny` makes a film of 12 small pictures for the tests.
+
+**Films of the Nebula** (ADR 0129). `makeFilm()` takes its pictures from a source (`FilmSource`): `engineSource()` for the
+scenes, `nebulaSource()` in `src/nebula/film.ts` for both kinds of nebula. `exportTo()` in `src/ui/film/state.svelte.ts` asks
+for the file and runs the export for both cards, and they share the parts `FilmFields`, `FilmProgress` and `FilmSaved`. The
+card of the Nebula is `src/nebula/FilmCard.svelte`. `planFilm()` gives the step of every picture and its share of the work:
+the clock on the card counts work, not pictures, since the first pictures cost a tenth of the later ones or less, and those
+of the way in up to twice as much. While a film is made, the view, its keys and the address of the page rest.
+
+**The show without end** (ADR 0126) is the last part of the card Video, the key P and the address `#show`.
+`src/ui/show/show.ts` holds the program and the pure rules: order, clock, camera, switches, address and waiting times.
+`src/ui/show/state.svelte.ts` loads the entries, and `src/ui/show/ShowLayer.svelte` lays the name and the black over the
+picture. Its attributes `data-entry` and `data-phase` say what shows. While `show.on` is true, the page writes no link of
+a scene into the address, takes no keys but those of the show, and hides every error. In a film and in the show the layers
+over the picture have a page of a fixed size, which is scaled to the picture (`laid` in `src/App.svelte`). `showFailed()` loads the page again
+after a loss. `?show=tiny` gives the tests small grids and short scenes.
+
+**The growing net in the show** (ADR 0130). An entry of the program is a scene or the net. For the net `ShowLayer.svelte`
+lays a canvas over the slime mold, which rests, and `src/nebula/stage.ts` draws on it: the net without the view, with a
+graphics device of its own. `close()` gives all its memory back. Its code loads in the background when the show starts.
+`thisDevice()` and `makeNebula()` in `src/nebula/kinds.ts` choose the size for the view and for the show, and
+`nextTurn()` in `src/nebula/late.ts` finds the one of the next turn. `Faults` in `src/ui/show/show.ts` lets the net rest
+after two faults in a row. `?show=net` puts a small net between two small scenes.
+
+**Test this computer** (ADR 0124), shown with Full power on. `runBench()` in `src/ui/bench/bench.ts` runs four fixed
+scenes and gives a text to copy. A package of steps takes at most about 100 ms. One step or one picture cannot be split:
+a scene ends when one takes over 200 ms, and no 4K picture starts that would take over 800 ms. Meanwhile `app.testing`
+stops the frame loop and all input, as a film does, and `src/ui/bench/BenchRun.svelte` shows how far it is. Then the
+scene from before starts again.
+`?bench=tiny` makes a short test for the tests.
+
+A scene whose coast or lakes come from OpenStreetMap has `osmMap` in `src/model/presets.ts`. `creditOf()` in
+`src/ui/rails.ts` gives the credit for the picture and for the text for YouTube.
 
 ## 5. Look
 
@@ -291,12 +418,30 @@ the arrows.
   from frame to frame, and a measurement reaches the frames one frame late (ADR 0094). The fixed gain from the density
   is the gain of the frames until the first measurement, and no limit after it. WebGL2 reads the agents of the block of cells of each sample, so a small colony between its
   samples counts too, and its frames start from the fixed gain as those of WebGPU do.
+- White levels per strain (ADR 0113): while Balance strains is above 0 and a scene has more than one strain, each
+  measurement also takes a white level of each strain, the trail of that strain alone that 1 % of all cells exceed (a
+  histogram of each strain, `histogram.wgsl` `strains`; on WebGL2 a second read of the samples). They move as the
+  summed level does. Each strain is scaled up to the highest of them, by the power `balance` of the ratio, at most 50
+  times, before the black level goes off, in the colour, the height of the gel and the bloom. So a weak strain below
+  the black level shows. The black level and the summed white level stay as they were.
 - Bloom: thresholded, normalised mip chain on a half-resolution `rgba16float` target.
 - Gel relief style: the trail as a wet gel on dark agar. A thick tube is higher than a thin one, has the full colour
   of its strain and hides the ground. Thin gel is pale and clear, a little with the mild gel color and much with the
   strong one, a setting of the look (ADR 0009, amendments of 2026-11-14). A tube has its full colour from a thickness
   of 0.5 on, and the thinnest gel holds 0.2 of white with the mild color and 0.6 with the strong one (ADR 0107).
 - Paper style: dark trails on white, like the figures in Jones 2010.
+- Agents style: the agents of the cell under each pixel. With one agent per cell each agent is a long exposure: a fine
+  line over its last places, up to 16, that fades with age, and a dot at its present place, in the color of its strain
+  (ADR 0117, `src/engine/exposure-trace.ts`). Above 393,216 slots or 4,194,304 cells, or without memory for it, the
+  style draws the share of the cells near a pixel that hold an agent, by a tent filter 1.5 to 4.5 cells wide on each
+  side, at a fixed level per agent (ADR 0114).
+- More of the gel (ADR 0113, off by default): Gel depth scales its height. Clear thin gel lets it hide the ground by its
+  thickness, all of it from a thickness of 1.2 on, without white in thin gel and with an edge a little higher.
+- Fine traces (ADR 0116, off by default), in the gel and the glow: a thin line of trail that stands out from the ground
+  on both sides, and goes on along both ends, is drawn up to 9 times as high or as bright. Dots and tubes stay. The
+  height pass finds the lines, one factor per cell; in the glow the height field holds that factor.
+- Light and shade (ADR 0116, off by default), in the gel: the light also takes the slope over 6 and 13 cells, the gel is
+  darker where the gel around it is higher, and a tube throws a soft shadow of up to 21 cells away from the light.
 - Food and walls (ADR 0009): outlines rebuilt from distances with a smooth spline, one pixel of
   anti-aliasing at any zoom, every cell centre on the side of the outline that `env` holds. Food
   is an oat flake below the trail (grain, a lit rim), which also shows through the gel style's
@@ -338,7 +483,7 @@ the arrows.
   speed, which is the flux over the root of the conductivity of the cell, over 2 and at most 1. The flux runs over the
   edges of the flow: with the flow over 8 neighbours also over the diagonal ones, with their weights, and only where
   both cells beside a diagonal edge are open (model.md, section 8.1; ADR 0086). The render pass
-  draws grains that go back and forth along the stream, 12 cells to each side in 60 steps where the speed is 1, and
+  draws round grains (ADR 0135) that go back and forth along the stream, 12 cells to each side in 60 steps where the speed is 1, and
   go on by 0.31 cells per step (ADR 0034, amendments of 2026-11-14). The switch changes only the tubes (ADR 0095): the
   third pass runs once for each drawn state while the flow is on and the style draws the trail, with the switch on or
   off (`grainsShown()` in `tubes.ts`), and without the picture the grains lie on the trail of the view. Then only the

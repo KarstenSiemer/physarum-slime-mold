@@ -2,13 +2,14 @@
 // paint shaders (sim.gpu.test.ts compares that mirror with both GPU backends), and with the brush of
 // slime-reference.ts on the slime field (slime.gpu.test.ts compares it with both). It simulates nothing else.
 import type { Settings } from '../model/params';
+import type { Disc } from './agents-on';
 import type { AgentTool } from './pack';
 import { paintReference } from './paint-reference';
 import { NO_SITES, type FlowSites } from './sites';
 import { BYTES_PER_AGENT, BYTES_PER_CELL, SINK_BYTES_PER_CELL } from './sizing';
 import { slimeModel, slimeSteps } from './slime';
 import { slimePaint } from './slime-reference';
-import { changesSlime, isPole, paintsEnv, type Backend, type Drawn, type Sim, type Stroke } from './types';
+import { changesSlime, isPole, paintsEnv, type Backend, type Drawn, type Levels, type Sim, type Stroke } from './types';
 
 export class CpuSim implements Sim {
   step = 0;
@@ -117,6 +118,10 @@ export class CpuSim implements Sim {
   readPressure() {
     return Promise.resolve(new Float32Array(0));
   }
+  readRepellent() {
+    return Promise.resolve(new Float32Array(0));
+  }
+
   readSlime() {
     return Promise.resolve(this.slime?.slice() ?? new Uint32Array(this.width * this.height));
   }
@@ -178,6 +183,14 @@ export class CpuSim implements Sim {
   }
   alive() {
     return Promise.resolve([]);
+  }
+  agentsOn(discs: readonly Disc[]) {
+    return Promise.resolve(discs.map(() => 0));
+  }
+  /** What strainTrail() gives: no step runs here, so a test sets the trail of a strain itself. */
+  trail: Float32Array | undefined;
+  strainTrail(_strain: number) {
+    return Promise.resolve(this.trail?.slice() ?? new Float32Array(this.width * this.height));
   }
   readAgents() {
     return Promise.resolve([]);
@@ -287,7 +300,7 @@ export class CpuBackend implements Backend<CpuSim> {
   /** What the next calls of draw() return: false stands for a picture that is still being built (`part`). */
   ready = true;
   /** The levels that levels() gives: a test moves them as a measurement does. */
-  current = { gain: 0, black: 0, strand: 0 };
+  current: Levels = { gain: 0, black: 0, strand: 0 };
 
   draw(): Drawn {
     this.draws++;

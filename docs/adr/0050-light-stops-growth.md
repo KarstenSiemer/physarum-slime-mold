@@ -6,6 +6,9 @@
 - Date: 2026-11-16
 - Extends [ADR 0025](0025-growth-and-shrinkage.md) (the growth rule) and
   [ADR 0042](0042-a-second-tokyo-scene-with-light.md) (the scene Tokyo with light, and its open point).
+- Extended by [ADR 0122](0122-slime-circuits-with-light-as-the-switch.md) (2026-12-24): light cuts a tube.
+- Extended by [ADR 0132](0132-light-shuts-the-way.md) (2026-12-26): light can also shut the way.
+- Extended by [ADR 0136](0136-old-links-keep-what-they-gave.md) (2026-12-27): the shapes of before get their revision back.
 - In short: [`research/flow/README.md`](../../research/flow/README.md), part 15, has the commands and the records.
 
 ## Context

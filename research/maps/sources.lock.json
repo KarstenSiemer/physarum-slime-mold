@@ -1,0 +1,125 @@
+{
+  "ne_10m_admin_0_countries.geojson": {
+    "sha256": "239eec57ac17f100a11e2536cffc56752c318b50ae765b0918ff7aab4ce8f255",
+    "fetched": "2026-12-20"
+  },
+  "ne_10m_lakes.geojson": {
+    "sha256": "2d036f53dedec578001c5c30c2959ee7d4eebc1306900fa4367c49929ec8f2d9",
+    "fetched": "2026-12-20"
+  },
+  "overpass-0feb0aba2f31a013.json": {
+    "sha256": "9eb9df373d5f7a4c3085fa70d45222fda5dff737d46b7c873c34243eacaea00a",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-141d83cb4b7c046b.json": {
+    "sha256": "cb740e7159657272dbccd346aae21fb68628c358cac5aaf4a919128fa7ae70a9",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:47:42Z"
+  },
+  "overpass-20609a0d85dfa40f.json": {
+    "sha256": "feef0fab31dbf729fccdfa59fe836961b88bab15155cf2c6e499a6d8c7a5ac09",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-20dde2aa4585f980.json": {
+    "sha256": "2ae5293408103d91afd091acf85b296529c30c8e73d5166bd4bbb1d2f0112842",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-2b5a5345c483779f.json": {
+    "sha256": "b6436c1c68832aa76f2ad528b5d47bda78d102c83327ea897ede8adbe4705271",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-3487773659471b22.json": {
+    "sha256": "0afdc36bdfb40ebfa72cc52080ce47d191009ff6e882308f04d713d07b5a223c",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-4344b23fba1389a0.json": {
+    "sha256": "82293360e03a4ae10f81a93be03223d698ddb89aadee93c6ff8ffdfdcf10678b",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-56d8de97098bbef1.json": {
+    "sha256": "27cff16fd817c5f1fa1320ff36934e975bd091a4289dce9232557fe38383adf9",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:49:46Z"
+  },
+  "overpass-5fafd0ca8f16740e.json": {
+    "sha256": "24892ff91be149541810c2dd57d256f3b6277adc0d8d2673d28afd9860ed1da7",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-613a5210c969bf34.json": {
+    "sha256": "609cd2ec6c84ba6fd2dd22417048eeacc08e659105f5614c48c05b61de9feff3",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-742eac36b026ed69.json": {
+    "sha256": "a6c8d27a3badfd28377ef3f8332ae58d8d9c8bc48f599003b11feb963c30d859",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-7cb9c073bf342653.json": {
+    "sha256": "cb1b9292d754522ee6cbdaa98cd11ebf739ea3b1a74540c8272dcb41398be3d6",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-88f664e346e53da5.json": {
+    "sha256": "67ba0e8e8b751eca23686385262fc782fbb3dc1bc139766aa614cbd27e6c15dc",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-8cb8a0f1ee235fd6.json": {
+    "sha256": "68afa756544684b30c3aacbf85df58feed01090e422e9ee31b0b3c6e7c7ca8d3",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-8dfa4f16703650da.json": {
+    "sha256": "f44fbd4ebf7fce384c8b2cc62ae5b9e5c1ae09e28c27667929211102f26ebad0",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-8e558b879dfa46fc.json": {
+    "sha256": "19eb71e9602a8fcf1a600909ce236fe8255ce23d63a98796ce27a73b8810010f",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-99e93c4ad94a184e.json": {
+    "sha256": "473e0ab89c7570474663aadaed718d4c0d5e6bee146d3ae791393d120e04432c",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-aad1693121400d90.json": {
+    "sha256": "0bc0823c16006f0e9531c1a6d7db483da4ba58146ae0a94ee0d94933bdf25940",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-b2aaa920051ac299.json": {
+    "sha256": "3f88cd4e42c2f1c30c8284373a71525a7c2ed2ae166a22fa40e978b58cd11b84",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-b2e1a91b984b936b.json": {
+    "sha256": "0b2b43f8dfef99798ae537461948099a340ef8f178559209995cda52c190d4fa",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T23:32:08Z"
+  },
+  "overpass-c3a2632666d87d5c.json": {
+    "sha256": "f9969c91cdaf2223f4d7a35f3cca6989530d611fa3f4cb0229398ee5dd6af307",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-ed1c0e68b2fb5f9c.json": {
+    "sha256": "2838df9aeb445a89e69dbdfa3969c66a5ebf26a94fc2f673edbd1993fe664a4d",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  },
+  "overpass-fcf3a3193d371982.json": {
+    "sha256": "496072b34e9ad6f73e56e4f119962edbb353da83febc9c1935153a295adcc914",
+    "fetched": "2026-12-20",
+    "osmBase": "2026-12-20T20:48:47Z"
+  }
+}

@@ -2,6 +2,8 @@
 
 - Status: accepted
 - Date: 2026-11-08
+- Extended by [ADR 0124](0124-full-power-the-wide-weave-and-a-test-of-the-computer.md) (2026-12-24): the switch
+  Full power, with up to 4 GiB of memory.
 
 ## Context
 

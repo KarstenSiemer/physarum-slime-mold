@@ -1,0 +1,1817 @@
+{
+  "id": "country-usa",
+  "name": "USA",
+  "kind": "country",
+  "country": "USA",
+  "center": [-96.13, 41.61],
+  "hub": {
+    "name": "Washington Union Station",
+    "lon": -77.00586,
+    "lat": 38.89837,
+    "source": "OSM node 6097540128 (railway=station, network Amtrak); Wikidata Q3570 (P625 38.89731 N, 77.00626 W)",
+    "why": "The contract names Union Station in Washington, the capital, as the hub of the USA. It is the south end of the Northeast Corridor."
+  },
+  "maxPlaces": 150,
+  "candidates": [
+    {
+      "name": "New York",
+      "lon": -73.99281,
+      "lat": 40.75024,
+      "at": "station New York Penn Station (Amtrak)",
+      "population": 22535017,
+      "source": "position: OSM node 895371274, Wikidata Q54451; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 408 New York-Newark, NY-NJ-CT-PA, POPESTIMATE2025"
+    },
+    {
+      "name": "Los Angeles",
+      "lon": -118.23429,
+      "lat": 34.05586,
+      "at": "station Los Angeles Union Station (Amtrak)",
+      "population": 18444299,
+      "source": "position: OSM node 268547062, Wikidata Q198019; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 348 Los Angeles-Long Beach, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Chicago",
+      "lon": -87.63909,
+      "lat": 41.87864,
+      "at": "station Chicago Union Station (Amtrak)",
+      "population": 9965292,
+      "source": "position: OSM node 5073776567, Wikidata Q1155989; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 176 Chicago-Naperville, IL-IN-WI, POPESTIMATE2025"
+    },
+    {
+      "name": "San Francisco",
+      "lon": -122.27148,
+      "lat": 37.79377,
+      "at": "station Oakland-Jack London Square (Amtrak)",
+      "population": 9140485,
+      "source": "position: OSM node 5783079664, Wikidata Q3095811; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 488 San Jose-San Francisco-Oakland, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Dallas",
+      "lon": -96.80838,
+      "lat": 32.77601,
+      "at": "station Dallas Union Station (Amtrak)",
+      "population": 9051994,
+      "source": "position: OSM node 5818005704, Wikidata Q5371609; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 206 Dallas-Fort Worth, TX-OK, POPESTIMATE2025"
+    },
+    {
+      "name": "Boston",
+      "lon": -71.05553,
+      "lat": 42.35075,
+      "at": "station South Station (Amtrak)",
+      "population": 8521063,
+      "source": "position: OSM way 29742438 (centre), Wikidata Q54453; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 148 Boston-Worcester-Providence, MA-RI-NH, POPESTIMATE2025"
+    },
+    {
+      "name": "Houston",
+      "lon": -95.36746,
+      "lat": 29.76758,
+      "at": "station Houston (Amtrak)",
+      "population": 8105280,
+      "source": "position: OSM node 537584451, Wikidata Q9294212; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 288 Houston-Pasadena, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Philadelphia",
+      "lon": -75.18191,
+      "lat": 39.95593,
+      "at": "station Philadelphia 30th Street Station (Amtrak)",
+      "population": 7493171,
+      "source": "position: OSM node 6097540131, Wikidata Q224214; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 428 Philadelphia-Reading-Camden, PA-NJ-DE-MD, POPESTIMATE2025"
+    },
+    {
+      "name": "Atlanta",
+      "lon": -84.39265,
+      "lat": 33.79937,
+      "at": "station Atlanta (Amtrak)",
+      "population": 7426769,
+      "source": "position: OSM node 7022934274, Wikidata Q7157723; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 122 Atlanta--Athens-Clarke County--Sandy Springs, GA-AL, POPESTIMATE2025"
+    },
+    {
+      "name": "Miami",
+      "lon": -80.25798,
+      "lat": 25.84948,
+      "at": "station Miami (Amtrak)",
+      "population": 7255606,
+      "source": "position: OSM node 367827247, Wikidata Q6827248; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 370 Miami-Port St. Lucie-Fort Lauderdale, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Detroit",
+      "lon": -83.07242,
+      "lat": 42.36775,
+      "at": "station Detroit (Amtrak)",
+      "population": 5416003,
+      "source": "position: OSM node 7002689053, Wikidata Q5265835; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 220 Detroit-Warren-Ann Arbor, MI, POPESTIMATE2025"
+    },
+    {
+      "name": "Phoenix",
+      "lon": -112.07414,
+      "lat": 33.44844,
+      "at": "OSM place node Phoenix (no Amtrak station)",
+      "population": 5282739,
+      "source": "position: OSM node 150964064 (place=city), Wikidata Q16556; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 429 Phoenix-Mesa, AZ, POPESTIMATE2025"
+    },
+    {
+      "name": "Seattle",
+      "lon": -122.32975,
+      "lat": 47.59777,
+      "at": "station Seattle King Street (Amtrak)",
+      "population": 5127377,
+      "source": "position: OSM way 442511853 (centre), Wikidata Q536131; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 500 Seattle-Tacoma, WA, POPESTIMATE2025"
+    },
+    {
+      "name": "Orlando",
+      "lon": -81.38165,
+      "lat": 28.52591,
+      "at": "station Orlando Health (Amtrak)",
+      "population": 4737167,
+      "source": "position: OSM node 3925713123, Wikidata Q7103029; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 422 Orlando-Lakeland-Deltona, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Minneapolis",
+      "lon": -93.08471,
+      "lat": 44.94668,
+      "at": "station Saint Paul Union Depot (Amtrak)",
+      "population": 4188378,
+      "source": "position: OSM node 1814505997, Wikidata Q1587587; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 378 Minneapolis-St. Paul, MN-WI, POPESTIMATE2025"
+    },
+    {
+      "name": "Denver",
+      "lon": -105.00075,
+      "lat": 39.75363,
+      "at": "station Union Station (Amtrak)",
+      "population": 3799023,
+      "source": "position: OSM node 7327224311, Wikidata Q3550021; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 216 Denver-Aurora-Greeley, CO, POPESTIMATE2025"
+    },
+    {
+      "name": "Cleveland",
+      "lon": -81.69628,
+      "lat": 41.50575,
+      "at": "station Cleveland Amtrak (Amtrak)",
+      "population": 3743802,
+      "source": "position: OSM node 7012820981, Wikidata Q4354189; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 184 Cleveland-Akron-Canton, OH, POPESTIMATE2025"
+    },
+    {
+      "name": "Charlotte",
+      "lon": -80.82266,
+      "lat": 35.24123,
+      "at": "station Charlotte (Amtrak)",
+      "population": 3533073,
+      "source": "position: OSM node 7024572474, Wikidata Q5085804; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 172 Charlotte-Concord, NC-SC, POPESTIMATE2025"
+    },
+    {
+      "name": "Tampa",
+      "lon": -82.4507,
+      "lat": 27.95311,
+      "at": "station Tampa Union Station (Amtrak)",
+      "population": 3418895,
+      "source": "position: OSM node 7393556284, Wikidata Q3550022; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 45300 Tampa-St. Petersburg-Clearwater, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Portland, OR",
+      "lon": -122.67701,
+      "lat": 45.52897,
+      "at": "station Portland Union Station (Amtrak)",
+      "population": 3333552,
+      "source": "position: OSM node 7010428404, Wikidata Q861473; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 440 Portland-Vancouver-Salem, OR-WA, POPESTIMATE2025"
+    },
+    {
+      "name": "San Diego",
+      "lon": -117.16981,
+      "lat": 32.71696,
+      "at": "station Santa Fe Depot (Amtrak)",
+      "population": 3282248,
+      "source": "position: OSM node 7715031112, Wikidata Q114008715; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 41740 San Diego-Chula Vista-Carlsbad, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "St. Louis",
+      "lon": -90.2038,
+      "lat": 38.62419,
+      "at": "station Saint Louis Gateway Station (Amtrak)",
+      "population": 2918612,
+      "source": "position: OSM node 6033338992, Wikidata Q5527263; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 476 St. Louis-St. Charles-Farmington, MO-IL, POPESTIMATE2025"
+    },
+    {
+      "name": "Salt Lake City",
+      "lon": -111.90899,
+      "lat": 40.76159,
+      "at": "station Salt Lake Central (Amtrak)",
+      "population": 2906647,
+      "source": "position: OSM node 1615721573, Wikidata Q7405869; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 482 Salt Lake City-Provo-Orem, UT-ID, POPESTIMATE2025"
+    },
+    {
+      "name": "San Antonio",
+      "lon": -98.47805,
+      "lat": 29.41935,
+      "at": "station San Antonio (Amtrak)",
+      "population": 2895704,
+      "source": "position: OSM node 5796201083, Wikidata Q7413360; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 484 San Antonio-New Braunfels-Kerrville, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Sacramento",
+      "lon": -121.49999,
+      "lat": 38.58517,
+      "at": "station Sacramento Valley Station (Amtrak)",
+      "population": 2766663,
+      "source": "position: OSM way 1123450443 (centre), Wikidata Q3097479; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 472 Sacramento-Roseville, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Pittsburgh",
+      "lon": -79.99164,
+      "lat": 40.44458,
+      "at": "station Pittsburgh Union Station (Amtrak)",
+      "population": 2725198,
+      "source": "position: OSM node 7022584316, Wikidata Q7886093; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 430 Pittsburgh-Weirton-Steubenville, PA-OH-WV, POPESTIMATE2025"
+    },
+    {
+      "name": "Indianapolis",
+      "lon": -86.15963,
+      "lat": 39.7623,
+      "at": "station Indianapolis Union Station (Amtrak)",
+      "population": 2722834,
+      "source": "position: OSM node 7022934283, Wikidata Q2201056; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 294 Indianapolis-Carmel-Muncie, IN, POPESTIMATE2025"
+    },
+    {
+      "name": "Columbus, OH",
+      "lon": -83.00071,
+      "lat": 39.96226,
+      "at": "OSM place node Columbus (no Amtrak station)",
+      "population": 2711018,
+      "source": "position: OSM node 153982815 (place=city), Wikidata Q16567; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 198 Columbus-Marion-Zanesville, OH, POPESTIMATE2025"
+    },
+    {
+      "name": "Hartford",
+      "lon": -72.68164,
+      "lat": 41.76888,
+      "at": "station Hartford (Amtrak)",
+      "population": 2710317,
+      "source": "position: OSM node 6340836631, Wikidata Q5674558; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 405 New Haven-Hartford-Waterbury, CT, POPESTIMATE2025"
+    },
+    {
+      "name": "Austin",
+      "lon": -97.75696,
+      "lat": 30.26972,
+      "at": "station Austin (Amtrak)",
+      "population": 2620945,
+      "source": "position: OSM node 5809036192, Wikidata Q4822943; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 12420 Austin-Round Rock-San Marcos, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Kansas City",
+      "lon": -94.58575,
+      "lat": 39.08623,
+      "at": "station Kansas City Union Station (Amtrak)",
+      "population": 2609913,
+      "source": "position: OSM node 3021605709, Wikidata Q7886071; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 312 Kansas City-Overland Park-Kansas City, MO-KS, POPESTIMATE2025"
+    },
+    {
+      "name": "Raleigh",
+      "lon": -78.64765,
+      "lat": 35.77729,
+      "at": "station Raleigh (Amtrak)",
+      "population": 2484238,
+      "source": "position: OSM node 7022986934, Wikidata Q7886096; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 450 Raleigh-Durham-Cary, NC, POPESTIMATE2025"
+    },
+    {
+      "name": "Las Vegas",
+      "lon": -115.14841,
+      "lat": 36.16743,
+      "at": "OSM place node Las Vegas (no Amtrak station)",
+      "population": 2464562,
+      "source": "position: OSM node 31551114 (place=city), Wikidata Q23768; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 332 Las Vegas-Henderson, NV, POPESTIMATE2025"
+    },
+    {
+      "name": "Nashville",
+      "lon": -86.7743,
+      "lat": 36.16228,
+      "at": "OSM place node Nashville (no Amtrak station)",
+      "population": 2452592,
+      "source": "position: OSM node 38451000 (place=city, label node of relation 197472), Wikidata Q23197; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 400 Nashville-Davidson--Murfreesboro, TN, POPESTIMATE2025"
+    },
+    {
+      "name": "Cincinnati",
+      "lon": -84.53747,
+      "lat": 39.10995,
+      "at": "station Cincinnati Union Terminal (Amtrak)",
+      "population": 2355159,
+      "source": "position: OSM node 7012717696, Wikidata Q64022756; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 178 Cincinnati-Wilmington, OH-KY-IN, POPESTIMATE2025"
+    },
+    {
+      "name": "Milwaukee",
+      "lon": -87.91739,
+      "lat": 43.03435,
+      "at": "station Milwaukee (Amtrak)",
+      "population": 2055658,
+      "source": "position: OSM node 2367479990, Wikidata Q6861766; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 376 Milwaukee-Racine-Waukesha, WI, POPESTIMATE2025"
+    },
+    {
+      "name": "Jacksonville, FL",
+      "lon": -81.72393,
+      "lat": 30.36545,
+      "at": "station Jacksonville (Amtrak)",
+      "population": 1923377,
+      "source": "position: OSM node 4719078034, Wikidata Q5930545; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 300 Jacksonville-Kingsland-Palatka, FL-GA, POPESTIMATE2025"
+    },
+    {
+      "name": "Norfolk",
+      "lon": -76.2761,
+      "lat": 36.84349,
+      "at": "station Norfolk (Amtrak)",
+      "population": 1877659,
+      "source": "position: OSM node 2271938609, Wikidata Q7050982; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 545 Virginia Beach-Chesapeake, VA-NC, POPESTIMATE2025"
+    },
+    {
+      "name": "Greensboro",
+      "lon": -79.78706,
+      "lat": 36.06932,
+      "at": "station Greensboro (Amtrak)",
+      "population": 1776615,
+      "source": "position: OSM node 7022934270, Wikidata Q5604437; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 268 Greensboro--Winston-Salem--High Point, NC, POPESTIMATE2025"
+    },
+    {
+      "name": "Greenville, SC",
+      "lon": -82.41379,
+      "lat": 34.85847,
+      "at": "station Greenville (Amtrak)",
+      "population": 1659022,
+      "source": "position: OSM node 3268942908, Wikidata Q5604653; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 273 Greenville-Spartanburg-Anderson, SC, POPESTIMATE2025"
+    },
+    {
+      "name": "Oklahoma City",
+      "lon": -97.51282,
+      "lat": 35.46534,
+      "at": "station Oklahoma City (Amtrak)",
+      "population": 1587915,
+      "source": "position: OSM node 7029494095, Wikidata Q7082128; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 416 Oklahoma City-Shawnee, OK, POPESTIMATE2025"
+    },
+    {
+      "name": "Louisville",
+      "lon": -85.75941,
+      "lat": 38.25424,
+      "at": "OSM place node Louisville (no Amtrak station)",
+      "population": 1531175,
+      "source": "position: OSM node 153369793 (place=city), Wikidata Q43668; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 350 Louisville/Jefferson County--Elizabethtown, KY-IN, POPESTIMATE2025"
+    },
+    {
+      "name": "Grand Rapids",
+      "lon": -85.67237,
+      "lat": 42.95568,
+      "at": "station Grand Rapids (Amtrak)",
+      "population": 1527054,
+      "source": "position: OSM node 7002689062, Wikidata Q5594988; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 266 Grand Rapids-Wyoming, MI, POPESTIMATE2025"
+    },
+    {
+      "name": "Richmond",
+      "lon": -77.42941,
+      "lat": 37.5343,
+      "at": "station Richmond Main Street (Amtrak)",
+      "population": 1389338,
+      "source": "position: OSM node 6997925089, Wikidata Q11343430; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 40060 Richmond, VA, POPESTIMATE2025"
+    },
+    {
+      "name": "Birmingham",
+      "lon": -86.80718,
+      "lat": 33.51231,
+      "at": "station Birmingham (Amtrak)",
+      "population": 1383539,
+      "source": "position: OSM node 7005445854, Wikidata Q4916568; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 142 Birmingham-Cullman-Talladega, AL, POPESTIMATE2025"
+    },
+    {
+      "name": "Memphis",
+      "lon": -90.05967,
+      "lat": 35.13204,
+      "at": "station Memphis Central Station (Amtrak)",
+      "population": 1383061,
+      "source": "position: OSM node 844393098, Wikidata Q5061861; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 368 Memphis-Clarksdale-Forrest City, TN-MS-AR, POPESTIMATE2025"
+    },
+    {
+      "name": "Fresno",
+      "lon": -119.7827,
+      "lat": 36.7384,
+      "at": "station Fresno (Amtrak)",
+      "population": 1357710,
+      "source": "position: OSM node 6113779240, Wikidata Q3096490; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 260 Fresno-Hanford-Corcoran, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Cape Coral",
+      "lon": -81.94388,
+      "lat": 26.56257,
+      "at": "OSM place node Cape Coral (no Amtrak station)",
+      "population": 1354284,
+      "source": "position: OSM node 154286316 (place=city), Wikidata Q462789; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 163 Cape Coral-Fort Myers-Naples, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "New Orleans",
+      "lon": -90.07844,
+      "lat": 29.94617,
+      "at": "station New Orleans (Amtrak)",
+      "population": 1354257,
+      "source": "position: OSM node 5729248834, Wikidata Q14691825; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 406 New Orleans-Metairie-Slidell, LA-MS, POPESTIMATE2025"
+    },
+    {
+      "name": "Harrisburg",
+      "lon": -76.87766,
+      "lat": 40.26215,
+      "at": "station Harrisburg (Amtrak)",
+      "population": 1344598,
+      "source": "position: OSM node 4429522781, Wikidata Q5665326; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 276 Harrisburg-York-Lebanon, PA, POPESTIMATE2025"
+    },
+    {
+      "name": "Knoxville",
+      "lon": -83.92103,
+      "lat": 35.96039,
+      "at": "OSM place node Knoxville (no Amtrak station)",
+      "population": 1236235,
+      "source": "position: OSM node 1979205040 (place=city), Wikidata Q185582; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 315 Knoxville-Morristown-Sevierville, TN, POPESTIMATE2025"
+    },
+    {
+      "name": "Buffalo",
+      "lon": -78.874,
+      "lat": 42.87853,
+      "at": "station Buffalo–Exchange Street Station (Amtrak)",
+      "population": 1231043,
+      "source": "position: OSM way 119487728 (centre), Wikidata Q3096092; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 160 Buffalo-Cheektowaga-Olean, NY, POPESTIMATE2025"
+    },
+    {
+      "name": "Albany",
+      "lon": -73.74129,
+      "lat": 42.64125,
+      "at": "station Albany-Rensselaer (Amtrak)",
+      "population": 1202638,
+      "source": "position: OSM node 7015066748, Wikidata Q3097403; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 104 Albany-Schenectady, NY, POPESTIMATE2025"
+    },
+    {
+      "name": "North Port",
+      "lon": -82.23593,
+      "lat": 27.04422,
+      "at": "OSM place node North Port (no Amtrak station)",
+      "population": 1202448,
+      "source": "position: OSM node 154167031 (place=town), Wikidata Q2155370; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 412 North Port-Bradenton, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Tulsa",
+      "lon": -95.99275,
+      "lat": 36.15631,
+      "at": "OSM place node Tulsa (no Amtrak station)",
+      "population": 1190018,
+      "source": "position: OSM node 1917308451 (place=city), Wikidata Q44989; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 538 Tulsa-Bartlesville-Muskogee, OK, POPESTIMATE2025"
+    },
+    {
+      "name": "Albuquerque",
+      "lon": -106.6473,
+      "lat": 35.08341,
+      "at": "station Albuquerque (Amtrak)",
+      "population": 1171736,
+      "source": "position: OSM node 5732845556, Wikidata Q4737884; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 105 Albuquerque-Santa Fe-Los Alamos, NM, POPESTIMATE2025"
+    },
+    {
+      "name": "Rochester, NY",
+      "lon": -77.60846,
+      "lat": 43.16342,
+      "at": "station Rochester (Amtrak)",
+      "population": 1147448,
+      "source": "position: OSM node 7015002912, Wikidata Q3097429; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 464 Rochester-Batavia-Seneca Falls, NY, POPESTIMATE2025"
+    },
+    {
+      "name": "Tucson",
+      "lon": -110.96671,
+      "lat": 32.22313,
+      "at": "station Tucson (Amtrak)",
+      "population": 1124705,
+      "source": "position: OSM node 1237765261, Wikidata Q7851141; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 536 Tucson-Nogales, AZ, POPESTIMATE2025"
+    },
+    {
+      "name": "El Paso",
+      "lon": -106.49592,
+      "lat": 31.75737,
+      "at": "station El Paso (Amtrak)",
+      "population": 1110382,
+      "source": "position: OSM node 5799164131, Wikidata Q7885653; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 238 El Paso-Las Cruces, TX-NM, POPESTIMATE2025"
+    },
+    {
+      "name": "Columbia, SC",
+      "lon": -81.0403,
+      "lat": 33.99427,
+      "at": "station Columbia (Amtrak)",
+      "population": 1107723,
+      "source": "position: OSM node 6998005354, Wikidata Q5149600; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 192 Columbia-Sumter-Orangeburg, SC, POPESTIMATE2025"
+    },
+    {
+      "name": "Dayton",
+      "lon": -84.19161,
+      "lat": 39.75895,
+      "at": "OSM place node Dayton (no Amtrak station)",
+      "population": 1100299,
+      "source": "position: OSM node 154381880 (place=city), Wikidata Q34739; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 212 Dayton-Springfield-Kettering, OH, POPESTIMATE2025"
+    },
+    {
+      "name": "Allentown",
+      "lon": -75.47161,
+      "lat": 40.60226,
+      "at": "OSM place node Allentown (no Amtrak station)",
+      "population": 1054794,
+      "source": "position: OSM node 60069043 (place=city), Wikidata Q142811; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 106 Allentown-Bethlehem-East Stroudsburg, PA-NJ, POPESTIMATE2025"
+    },
+    {
+      "name": "Omaha",
+      "lon": -95.92916,
+      "lat": 41.25005,
+      "at": "station Omaha (Amtrak)",
+      "population": 1047893,
+      "source": "position: OSM way 1555165543 (centre), Wikidata Q7089398; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 420 Omaha-Fremont, NE-IA, POPESTIMATE2025"
+    },
+    {
+      "name": "Baton Rouge",
+      "lon": -91.18697,
+      "lat": 30.44942,
+      "at": "OSM place node Baton Rouge (no Amtrak station)",
+      "population": 1030045,
+      "source": "position: OSM node 151904088 (place=city), Wikidata Q28218; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 132 Baton Rouge-Hammond, LA, POPESTIMATE2025"
+    },
+    {
+      "name": "Chattanooga",
+      "lon": -85.30949,
+      "lat": 35.04572,
+      "at": "OSM place node Chattanooga (no Amtrak station)",
+      "population": 1027577,
+      "source": "position: OSM node 153458138 (place=city), Wikidata Q186702; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 174 Chattanooga-Cleveland-Dalton, TN-GA-AL, POPESTIMATE2025"
+    },
+    {
+      "name": "McAllen",
+      "lon": -98.23006,
+      "lat": 26.20411,
+      "at": "OSM place node McAllen (no Amtrak station)",
+      "population": 987868,
+      "source": "position: OSM node 151665940 (place=city), Wikidata Q51698; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 365 McAllen-Edinburg, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Boise",
+      "lon": -116.20089,
+      "lat": 43.61662,
+      "at": "OSM place node Boise (no Amtrak station)",
+      "population": 953793,
+      "source": "position: OSM node 59900417 (place=city), Wikidata Q35775; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 147 Boise City-Mountain Home-Ontario, ID-OR, POPESTIMATE2025"
+    },
+    {
+      "name": "Madison",
+      "lon": -89.38417,
+      "lat": 43.07469,
+      "at": "OSM place node Madison (no Amtrak station)",
+      "population": 942809,
+      "source": "position: OSM node 29941752 (place=city), Wikidata Q43788; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 357 Madison-Janesville-Beloit, WI, POPESTIMATE2025"
+    },
+    {
+      "name": "Des Moines",
+      "lon": -93.62495,
+      "lat": 41.58687,
+      "at": "OSM place node Des Moines (no Amtrak station)",
+      "population": 942701,
+      "source": "position: OSM node 125027380 (place=city), Wikidata Q39709; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 218 Des Moines-West Des Moines-Ames, IA, POPESTIMATE2025"
+    },
+    {
+      "name": "Huntsville",
+      "lon": -86.5859,
+      "lat": 34.72985,
+      "at": "OSM place node Huntsville (no Amtrak station)",
+      "population": 931245,
+      "source": "position: OSM node 153386290 (place=city), Wikidata Q79860; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 290 Huntsville-Decatur-Albertville, AL-TN, POPESTIMATE2025"
+    },
+    {
+      "name": "Little Rock",
+      "lon": -92.28723,
+      "lat": 34.75044,
+      "at": "station Little Rock (Amtrak)",
+      "population": 927903,
+      "source": "position: OSM node 260139351, Wikidata Q6651746; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 340 Little Rock-North Little Rock, AR, POPESTIMATE2025"
+    },
+    {
+      "name": "Bakersfield",
+      "lon": -119.00786,
+      "lat": 35.37219,
+      "at": "station Bakersfield (Amtrak)",
+      "population": 927068,
+      "source": "position: OSM node 6113938548, Wikidata Q3095899; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 12540 Bakersfield-Delano, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Charleston",
+      "lon": -79.99827,
+      "lat": 32.87541,
+      "at": "station North Charleston Transit Center (Amtrak)",
+      "population": 889263,
+      "source": "position: OSM node 6997925091, Wikidata Q5084090; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 16700 Charleston-North Charleston, SC, POPESTIMATE2025"
+    },
+    {
+      "name": "South Bend",
+      "lon": -86.28742,
+      "lat": 41.67825,
+      "at": "station South Bend (Amtrak)",
+      "population": 813247,
+      "source": "position: OSM node 7022584324, Wikidata Q7566299; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 515 South Bend-Elkhart-Mishawaka, IN-MI, POPESTIMATE2025"
+    },
+    {
+      "name": "Spokane",
+      "lon": -117.41536,
+      "lat": 47.65637,
+      "at": "station Spokane (Amtrak)",
+      "population": 799876,
+      "source": "position: OSM node 7015747785, Wikidata Q7578868; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 518 Spokane-Spokane Valley-Coeur d'Alene, WA-ID, POPESTIMATE2025"
+    },
+    {
+      "name": "Lexington",
+      "lon": -84.49704,
+      "lat": 38.04641,
+      "at": "OSM place node Lexington (no Amtrak station)",
+      "population": 793282,
+      "source": "position: OSM node 154320458 (place=city, label node of relation 11078268), Wikidata Q49241; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 336 Lexington-Fayette--Richmond--Frankfort, KY, POPESTIMATE2025"
+    },
+    {
+      "name": "Colorado Springs",
+      "lon": -104.82535,
+      "lat": 38.83396,
+      "at": "OSM place node Colorado Springs (no Amtrak station)",
+      "population": 781796,
+      "source": "position: OSM node 151363387 (place=city), Wikidata Q49258; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 17820 Colorado Springs, CO, POPESTIMATE2025"
+    },
+    {
+      "name": "Syracuse",
+      "lon": -76.1694,
+      "lat": 43.07683,
+      "at": "station Syracuse (Amtrak)",
+      "population": 726638,
+      "source": "position: OSM node 6241108067, Wikidata Q3097811; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 532 Syracuse-Auburn, NY, POPESTIMATE2025"
+    },
+    {
+      "name": "Reno",
+      "lon": -119.8118,
+      "lat": 39.52868,
+      "at": "station Reno (Amtrak)",
+      "population": 714310,
+      "source": "position: OSM node 5752404107, Wikidata Q7313369; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 456 Reno-Carson City-Gardnerville Ranchos, NV-CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Fayetteville, NC",
+      "lon": -78.88476,
+      "lat": 35.05509,
+      "at": "station Fayetteville (Amtrak)",
+      "population": 701335,
+      "source": "position: OSM node 7002595480, Wikidata Q5439043; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 246 Fayetteville-Lumberton-Pinehurst, NC, POPESTIMATE2025"
+    },
+    {
+      "name": "Springfield, MA",
+      "lon": -72.59322,
+      "lat": 42.10629,
+      "at": "station Springfield Union Station (Amtrak)",
+      "population": 699101,
+      "source": "position: OSM node 367781363, Wikidata Q7581099; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 521 Springfield-Amherst Town-Northampton, MA, POPESTIMATE2025"
+    },
+    {
+      "name": "Wichita",
+      "lon": -97.33754,
+      "lat": 37.69224,
+      "at": "OSM place node Wichita (no Amtrak station)",
+      "population": 698191,
+      "source": "position: OSM node 151817485 (place=city), Wikidata Q49266; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 556 Wichita-Arkansas City-Winfield, KS, POPESTIMATE2025"
+    },
+    {
+      "name": "Portland, ME",
+      "lon": -70.2911,
+      "lat": 43.65393,
+      "at": "station Portland (Amtrak)",
+      "population": 694122,
+      "source": "position: OSM node 7030623591, Wikidata Q7232062; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 438 Portland-Lewiston-South Portland, ME, POPESTIMATE2025"
+    },
+    {
+      "name": "Jackson, MS",
+      "lon": -90.19106,
+      "lat": 32.30127,
+      "at": "station Jackson (Amtrak)",
+      "population": 686618,
+      "source": "position: OSM node 1130090067, Wikidata Q6116905; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 298 Jackson-Vicksburg-Brookhaven, MS, POPESTIMATE2025"
+    },
+    {
+      "name": "Mobile",
+      "lon": -88.03827,
+      "lat": 30.69023,
+      "at": "station Mobile (Amtrak)",
+      "population": 679419,
+      "source": "position: OSM node 3681350242, Wikidata Q6886767; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 380 Mobile-Daphne-Fairhope, AL, POPESTIMATE2025"
+    },
+    {
+      "name": "Fort Wayne",
+      "lon": -85.1386,
+      "lat": 41.07999,
+      "at": "OSM place node Fort Wayne (no Amtrak station)",
+      "population": 667403,
+      "source": "position: OSM node 153744573 (place=city), Wikidata Q49268; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 258 Fort Wayne-Huntington-Auburn, IN, POPESTIMATE2025"
+    },
+    {
+      "name": "Palm Bay",
+      "lon": -80.63661,
+      "lat": 27.9947,
+      "at": "OSM place node Palm Bay (no Amtrak station)",
+      "population": 663982,
+      "source": "position: OSM node 154045159 (place=city), Wikidata Q816809; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 37340 Palm Bay-Melbourne-Titusville, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Savannah",
+      "lon": -81.14843,
+      "lat": 32.08364,
+      "at": "station Savannah (Amtrak)",
+      "population": 660642,
+      "source": "position: OSM node 6997680055, Wikidata Q7427834; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 496 Savannah-Hinesville-Statesboro, GA, POPESTIMATE2025"
+    },
+    {
+      "name": "Augusta",
+      "lon": -81.97484,
+      "lat": 33.47097,
+      "at": "OSM place node Augusta (no Amtrak station)",
+      "population": 641231,
+      "source": "position: OSM node 154335770 (place=city, label node of relation 11078175), Wikidata Q181962; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 12260 Augusta-Richmond County, GA-SC, POPESTIMATE2025"
+    },
+    {
+      "name": "Huntington",
+      "lon": -82.43972,
+      "lat": 38.41594,
+      "at": "station Huntington (Amtrak)",
+      "population": 637500,
+      "source": "position: OSM node 5579495117, Wikidata Q5945241; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 170 Charleston-Huntington-Ashland, WV-OH-KY, POPESTIMATE2025"
+    },
+    {
+      "name": "Fayetteville, AR",
+      "lon": -94.15743,
+      "lat": 36.06258,
+      "at": "OSM place node Fayetteville (no Amtrak station)",
+      "population": 622177,
+      "source": "position: OSM node 151565423 (place=city), Wikidata Q219526; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 22220 Fayetteville-Springdale-Rogers, AR, POPESTIMATE2025"
+    },
+    {
+      "name": "Kingsport",
+      "lon": -82.55943,
+      "lat": 36.55024,
+      "at": "OSM place node Kingsport (no Amtrak station)",
+      "population": 605081,
+      "source": "position: OSM node 153832776 (place=city), Wikidata Q241814; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 304 Johnson City-Kingsport-Bristol, TN-VA, POPESTIMATE2025"
+    },
+    {
+      "name": "Toledo",
+      "lon": -83.54168,
+      "lat": 41.63817,
+      "at": "station Toledo (Amtrak)",
+      "population": 599376,
+      "source": "position: OSM node 7024286685, Wikidata Q6776061; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 45780 Toledo, OH, POPESTIMATE2025"
+    },
+    {
+      "name": "Scranton",
+      "lon": -75.66213,
+      "lat": 41.40869,
+      "at": "OSM place node Scranton (no Amtrak station)",
+      "population": 574418,
+      "source": "position: OSM node 157605891 (place=city), Wikidata Q271395; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 42540 Scranton--Wilkes-Barre, PA, POPESTIMATE2025"
+    },
+    {
+      "name": "Columbus, GA",
+      "lon": -84.98804,
+      "lat": 32.46107,
+      "at": "OSM place node Columbus (no Amtrak station)",
+      "population": 573796,
+      "source": "position: OSM node 154036572 (place=city), Wikidata Q239870; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 194 Columbus-Auburn-Opelika, GA-AL, POPESTIMATE2025"
+    },
+    {
+      "name": "Lafayette, LA",
+      "lon": -92.01204,
+      "lat": 30.22494,
+      "at": "station Lafayette (Amtrak)",
+      "population": 571369,
+      "source": "position: OSM node 6997635033, Wikidata Q6471309; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 318 Lafayette-New Iberia-Opelousas, LA, POPESTIMATE2025"
+    },
+    {
+      "name": "Lancaster",
+      "lon": -76.30778,
+      "lat": 40.05432,
+      "at": "station Lancaster (Amtrak)",
+      "population": 563159,
+      "source": "position: OSM node 7030520912, Wikidata Q6483093; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 29540 Lancaster, PA, POPESTIMATE2025"
+    },
+    {
+      "name": "Lansing",
+      "lon": -84.49589,
+      "lat": 42.71893,
+      "at": "station East Lansing (Amtrak)",
+      "population": 547403,
+      "source": "position: OSM node 7024286694, Wikidata Q5328804; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 330 Lansing-East Lansing-Owosso, MI, POPESTIMATE2025"
+    },
+    {
+      "name": "Pensacola",
+      "lon": -87.21691,
+      "lat": 30.42131,
+      "at": "OSM place node Pensacola (no Amtrak station)",
+      "population": 544949,
+      "source": "position: OSM node 153578302 (place=city), Wikidata Q486306; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 37860 Pensacola-Ferry Pass-Brent, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Corpus Christi",
+      "lon": -97.40408,
+      "lat": 27.79612,
+      "at": "OSM place node Corpus Christi (no Amtrak station)",
+      "population": 526889,
+      "source": "position: OSM node 151664734 (place=city), Wikidata Q49242; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 204 Corpus Christi-Kingsville-Alice, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Youngstown",
+      "lon": -80.65202,
+      "lat": 41.10358,
+      "at": "OSM place node Youngstown (no Amtrak station)",
+      "population": 523055,
+      "source": "position: OSM node 5089962575 (place=city), Wikidata Q216820; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 566 Youngstown-Warren-Salem, OH, POPESTIMATE2025"
+    },
+    {
+      "name": "Asheville",
+      "lon": -82.55084,
+      "lat": 35.59536,
+      "at": "OSM place node Asheville (no Amtrak station)",
+      "population": 519925,
+      "source": "position: OSM node 154397811 (place=city), Wikidata Q648501; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 120 Asheville-Waynesville-Brevard, NC, POPESTIMATE2025"
+    },
+    {
+      "name": "Temple",
+      "lon": -97.3455,
+      "lat": 31.0958,
+      "at": "station Temple, Texas (Amtrak)",
+      "population": 511497,
+      "source": "position: OSM node 3425114871; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 28660 Killeen-Temple, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Springfield, MO",
+      "lon": -93.29227,
+      "lat": 37.20817,
+      "at": "OSM place node Springfield (no Amtrak station)",
+      "population": 500694,
+      "source": "position: OSM node 151340686 (place=city), Wikidata Q135615; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 44180 Springfield, MO, POPESTIMATE2025"
+    },
+    {
+      "name": "Myrtle Beach",
+      "lon": -78.89004,
+      "lat": 33.69565,
+      "at": "OSM place node Myrtle Beach (no Amtrak station)",
+      "population": 493463,
+      "source": "position: OSM node 3282257359 (place=city), Wikidata Q839805; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 396 Myrtle Beach-Conway, SC, POPESTIMATE2025"
+    },
+    {
+      "name": "Wilmington",
+      "lon": -77.94873,
+      "lat": 34.23529,
+      "at": "OSM place node Wilmington (no Amtrak station)",
+      "population": 492772,
+      "source": "position: OSM node 158510981 (place=city), Wikidata Q659400; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 48900 Wilmington, NC, POPESTIMATE2025"
+    },
+    {
+      "name": "Santa Rosa",
+      "lon": -122.7141,
+      "lat": 38.44049,
+      "at": "OSM place node Santa Rosa (no Amtrak station)",
+      "population": 486444,
+      "source": "position: OSM node 150934574 (place=city), Wikidata Q212991; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 42220 Santa Rosa-Petaluma, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Visalia",
+      "lon": -119.29206,
+      "lat": 36.33023,
+      "at": "OSM place node Visalia (no Amtrak station)",
+      "population": 485146,
+      "source": "position: OSM node 150980416 (place=city), Wikidata Q495373; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 47300 Visalia, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Davenport",
+      "lon": -90.57564,
+      "lat": 41.52247,
+      "at": "OSM place node Davenport (no Amtrak station)",
+      "population": 468307,
+      "source": "position: OSM node 151761785 (place=city), Wikidata Q26887; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 209 Davenport-Moline, IA-IL, POPESTIMATE2025"
+    },
+    {
+      "name": "Cedar Rapids",
+      "lon": -91.67041,
+      "lat": 41.97589,
+      "at": "OSM place node Cedar Rapids (no Amtrak station)",
+      "population": 461996,
+      "source": "position: OSM node 151626808 (place=city), Wikidata Q486439; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 168 Cedar Rapids-Iowa City, IA, POPESTIMATE2025"
+    },
+    {
+      "name": "Kalamazoo",
+      "lon": -85.58412,
+      "lat": 42.29545,
+      "at": "station Kalamazoo (Amtrak)",
+      "population": 458171,
+      "source": "position: OSM node 7022681110; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 310 Kalamazoo-Battle Creek-Portage, MI, POPESTIMATE2025"
+    },
+    {
+      "name": "Brownsville",
+      "lon": -97.49817,
+      "lat": 25.90243,
+      "at": "OSM place node Brownsville (no Amtrak station)",
+      "population": 453917,
+      "source": "position: OSM node 151629400 (place=city), Wikidata Q51693; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 154 Brownsville-Harlingen-Raymondville, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Macon",
+      "lon": -83.6324,
+      "lat": 32.84069,
+      "at": "OSM place node Macon (no Amtrak station)",
+      "population": 446644,
+      "source": "position: OSM node 153989578 (place=city, label node of relation 119694), Wikidata Q219656; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 356 Macon-Bibb County--Warner Robins, GA, POPESTIMATE2025"
+    },
+    {
+      "name": "Ocala",
+      "lon": -82.14009,
+      "lat": 29.1872,
+      "at": "OSM place node Ocala (no Amtrak station)",
+      "population": 442660,
+      "source": "position: OSM node 154033773 (place=city), Wikidata Q918195; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 36100 Ocala, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Santa Barbara",
+      "lon": -119.6928,
+      "lat": 34.41367,
+      "at": "station Santa Barbara (Amtrak)",
+      "population": 442065,
+      "source": "position: OSM way 242894955 (centre), Wikidata Q3097672; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 42200 Santa Maria-Santa Barbara, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Salinas",
+      "lon": -121.65676,
+      "lat": 36.67926,
+      "at": "station Salinas (Amtrak)",
+      "population": 433729,
+      "source": "position: OSM node 549668192, Wikidata Q3097656; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 41500 Salinas, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Gainesville",
+      "lon": -82.32498,
+      "lat": 29.65197,
+      "at": "OSM place node Gainesville (no Amtrak station)",
+      "population": 433130,
+      "source": "position: OSM node 35829073 (place=city), Wikidata Q487999; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 264 Gainesville-Lake City, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Rockford",
+      "lon": -89.09397,
+      "lat": 42.27139,
+      "at": "OSM place node Rockford (no Amtrak station)",
+      "population": 431861,
+      "source": "position: OSM node 153748224 (place=city), Wikidata Q233892; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 466 Rockford-Freeport-Rochelle, IL, POPESTIMATE2025"
+    },
+    {
+      "name": "Gulfport",
+      "lon": -89.0948,
+      "lat": 30.36898,
+      "at": "station Gulfport (Amtrak)",
+      "population": 431329,
+      "source": "position: OSM node 7180238712, Wikidata Q5617606; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 25060 Gulfport-Biloxi, MS, POPESTIMATE2025"
+    },
+    {
+      "name": "Tallahassee",
+      "lon": -84.28093,
+      "lat": 30.43808,
+      "at": "OSM place node Tallahassee (no Amtrak station)",
+      "population": 426874,
+      "source": "position: OSM node 154051410 (place=city), Wikidata Q37043; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 533 Tallahassee-Bainbridge, FL-GA, POPESTIMATE2025"
+    },
+    {
+      "name": "Appleton",
+      "lon": -88.40697,
+      "lat": 44.2614,
+      "at": "OSM place node Appleton (no Amtrak station)",
+      "population": 424094,
+      "source": "position: OSM node 1876361846 (place=city), Wikidata Q94928; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 118 Appleton-Oshkosh-Neenah, WI, POPESTIMATE2025"
+    },
+    {
+      "name": "Montgomery",
+      "lon": -86.30908,
+      "lat": 32.37771,
+      "at": "OSM place node Montgomery (no Amtrak station)",
+      "population": 423887,
+      "source": "position: OSM node 153806548 (place=city), Wikidata Q29364; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 388 Montgomery-Selma, AL, POPESTIMATE2025"
+    },
+    {
+      "name": "Columbia, MO",
+      "lon": -92.33374,
+      "lat": 38.95188,
+      "at": "OSM place node Columbia (no Amtrak station)",
+      "population": 420815,
+      "source": "position: OSM node 151709127 (place=city), Wikidata Q59670; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 190 Columbia-Jefferson City-Moberly, MO, POPESTIMATE2025"
+    },
+    {
+      "name": "Shreveport",
+      "lon": -93.74778,
+      "lat": 32.51354,
+      "at": "OSM place node Shreveport (no Amtrak station)",
+      "population": 418422,
+      "source": "position: OSM node 29405948 (place=city), Wikidata Q80517; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 508 Shreveport-Bossier City-Minden, LA, POPESTIMATE2025"
+    },
+    {
+      "name": "Lubbock",
+      "lon": -101.84702,
+      "lat": 33.58557,
+      "at": "OSM place node Lubbock (no Amtrak station)",
+      "population": 405131,
+      "source": "position: OSM node 151367745 (place=city), Wikidata Q49273; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 352 Lubbock-Plainview, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Beaumont",
+      "lon": -94.12762,
+      "lat": 30.07635,
+      "at": "station Beaumont (Amtrak)",
+      "population": 399310,
+      "source": "position: OSM node 1237686810, Wikidata Q4877539; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 13140 Beaumont-Port Arthur, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Peoria",
+      "lon": -89.5891,
+      "lat": 40.69386,
+      "at": "OSM place node Peoria (no Amtrak station)",
+      "population": 396406,
+      "source": "position: OSM node 153745868 (place=city), Wikidata Q233129; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 427 Peoria-Canton, IL, POPESTIMATE2025"
+    },
+    {
+      "name": "Kennewick",
+      "lon": -119.0875,
+      "lat": 46.23693,
+      "at": "station Pasco (Amtrak)",
+      "population": 386695,
+      "source": "position: OSM node 7015747798, Wikidata Q7141823; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 314 Kennewick-Richland-Walla Walla, WA, POPESTIMATE2025"
+    },
+    {
+      "name": "Midland",
+      "lon": -102.07795,
+      "lat": 31.99737,
+      "at": "OSM place node Midland (no Amtrak station)",
+      "population": 385854,
+      "source": "position: OSM node 151366392 (place=city), Wikidata Q128321; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 372 Midland-Odessa-Andrews, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Green Bay",
+      "lon": -88.01258,
+      "lat": 44.51264,
+      "at": "OSM place node Green Bay (no Amtrak station)",
+      "population": 382515,
+      "source": "position: OSM node 19794768 (place=city), Wikidata Q47430; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 267 Green Bay-Shawano, WI, POPESTIMATE2025"
+    },
+    {
+      "name": "Eugene",
+      "lon": -123.09352,
+      "lat": 44.05533,
+      "at": "station Eugene (Amtrak)",
+      "population": 381584,
+      "source": "position: OSM way 1136868681 (centre), Wikidata Q3095753; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 21660 Eugene-Springfield, OR, POPESTIMATE2025"
+    },
+    {
+      "name": "Fort Collins",
+      "lon": -105.07701,
+      "lat": 40.58718,
+      "at": "OSM place node Fort Collins (no Amtrak station)",
+      "population": 377292,
+      "source": "position: OSM node 60327890 (place=city), Wikidata Q490732; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 22660 Fort Collins-Loveland, CO, POPESTIMATE2025"
+    },
+    {
+      "name": "Lincoln",
+      "lon": -96.71392,
+      "lat": 40.81589,
+      "at": "station Lincoln (Amtrak)",
+      "population": 373792,
+      "source": "position: OSM node 1539006518, Wikidata Q6550397; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 339 Lincoln-Beatrice, NE, POPESTIMATE2025"
+    },
+    {
+      "name": "Saginaw",
+      "lon": -83.94904,
+      "lat": 43.42004,
+      "at": "OSM place node Saginaw (no Amtrak station)",
+      "population": 373565,
+      "source": "position: OSM node 153951474 (place=city), Wikidata Q719; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 474 Saginaw-Midland-Bay City, MI, POPESTIMATE2025"
+    },
+    {
+      "name": "Clarksville",
+      "lon": -87.35887,
+      "lat": 36.52776,
+      "at": "OSM place node Clarksville (no Amtrak station)",
+      "population": 349001,
+      "source": "position: OSM node 34692633 (place=city), Wikidata Q328941; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 17300 Clarksville, TN-KY, POPESTIMATE2025"
+    },
+    {
+      "name": "Erie",
+      "lon": -80.08205,
+      "lat": 42.12056,
+      "at": "station Erie (Amtrak)",
+      "population": 347624,
+      "source": "position: OSM node 8051938615, Wikidata Q7886068; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 240 Erie-Meadville, PA, POPESTIMATE2025"
+    },
+    {
+      "name": "Evansville",
+      "lon": -87.57156,
+      "lat": 37.97049,
+      "at": "OSM place node Evansville (no Amtrak station)",
+      "population": 330970,
+      "source": "position: OSM node 153357258 (place=city), Wikidata Q486459; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 241 Evansville-Henderson, IN-KY, POPESTIMATE2025"
+    },
+    {
+      "name": "Duluth",
+      "lon": -92.10527,
+      "lat": 46.78383,
+      "at": "OSM place node Duluth (no Amtrak station)",
+      "population": 326623,
+      "source": "position: OSM node 19188464 (place=city), Wikidata Q485708; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 228 Duluth-Grand Rapids, MN-WI, POPESTIMATE2025"
+    },
+    {
+      "name": "Rochester, MN",
+      "lon": -92.46302,
+      "lat": 44.02344,
+      "at": "OSM place node Rochester (no Amtrak station)",
+      "population": 322678,
+      "source": "position: OSM node 151937964 (place=city), Wikidata Q486479; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 462 Rochester-Austin-Winona, MN, POPESTIMATE2025"
+    },
+    {
+      "name": "Roanoke",
+      "lon": -79.94143,
+      "lat": 37.27319,
+      "at": "station Roanoke (Amtrak)",
+      "population": 316547,
+      "source": "position: OSM node 5210979221, Wikidata Q18755146; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 40220 Roanoke, VA, POPESTIMATE2025"
+    },
+    {
+      "name": "Crestview",
+      "lon": -86.57051,
+      "lat": 30.76213,
+      "at": "OSM place node Crestview (no Amtrak station)",
+      "population": 315098,
+      "source": "position: OSM node 153693025 (place=town), Wikidata Q2153124; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 18880 Crestview-Fort Walton Beach-Destin, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Sioux Falls",
+      "lon": -96.72936,
+      "lat": 43.5476,
+      "at": "OSM place node Sioux Falls (no Amtrak station)",
+      "population": 314638,
+      "source": "position: OSM node 151734278 (place=city), Wikidata Q131335; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 43620 Sioux Falls, SD-MN, POPESTIMATE2025"
+    },
+    {
+      "name": "Champaign",
+      "lon": -88.24119,
+      "lat": 40.11579,
+      "at": "station Champaign-Urbana (Amtrak)",
+      "population": 311238,
+      "source": "position: OSM node 7027252262, Wikidata Q12015055; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 169 Champaign-Urbana-Danville, IL, POPESTIMATE2025"
+    },
+    {
+      "name": "Medford",
+      "lon": -122.87186,
+      "lat": 42.32642,
+      "at": "OSM place node Medford (no Amtrak station)",
+      "population": 309662,
+      "source": "position: OSM node 1700447854 (place=city), Wikidata Q836663; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 366 Medford-Grants Pass, OR, POPESTIMATE2025"
+    },
+    {
+      "name": "Waco",
+      "lon": -97.13256,
+      "lat": 31.55451,
+      "at": "OSM place node Waco (no Amtrak station)",
+      "population": 308807,
+      "source": "position: OSM node 151563130 (place=city), Wikidata Q128244; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 47380 Waco, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Tyler",
+      "lon": -95.30106,
+      "lat": 32.35126,
+      "at": "OSM place node Tyler (no Amtrak station)",
+      "population": 305886,
+      "source": "position: OSM node 151756993 (place=city), Wikidata Q499169; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 540 Tyler-Jacksonville, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Springfield, IL",
+      "lon": -89.65157,
+      "lat": 39.80233,
+      "at": "station Springfield (Amtrak)",
+      "population": 304039,
+      "source": "position: OSM node 6997925092, Wikidata Q7580895; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 522 Springfield-Jacksonville-Lincoln, IL, POPESTIMATE2025"
+    },
+    {
+      "name": "Longview",
+      "lon": -94.72779,
+      "lat": 32.49364,
+      "at": "station Longview Transportation Center (Amtrak)",
+      "population": 297315,
+      "source": "position: OSM way 1526287730 (centre); population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 30980 Longview, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Amarillo",
+      "lon": -101.83712,
+      "lat": 35.20729,
+      "at": "OSM place node Amarillo (no Amtrak station)",
+      "population": 295868,
+      "source": "position: OSM node 11878503248 (place=city), Wikidata Q51691; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 108 Amarillo-Borger, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Idaho Falls",
+      "lon": -112.03917,
+      "lat": 43.4909,
+      "at": "OSM place node Idaho Falls (no Amtrak station)",
+      "population": 294384,
+      "source": "position: OSM node 4059328253 (place=city), Wikidata Q496360; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 292 Idaho Falls-Rexburg-Blackfoot, ID, POPESTIMATE2025"
+    },
+    {
+      "name": "Rocky Mount",
+      "lon": -77.79763,
+      "lat": 35.93797,
+      "at": "station Rocky Mount (Amtrak)",
+      "population": 292661,
+      "source": "position: OSM node 7022937873, Wikidata Q7355855; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 468 Rocky Mount-Wilson-Roanoke Rapids, NC, POPESTIMATE2025"
+    },
+    {
+      "name": "Fargo",
+      "lon": -96.78513,
+      "lat": 46.88099,
+      "at": "station Fargo (Amtrak)",
+      "population": 292547,
+      "source": "position: OSM node 7018164340, Wikidata Q5435101; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 244 Fargo-Wahpeton, ND-MN, POPESTIMATE2025"
+    },
+    {
+      "name": "College Station",
+      "lon": -96.3456,
+      "lat": 30.61839,
+      "at": "OSM place node College Station (no Amtrak station)",
+      "population": 287476,
+      "source": "position: OSM node 151495391 (place=city), Wikidata Q695511; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 17780 College Station-Bryan, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Burlington",
+      "lon": -73.21995,
+      "lat": 44.47571,
+      "at": "station Burlington (Amtrak)",
+      "population": 287455,
+      "source": "position: OSM node 8354910447, Wikidata Q7886064; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 162 Burlington-South Burlington-Barre, VT, POPESTIMATE2025"
+    },
+    {
+      "name": "Lafayette, IN",
+      "lon": -86.8961,
+      "lat": 40.41942,
+      "at": "station Lafayette (Amtrak)",
+      "population": 286954,
+      "source": "position: OSM node 7024235474, Wikidata Q6471306; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 320 Lafayette-West Lafayette-Frankfort, IN, POPESTIMATE2025"
+    },
+    {
+      "name": "Utica",
+      "lon": -75.22329,
+      "lat": 43.10414,
+      "at": "station Utica (Amtrak)",
+      "population": 285611,
+      "source": "position: OSM node 1243861689, Wikidata Q3095861; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 46540 Utica-Rome, NY, POPESTIMATE2025"
+    },
+    {
+      "name": "Wausau",
+      "lon": -89.62728,
+      "lat": 44.95979,
+      "at": "OSM place node Wausau (no Amtrak station)",
+      "population": 285435,
+      "source": "position: OSM node 153616558 (place=city), Wikidata Q998675; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 554 Wausau-Stevens Point-Wisconsin Rapids, WI, POPESTIMATE2025"
+    },
+    {
+      "name": "San Luis Obispo",
+      "lon": -120.65468,
+      "lat": 35.27632,
+      "at": "station San Luis Obispo (Amtrak)",
+      "population": 282367,
+      "source": "position: OSM node 6108409745, Wikidata Q3097664; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 42020 San Luis Obispo-Paso Robles, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Tuscaloosa",
+      "lon": -87.56016,
+      "lat": 33.19339,
+      "at": "station Tuscaloosa (Amtrak)",
+      "population": 281850,
+      "source": "position: OSM node 6997635021, Wikidata Q7856646; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 46220 Tuscaloosa, AL, POPESTIMATE2025"
+    },
+    {
+      "name": "Lake Charles",
+      "lon": -93.21733,
+      "lat": 30.23825,
+      "at": "station Lake Charles (Amtrak)",
+      "population": 281328,
+      "source": "position: OSM node 6997635034, Wikidata Q14691791; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 324 Lake Charles-DeRidder, LA, POPESTIMATE2025"
+    },
+    {
+      "name": "Laredo",
+      "lon": -99.50613,
+      "lat": 27.50249,
+      "at": "OSM place node Laredo (no Amtrak station)",
+      "population": 281224,
+      "source": "position: OSM node 8626728781 (place=city), Wikidata Q16868; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 29700 Laredo, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "Bowling Green",
+      "lon": -86.44287,
+      "lat": 36.99292,
+      "at": "OSM place node Bowling Green (no Amtrak station)",
+      "population": 274192,
+      "source": "position: OSM node 153461583 (place=city), Wikidata Q694545; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 150 Bowling Green-Glasgow-Franklin, KY, POPESTIMATE2025"
+    },
+    {
+      "name": "Monroe",
+      "lon": -92.11622,
+      "lat": 32.50255,
+      "at": "OSM place node Monroe (no Amtrak station)",
+      "population": 270750,
+      "source": "position: OSM node 151704996 (place=city), Wikidata Q947115; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 384 Monroe-Ruston, LA, POPESTIMATE2025"
+    },
+    {
+      "name": "Harrisonburg",
+      "lon": -78.86888,
+      "lat": 38.44933,
+      "at": "OSM place node Harrisonburg (no Amtrak station)",
+      "population": 269847,
+      "source": "position: OSM node 31319630 (place=city), Wikidata Q511935; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 277 Harrisonburg-Staunton-Stuarts Draft, VA, POPESTIMATE2025"
+    },
+    {
+      "name": "Lynchburg",
+      "lon": -79.15709,
+      "lat": 37.40643,
+      "at": "station Lynchburg (Amtrak)",
+      "population": 269169,
+      "source": "position: OSM node 4565139205, Wikidata Q6708500; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 31340 Lynchburg, VA, POPESTIMATE2025"
+    },
+    {
+      "name": "Bend",
+      "lon": -121.31531,
+      "lat": 44.05817,
+      "at": "OSM place node Bend (no Amtrak station)",
+      "population": 266376,
+      "source": "position: OSM node 150949235 (place=city), Wikidata Q671288; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 13460 Bend, OR, POPESTIMATE2025"
+    },
+    {
+      "name": "Dothan",
+      "lon": -85.39344,
+      "lat": 31.22373,
+      "at": "OSM place node Dothan (no Amtrak station)",
+      "population": 263131,
+      "source": "position: OSM node 153693068 (place=city), Wikidata Q79519; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 222 Dothan-Enterprise-Ozark, AL, POPESTIMATE2025"
+    },
+    {
+      "name": "Yakima",
+      "lon": -120.51084,
+      "lat": 46.60156,
+      "at": "OSM place node Yakima (no Amtrak station)",
+      "population": 259185,
+      "source": "position: OSM node 3413361438 (place=city), Wikidata Q499203; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 49420 Yakima, WA, POPESTIMATE2025"
+    },
+    {
+      "name": "Sunbury",
+      "lon": -76.79363,
+      "lat": 40.86198,
+      "at": "OSM place node Sunbury (no Amtrak station)",
+      "population": 255949,
+      "source": "position: OSM node 26145682 (place=city), Wikidata Q1187059; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 146 Bloomsburg-Berwick-Sunbury, PA, POPESTIMATE2025"
+    },
+    {
+      "name": "Prescott Valley",
+      "lon": -112.33386,
+      "lat": 34.59508,
+      "at": "OSM place node Prescott Valley (no Amtrak station)",
+      "population": 252552,
+      "source": "position: OSM node 150980958 (place=town), Wikidata Q374697; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 39150 Prescott Valley-Prescott, AZ, POPESTIMATE2025"
+    },
+    {
+      "name": "Redding",
+      "lon": -122.39336,
+      "lat": 40.58373,
+      "at": "station Redding (Amtrak)",
+      "population": 246313,
+      "source": "position: OSM node 6135688779, Wikidata Q7305615; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 454 Redding-Red Bluff, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Binghamton",
+      "lon": -75.91252,
+      "lat": 42.0987,
+      "at": "OSM place node Binghamton (no Amtrak station)",
+      "population": 243189,
+      "source": "position: OSM node 158657963 (place=city), Wikidata Q213814; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 13780 Binghamton, NY, POPESTIMATE2025"
+    },
+    {
+      "name": "Hilton Head Island",
+      "lon": -80.75126,
+      "lat": 32.16185,
+      "at": "OSM place node Hilton Head Island (no Amtrak station)",
+      "population": 242966,
+      "source": "position: OSM node 154203359 (place=town), Wikidata Q1001134; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 25940 Hilton Head Island-Bluffton-Port Royal, SC, POPESTIMATE2025"
+    },
+    {
+      "name": "Hattiesburg",
+      "lon": -89.28638,
+      "lat": 31.32717,
+      "at": "station Hattiesburg (Amtrak)",
+      "population": 240295,
+      "source": "position: OSM node 6997635023, Wikidata Q5682083; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 279 Hattiesburg-Laurel, MS, POPESTIMATE2025"
+    },
+    {
+      "name": "Joplin",
+      "lon": -94.51334,
+      "lat": 37.08418,
+      "at": "OSM place node Joplin (no Amtrak station)",
+      "population": 239234,
+      "source": "position: OSM node 151682065 (place=city), Wikidata Q317865; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 309 Joplin-Miami, MO-OK-KS, POPESTIMATE2025"
+    },
+    {
+      "name": "Bellingham",
+      "lon": -122.51126,
+      "lat": 48.72042,
+      "at": "station Bellingham Fairhaven (Amtrak)",
+      "population": 236392,
+      "source": "position: OSM node 4147289319, Wikidata Q3095958; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 13380 Bellingham, WA, POPESTIMATE2025"
+    },
+    {
+      "name": "State College",
+      "lon": -77.86164,
+      "lat": 40.79445,
+      "at": "OSM place node State College (no Amtrak station)",
+      "population": 235493,
+      "source": "position: OSM node 158421990 (place=city), Wikidata Q1187041; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 524 State College-DuBois, PA, POPESTIMATE2025"
+    },
+    {
+      "name": "Fort Smith",
+      "lon": -94.4265,
+      "lat": 35.38803,
+      "at": "OSM place node Fort Smith (no Amtrak station)",
+      "population": 234140,
+      "source": "position: OSM node 151954093 (place=city), Wikidata Q79535; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 22900 Fort Smith, AR-OK, POPESTIMATE2025"
+    },
+    {
+      "name": "Topeka",
+      "lon": -95.66475,
+      "lat": 39.05144,
+      "at": "station Topeka (Amtrak)",
+      "population": 233052,
+      "source": "position: OSM node 2600880860, Wikidata Q7824802; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 45820 Topeka, KS, POPESTIMATE2025"
+    },
+    {
+      "name": "Panama City",
+      "lon": -85.66029,
+      "lat": 30.15865,
+      "at": "OSM place node Panama City (no Amtrak station)",
+      "population": 231174,
+      "source": "position: OSM node 153634645 (place=city), Wikidata Q852591; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 37460 Panama City-Panama City Beach, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Charlottesville",
+      "lon": -78.49179,
+      "lat": 38.03144,
+      "at": "station Charlottesville (Amtrak)",
+      "population": 228597,
+      "source": "position: OSM node 7022584315, Wikidata Q5086244; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 16820 Charlottesville, VA, POPESTIMATE2025"
+    },
+    {
+      "name": "Kingman",
+      "lon": -114.05252,
+      "lat": 35.18824,
+      "at": "station Kingman (Amtrak)",
+      "population": 228102,
+      "source": "position: OSM node 5732845558, Wikidata Q6412806; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 29420 Lake Havasu City-Kingman, AZ, POPESTIMATE2025"
+    },
+    {
+      "name": "Greenville, NC",
+      "lon": -77.37246,
+      "lat": 35.61322,
+      "at": "OSM place node Greenville (no Amtrak station)",
+      "population": 227606,
+      "source": "position: OSM node 158326463 (place=city), Wikidata Q1989904; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 274 Greenville-Washington, NC, POPESTIMATE2025"
+    },
+    {
+      "name": "Yuma",
+      "lon": -114.61554,
+      "lat": 32.72296,
+      "at": "station Yuma (Amtrak)",
+      "population": 224449,
+      "source": "position: OSM node 5793027887, Wikidata Q8061024; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 49740 Yuma, AZ, POPESTIMATE2025"
+    },
+    {
+      "name": "Eau Claire",
+      "lon": -91.49849,
+      "lat": 44.81135,
+      "at": "OSM place node Eau Claire (no Amtrak station)",
+      "population": 222870,
+      "source": "position: OSM node 151497172 (place=city), Wikidata Q122563; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 232 Eau Claire-Menomonie, WI, POPESTIMATE2025"
+    },
+    {
+      "name": "Pueblo",
+      "lon": -104.61419,
+      "lat": 38.264,
+      "at": "OSM place node Pueblo (no Amtrak station)",
+      "population": 219316,
+      "source": "position: OSM node 151776380 (place=city), Wikidata Q675576; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 444 Pueblo-Cañon City, CO, POPESTIMATE2025"
+    },
+    {
+      "name": "Mansfield",
+      "lon": -82.51545,
+      "lat": 40.75839,
+      "at": "OSM place node Mansfield (no Amtrak station)",
+      "population": 219312,
+      "source": "position: OSM node 153937284 (place=city), Wikidata Q983698; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 360 Mansfield-Ashland-Bucyrus, OH, POPESTIMATE2025"
+    },
+    {
+      "name": "Lima",
+      "lon": -84.10501,
+      "lat": 40.73998,
+      "at": "OSM place node Lima (no Amtrak station)",
+      "population": 218540,
+      "source": "position: OSM node 154327397 (place=city), Wikidata Q983974; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 338 Lima-Van Wert-Celina, OH, POPESTIMATE2025"
+    },
+    {
+      "name": "La Crosse",
+      "lon": -91.24719,
+      "lat": 43.83331,
+      "at": "station La Crosse (Amtrak)",
+      "population": 217754,
+      "source": "position: OSM node 566358401, Wikidata Q6462062; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 317 La Crosse-Onalaska-Sparta, WI-MN, POPESTIMATE2025"
+    },
+    {
+      "name": "Jacksonville, NC",
+      "lon": -77.43098,
+      "lat": 34.751,
+      "at": "OSM place node Jacksonville (no Amtrak station)",
+      "population": 217175,
+      "source": "position: OSM node 157604101 (place=city), Wikidata Q986369; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 27340 Jacksonville, NC, POPESTIMATE2025"
+    },
+    {
+      "name": "St. George",
+      "lon": -113.58332,
+      "lat": 37.10818,
+      "at": "OSM place node St. George (no Amtrak station)",
+      "population": 213670,
+      "source": "position: OSM node 150944101 (place=city), Wikidata Q52472; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 41100 St. George, UT, POPESTIMATE2025"
+    },
+    {
+      "name": "Bloomington, IN",
+      "lon": -86.53429,
+      "lat": 39.16704,
+      "at": "OSM place node Bloomington (no Amtrak station)",
+      "population": 210799,
+      "source": "position: OSM node 153582776 (place=city), Wikidata Q490385; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 144 Bloomington-Bedford, IN, POPESTIMATE2025"
+    },
+    {
+      "name": "Chico",
+      "lon": -121.8461,
+      "lat": 39.72332,
+      "at": "station Chico (Amtrak)",
+      "population": 209211,
+      "source": "position: OSM node 6135688780, Wikidata Q3096222; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 17020 Chico, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Bloomington, IL",
+      "lon": -88.98449,
+      "lat": 40.50875,
+      "at": "station Bloomington-Normal (Amtrak)",
+      "population": 206476,
+      "source": "position: OSM node 7022681126, Wikidata Q4928364; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 145 Bloomington-Pontiac, IL, POPESTIMATE2025"
+    },
+    {
+      "name": "Florence, SC",
+      "lon": -79.75757,
+      "lat": 34.1993,
+      "at": "station Florence (Amtrak)",
+      "population": 201392,
+      "source": "position: OSM node 7022962664, Wikidata Q5460539; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 22500 Florence, SC, POPESTIMATE2025"
+    },
+    {
+      "name": "Johnstown",
+      "lon": -78.92197,
+      "lat": 40.32991,
+      "at": "station Johnstown (Amtrak)",
+      "population": 200972,
+      "source": "position: OSM node 7002595478, Wikidata Q6268763; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 306 Johnstown-Somerset, PA, POPESTIMATE2025"
+    },
+    {
+      "name": "Houma",
+      "lon": -90.71953,
+      "lat": 29.59577,
+      "at": "OSM place node Houma (no Amtrak station)",
+      "population": 199668,
+      "source": "position: OSM node 151501279 (place=city), Wikidata Q388503; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 26380 Houma-Bayou Cane-Thibodaux, LA, POPESTIMATE2025"
+    },
+    {
+      "name": "Abilene",
+      "lon": -99.73113,
+      "lat": 32.45362,
+      "at": "OSM place node Abilene (no Amtrak station)",
+      "population": 199546,
+      "source": "position: OSM node 151473772 (place=city), Wikidata Q128295; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 101 Abilene-Sweetwater, TX, POPESTIMATE2025"
+    },
+    {
+      "name": "New Bern",
+      "lon": -77.03988,
+      "lat": 35.10684,
+      "at": "OSM place node New Bern (no Amtrak station)",
+      "population": 197827,
+      "source": "position: OSM node 158310875 (place=city), Wikidata Q1002490; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 404 New Bern-Morehead City, NC, POPESTIMATE2025"
+    },
+    {
+      "name": "Billings",
+      "lon": -108.49607,
+      "lat": 45.7875,
+      "at": "OSM place node Billings (no Amtrak station)",
+      "population": 193603,
+      "source": "position: OSM node 91327012 (place=city), Wikidata Q166304; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 13740 Billings, MT, POPESTIMATE2025"
+    },
+    {
+      "name": "Florence, AL",
+      "lon": -87.67725,
+      "lat": 34.79981,
+      "at": "OSM place node Florence (no Amtrak station)",
+      "population": 189058,
+      "source": "position: OSM node 153464478 (place=city), Wikidata Q79743; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 250 Florence-Muscle Shoals-Russellville, AL, POPESTIMATE2025"
+    },
+    {
+      "name": "Jonesboro",
+      "lon": -90.70453,
+      "lat": 35.83481,
+      "at": "OSM place node Jonesboro (no Amtrak station)",
+      "population": 186851,
+      "source": "position: OSM node 151482119 (place=city), Wikidata Q61455; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 308 Jonesboro-Paragould, AR, POPESTIMATE2025"
+    },
+    {
+      "name": "Rapid City",
+      "lon": -103.22802,
+      "lat": 44.0806,
+      "at": "OSM place node Rapid City (no Amtrak station)",
+      "population": 186393,
+      "source": "position: OSM node 3443517797 (place=city), Wikidata Q213325; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 452 Rapid City-Spearfish, SD, POPESTIMATE2025"
+    },
+    {
+      "name": "Salisbury",
+      "lon": -75.601,
+      "lat": 38.36603,
+      "at": "OSM place node Salisbury (no Amtrak station)",
+      "population": 186331,
+      "source": "position: OSM node 1821458866 (place=city), Wikidata Q755566; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 480 Salisbury-Ocean Pines, MD, POPESTIMATE2025"
+    },
+    {
+      "name": "Jackson, TN",
+      "lon": -88.81774,
+      "lat": 35.61444,
+      "at": "OSM place node Jackson (no Amtrak station)",
+      "population": 184569,
+      "source": "position: OSM node 153512801 (place=city), Wikidata Q985409; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 27180 Jackson, TN, POPESTIMATE2025"
+    },
+    {
+      "name": "Blacksburg",
+      "lon": -80.41368,
+      "lat": 37.22966,
+      "at": "OSM place node Blacksburg (no Amtrak station)",
+      "population": 181616,
+      "source": "position: OSM node 154050635 (place=city), Wikidata Q285816; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 13980 Blacksburg-Christiansburg-Radford, VA, POPESTIMATE2025"
+    },
+    {
+      "name": "El Centro",
+      "lon": -115.56305,
+      "lat": 32.792,
+      "at": "OSM place node El Centro (no Amtrak station)",
+      "population": 181411,
+      "source": "position: OSM node 150965029 (place=city), Wikidata Q495369; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 20940 El Centro, CA, POPESTIMATE2025"
+    },
+    {
+      "name": "Corbin",
+      "lon": -84.09688,
+      "lat": 36.9487,
+      "at": "OSM place node Corbin (no Amtrak station)",
+      "population": 172869,
+      "source": "position: OSM node 153883934 (place=town), Wikidata Q2941325; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 371 Middlesborough-Corbin, KY, POPESTIMATE2025"
+    },
+    {
+      "name": "Corning",
+      "lon": -77.05434,
+      "lat": 42.14353,
+      "at": "OSM place node Corning (no Amtrak station)",
+      "population": 172270,
+      "source": "position: OSM node 158369411 (place=town), Wikidata Q576395; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 236 Elmira-Corning, NY, POPESTIMATE2025"
+    },
+    {
+      "name": "Lawton",
+      "lon": -98.39523,
+      "lat": 34.6052,
+      "at": "OSM place node Lawton (no Amtrak station)",
+      "population": 171900,
+      "source": "position: OSM node 151438593 (place=city), Wikidata Q503336; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 334 Lawton-Duncan, OK, POPESTIMATE2025"
+    },
+    {
+      "name": "Homosassa Springs",
+      "lon": -82.57593,
+      "lat": 28.80359,
+      "at": "OSM place node Homosassa Springs (no Amtrak station)",
+      "population": 171666,
+      "source": "position: OSM node 154097244 (place=town), Wikidata Q1626252; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 26140 Homosassa Springs, FL, POPESTIMATE2025"
+    },
+    {
+      "name": "Sioux City",
+      "lon": -96.40588,
+      "lat": 42.49668,
+      "at": "OSM place node Sioux City (no Amtrak station)",
+      "population": 171435,
+      "source": "position: OSM node 1910970545 (place=city), Wikidata Q489255; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 512 Sioux City-Le Mars, IA-NE-SD, POPESTIMATE2025"
+    },
+    {
+      "name": "Terre Haute",
+      "lon": -87.41391,
+      "lat": 39.4667,
+      "at": "OSM place node Terre Haute (no Amtrak station)",
+      "population": 169241,
+      "source": "position: OSM node 153724548 (place=city), Wikidata Q492478; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 45460 Terre Haute, IN, POPESTIMATE2025"
+    },
+    {
+      "name": "Waterloo",
+      "lon": -92.33287,
+      "lat": 42.49827,
+      "at": "OSM place node Waterloo (no Amtrak station)",
+      "population": 169189,
+      "source": "position: OSM node 5334280256 (place=city), Wikidata Q496381; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 47940 Waterloo-Cedar Falls, IA, POPESTIMATE2025"
+    },
+    {
+      "name": "Tupelo",
+      "lon": -88.70339,
+      "lat": 34.25761,
+      "at": "OSM place node Tupelo (no Amtrak station)",
+      "population": 167736,
+      "source": "position: OSM node 153562696 (place=city), Wikidata Q667727; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 539 Tupelo-Corinth, MS, POPESTIMATE2025"
+    },
+    {
+      "name": "Grand Junction",
+      "lon": -108.57059,
+      "lat": 39.06459,
+      "at": "station Grand Junction (Amtrak)",
+      "population": 162845,
+      "source": "position: OSM node 7027252250, Wikidata Q5594703; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 24300 Grand Junction, CO, POPESTIMATE2025"
+    },
+    {
+      "name": "Altoona",
+      "lon": -78.40128,
+      "lat": 40.51439,
+      "at": "station Altoona (Amtrak)",
+      "population": 162542,
+      "source": "position: OSM node 7020878577, Wikidata Q4736954; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 107 Altoona-Huntingdon, PA, POPESTIMATE2025"
+    },
+    {
+      "name": "Logan",
+      "lon": -111.83491,
+      "lat": 41.73131,
+      "at": "OSM place node Logan (no Amtrak station)",
+      "population": 160889,
+      "source": "position: OSM node 150977055 (place=city), Wikidata Q482657; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 30860 Logan, UT-ID, POPESTIMATE2025"
+    },
+    {
+      "name": "Jackson, MI",
+      "lon": -84.39969,
+      "lat": 42.2478,
+      "at": "station Jackson (Amtrak)",
+      "population": 159552,
+      "source": "position: OSM node 7022756478, Wikidata Q6116904; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 27100 Jackson, MI, POPESTIMATE2025"
+    },
+    {
+      "name": "Bangor",
+      "lon": -68.77133,
+      "lat": 44.80163,
+      "at": "OSM place node Bangor (no Amtrak station)",
+      "population": 157967,
+      "source": "position: OSM node 158862401 (place=city), Wikidata Q327012; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 12620 Bangor, ME, POPESTIMATE2025"
+    },
+    {
+      "name": "Traverse City",
+      "lon": -85.6166,
+      "lat": 44.76065,
+      "at": "OSM place node Traverse City (no Amtrak station)",
+      "population": 156972,
+      "source": "position: OSM node 153808230 (place=city), Wikidata Q984544; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 45900 Traverse City, MI, POPESTIMATE2025"
+    },
+    {
+      "name": "Valdosta",
+      "lon": -83.27849,
+      "lat": 30.8327,
+      "at": "OSM place node Valdosta (no Amtrak station)",
+      "population": 153276,
+      "source": "position: OSM node 154158643 (place=city), Wikidata Q1010240; population: US Census Bureau Vintage 2025 (cbsa-est2025-alldata.csv): CBSA 46660 Valdosta, GA, POPESTIMATE2025"
+    },
+    {
+      "name": "Williamsport",
+      "lon": -77.00111,
+      "lat": 41.24116,
+      "at": "OSM place node Williamsport (no Amtrak station)",
+      "population": 150457,
+      "source": "position: OSM node 25840585 (place=city), Wikidata Q1016159; population: US Census Bureau Vintage 2025 (csa-est2025-alldata.csv): CSA 558 Williamsport-Lock Haven, PA, POPESTIMATE2025"
+    }
+  ],
+  "keep": [[-98.5, 39.5]],
+  "walls": {
+    "lakes": ["Lake Superior", "Lake Michigan", "Lake Huron", "Lake Erie", "Lake Ontario", "Great Salt Lake"],
+    "corridors": []
+  },
+  "rails": {
+    "query": "area[\"ISO3166-1\"=\"US\"][admin_level=2]->.us;relation[\"route\"=\"train\"][\"network\"~\"Amtrak\"];way(r)[\"railway\"=\"rail\"](area.us);",
+    "why": "The contract asks for the ways of the Amtrak route relations. network~Amtrak finds 244 relations, operator~Amtrak only 239 (it misses relations of the Pacific Surfliner and the Hartford Line), the same ways today. Only ways with railway=rail, only inside the US. out count on 2026-12-20: 42849 ways."
+  },
+  "sources": [
+    "US Census Bureau, Vintage 2025 population estimates of CBSAs and CSAs (public domain)",
+    "© OpenStreetMap contributors (ODbL 1.0)",
+    "Wikidata (CC0)",
+    "Natural Earth (public domain)"
+  ],
+  "notes": "Frame: the centre is 96.13 W, 41.61 N, near Omaha. The centre that makes the farthest land least (96.13 W, 42.01 N, 5,192 km per unit) leaves Miami at 0.445 and San Francisco at 0.437 units, so the rule would drop Miami. A search on a grid of 0.05 degrees found the centre with the least farthest land such that every candidate lies within 0.437 units; it costs 0.6 % of scale. Estimated kmPerUnit: 5,222.5 (the farthest land, West Quoddy Head in Maine, lies 2,376 km from the centre; 2,376 / 0.455). The scene runs on 1024 cells (owner, 2026-12-20): one cell is 5.1 km, the least distance of two places and of a place from the hub (0.015 units) is 78 km, and of a place from a wall (0.0065 units) 34 km. Hub: Washington Union Station, as the contract says. Candidates: 223 metropolitan regions of the 48 states with 150,000 people or more: each Combined Statistical Area (CSA), and each Metropolitan Statistical Area (MSA) that lies in no CSA. Population: the Census Bureau estimate of 1 July 2025 (Vintage 2025, files cbsa-est2025-alldata.csv and csa-est2025-alldata.csv, public domain). Why regions and not cities: the population of a US city depends on where its boundary lies (Jacksonville has more people than Miami, Atlanta fewer than Fort Worth). The CSA is the census measure of one connected urban region, so a satellite such as Deltona counts with Orlando. The Washington-Baltimore CSA is no candidate: the hub stands for it. Name and position: the first city in the title of the largest MSA of the region. The position is the Amtrak station of that city: an OSM element with railway=station and network or operator Amtrak, without train=no, and no bus station (Overpass, 2026-12-20). Where the city has no Amtrak station, the station of another city in the title: San Francisco at Oakland Jack London Square, Minneapolis at Saint Paul Union Depot, Virginia Beach at Norfolk, Lansing at East Lansing, Charleston at North Charleston, Killeen at Temple, Santa Maria at Santa Barbara, Lake Havasu City at Kingman. Where that station lies more than 20 km from the first city, the candidate takes the name of the station's city, so that the name and the point agree: Norfolk (CSA Virginia Beach-Chesapeake), Temple (Killeen-Temple), Santa Barbara (Santa Maria-Santa Barbara), Kingman (Lake Havasu City-Kingman). Albany at Albany-Rensselaer and Kennewick at Pasco (the station of the Tri-Cities) are the stations of their regions outside the first city. Where a city has two stations, the one in its centre: Philadelphia 30th Street, Boston South Station, San Diego Santa Fe Depot, Buffalo Exchange Street, Richmond Main Street. Medford (Thruway bus only), Madison (a bus stop) and Pensacola (train=no, no service since 2005) count as without a station. Else the OSM place node of the city. 108 candidates sit at a station, 115 at a place node. Names that occur twice get the state (Portland, OR and Portland, ME). Check of 2026-12-20 for the 1024 grid: the same two Census files give 224 regions with 150,000 people or more in the 48 states, the Washington-Baltimore CSA and the 223 candidates, with the same populations. So the list is complete above the floor. The definition leaves out the micropolitan areas outside a CSA; three have 150,000 or more (Seaford, DE 277,140; Lebanon-Claremont, NH-VT 224,500; Cookeville, TN 152,477). A trial run of 2026-12-21 with them, at their town centres, changes no place taken: Seaford is not reachable from the hub, because the walls of the Delmarva peninsula shut it in; the other two come after the list is full. Count: the pipeline takes 150 places, the cap and the top of the range of SPEC.md; the last is Bend (266,376). The list is full before the floor: 57 candidates above 150,000 remain, from Dothan down to Williamsport. Without the cap the rule takes 190 places, the last Williamsport (150,457); it skips 17 more within 78 km of a larger place, and Salisbury, which is not reachable from the hub on the Delmarva peninsula. No candidate lies beyond 0.44 units. With 150, Montana, Wyoming and the west of the Dakotas still have no place: Billings, Rapid City and Grand Junction come after the list is full. The pipeline skips 16 candidates within 78 km of a larger place: Rochester, NY (Buffalo), Allentown (Philadelphia), Springfield, MA (Hartford), Lancaster (Harrisburg), Youngstown (Cleveland), Visalia (Fresno), Kalamazoo (Grand Rapids), Brownsville (McAllen), Gainesville (Ocala), Green Bay (Appleton), Clarksville (Nashville), Crestview (Pensacola), Waco (Temple), Longview (Tyler), Utica (Syracuse), Lynchburg (Roanoke). No candidate lies within 78 km of the hub; Baltimore is part of the hub's CSA. Walls: keep the mainland polygon of the USA in Natural Earth 10m (the point 98.5 W, 39.5 N in Kansas lies in it). Alaska, Hawaii and the islands go, Long Island and Manhattan too: they are separate polygons or water in Natural Earth 10m. Lakes: the USA polygon of Natural Earth 10m covers the Great Lakes (it has no holes), so the five Great Lakes are listed. Lake Michigan lies wholly inside. The Great Salt Lake (117 km long) is listed too. Lake Saint Clair (59 km), Lake Okeechobee (56 km), the Salton Sea (54 km) and Lake Tahoe (36 km) are about 0.01 units across, the size of a food: no walls. Lake Champlain (150 km long, about 20 km wide) is left out too: it would be one thick wall line between New York and Vermont. The rings of Superior, Huron, Erie and Ontario also run along the Canadian shore. The task asks only for the parts inside the US polygon, so the pipeline cuts lake rings to the kept land. No corridors: only the mainland stays. Rails: the ways with railway=rail of the train route relations of the network Amtrak, inside the US. network~Amtrak finds 244 relations; operator~Amtrak finds 239, all among them. The 5 more are the Pacific Surfliner (operator LOSSAN) and the Hartford Line (operator TransitAmerica), Amtrak services, so the query uses network. Both filters give the same 42,849 ways today: other Amtrak relations with operator Amtrak hold the same ways. network stays safe if those change. The area filter of the query drops the ways in Canada (Cascades to Vancouver, Maple Leaf to Toronto, Adirondack to Montreal): the scene is the USA. The pipeline keeps only the ways of the query, so the overlay holds 42,849 ways and draws no line into Canada. out count on 2026-12-20: 42849 ways. Wall distance: the pipeline moves the hub by 35.7 km and 44 of the 150 places by 4 to 54 km onto the land or away from a wall (Pensacola 54 km, Corpus Christi 46 km, San Francisco 46 km, Cape Coral 44 km, New Orleans 43 km). Six of them lie on a cell that the colony does not reach: New York (Penn Station lies 1.5 km outside the simplified land, on Manhattan, which Natural Earth 10m holds as a separate polygon), San Diego (0.6 km outside), El Paso (0.3 km), Mobile (0.2 km) and Laredo (1.3 km) lie on the far side of the simplified coast or border, and Cape Coral lies on the coast line. The pipeline first moves each onto the nearest reached cell (SPEC.md rule 4), then away from the wall, and takes all six: New York by 40 km, San Diego 36 km, El Paso 35 km, Mobile 35 km, Laredo 36 km, Cape Coral 44 km. Brownsville (0.7 km outside) then lies 0.0058 units (30 km) from McAllen and is skipped. Check of 2026-12-20 (a second helper): the first list lost four regions whose largest MSA starts with a consolidated city-county name (Nashville-Davidson, Lexington-Fayette, Augusta-Richmond County, Macon-Bibb County): the lookup of the place in the Census Gazetteer failed, and the region was dropped without a message. They are added from the same Census files: Nashville (CSA 400, 2,452,592), Lexington (CSA 336, 793,282), Augusta (MSA 12260, 641,231), Macon (CSA 356, 446,644), each at its OSM place node (none has an Amtrak station). On the 1024 grid the rule takes Nashville, Augusta, Lexington and Macon; Clarksville is skipped, 67 km from Nashville."
+}

@@ -2,10 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { dishRadius, lightByte } from '../engine/brush';
 import { fromShape, strokeOn } from '../engine/environment';
 import { flowEight } from '../engine/flow';
+import { joinedOn } from '../engine/joined';
 import { paintReference } from '../engine/paint-reference';
+import { repelsOn } from '../engine/repel';
 import { agentCount } from '../engine/sizing';
+import { supplyOn } from '../engine/supply';
 import { territoryOn } from '../engine/territory';
-import { constrain, defaultSettings, jonesFits, MAX_STRAINS, meanWindowOf, sanitize, type Settings } from './params';
+import {
+  constrain,
+  crowdOn,
+  defaultSettings,
+  jonesFits,
+  MAX_STRAINS,
+  meanWindowOf,
+  MODELS,
+  ruleSet,
+  sanitize,
+  thickAdds,
+  thickOn,
+  type Settings,
+} from './params';
 import {
   BAUMGARTEN_PDF,
   CROWN,
@@ -27,6 +43,8 @@ import {
   stepOrderOf,
   TSUDA_PDF,
   usesRule,
+  versionFor,
+  versionOf,
   VORONOI_DOT_RADIUS,
   VORONOI_DOTS,
   VORONOI_PDF,
@@ -57,8 +75,8 @@ describe('presets', () => {
   });
 
   // Owner decision 2026-11-11 (ADR 0022): a scene from one of Jones' papers runs on the Jones model, every other scene
-  // on the extended model. Every scene keeps the bytes of the code before the model switch: covered food off, no
-  // trail saturation and scent decay 0.1, where the extended model releases the scent of the Jones model.
+  // on the extended model. Every scene of that day keeps the bytes of the code before the model switch: covered food off,
+  // no trail saturation and scent decay 0.1, where the extended model releases the scent of the Jones model.
   it('run on the Jones model if they come from Jones’ papers, else on the extended model', () => {
     const fromJones = ['network', 'hexagons', 'spots', 'stripes', 'shortest-path', 'steiner', 'shrinking', 'wound'];
     for (const p of PRESETS) {
@@ -73,19 +91,21 @@ describe('presets', () => {
       // No scene of Jones 2010 paints a repellent: that paper has none. The Voronoi diagram paints the repellent
       // sources of Jones and Adamatzky 2015 (ADR 0044, ADR 0048).
       if (jones) expect(p.env?.some((e) => e.kind === 'light') ?? false, p.id).toBe(false);
+      // In the circuits light is the switch (ADR 0122).
       expect(p.env?.some((e) => e.kind === 'light') ?? false, p.id).toBe(
-        ['light', 'tokyo-light', 'voronoi'].includes(p.id),
+        ['light', 'tokyo-light', 'voronoi'].includes(p.id) || p.circuit !== undefined,
       );
       // Electrotaxis has the decay of its field, which the Jones model also gives the scent (ADR 0047).
-      const decay = p.id === 'electrotaxis' ? 0.01 : 0.1;
-      expect([s.coveredFood, s.trailSaturation, s.scentDecay], p.id).toEqual([false, 0, decay]);
+      const decay = { electrotaxis: 0.01, 'gate-or-and': 0.001 }[p.id] ?? 0.1;
+      // The Slime gate needs the covered food: without it the second colony never goes on to AND (ADR 0121).
+      expect([s.coveredFood, s.trailSaturation, s.scentDecay], p.id).toEqual([p.id === 'gate-or-and', 0, decay]);
     }
     expect(defaultSettings().model).toBe('extended');
   });
 
-  it('sit in the five groups, in group order, with the start scene under Start here', () => {
+  it('sit in the nine groups, in group order, with the start scene under Start here', () => {
     const order = GROUPS.map((g) => g.id);
-    expect(order).toEqual(['start', 'experiments', 'jones', 'papers', 'shared']);
+    expect(order.join(' ')).toBe('start mazes networks signals circuits cities countries patterns looks');
     for (const g of order)
       expect(
         PRESETS.some((p) => p.group === g),
@@ -95,52 +115,77 @@ describe('presets', () => {
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     expect(preset(START).group).toBe('start');
     expect(PRESETS[0]?.id).toBe(START);
-    for (const p of PRESETS.filter((x) => x.group === 'jones')) expect(p.source).toMatch(/^Jones 2010, Fig\. /);
-    for (const p of PRESETS.filter((x) => sourceKind(x) === 'fogleman')) expect(p.group, p.id).toBe('shared');
+    for (const p of PRESETS.filter((x) => x.group === 'patterns')) expect(p.source).toMatch(/^Jones 2010, Fig\. /);
+    for (const p of PRESETS.filter((x) => sourceKind(x) === 'fogleman')) expect(p.group, p.id).toBe('looks');
   });
 
-  // ADR 0064 (the owner's wish of 2026-11-19): the scenes of Start here and of Experiments run the same rule set, this
-  // app's rules for the organism. A scene that follows the experiment of a paper keeps what its paper sets, in a group
-  // of its own: the model and the values of a paper on Jones' model, and for the Maze the protocol of Nakagaki et al.
-  // 2000. The scenes without the rule of one agent per cell have their group too.
-  it('run each group on one rule set: the organism, the papers, or agents that share cells', () => {
+  // ADR 0137: a group holds the scenes of one theme.
+  it('sit in groups by theme', () => {
     const ids = (group: string) => PRESETS.filter((p) => p.group === group).map((p) => p.id);
-    expect(ids('start')).toEqual(['three-networks', 'two-networks']);
-    expect(ids('experiments')).toEqual([
-      'light',
-      'foraging-maze',
-      'snail-maze',
-      'corn-maze',
+    expect(ids('start')).toEqual(['three-networks', 'two-networks', 'living-dish']);
+    expect(ids('mazes')).toEqual(['maze', 'foraging-maze', 'snail-maze', 'corn-maze']);
+    expect(ids('networks')).toEqual([
+      'shortest-path',
+      'steiner',
+      'shrinking',
+      'coarsening',
+      'voronoi',
       'tokyo',
       'tokyo-light',
       'food-ring',
       'rival-networks',
       'tokyo-rivals',
+      'crown',
+    ]);
+    expect(ids('signals')).toEqual([
+      'light',
+      'electrotaxis',
       'y-maze',
       'y-maze-both',
       'y-maze-blank',
       'slime-everywhere',
-      'crown',
     ]);
-    expect(ids('jones')).toEqual(['network', 'hexagons', 'spots', 'stripes']);
-    expect(ids('papers')).toEqual([
-      'shortest-path',
-      'steiner',
-      'shrinking',
-      'wound',
-      'maze',
-      'coarsening',
-      'electrotaxis',
-      'voronoi',
+    // ADR 0121 and ADR 0122: the gate of two colonies, then the circuits with light as the switch.
+    expect(ids('circuits')).toEqual(['gate-or-and', 'stair-light', 'two-of-three', 'one-plus-one', 'adds-0-to-3']);
+    // ADR 0104: the maps of capitals and of countries, built as the scene Tokyo rail network, on its rules.
+    expect(ids('cities')).toEqual([
+      'city-london',
+      'city-paris',
+      'city-berlin',
+      'city-madrid',
+      'city-rome',
+      'city-moscow',
+      'city-seoul',
+      'city-beijing',
     ]);
-    expect(ids('shared')).toEqual(['three-strains', 'two-strains', 'cyclones', 'dunes', 'dot-grid']);
+    expect(ids('countries')).toEqual(['country-japan', 'country-germany', 'country-usa']);
+    expect(ids('patterns')).toEqual(['network', 'hexagons', 'spots', 'stripes', 'wound']);
+    expect(ids('looks')).toEqual([
+      'three-strains',
+      'wide-weave',
+      'two-strains',
+      'closed-rim',
+      'siege',
+      'cyclones',
+      'dunes',
+      'dot-grid',
+    ]);
+  });
+
+  // The rules of each scene. ADR 0064 (the owner's wish of 2026-11-19): most scenes run this app's rules for the
+  // organism. An experiment on Jones' model keeps the model and the values of its paper, and the Maze the protocol of
+  // Nakagaki et al. 2000. The circuits grow without slime (ADR 0121). Living dish has the joined rules (ADR 0133).
+  it('run the rules that their scene needs: the organism, the papers, or agents that share cells', () => {
+    const PAPERS = ['shortest-path', 'steiner', 'shrinking', 'coarsening', 'voronoi', 'electrotaxis', 'maze'];
     for (const p of PRESETS) {
       const s = p.settings();
-      const organism = p.group === 'start' || p.group === 'experiments';
+      const shared = p.group === 'looks' || p.id === 'living-dish';
+      const paper = PAPERS.includes(p.id);
+      const organism = !shared && !paper && !['circuits', 'patterns'].includes(p.group);
       // One agent per cell, growth and shrinkage, the flow in the tubes and the slime, in the extended model.
       const rules = [s.model, s.collisions, s.growth, s.flow, s.slimeLife > 0];
       if (organism) expect(rules, p.id).toEqual(['extended', true, true, true, true]);
-      else expect(rules, p.id).not.toEqual(['extended', true, true, true, true]);
+      else if (!p.circuit) expect(rules, p.id).not.toEqual(['extended', true, true, true, true]);
       if (organism) {
         // Jones' values of 2011 for growth and shrinkage, and room for the colony.
         expect([s.growthEvery, s.growthWindow, s.growthMin, s.growthMax], p.id).toEqual([3, 9, 1, 10]);
@@ -154,10 +199,17 @@ describe('presets', () => {
         expect([s.diffusion, s.foodStrength], p.id).toEqual([1, 0.03]);
       }
       // The Maze follows an experiment on the organism, with this app's flow: the extended model.
-      if (p.group === 'jones' || p.group === 'papers')
-        expect(s.model, p.id).toBe(p.id === 'maze' ? 'extended' : 'jones');
-      if (p.group === 'papers') expect(p.figure, p.id).toBeDefined();
-      if (p.group === 'shared') expect([s.collisions, s.density >= 1], p.id).toEqual([false, true]);
+      if (p.group === 'patterns' || paper) expect(s.model, p.id).toBe(p.id === 'maze' ? 'extended' : 'jones');
+      // No circuit has slime. The light circuits have the flow, and grow in each step (ADR 0132).
+      const lit = p.circuit !== undefined;
+      if (p.group === 'circuits') expect(rules, p.id).toEqual(['extended', true, true, lit, false]);
+      if (lit) expect([s.lightShuts, s.growthEvery, s.supplyReach, s.flowFull], p.id).toEqual([true, 1, 900, 0.5]);
+      // Only Living dish has the joined rules and slime that repels (ADR 0133, ADR 0134).
+      const joined = p.id === 'living-dish' ? [2200, 0.01, 0.08] : [lit ? 900 : 0, 0, 0];
+      expect([s.supplyReach, s.trailGrowth, s.slimeRepels], p.id).toEqual(joined);
+      if (!lit) expect([s.lightShuts, s.flowFull], p.id).toEqual([false, 1]);
+      if (paper || p.id === 'wound') expect(p.figure, p.id).toBeDefined();
+      if (shared) expect([s.collisions, s.density >= 1], p.id).toEqual([false, true]);
     }
   });
 
@@ -227,7 +279,7 @@ describe('presets', () => {
       0,
       0.0001,
     ]);
-    expect(preset('maze').group).toBe('papers');
+    expect(preset('maze').group).toBe('mazes');
     // The Foraging maze starts as a small colony on a food, with Jones' foraging agent.
     const foraging = settingsOf('foraging-maze');
     expect([foraging.layout, foraging.density, foraging.strains[0]?.sensorAngle, foraging.flowStrength]).toEqual([
@@ -250,7 +302,7 @@ describe('presets', () => {
     const [y, both, blank, dish] = ids.map(preset);
     if (!y || !both || !blank || !dish) throw new Error('no scene of Reid');
     for (const p of [y, both, blank, dish]) {
-      expect([p.group, p.source, sourceKind(p)], p.id).toEqual(['experiments', 'Reid et al. 2012', 'reid']);
+      expect([p.group, p.source, sourceKind(p)], p.id).toEqual(['signals', 'Reid et al. 2012', 'reid']);
       expect([p.figure, p.envHistory], p.id).toEqual([undefined, undefined]);
       // One start spot, the first shape: the start layout Food places the colony there, not on a food.
       expect(
@@ -310,7 +362,7 @@ describe('presets', () => {
   it('give the Crown of veins the rules of the growth front, the levers of the crown and the neck of the prototype', () => {
     const p = preset('crown');
     expect([p.group, p.source, sourceKind(p), p.figure, p.envHistory]).toEqual([
-      'experiments',
+      'networks',
       'Made for this app',
       'app',
       undefined,
@@ -366,13 +418,13 @@ describe('presets', () => {
   it('Jones scenes run with one agent per cell and a density of at most 1', () => {
     const jones = PRESETS.filter((p) => sourceKind(p) === 'jones');
     expect(jones.map((p) => p.id)).toEqual([
+      'shortest-path',
+      'steiner',
+      'shrinking',
       'network',
       'hexagons',
       'spots',
       'stripes',
-      'shortest-path',
-      'steiner',
-      'shrinking',
       'wound',
     ]);
     for (const p of jones) {
@@ -382,7 +434,7 @@ describe('presets', () => {
     }
     // The start scenes, Fleeing light, the mazes, Tokyo and the scenes of the flow (ADR 0032) use Jones' agents too;
     // usesRule() marks every scene made for the rule: all but the scenes where agents share cells.
-    expect(PRESETS.filter(usesRule).map((p) => p.id)).toEqual([
+    const RULE = [
       'three-networks',
       'two-networks',
       'light',
@@ -399,13 +451,34 @@ describe('presets', () => {
       'y-maze-blank',
       'slime-everywhere',
       'crown',
+      'gate-or-and',
+      'stair-light',
+      'two-of-three',
+      'one-plus-one',
+      'adds-0-to-3',
+      'city-london',
+      'city-paris',
+      'city-berlin',
+      'city-madrid',
+      'city-rome',
+      'city-moscow',
+      'city-seoul',
+      'city-beijing',
+      'country-japan',
+      'country-germany',
+      'country-usa',
       ...jones.map((p) => p.id),
       'maze',
       'coarsening',
       'electrotaxis',
       'voronoi',
+    ];
+    const uses = PRESETS.filter(usesRule).map((p) => p.id);
+    expect(uses.sort()).toEqual(RULE.sort());
+    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual([
+      'start',
+      ...Array<string>(8).fill('looks'),
     ]);
-    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual(Array<string>(5).fill('shared'));
   });
 
   it('keep the parameters of Jones 2010 (Table 1 p. 134, Fig. 4 p. 135 to Fig. 22 p. 148)', () => {
@@ -582,6 +655,21 @@ describe('presets', () => {
       'y-maze-blank': [129, 90], // and without slime
       'slime-everywhere': [169, 169], // a dish 8.6 cm wide at 0.537 mm per cell (ADR 0066)
       crown: [520, 340], // the box of the crown of the prototype (ADR 0084, ADR 0087)
+      'city-london': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-paris': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-berlin': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-madrid': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-rome': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-moscow': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-seoul': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'city-beijing': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'country-japan': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'country-germany': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'country-usa': [1024, 1024], // square, so north stays up; thin tubes (ADR 0104)
+      'living-dish': [896, 896], // the grid of the runs that chose its rules (ADR 0133)
+      'closed-rim': [1536, 1536], // room for the rim until about step 2,000 on every screen (ADR 0111)
+      'wide-weave': [3072, 1728], // the shape of a film, sharp in 4K (ADR 0124)
+      siege: [2048, 2048], // the grid of the owner's run, one agent per cell: the most that WebGL2 runs (ADR 0112)
       network: [200, 200], // Fig. 4, p. 135
       hexagons: [200, 200], // Fig. 5, p. 136
       spots: [200, 200], // Fig. 16 top, p. 144
@@ -590,6 +678,12 @@ describe('presets', () => {
       steiner: [200, 200], // Fig. 19, p. 146
       shrinking: [300, 300], // Fig. 21, p. 147
       wound: [300, 300], // Fig. 22, p. 148
+      'gate-or-and': [576, 224], // our own plan (ADR 0121)
+      // The circuits with light (ADR 0122): the size that their channels need.
+      'stair-light': [270, 100],
+      'two-of-three': [270, 140],
+      'one-plus-one': [270, 155],
+      'adds-0-to-3': [591, 230],
     };
     for (const p of PRESETS) expect(p.settings().lattice, p.id).toEqual(lattices[p.id] ?? null);
     expect(defaultSettings().lattice).toBeNull();
@@ -597,9 +691,21 @@ describe('presets', () => {
     expect(settingsOf('network').lattice).not.toBe(settingsOf('network').lattice);
     // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). The
     // start scene gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
-    // a grid shaped like the screen, and the largest that fits (ADR 0106).
-    for (const id of Object.keys(lattices))
-      expect(settingsOf(id).resolution, id).toBe(id === 'three-networks' ? 1024 : 512);
+    // a grid shaped like the screen, and the largest that fits (ADR 0106). So do Closed rim, up to 1536 (ADR 0110), and
+    // Siege and Wide weave, up to 2048 (ADR 0112, ADR 0124). The slime circuits have the 1536 of their studies; every device holds their small lattices.
+    const larger: Record<string, number> = {
+      'three-networks': 1024,
+      'living-dish': 768,
+      'closed-rim': 1536,
+      siege: 2048,
+      'wide-weave': 2048,
+      'gate-or-and': 1536,
+      'stair-light': 1536,
+      'two-of-three': 1536,
+      'one-plus-one': 1536,
+      'adds-0-to-3': 1536,
+    };
+    for (const id of Object.keys(lattices)) expect(settingsOf(id).resolution, id).toBe(larger[id] ?? 512);
     // Without glow the holes of the networks stay dark (decided 2026-11-09).
     for (const id of ['network', 'hexagons']) expect(settingsOf(id).bloom, id).toBe(0);
     for (const id of ['spots', 'stripes', 'shrinking', 'wound', 'light', 'maze', 'three-networks']) {
@@ -628,7 +734,7 @@ describe('presets', () => {
     // No-break spaces keep "200 × 200" on one line.
     expect(latticeText([200, 200])).toBe(`${nb('200 × 200')} cells`);
     expect(latticeLostNotice([300, 300], { lattice: null, resolution: 256 })).toBe(
-      `This device cannot hold Jones’ grid of ${nb('300 × 300')} cells for this figure. The scene runs on a grid of 256 cells on the long side, so the result can be different from the paper.`,
+      `Jones’ grid of ${nb('300 × 300')} cells for this figure does not fit into the memory that the app may use. The scene runs on a grid of 256 cells on the long side, so the result can be different from the paper.`,
     );
     // ASD-STE100: at most 20 words in a sentence of a procedure, 25 in a description.
     for (const sentence of text.split(/(?<=\.)\s+/))
@@ -652,7 +758,7 @@ describe('presets', () => {
     expect(text).toContain('the pattern keeps its size in cells');
     const lost = latticeLostNotice([384, 384], { lattice: null, resolution: 256 }, false);
     expect(lost).toBe(
-      `This device cannot hold the scene’s grid of ${nb('384 × 384')} cells. The scene runs on a grid of 256 cells on the long side, so it can run differently.`,
+      `The scene’s grid of ${nb('384 × 384')} cells does not fit into the memory that the app may use. The scene runs on a grid of 256 cells on the long side, so it can run differently.`,
     );
     for (const t of [text, lost]) {
       expect(t).not.toMatch(/Jones|paper|figure|—/);
@@ -666,17 +772,191 @@ describe('presets', () => {
   });
 
   // ADR 0027 (owner, 2026-11-12, "Ja, je Paper"): each scene runs the order of a step of its paper.
-  it('run the scenes of Jones 2010 moving first, and every other scene sensing first', () => {
-    const jones2010 = ['network', 'hexagons', 'spots', 'stripes', 'shortest-path', 'steiner', 'shrinking', 'wound'];
+  // Closed rim is no scene of a paper: it moves first, as the runs that found its values did (ADR 0110). Siege was made
+  // from it in the app and keeps its order (ADR 0112), and Living dish has its strain (ADR 0133).
+  it('run the scenes of Jones 2010, Closed rim, Siege and Living dish moving first, and every other scene sensing first', () => {
+    const jones2010 = ['shortest-path', 'steiner', 'shrinking', 'network', 'hexagons', 'spots', 'stripes', 'wound'];
     expect(PRESETS.filter((p) => p.source.startsWith('Jones 2010')).map((p) => p.id)).toEqual(jones2010);
     for (const p of PRESETS) {
-      const order = jones2010.includes(p.id) ? 'move-first' : 'sense-first';
+      const order = [...jones2010, 'closed-rim', 'siege', 'living-dish'].includes(p.id) ? 'move-first' : 'sense-first';
       expect(p.settings().stepOrder, p.id).toBe(order);
       expect(stepOrderOf(p.id), p.id).toBe(order);
     }
     expect(stepOrderOf('')).toBe('sense-first');
     expect(stepOrderOf('no-such-scene')).toBe('sense-first');
     expect(stepOrderOf(undefined)).toBe('sense-first');
+  });
+
+  // ADR 0138: a scene that moved to another model keeps what it was, by that model.
+  it('keep each earlier version on the model of its name', () => {
+    for (const p of PRESETS)
+      for (const m of MODELS.filter((v) => p.earlier?.[v])) {
+        const s = versionOf(p, m).settings();
+        expect([ruleSet(s), sanitize(JSON.parse(JSON.stringify(s)))], `${p.id}, ${m}`).toEqual([m, s]);
+        expect(ruleSet(p.settings()), p.id).not.toBe(m);
+      }
+  });
+
+  it('give a link the version of its model, and the oldest version its step order', () => {
+    const [jones, extended, joined] = [preset('shortest-path'), preset('maze'), preset('living-dish')];
+    const versions = (earlier: Preset['earlier'], today = joined) =>
+      [jones, extended, joined].map((p) => versionFor({ ...today, ...(earlier && { earlier }) }, p.settings()));
+    expect(versions(undefined)).toEqual([undefined, undefined, undefined]);
+    expect(versions({ jones: jones.settings, extended: extended.settings })).toEqual(['jones', 'extended', undefined]);
+    // The user had changed the model before the scene moved.
+    expect(versions({ extended: extended.settings })).toEqual(['extended', 'extended', undefined]);
+    expect(versions({ jones: jones.settings })).toEqual(['jones', 'jones', undefined]);
+    // The scene of today is the extended one.
+    expect(versions({ jones: jones.settings }, extended)).toEqual(['jones', undefined, undefined]);
+
+    const orders = (
+      [{ jones: jones.settings, extended: extended.settings }, { extended: extended.settings }, {}] as const
+    ).map((earlier) => {
+      PRESETS.push({ ...joined, id: 'moved', earlier });
+      const order = stepOrderOf('moved');
+      PRESETS.pop();
+      return order;
+    });
+    expect(orders).toEqual(['move-first', 'sense-first', 'move-first']);
+  });
+
+  // ADR 0110: the values of Closed rim were chosen by eye from about 80 kinds of settings, and its look hangs on them. A
+  // Rotation angle of 34° or 36° gave some runs with one long arm, 45° gave thin twigs in place of round heads, and
+  // fewer agents gave thinner tubes (all with a Random turn of 0.02). A Random turn of 0.02 left more gaps in the rim at
+  // step 700. So a change of one of them needs new pictures first (tests/pictures/rim.spec.ts).
+  it('keep the values that make the look of Closed rim', () => {
+    const s = settingsOf('closed-rim');
+    expect(s.strains).toHaveLength(1);
+    const [a] = s.strains;
+    if (!a) throw new Error('no strain');
+    const { color: _, share: _share, food: _food, light: _light, attraction, ...values } = a;
+    expect(values).toEqual({
+      sensorAngle: 37,
+      rotationAngle: 35, // just below the Sensor angle: round heads and a closed fringe
+      randomTurn: 0.06,
+      sensorOffset: 1,
+      sensorAdd: 30,
+      stepSize: 0.3,
+      stepAdd: 4.7,
+      thickTrail: 30, // in units of trail, so it goes with Deposit, Decay and the order of a step
+      lookAhead: 5, // without it the heads and the sharp edge go (ADR 0108); with 4 the rim opens sooner (ADR 0111)
+      stepNoise: 0.7,
+      crowdLimit: 64,
+      decay: 0.3,
+      deposit: 5,
+    });
+    expect(attraction[0]).toBe(1);
+    expect([s.model, s.collisions, s.stepOrder, s.diffusion, s.boundary, s.layout], 'the rules of the runs').toEqual([
+      'extended',
+      false,
+      'move-first',
+      1,
+      'wrap',
+      'center',
+    ]);
+    expect([s.growth, s.flow, s.territory, preset('closed-rim').env]).toEqual([false, false, false, undefined]);
+    // Thick tubes and round holes need this many agents.
+    expect([s.lattice, s.density, agentCount(s, 1536, 1536)]).toEqual([[1536, 1536], 1.2, 2_831_155]);
+    // The passes run both rules, and no limit cuts the extras.
+    expect([thickOn(s), crowdOn(s), thickAdds(a)]).toEqual([true, true, { sensor: 30, step: 4.7 }]);
+    // No grey film in the holes, and the rim of the steps 400 to 2,000 stays on the screen for 27 seconds.
+    expect([s.slimeLife, s.speed]).toEqual([0, 60]);
+  });
+
+  // ADR 0133: the runs that chose the joined rules had these values. A change of one of them needs new runs first
+  // (research/joined-rules).
+  it('keep the values of the runs of Living dish', () => {
+    const [s, rim] = [settingsOf('living-dish'), settingsOf('closed-rim')];
+    expect(s.strains).toEqual(rim.strains);
+    const look = (x: Settings) => [x.clearGel, x.fineTraces, x.relief, x.bloom, x.stepOrder, x.speed, x.diffusion];
+    expect(look(s)).toEqual(look(rim));
+    expect(s).toMatchObject({
+      model: 'extended',
+      collisions: false,
+      growth: false,
+      territory: false,
+      boundary: 'dish',
+      layout: 'center',
+      density: 1.2,
+      capacity: 1.68,
+      foodStrength: 0.03,
+      scentDecay: 0.1,
+      flow: true,
+      flowStrength: 24,
+      flowEdges: 8,
+      flowBase: 0.02,
+      slimeLife: 144,
+      showSlime: false,
+      showTubes: false,
+    });
+    expect([joinedOn(s), supplyOn(s), repelsOn(s)]).toEqual([true, true, true]);
+    expect([joinedOn(rim), supplyOn(rim), repelsOn(rim)]).toEqual([false, false, false]);
+    // Nine foods inside the dish. A start layout in the middle puts the drop beside one of them.
+    const env = preset('living-dish').env ?? [];
+    expect(env.map((e) => [e.kind, e.r])).toEqual(Array(9).fill(['food', 0.012]));
+    for (const e of env) expect(Math.hypot(...e.at)).toBeLessThan(0.45);
+  });
+
+  // ADR 0112: the owner made Siege in the app from Closed rim and asked for it as a scene. Its values are those of his
+  // link, but for the lattice, Agents per cell and Deposit: his link asked for 33.5 million agents, and the engine ran
+  // 16.8 million. Agents per cell 1 on his grid fits WebGL2, and Deposit 10 lays about the trail of a crowd of 4.
+  it('keep the values of the owner’s Siege', () => {
+    const s = settingsOf('siege');
+    const values = s.strains.map(({ share: _, food: _food, light: _light, ...v }) => v);
+    const common = {
+      rotationAngle: 62,
+      randomTurn: 0.06,
+      sensorAdd: 30,
+      stepSize: 0.45,
+      stepAdd: 4.7,
+      thickTrail: 30,
+      lookAhead: 5,
+      stepNoise: 0.7,
+      crowdLimit: 64,
+      deposit: 10, // 5 in the link, with 4 agents per cell in place of 1
+    };
+    const near = { sensorAngle: 72.5, sensorOffset: 5.5, decay: 0.9 };
+    expect(values).toEqual([
+      { ...common, ...near, color: '#d0950b', attraction: [2, -2, -2, -2] },
+      { ...common, ...near, color: '#98e2e6', attraction: [-2, 2, -2, -2] },
+      {
+        ...common,
+        sensorAngle: 35.5,
+        sensorOffset: 53.5,
+        decay: 0.0907,
+        color: '#df0f0c',
+        attraction: [-2, -2, 2, -2],
+      },
+      { ...common, ...near, color: '#35a80b', attraction: [-2, -2, -2, 2] },
+    ]);
+    expect([s.model, s.collisions, s.stepOrder, s.diffusion, s.boundary, s.layout, s.style]).toEqual([
+      'extended',
+      false,
+      'move-first',
+      1,
+      'dish',
+      'center',
+      'agents',
+    ]);
+    expect([s.growth, s.flow, s.territory, s.slimeLife, s.speed, preset('siege').env]).toEqual([
+      false,
+      false,
+      false,
+      0,
+      960,
+      undefined,
+    ]);
+    // As bright as the owner's run: the agents style draws 0.4 / density per agent (webgpu.ts frame()).
+    expect(s.exposure).toBe(-1);
+    // The most agents that WebGL2 runs (gl/backend.ts maxAgents).
+    expect([s.lattice, s.density, agentCount(s, 2048, 2048)]).toEqual([[2048, 2048], 1, 4_194_304]);
+    // The passes run both rules. The sensors of red lie at most 64 cells away, so its Extra sensor distance of 30 acts
+    // as 10.5, in the owner's run too (thickAdds()).
+    expect([thickOn(s), crowdOn(s), s.strains.map(thickAdds)]).toEqual([
+      true,
+      true,
+      [30, 30, 10.5, 30].map((sensor) => ({ sensor, step: 4.7 })),
+    ]);
   });
 
   it('copy the Fogleman presets exactly (cmd/viewer/main.go:31–42, commit 62342a2)', () => {
@@ -746,7 +1026,7 @@ describe('presets', () => {
 
   it('keep their texts short and in the repository style', () => {
     for (const p of PRESETS) {
-      expect(p.name.length, p.id).toBeLessThanOrEqual(20); // fits the scene name over the canvas
+      expect(p.name.length, p.id).toBeLessThanOrEqual(22); // fits the scene name over the canvas
       expect(p.summary.length, p.id).toBeLessThanOrEqual(90);
       expect(p.about.length, p.id).toBeLessThanOrEqual(420);
       expect(p.why.length, p.id).toBeLessThanOrEqual(420);
@@ -756,8 +1036,11 @@ describe('presets', () => {
       const sentences = p.about.split(/(?<=[.!?])\s+(?=[A-Z“])/).length;
       expect(sentences, `${p.id}: sentences in about`).toBeGreaterThanOrEqual(2);
       expect(sentences, `${p.id}: sentences in about`).toBeLessThanOrEqual(4);
-      // What to watch: for the scenes that change over a run, which are all but the patterns and the weaves.
-      expect(p.watch !== undefined, p.id).toBe(['start', 'experiments', 'papers'].includes(p.group));
+      // What to watch: for the scenes that change over a run, which are all but the patterns, the weaves and the
+      // scenes of Fogleman.
+      expect(p.watch !== undefined, p.id).toBe(
+        ['closed-rim', 'siege', 'wide-weave', 'wound'].includes(p.id) || !['looks', 'patterns'].includes(p.group),
+      );
       for (const t of [...texts(p), ruleOffNotice(p)]) expect(t, p.id).not.toMatch(/—/);
     }
     expect(RULE_MISSING_NOTICE).not.toMatch(/—/);
@@ -780,6 +1063,7 @@ describe('presets', () => {
       for (const v of all(/(\d+(?:\.\d+)?) agents per cell per strain/g))
         expect(num(v), p.id).toBeCloseTo(s.density / s.strains.length, 2);
       for (const v of all(/\b(one|two|three) blur pass/g)) expect(words[v], p.id).toBe(s.diffusion);
+      for (const v of all(/(\d+) steps per second/g)) expect(num(v), p.id).toBe(s.speed);
       for (const v of all(/[Ff]ood weight (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.foodStrength);
       for (const v of all(/(?:removal chance|shrinkage) of (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.shrink);
       for (const v of all(/repellent with strength (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.lightStrength);
@@ -878,7 +1162,7 @@ describe('the link to the figure of the paper (ADR 0037)', () => {
 
   it('is absent where no figure shows the result of the scene', () => {
     const linked = PRESETS.filter((p) => p.figure).map((p) => p.id);
-    expect(linked).toHaveLength(14);
+    expect(linked).toHaveLength(15);
     for (const p of PRESETS)
       if (sourceKind(p) === 'app' || sourceKind(p) === 'fogleman' || p.source.startsWith('After'))
         expect(p.figure, p.id).toBeUndefined();

@@ -20,7 +20,7 @@ layout(std140) uniform View {
   // 1 while an electrode may be painted (ADR 0047).
   vec4 streamFx;
   // gel style: the white in the colour of the thinnest gel, the ground that it hides; z: 1 while the picture draws
-  // the veins (ADR 0099), in every style that draws the trail; w unused
+  // the veins (ADR 0099), in every style that draws the trail; w: 1 while `bloom` holds the light of the agents
   vec4 gelFx;
   vec4 scentFx; // scent view: map level (0 to 3), unused, unused, unused
   vec4 scentHalf;  // scent view: half the spread of the sensors of up to 4 strains (0: none), cells
@@ -30,6 +30,8 @@ layout(std140) uniform View {
   uvec4 slime;
   vec4 slimeFx;    // the slime: the colour of its body, linear RGB, and how much of it full slime shows
   vec4 slimeLight; // the slime: its highlight, its wide light, the height of its relief, the height of its beads
+  vec4 look;  // the looks: Gel depth, Clear thin gel (ADR 0113), Fine traces, Light and shade (ADR 0116)
+  vec4 gains; // the factor of each strain for Balance strains (ADR 0113), 1 while it is off
 } V;
 
 // The dish's diameter as a share of the grid's short side (DISH_FILL in common.wgsl, ADR 0027).

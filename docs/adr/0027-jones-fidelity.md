@@ -4,6 +4,8 @@
   corrections apply to both models; owner decisions of 2026-11-12: each scene runs the order of a step of its paper,
   and every scene looks soft)
 - Date: 2026-11-11, amended 2026-11-12
+- Extended by [ADR 0136](0136-old-links-keep-what-they-gave.md) (2026-12-27): a file of old links tests the revisions.
+- Extended by [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (2026-12-27): the step order of old links after a move.
 
 ## Context
 

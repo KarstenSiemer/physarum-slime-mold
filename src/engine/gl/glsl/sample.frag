@@ -8,6 +8,8 @@ uniform sampler2D occ; // the agents per cell while `held` is 1 or 2; any textur
 // 1: `occ` holds the agents per cell, with one agent per cell (ADR 0062). 2: the agents that moved into each cell in
 // the step, one strain per channel, while agents share cells (ADR 0090). 0: no agents.
 uniform int held;
+// 1: the sample is the trail of each strain of its cell, for the white level of each strain (Balance strains, ADR 0113).
+uniform int strains;
 uniform vec2 outSize;
 
 out vec4 result;
@@ -26,6 +28,10 @@ void main() {
   ivec2 size = textureSize(trail, 0);
   ivec2 c = min(ivec2(gl_FragCoord.xy / outSize * vec2(size)), size - 1);
   vec4 v = texelFetch(trail, c, 0);
+  if (strains == 1) {
+    result = v;
+    return;
+  }
   float n = 0.0;
   float sum = 0.0;
   if (held != 0) {

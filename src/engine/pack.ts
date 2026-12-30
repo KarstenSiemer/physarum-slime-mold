@@ -1,5 +1,19 @@
-import { BOUNDARIES, emissionScale, LAYOUTS, MAX_STRAINS, type Settings, type Strain } from '../model/params';
+import {
+  BOUNDARIES,
+  crowdOn,
+  emissionScale,
+  LAYOUTS,
+  MAX_STRAINS,
+  strainSpec,
+  thickAdds,
+  thickOn,
+  type Settings,
+  type Strain,
+} from '../model/params';
+import { joinedOn } from './joined';
+import { repelGrains } from './repel';
 import { plasmLevels, slimeSteps } from './slime';
+import { supplyLoss } from './supply';
 
 // Slot order of `struct Params` in shaders/common.wgsl (16 bytes each); a test checks it.
 export const PARAM_SLOTS = [
@@ -28,6 +42,12 @@ export const PARAM_SLOTS = [
   'slimeLow',
   'slime',
   'drift',
+  'sensorAdd',
+  'stepAdd',
+  'thickTrail',
+  'lookAhead',
+  'stepNoise',
+  'crowdLimit',
 ] as const;
 export const PARAMS_BYTES = (PARAM_SLOTS.length + 3) * 16;
 
@@ -60,6 +80,40 @@ export function startRounds(s: Pick<Settings, 'layout' | 'boundary'>, walls: boo
  * nearest wall lies at least, so that agents far from every wall skip the walks of their sensors and moves.
  */
 export const CLEAR_TILE = 8;
+
+/**
+ * A wall painted over the placed agents (ADR 0038, ADR 0131): the step before which its last stroke was painted, and the
+ * radius of the stroke in cells.
+ */
+export interface PaintedWall {
+  step: number;
+  radius: number;
+}
+
+/** The first square in which an agent under a painted wall looks for its colony, in cells to each side (ADR 0131). */
+const NEAR_REACH = 16;
+/** Steps with one size of that square, before it doubles. */
+const STEPS_PER_REACH = 8;
+
+/**
+ * How far to each side an agent under a wall of the given radius looks for its colony, `age` steps after the wall was
+ * painted (ADR 0131): first near, then twice as far every 8 steps, up to 4 radii of the wall and at least 32 cells, as
+ * the cut does. Undefined after the 8 steps with the widest square: the search is over.
+ */
+function searchReach(age: number, radius: number): number | undefined {
+  const widest = Math.ceil(4 * Math.max(NEAR_REACH / 2, radius));
+  const reach = NEAR_REACH * 2 ** Math.floor(age / STEPS_PER_REACH);
+  return reach < 2 * widest ? Math.min(reach, widest) : undefined;
+}
+
+/**
+ * The wall over the agents after a stroke of `radius` cells before `step`. While the agents under the strokes before
+ * still look for their colony, the wider stroke counts.
+ */
+export function paintedWall(before: PaintedWall | undefined, step: number, radius: number): PaintedWall {
+  const busy = before && searchReach(step - before.step, before.radius) !== undefined;
+  return { step, radius: busy ? Math.max(before.radius, radius) : radius };
+}
 
 /** Agent-pass tools (`Params.tool.w`). */
 export const AgentToolKind = { inoculate: 1, cut: 2 } as const;
@@ -111,10 +165,11 @@ export interface Runtime {
   /** The environment may hold walls: moves and sensors then check every cell they cross (agents.wgsl `clearPath`). */
   walls?: boolean;
   /**
-   * An alive agent may stand on a wall cell: a wall was painted after the agents were placed (ADR 0038, decision 8).
-   * Only then does the agent pass read the wall byte of each agent's cell (agents.wgsl `underWall`).
+   * The wall that was painted over the placed agents, or undefined while no alive agent can stand on a wall cell (ADR
+   * 0038, decision 8). Only with a wall does the agent pass read the wall byte of each agent's cell (agents.wgsl
+   * `underWall`), and its age and radius say how far an agent under it looks for its colony (ADR 0131).
    */
-  wallOverAgents?: boolean;
+  painted?: PaintedWall | undefined;
   /** The claim round of the start placement with one agent per cell (init.wgsl). */
   round?: number;
   /**
@@ -244,9 +299,12 @@ export function packParams(s: Settings, rt: Runtime, buf = new ArrayBuffer(PARAM
   u.set(strainEnds(strains, rt.agents), slot('strainEnd'));
   // The start layout 'food' starts every agent dead, as 'empty' does; the engine then places the colony (ADR 0025).
   const layout = LAYOUTS.indexOf(s.layout === 'food' ? 'empty' : s.layout);
-  u.set([layout, rt.walls ? 1 : 0, rt.round ?? 0, rt.wallOverAgents ? 1 : 0], slot('extra'));
-  // model.z: walls diffuse as part of Jones' lattice in the Jones model, and are sinks in the extended model; model.w:
-  // 1 if a step senses first, in either model (ADR 0027).
+  // Without a wall over agents 0. After the search an agent under the wall looks near itself only (ADR 0131).
+  const reach = rt.painted ? (searchReach(rt.step - rt.painted.step, rt.painted.radius) ?? NEAR_REACH) : 0;
+  u.set([layout, rt.walls ? 1 : 0, rt.round ?? 0, reach], slot('extra'));
+  // model.z: 1 in the Jones model. There walls diffuse as part of Jones' lattice, and in the extended model they are
+  // sinks; and there a cut scatters its agents over the grid, and in the extended model they go back into their colony
+  // (ADR 0131). model.w: 1 if a step senses first, in either model (ADR 0027).
   const senseFirst = s.stepOrder === 'sense-first' ? 1 : 0;
   f.set([trailSaturation(s), s.coveredFood ? s.coveredFoodFactor : 1, jones ? 1 : 0, senseFirst], slot('model'));
   // Growth and shrinkage (ADR 0025): an interval of 0 turns a test off, and both are off without the rule.
@@ -259,15 +317,32 @@ export function packParams(s: Settings, rt: Runtime, buf = new ArrayBuffer(PARAM
   // the strength in Jones' one map (Tsuda, Jones et al. 2011, p. 10).
   // electrode.y: Light stops growth (ADR 0050), a rule of the extended model, so 0 in the Jones model: a birth onto a lit cell fails with the
   // chance of this value times the light byte / 255 (growth.wgsl lightStops()).
-  f.set([255 * s.electrodeStrength * g, jones ? 0 : s.lightGrowth, 0, 0], slot('electrode'));
+  // electrode.z: the part of the full supply that a hop over thick trail costs (ADR 0132), 0 while the rule is off.
+  f.set([255 * s.electrodeStrength * g, jones ? 0 : s.lightGrowth, supplyLoss(s), 0], slot('electrode'));
+  // electrode.w: Growth on the trail (ADR 0133), 0 while the joined rules are off. A line of its own.
+  f[slot('electrode') + 3] = joinedOn(s) ? s.trailGrowth : 0;
   // The slime field (ADR 0055). slimeLow: per strain the trail from which a cell holds plasm, the low level of the
   // strain. slime.x: the life time of the slime in steps, 0 in the Jones model and for a life time of 0; then the pass
   // of the stamps does not run (slime.wgsl).
   f.set(plasmLevels(s), slot('slimeLow'));
   u[slot('slime')] = slimeSteps(s);
+  // slime.y: what a cell with slime gives off in a step, in grains (ADR 0134); 0 while slime does not repel.
+  u[slot('slime') + 1] = repelGrains(s);
   // The drift of the rules of stage 4 (ADR 0070; ADR 0065, decision 6): per strain the weight of the pressure of its
   // flow in its sensors, as the food weight. One setting for all strains for now. Only the agent passes of the rules
   // read it (agents.wgsl `//#if TERRITORY`).
   lanes('drift', () => s.drift);
+  // The rules of agents that share cells (params.ts sharesCells()): 0 in every lane while no pass runs them. Only the
+  // agent passes with THICK and the diffusion with CROWD read these slots. The extras keep the limits of a sensor and
+  // of a step (thickAdds()), so the walks to a wall reach as far as they must (agents.wgsl WALK). A thick trail below
+  // 1, which sanitize() never gives, would divide by 0 in f32, and a crowd limit below 1 is off, as K below 1.
+  if (thickOn(s)) {
+    lanes('sensorAdd', (st) => thickAdds(st).sensor);
+    lanes('stepAdd', (st) => thickAdds(st).step);
+    lanes('thickTrail', (st) => Math.max(strainSpec.thickTrail.min, st.thickTrail));
+    lanes('lookAhead', (st) => st.lookAhead);
+    lanes('stepNoise', (st) => st.stepNoise);
+  }
+  if (crowdOn(s)) lanes('crowdLimit', (st) => (st.crowdLimit >= 1 ? st.crowdLimit : 0));
   return buf;
 }

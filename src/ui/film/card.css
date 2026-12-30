@@ -1,0 +1,163 @@
+/* The cards that make a film: Video (VideoCard.svelte) and the one of the Nebula (src/nebula/FilmCard.svelte). */
+.film-card {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 14px 14px;
+}
+.film-card:focus,
+.film-card .said:focus {
+  outline: none;
+}
+.film-card header {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  border-bottom: 1px solid var(--line);
+}
+.film-card h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.film-card h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.film-card .help {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.film-card .field {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 8px;
+}
+.film-card .head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.film-card .head label,
+.film-card .grow {
+  flex: 1;
+}
+.film-card .head input {
+  width: 56px;
+  text-align: right;
+}
+.film-card .unit {
+  color: var(--muted);
+}
+.film-card fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
+.film-card legend {
+  padding: 0 0 4px;
+}
+.film-card fieldset label,
+.film-card .check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 24px;
+}
+.film-card input[type='radio'] {
+  accent-color: var(--accent);
+}
+.film-card .check {
+  margin: 4px 0 8px;
+}
+.film-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  font-variant-numeric: tabular-nums;
+}
+.film-card dt {
+  color: var(--muted);
+}
+.film-card dd {
+  margin: 0;
+}
+.film-card .wide {
+  width: 100%;
+  min-height: 36px;
+}
+.film-card .primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: #17130a;
+  font-weight: 650;
+}
+.film-card .primary:hover {
+  background: #ffd36b;
+}
+.film-card button:disabled {
+  background: var(--control);
+  color: var(--muted);
+  cursor: default;
+}
+.film-card .action {
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+.film-card .why {
+  margin: 8px 0;
+  color: #ff9d8a;
+}
+.film-card .said {
+  margin: 10px 0 8px;
+  color: #ff9d8a;
+}
+.film-card .said.saved {
+  color: var(--fg);
+  font-weight: 600;
+}
+/* A finger needs more room than a pointer, and a phone has no keys. */
+@media (pointer: coarse) {
+  .film-card .keys {
+    display: none;
+  }
+  .film-card fieldset label,
+  .film-card .check,
+  .film-card .action {
+    min-height: 38px;
+  }
+}
+.film-card progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 8px 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  appearance: none;
+}
+.film-card progress::-webkit-progress-bar {
+  background: transparent;
+}
+.film-card progress::-webkit-progress-value {
+  border-radius: 9px;
+  background: var(--accent);
+}
+.film-card progress::-moz-progress-bar {
+  border-radius: 9px;
+  background: var(--accent);
+}

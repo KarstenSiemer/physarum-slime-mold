@@ -4,6 +4,8 @@
 - Date: 2026-11-08
 - Extended by ADR 0063 (2026-11-19): a switch to the rule gives a scene with 1 agent per cell or more Jones'
   population.
+- Extended by [ADR 0115](0115-both-worlds-stay.md) (2026-12-22): both worlds stay, with the rule and without it, and no
+  limit between them is built.
 
 ## Context
 

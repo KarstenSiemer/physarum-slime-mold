@@ -2,8 +2,10 @@
 // (docs/adr/0021).
 import { fromShape, MIN_RADIUS, sameEdit, STEP, type EnvEdit } from '../engine/environment';
 import { EnvKind, paints, type EnvTool } from '../engine/types';
-import { BOUNDARIES, MAX_STRAINS, type Boundary } from './params';
-import { presetById, shapesAt, type EnvShape } from './presets';
+import { circuitOf, keptFor, rowOf } from './circuits';
+import { inputsOf, withInputs } from './gate';
+import { BOUNDARIES, MAX_STRAINS, type Boundary, type RuleSet } from './params';
+import { mostStrains, presetById, shapesAt, type EnvShape } from './presets';
 
 /** What a link holds besides the settings: the scene, and the engine's edit list as the sweep left it. */
 export interface Drawing {
@@ -14,6 +16,11 @@ export interface Drawing {
    * after a preset load, a link's own after a link. A link of version 1 holds revision 0. 0 without a scene.
    */
   revision: number;
+  /**
+   * The version of the scene, by its model, for a scene that has more than one (Preset.earlier, ADR 0138). It is no part
+   * of the bytes: the link names it beside them (encodeLink() in url.ts).
+   */
+  rules?: RuleSet;
   /** For each strain, its index in the scene, or −1 for a strain added since (app.strainOrigin). */
   origins: number[];
   /** For each of the scene's shapes, whether the list holds it: a Clear and the sweep delete shapes. */
@@ -137,11 +144,17 @@ export function kindsOf(d: Drawing): Set<EnvTool> {
   return new Set([...env.filter((_, i) => d.shapes[i]).map((e) => e.kind), ...d.strokes.map((e) => e.kind)]);
 }
 
-/** The drawing of the scene as it loads: every shape, no stroke. Undefined without a scene. */
+/**
+ * The drawing of the scene as it loads: every shape, no stroke. The slime gate keeps its inputs, which are no part of
+ * the drawing for its user (ADR 0121), and a circuit its switches (ADR 0122). Undefined without a scene.
+ */
 export function sceneOnly(d: Drawing): Drawing | undefined {
-  return d.scene
-    ? { scene: d.scene, revision: d.revision, origins: [...d.origins], shapes: d.shapes.map(() => true), strokes: [] }
-    : undefined;
+  if (!d.scene) return undefined;
+  const all = d.shapes.map(() => true);
+  const p = presetById(d.scene);
+  const c = p?.circuit && circuitOf(p.circuit);
+  const shapes = c ? keptFor(c, all, rowOf(c, d.shapes).row) : p?.gate ? withInputs(all, inputsOf(d.shapes)) : all;
+  return { scene: d.scene, revision: d.revision, origins: [...d.origins], shapes, strokes: [] };
 }
 
 class Writer {
@@ -221,7 +234,7 @@ export function packDrawing(d: Drawing): Uint8Array<ArrayBuffer> | undefined {
     const shapes = shapesAt(preset, d.revision);
     if (!shapes) return undefined;
     out.varint(d.revision);
-    const strains = preset.settings().strains.length;
+    const strains = mostStrains(preset);
     const fine = d.origins.every((o) => Number.isInteger(o) && o >= -1 && o < strains);
     if (!fine || d.origins.length < 1 || d.origins.length > MAX_STRAINS) return undefined;
     if (d.shapes.length !== shapes.length) return undefined;
@@ -280,7 +293,7 @@ export function packDrawing(d: Drawing): Uint8Array<ArrayBuffer> | undefined {
  * The drawing from bytes of packDrawing(). Untrusted input (a shared link): never throws, and gives undefined unless
  * every value is in range and the strokes stay within the caps. The scene must be a preset with the revision that the
  * link names (0 for version 1) and as many shapes in it as the link says, and its strains' origins must lie between −1
- * and the preset's strains.
+ * and the preset's strains, in the version that has the most.
  */
 export function unpackDrawing(data: Uint8Array): Drawing | undefined {
   try {
@@ -289,6 +302,12 @@ export function unpackDrawing(data: Uint8Array): Drawing | undefined {
     return undefined;
   }
 }
+
+/**
+ * This scene got new shapes on 2026-11-16 under the revision of its old ones, until 2026-12-27. So a link of it that
+ * names revision 0 can mean either list, and the number of its shapes tells which.
+ */
+const LATE_REVISION = 'tokyo-light';
 
 function unpack(input: Reader): Drawing | undefined {
   const version = input.byte();
@@ -300,16 +319,20 @@ function unpack(input: Reader): Drawing | undefined {
     const preset = SCENE_ID.test(scene) ? presetById(scene) : undefined;
     if (!preset) return undefined;
     d.revision = version === 1 ? 0 : input.varint();
-    const env = shapesAt(preset, d.revision);
+    let env = shapesAt(preset, d.revision);
     if (!env) return undefined;
-    const strains = preset.settings().strains.length;
+    const strains = mostStrains(preset);
     const n = input.byte();
     if (n < 1 || n > MAX_STRAINS) return undefined;
     d.origins = Array.from({ length: n }, () => input.byte() - 1);
     if (d.origins.some((o) => o >= strains)) return undefined;
     // One byte before version 3: no scene had more than 255 shapes.
     const shapes = version >= 3 ? input.varint() : input.byte();
-    if (shapes !== env.length) return undefined;
+    if (scene === LATE_REVISION && d.revision === 0 && shapes !== env.length) {
+      d.revision = 1;
+      env = shapesAt(preset, 1);
+    }
+    if (shapes !== env?.length) return undefined;
     for (let j = 0; j < shapes; j += 8) {
       const bits = input.byte();
       for (let k = 0; k < 8; k++) {
