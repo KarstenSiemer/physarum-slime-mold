@@ -91,6 +91,7 @@ import {
 } from '../model/strain-presets';
 import type { Link } from '../model/url';
 import { latticeResolution, type GridTuner } from './tune';
+import { readingMs } from './reading';
 
 export const TOOLS = [
   { id: 'pan', key: '1', label: 'Move', help: 'Drag to move the view. Scroll or pinch to zoom.' },
@@ -1074,9 +1075,9 @@ export function setModel(to: RuleSet) {
   showLong(`The Jones model has only Jones’ rules.${drawnInJones()}${jonesChanges(s, next)}${grains}`);
 }
 
-/** A long notice: about 3.3 words per second, and 10 s at least. */
+/** A long notice: the time to read it, and 10 s at least. */
 const showLong = (text: string) => {
-  showNotice(text, Math.max(10_000, text.split(' ').length * 300));
+  showNotice(text, readingMs(text, 10_000));
 };
 
 /** What the drawing does in the Jones model, for the notice of a switch to it. */
@@ -1755,10 +1756,15 @@ function runNotice() {
   if (!app.hideUi) noticeTimer = setTimeout(() => (app.notice = ''), noticeMs);
 }
 
-/** Shows a short message for a few seconds. */
+/** Shows a short message for a few seconds. The user can close it sooner (closeNotice()). */
 export function showNotice(text: string, ms = 7000) {
   [app.notice, noticeMs] = [text, ms];
   runNotice();
+}
+
+export function closeNotice() {
+  clearTimeout(noticeTimer);
+  app.notice = '';
 }
 
 /**

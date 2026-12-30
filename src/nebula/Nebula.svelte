@@ -11,6 +11,7 @@
   import { GpuUnavailableError, initGpu, OutOfMemoryError } from '../engine/gpu';
   import { askEncoder, exportTo, stopFilm, type Said } from '../ui/film/state.svelte';
   import { SIZES } from '../ui/film/film';
+  import Close from '../ui/Close.svelte';
   import HiddenControls from '../ui/HiddenControls.svelte';
   import { app, showNotice } from '../ui/state.svelte';
   import { nebulaHash, parseNebula, type KindId } from './address';
@@ -32,6 +33,7 @@
   import NetExplanation from './rim/Explanation.svelte';
   import { scoped } from './scoped';
   import { pictureSize } from './sizes';
+  import { tip } from '../ui/tip';
 
   interface Props {
     /** The switch Full power of the app is on (ADR 0124). */
@@ -75,6 +77,8 @@
   let slow = $state(false);
   /** The picture has fewer pixels than the window, because pictures came late. */
   let softer = $state(false);
+  /** The user closed the line about the speed: it stays away until the view opens again (ADR 0139). */
+  let hushed = $state(false);
   /** Save PNG draws. */
   let saving = $state(false);
   /** The card Video measures this computer: the live picture rests. */
@@ -725,14 +729,14 @@
   <div class="top">
     <header>
       <h2 id="nebula-title">Nebula</h2>
-      <button bind:this={closeButton} type="button" onclick={onclose} title="Escape">Close</button>
+      <button bind:this={closeButton} type="button" onclick={onclose} {@attach tip('Escape')}>Close</button>
     </header>
     <div class="group kinds" role="group" aria-label="Kind of nebula">
       {#each Object.values(KINDS) as { id, name, line } (id)}
         <button
           type="button"
           aria-pressed={kind.id === id}
-          title={line}
+          {@attach tip(line)}
           disabled={final}
           onclick={() => {
             pickKind(id);
@@ -743,7 +747,7 @@
       {/each}
     </div>
     <p class="chip">{kind.art}</p>
-    <div class="chip slow" class:shown={slow || softer}>
+    <div class="chip slow" class:shown={(slow || softer) && !hushed}>
       <span role="status">
         {#if slow}
           Slow here? Fewer agents give more pictures.
@@ -752,6 +756,7 @@
         {/if}
       </span>
       {#if softer}<button type="button" onclick={sharpen}>Sharp again</button>{/if}
+      <Close label="Close the message" onclose={() => (hushed = true)} />
     </div>
   </div>
 
@@ -802,11 +807,20 @@
   <div class="toolbar" class:all={moreControls} role="toolbar" aria-label="Nebula controls" bind:clientHeight={bar}>
     {#if !failed}
       <div class="group">
-        <button type="button" class="play" aria-pressed={!paused} disabled={growing} onclick={pause} title="Space">
+        <button
+          type="button"
+          class="play"
+          aria-pressed={!paused}
+          disabled={growing}
+          onclick={pause}
+          {@attach tip('Space')}
+        >
           {paused ? 'Play' : 'Pause'}
         </button>
-        <button type="button" onclick={another} title="N">New nebula</button>
-        <button type="button" aria-pressed={pinned} disabled={growing} onclick={pin} title="C">Pin camera</button>
+        <button type="button" onclick={another} {@attach tip('N')}>New nebula</button>
+        <button type="button" aria-pressed={pinned} disabled={growing} onclick={pin} {@attach tip('C')}>
+          Pin camera
+        </button>
       </div>
       <label class="group list rare">
         <span>Speed</span>
@@ -843,7 +857,7 @@
               class="swatch"
               aria-pressed={palette === id}
               aria-label={name}
-              title={name}
+              {@attach tip(name)}
               onclick={() => {
                 pickPalette(id as PaletteId);
               }}
@@ -863,7 +877,7 @@
           aria-expanded={filmCard}
           aria-controls="nebula-video"
           onclick={toggleFilm}
-          title="V"
+          {@attach tip('V')}
         >
           Video
         </button>
@@ -872,7 +886,7 @@
           onclick={() => {
             hide(true);
           }}
-          title="H"
+          {@attach tip('H')}
         >
           Hide controls
         </button>
@@ -997,7 +1011,7 @@
   .slow:not(.shown) {
     display: none;
   }
-  .slow button {
+  .slow > button {
     padding: 0 6px;
     font-size: 12px;
     pointer-events: auto;

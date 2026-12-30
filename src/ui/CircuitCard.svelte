@@ -8,6 +8,7 @@
   import { lightShutsOn } from '../engine/supply';
   import { beside, flip, shown, spoiled, starves, triedRow } from './circuit.svelte';
   import { app, sceneChanged, switches } from './state.svelte';
+  import { tip } from './tip';
 
   const { circuit }: { circuit: Circuit } = $props();
 
@@ -94,7 +95,7 @@
             {#each digits as b (b)}
               {@const r = binary(a) + binary(b)}
               <td class:here={r === row} aria-current={r === row ? 'true' : undefined}>
-                {a + b}{#if triedRow(r)}<span class="tick" title="tried">✓</span>{/if}
+                {a + b}{#if triedRow(r)}<span class="tick" {@attach tip('tried')}>✓</span>{/if}
               </td>
             {/each}
           </tr>
@@ -117,7 +118,7 @@
             {#each circuit.inputs as input, i (input.id)}<td>{r[i] === '1' ? 'on' : 'off'}</td>{/each}
             <td class="wide">{circuit.says(r, circuit.table(r))}</td>
             <td>
-              {#if triedRow(r)}<span class="tick" title="tried">✓</span>{/if}
+              {#if triedRow(r)}<span class="tick" {@attach tip('tried')}>✓</span>{/if}
             </td>
           </tr>
         {/each}

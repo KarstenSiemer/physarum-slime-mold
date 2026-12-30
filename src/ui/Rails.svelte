@@ -3,7 +3,7 @@
   import { presetById } from '../model/presets';
   import { layers, type Layer } from './film/layers';
   import { creditOf, drawRails, frameToCanvas, loadRails, railsKey, type Rails } from './rails';
-  import { app, getEngine, sceneArena } from './state.svelte';
+  import { app, getEngine, sceneArena, showNotice } from './state.svelte';
 
   /**
    * The real rail network of the scene over the simulation, see-through (app.rails, app.railsOpacity). A view option:
@@ -14,6 +14,15 @@
   /** The rails lie in the arena that the engine paints the scene's shapes in. */
   const arena = $derived(sceneArena());
   const rails = $derived(id === undefined ? undefined : loadRails(id));
+  $effect(() => {
+    let gone = false;
+    rails?.catch(() => {
+      if (!gone) showNotice('The rail network did not load.');
+    });
+    return () => {
+      gone = true;
+    };
+  });
   /** The coast of most maps comes from OpenStreetMap, as all rails do: its licence asks for the credit with the picture. */
   const credit = $derived(creditOf(preset, app.rails));
 
@@ -77,8 +86,6 @@
     {#if rails}
       {#await rails then data}
         <canvas class="rails" aria-hidden="true" style:opacity={app.railsOpacity} {@attach follow(data)}></canvas>
-      {:catch}
-        <p class="failed ui">The rail network did not load.</p>
       {/await}
     {/if}
     <p class="credit">{credit}</p>
@@ -95,8 +102,7 @@
     pointer-events: none;
   }
   /* On glass like the stats: readable over bright trails and over the white paper style. Above the toolbar, right. */
-  .credit,
-  .failed {
+  .credit {
     position: absolute;
     right: 10px;
     bottom: calc(4px + var(--toolbar-height));
@@ -109,18 +115,15 @@
     line-height: 1.4;
     pointer-events: none;
   }
-  .failed {
-    translate: 0 calc(-100% - 6px);
-  }
   /* Beside the open panel on a wide screen: the panel reaches down to 68 px above the bottom. */
   @media (min-width: 721px) {
-    :global(.with-panel) :is(.credit, .failed) {
+    :global(.with-panel) .credit {
       right: 364px;
     }
   }
   /* With the controls hidden the toolbar is gone, and in the frame of a film there is none: the corner. */
   :global(.hide) .credit,
-  :global(.film) :is(.credit, .failed) {
+  :global(.film) .credit {
     bottom: 10px;
     right: 10px;
   }
