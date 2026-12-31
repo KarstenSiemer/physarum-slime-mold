@@ -8,6 +8,7 @@
   that does not fit), [ADR 0112](0112-the-scene-siege.md) (the silent cut of the agents) and
   [ADR 0123](0123-films-of-the-simulation.md) (the button for a sharp grid).
 - Extended by [ADR 0127](0127-the-growing-net-in-the-view-nebula.md) (2026-12-25): Full power also holds in the Nebula.
+- Extended by [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (2026-12-31): a lattice of the joined model keeps its shape.
 
 ## Context
 

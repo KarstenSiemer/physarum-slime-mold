@@ -32,6 +32,13 @@ The words are: the scene, `today` (the model of the scene) or `joined`, the seed
 `pics`, `touch`, `end`, `tag`, `kind=webgl2`, `drops` and `tools` steer the run. Each other name is a setting, for a test of the model
 itself. A verdict on a scene uses no setting.
 
+The two runs of ADR 0143 with tools, two foods close together and a wall across the tube:
+
+```bash
+bash research/one-model/run.sh living-dish joined 101-102 27000 every=500 tag=away 'tools=[{"step":6000,"kind":"erase","at":[0,0],"r":0.5},{"step":9000,"kind":"food","at":[-0.05,0.02],"r":0.012},{"step":9000,"kind":"food","at":[0.16,0.14],"r":0.012}]'
+bash research/one-model/run.sh shortest-path joined 101-104 50000 every=500 tag=wall 'tools=[{"step":40000,"kind":"wall","at":[0,-0.15],"to":[0,0.15],"r":0.01}]'
+```
+
 A run writes `runs/<name>.jsonl` (counts), `dumps/<name>-<step>.gz` (trail, tubes, memory and agents) and `pics/<name>-<step>.jpg`.
 `measure.ts` adds `measures.jsonl` and pictures of what it counted, `fields-measure.ts` adds `fields.jsonl` and `window.ts` adds
 `window.jsonl`.

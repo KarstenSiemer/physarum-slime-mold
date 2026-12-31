@@ -6,6 +6,7 @@ import { Engine } from '../../src/engine/engine';
 import { fromShape, strokeOn } from '../../src/engine/environment';
 import { FLOW } from '../../src/engine/flow';
 import { WebGl2Backend } from '../../src/engine/gl/backend';
+import { bodyOf } from '../../src/engine/joined';
 import { AgentToolKind } from '../../src/engine/pack';
 import type { FlowSites } from '../../src/engine/sites';
 import { plasmLevels } from '../../src/engine/slime';
@@ -229,7 +230,8 @@ async function run(j: Job, seed: number) {
       for (let c = 0; c < n; c++) {
         t[c] = Math.min(255, Math.round(20 * Math.sqrt(trail[c * 4 + k]!)));
         if (!flow.length) continue;
-        const body = flow[c * 4 + 1]!;
+        // With the joined rules the lane holds the age of the wall too (ADR 0143).
+        const body = bodyOf(flow[c * 4 + 1]!);
         b[c] =
           body >= FLOW.bodyLow
             ? Math.min(255, Math.max(13, Math.round(body * 255)))

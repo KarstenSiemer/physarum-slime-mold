@@ -13,6 +13,8 @@
   [ADR 0070](0070-the-flow-takes-the-sinks-in-the-engine.md) (S = 2 · I0).
 - Extended by [ADR 0087](0087-the-crown-as-a-scene.md) (2026-11-21): the scene Crown of veins sets the three levers,
   and the panel and Learn show them.
+- Extended by [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (2026-12-31): the joined model has its own base conductance and always 8
+  neighbours.
 - In short: [`docs/model.md`](../model.md), sections 8.1, 8.3, 8.4, 8.7 and 9.1, has the rules;
   [`research/front/ENGINE.md`](../../research/front/ENGINE.md) has the part E5a;
   [`research/flow/README.md`](../../research/flow/README.md), part 33, has the checks and their commands. The records

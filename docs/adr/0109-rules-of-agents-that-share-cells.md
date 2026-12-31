@@ -9,7 +9,7 @@
   limit per cell joins the two.
 - Extended by [ADR 0133](0133-the-joined-rules-and-living-dish.md) (2026-12-26): growth, and a way back for starved
   plasm, where agents share cells.
-- Extended by [ADR 0143](0143-the-tubes-of-the-joined-model-have-walls.md) (2026-12-31): in the joined model an old wall shortens the look.
+- Extended by [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (2026-12-31): in the joined model an old wall shortens the look.
 - The study behind the form, with its runs and numbers, is
   [ADR 0108](0108-rules-by-the-trail-for-a-closed-rim.md). The scene is a later change.
 

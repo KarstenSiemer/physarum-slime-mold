@@ -7,7 +7,7 @@
   [ADR 0136](0136-old-links-keep-what-they-gave.md) (old links keep what they gave),
   [ADR 0115](0115-both-worlds-stay.md) (where the switch One agent per cell stands), [ADR 0118](0118-presets-of-single-strains.md)
   (no presets in the joined model) and [ADR 0123](0123-films-of-the-simulation.md) (the text for YouTube).
-- Extended by [ADR 0143](0143-the-tubes-of-the-joined-model-have-walls.md) (2026-12-30): the joined model needs a Supply reach.
+- Extended by [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (2026-12-30): the joined model needs a Supply reach.
 
 ## Context
 

@@ -95,7 +95,8 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
   side of a grid shaped like the screen. The view fits a lattice into the canvas with free space
   beside it; around a periodic lattice its copies show dimmed. Below the grid choice, a scene on
   another grid says why its result differs from the paper and offers its lattice again. A lattice
-  that the device cannot hold becomes a grid shaped like the screen, and a notice says so.
+  that the device cannot hold becomes a grid shaped like the screen, and a notice says so. With the joined
+  rules it becomes the largest smaller lattice of the same shape, and the Supply reach follows (`fitLattice()`, ADR 0143).
 - The memory for the grid is an eighth of the memory hint of the browser, at most 1 GiB. With the switch Full power it is
   half of the hint, at most 4 GiB, and the startup check is off (ADR 0124; `memoryBudget()`, `app.fullPower`). When a
   scene asks for more agents than the backend can hold, a notice says how many run (`Engine.onCut`).
@@ -123,7 +124,7 @@ strains (one `vec4` lane each).
 | growth (while on)  | storage per cell and agent (WebGL2: targets)     | 34 B × W × H     | window counts, births, sums; 6 B per agent (ADR 0025) |
 | view trail, scent  | `rgba32float`, `rg32float` (WebGL2: targets)     | 24 B × W × H     | moving first with 2+ passes only: the view (ADR 0027) |
 | flow (while on)    | `rgba32float` textures: memory × 2, pressure × 3 | 80 B × W × H × S | per strain (S strains, ADR 0031), extended model only |
-| flow (joined)      | memory × 2; buffers: pressure × 2, flux × 2, s   | 168 B × W·H × S  | in place of the row above (WebGL2: targets, ADR 0143) |
+| flow (joined)      | the same; pressure, flux, smell × 2 each; roots  | 184 B × W·H × S  | in place of the row above (WebGL2: targets, ADR 0143) |
 | tubes (with flow)  | `rgba32float` textures: radius, picture, stream  | 48 B × W × H     | the picture of the tubes, the view only (ADR 0034)    |
 | slime (extended)   | storage `u32` per cell (WebGL2: `R32UI` texture) | 4 B × W × H      | the stamp of the slime of each cell (ADR 0055)        |
 | slime amount       | storage `u32` per cell (WebGL2: `R16UI` × 2)     | 4 B × W × H      | how much slime each cell holds, the view only (0057)  |

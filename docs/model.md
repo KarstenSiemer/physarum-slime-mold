@@ -946,7 +946,8 @@ the lane holds the smell of new food too (8.9, rule 9).
 The default 1 is the level of ADR 0029. With a lower level a wire of few agents counts as a full tube.
 
 The app fits L_R to another grid of a scene: it grows with the long side, if the user has not set it
-(`fitReach()` in `src/ui/state.svelte.ts`).
+(`fitReach()` in `src/ui/state.svelte.ts`). With the joined rules (8.9) a lattice that does not fit the memory becomes a smaller one of the
+same shape (`fitLattice()` in `src/engine/sizing.ts`, ADR 0143), and L_R follows that too.
 
 ### 8.9 The joined rules of the body
 
