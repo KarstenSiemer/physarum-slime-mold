@@ -88,10 +88,12 @@ cells beside it, and they count as an empty tube. So a nearly closed skin of abo
 12,000. The study first got the changes that the port found necessary:
 
 - A cell at rest and a cell without an edge hold no pressure and no flux. In the study such a cell held a pressure of up to 2,832, where a tube had 1,121.
-- A food has a role only while its tube conducts after the step. Else the pressures of the two backends parted by 2,864 in one step of a cut.
+- A food has a role only while its tube conducts after the step. Else the pressures of the two backends parted by 2,864 in one step of a cut. And when the block of the first food stops in a step in which no food has a role, WebGL2 takes 0 off
+  as WebGPU does. Before, it took the old pressure off, up to 134.
 - Whether a cell holds a tube is asked of the stored number, since the rounding let old thin tubes go without a mark.
 - An old wall only shortens the look. The study let a strain with a short look see farther.
-- Food whose middle is erased or under a wall has no smell, a cell in a wall has none, and a smell goes over the border of a periodic grid.
+- A food smells from its open cell nearest the centre, so also after an eraser or a wall took its middle. Beside a wall the smell starts up to 2 cells away, or a third of the rows there would never smell.
+  The study took the first cell of the stroke, also under a wall. A food that a wall parts smells on one side only. A cell in a wall has no smell, and a smell goes over the border of a periodic grid.
 - Chances are compared as products, and new draws have random streams of their own (23 to 26).
 
 Together they move the living agents by at most 0.4 % at the steps compared (one run per scene and seed).
@@ -112,7 +114,7 @@ WebGL2. It runs whole with a memory hint of 4 GB or more, or without a hint. Wit
 The two columns come from two days. The solver is nearly all of it. WebGL2 computes each edge twice, once for each of its cells, and each of the 16 iterations is a draw. At step 18,000 WebGPU needs 9.5 ms (one run), 7.2 with
 the solver alone. We did not look for the cause.
 
-**Checks.** Each of 236 new wrong rules fails a test: 227 of the rules (EC, SM, SN, SW, WH and NF in `research/flow/engine/mutate.ts`) and 9 of the fit of the grid (LF). The digests of the 33 scenes with the flow after 3,000 steps, on both backends, are those of `main` (387c6bf2), but for Living dish.
+**Checks.** Each of 247 new wrong rules fails a test: 238 of the rules (EC, SM, SN, SW, WH and NF in `research/flow/engine/mutate.ts`) and 9 of the fit of the grid (LF). The digests of the 33 scenes with the flow after 3,000 steps, on both backends, are those of `main` (387c6bf2), but for Living dish.
 
 ## What the built rules do
 
@@ -129,7 +131,8 @@ Runs of the engine on WebGPU, on grids of 0.077 mm per cell. 30 steps are one mi
 | Living agents, ADR 0133, 101 | 1,247 |       | 921   | 690   | 541    |        |        |        |
 
 All nine foods are in one net from step 1,250 on, at every count. At step 30,000 the living agents and those on their way home are 1,349 thousand together: none is lost. **The net thins bit by bit**: 31 % of the cells that go between steps
-9,000 and 24,000 go before step 12,000. With the first rule alone it was 71 %, and the net left the rim at once. The veins at step 30,000 are 0.20, 0.22 and 0.23 mm per mm² long (3 seeds); those of the organism are 0.21 or more.
+9,000 and 24,000 go before step 12,000. With the first rule alone it was 71 %, and the net left the rim at once. The veins at step 30,000 are 0.20, 0.22 and 0.23 mm per mm² long (3 seeds); the one colony that we measured had about 0.30 at that hour, in another arena. Our limit is
+70 % of that, 0.21, and seed 101 misses it. So the net has about a quarter less length than that colony.
 
 | Experiment (step)                     | Seeds | Result                                                                               | Limit                 | Passed                    |
 | ------------------------------------- | ----- | ------------------------------------------------------------------------------------ | --------------------- | ------------------------- |
@@ -147,7 +150,7 @@ All nine foods are in one net from step 1,250 on, at every count. At step 30,000
 | Steiner tree (54,000)                 | 2     | 4 of 4 joined, length 3.06 and 3.66 times the Steiner tree                           | each 3.4, median 2.5  | **no**                    |
 | Two networks (24,000)                 | 1     | both strains join 9 of 9; 9.9 % of the tube cells hold both; a clump at the rim      | 5 %                   | **no**                    |
 
-The study fails the same experiments with the same rules, so the port is not the cause. Shortest path passes the line of 1.20 and not an older one of our own (each 1.10, median 1.05).
+The study with the same rules also fails the Foraging maze, Food ring, Three foods and Steiner tree, so there the port is not the cause. Shrinking plasmodium, Two networks and the Corn mazes were not run in the study with these rules. Shortest path passes the line of 1.20 and not an older one of our own (each 1.10, median 1.05).
 
 **Two foods close together in Living dish** (all nine foods taken away at step 6,000, two given at 9,000, 2 seeds): the net stands for 6,500 steps more and loses 17 % of its cells with a tube. Then 57 and
 59 % of the rest go within 2,500 steps, 1.4 h, since all weak tubes reach the limit of the flow memory at about the same time. At most 8 and 9 % of the living plasm is lost, and it grows again. The first rule alone lost 55 to 57 %.
@@ -163,8 +166,9 @@ The owner accepts them for now. `TODO.md` has the cause and a way to repair each
 
 - **Too much length between many foods**: Food ring, Steiner tree, Three foods and Shrinking plasmodium above. The first rule alone gave Food ring 1.79 to 1.89. Tokyo was run only in the study: 2.50 and 2.26 (limit 2.05).
 - **The Foraging maze** often takes a detour, and the Maze keeps loops.
-- **Dead arms stand for a long time.** At the end 53 to 77 % of the tube cells of the nets carry almost no flow, with 19 to 42 % of the living plasm. After 30 hours thick arms without a food stand in Three foods and Steiner
-  tree. New food that is taken away leaves a lump, in 3 of 6 cases; the two that we followed were gone after 16,000 and 24,000 steps more.
+- **Dead arms stand for a long time.** Tube cells with almost no flow that lie more than 6 cells from a tube with flow are 20 to 26 % of the tube cells in Living dish, 11 and 25 % in Steiner tree, 21 and 26 % in Three foods, and 0 to 2 % in
+  Shortest path, which has no arm. All cells with almost no flow are 53 to 82 %, but most of them are the closed skin around each living tube. After 30 hours thick arms without a food stand in Three foods and Steiner tree. New food that is taken away leaves a lump, in 3 of 6 cases; the two that we followed were gone after 16,000 and 24,000 steps more.
+- **The veins of Living dish are too straight.** Over 3 mm a vein is 1.013, 1.017 and 1.016 times as long as the straight line between its ends (3 seeds), in the organism 1.02 to 1.09.
 - **One tube adapts too slowly**: hours, where the organism needs 15 to 40 minutes. The pace of the whole net was the aim.
 - **New arms in Shortest path are too thick.** In Living dish they are right. Around a painted wall some arms run straight and lead to no food.
 - **Nets of several strains lie on each other.** So the scenes with several strains stay on their model.

@@ -631,7 +631,7 @@ mold" above).
    - Repair: first choose the rates of the wall again on the right flux, by the pace of the organism and not by Tokyo. If the loops stay, build the contest of veins: a vein
      lasts only if its resistance is below that of the net around it (Marbach 2023), so loops go one by one.
 2. [ ] **Foraging maze: the way is too long.**
-   - Measured at step 30,000: 1.07 to 1.44 times the shortest way, 1.32 in the mean, 1 of 8 seeds within 1.10. Dead ends hold 0 to 0.27, 4 of 8 within 0.10.
+   - Measured at step 30,000: 1.07 to 1.44 times the shortest way, 1.32 in the mean, 1 of 8 seeds within 1.10. Dead ends hold 0 to 0.27, 3 of 8 within 0.10.
    - Cause (guess): the search ends as soon as one arm has the food, and this arm need not be on the short way. Then no other way competes.
    - Repair: measure when each way reaches the food, and the flux in each. If the guess holds, let the other fronts go on until the signal of
      the joined food has run through the tubes to them.
@@ -658,7 +658,8 @@ mold" above).
    - Repair: the plasm streams by pressure from the contracting tubes, also without food. This stream feeds thick tubes and empties thin ones. It is also needed
      for Crown of veins, Electrotaxis, Voronoi diagram and the U-shaped trap of Reid 2012.
 8. [ ] **Dead arms and lumps stand too long.**
-   - Measured: at the last step 53 to 77 % of the tube cells carry almost no flow, with 19 to 42 % of the living plasm. In Three foods and Steiner tree thick arms without a food still stand after 30 hours. New food that
+   - Measured at the last step, tube cells with almost no flow that lie more than 6 cells from a tube with flow, over all tube cells: Living dish 0.20 to 0.26, Steiner tree 0.11 and 0.25, Three foods 0.21 and 0.26,
+     Shortest path, which has no arm, 0 to 0.02. Judge a repair by this number: all cells with almost no flow are 0.53 to 0.82, but most of them are the closed skin of a living tube. In Three foods and Steiner tree thick arms without a food still stand after 30 hours. New food that
      is taken away after 20 minutes left a lump in 3 of 6 cases; the two that we followed were gone after 16,000 and 24,000 steps more.
    - Cause: a tube without flow starves by a clock of 4 hours that is the same for a thin and a thick tube, and its plasm then goes home slowly.
    - Repair: the plasm streams by pressure (point 7), so a contracting arm pushes its plasm out.
@@ -675,6 +676,12 @@ mold" above).
     - Repair: look for a measurement of each in the papers. Without one, test half and double the value: a rule whose value does not matter can lose it.
 12. [ ] **A slow device gets no smaller grid in a scene with a lattice** (ADR 0026). Living dish is one, and the scenes that move to this model will be more. Proposal: in the joined model the check at the start may take the
         next smaller lattice of the same shape, as the memory does now (ADR 0143). A decision, with the move of the scenes.
+
+13. [ ] **The veins of Living dish are too straight and too few.**
+    - Measured at step 30,000 (3 seeds): over 3 mm a vein is 1.013, 1.017 and 1.016 times as long as the straight line (organism 1.02 to 1.09). The net has 0.20, 0.22 and 0.23 mm of vein per mm²; the one colony that we
+      measured had about 0.30 at that hour, in another arena.
+    - Cause: not looked for.
+    - Repair: find first at which step the veins get straight, and which rule pulls them.
 
 ## Presets of single strains (ADR 0118)
 

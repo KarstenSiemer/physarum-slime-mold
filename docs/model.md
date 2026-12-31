@@ -1036,14 +1036,15 @@ those of s.
 9. **New food smells, and the nearest tube grows an arm to it** (ADR 0143). Code: `smells` in `flow.wgsl` and `flow.frag`, `smellAt`, `leads` and `armHolds` in the agent pass.
    Each strain has a smell E of 0 to 1,000 on all open ground, also on ground without a tube.
    - **Which food smells.** One that no tube of s covers. And, while s covers two or more, a covered one whose pressure lies at its limit against the mean of
-     them: its tube does not join it to the others. A food whose middle cell holds no food or lies under a wall has no smell. The held foods of a net are silent.
-   - **How it spreads.** At the 3 × 3 cells around the middle of the food E ← min(1000, E + 0.25), so a food has its full smell after 4,000 steps. Everywhere else, once per
+     them: its tube does not join it to the others. A food of which no open cell is left has no smell. The held foods of a net are silent.
+   - **How it spreads.** The source of a food is its open cell nearest the centre of the stroke, with a tube or without. At the 3 × 3 cells around it E ← min(1000, E + 0.25), so a food has its full smell after 4,000
+     steps. If a wall or the border closes one of them, the cells at a distance of 2 whose way there is open take part too: the hops are 3 cells long, and else a third of the rows would not smell. Everywhere else, once per
      step, with a and b the largest E of the two cells 3 cells away along each axis: E ← (a + b − √(2 · 10² − (a − b)²)) / 2 where |a − b| < 10, and else max(a, b) − 10. That is the upwind
      step of |∇E| = 10 / 3 per cell (Rouy and Tourin 1992), so E falls by 10 per 3 cells in every direction and reaches 300 cells far. A hop counts only
      if its target and the two cells between are open. Light does not matter. No food smells: E = 0 at once.
-   - **The news.** Living tubes (D ≥ 0.01) tell each other what they smell: N ← max(E, the most N of a tube cell 1 or 3 cells away − 1000 · 3 / L_R), a hop of 3 cells
-     only through a tube. It falls with the loss of the supply (8.8), so with a reach above 300 cells it falls more slowly than the smell. Ground beside a tube hears it too, and passes nothing on.
-   - **The front.** A living tube cell is a front where its E of the step before is above every N around it. E is the same in blocks of 3 × 3 cells, counted from the middle of the food,
+   - **The news.** All tubes pass the news on, closed ones too: N ← the most N of a tube cell 1 or 3 cells away − 1000 · 3 / L_R, at least 0, a hop of 3 cells
+     only through a tube. Only a living tube (D ≥ 0.01) adds what it smells itself: there N ← max(N, E). It falls with the loss of the supply (8.8), so with a reach above 300 cells it falls more slowly than the smell. Ground beside a tube hears it too, and passes nothing on.
+   - **The front.** A living tube cell is a front where its E of the step before is above every N around it. E is the same in blocks of 3 × 3 cells, counted from the source of the food,
      so a straight edge of a tube has no front, and a tip that reaches into the next block alone is one. A front needs two covered foods, and food itself is no front. A front takes 0.3 I0 from
      its cell in every lane, as a food with only outflow does (rule 6). So flux runs into the arm and keeps it open.
    - **What the plasm smells.** S = ⌊E⌋ where E ≥ N, and else 0: only the part of the net that lies nearest smells the food. A sensor in a cell with S > 0 reads A_F · S / 1000 · the strength of

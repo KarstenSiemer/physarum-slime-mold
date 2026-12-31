@@ -237,11 +237,12 @@
         The setting Model chooses the rules. <strong>Slime mold</strong> is this app’s own model of the organism, with
         one fixed set of rules: agents share cells, the colony grows on its trail, flow in the tubes decides which of
         them stay, and the colony turns away from its own slime. The growth on the trail is an invention of this app.
-        The model is new: only the scene Living dish starts with it. It passes the experiment with the Y-maze, and many
-        others are not done with it yet. <strong>Extended</strong> has every other rule as a switch, to try things:
-        Jones’ rules and the additions of this app. <strong>Jones</strong> has only the rules that Jeff Jones published. The
-        scenes from Jones’ papers start with Jones, and all other scenes start with Extended. You can change the model in
-        every scene. A scene has settings for its own model. On another one it can run worse, and a notice says what changed.
+        The model is new: only the scene Living dish starts with it. It passes the experiment with the Y-maze, and it
+        joins new food. In the Foraging maze it often takes a detour, between many foods it keeps too many tubes, and
+        the nets of two strains lie on each other. <strong>Extended</strong> has every other rule as a switch, to try
+        things: Jones’ rules and the additions of this app. <strong>Jones</strong> has only the rules that Jeff Jones published.
+        The scenes from Jones’ papers start with Jones, and all other scenes start with Extended. You can change the model
+        in every scene. A scene has settings for its own model. On another one it can run worse, and a notice says what changed.
       </p>
       <p>
         In the Jones model, one strain follows its own trail, or flees it as in Jones’ Turing patterns. One agent fits
