@@ -201,6 +201,9 @@ it('offers a run that is sharp in the film, as large as the graphics card holds,
   use(anEngine(1536, 1536, 1536));
   expect(sharpGrid()).toBeUndefined();
   expect(sharpness()).toMatch(/holds no finer grid\.$/);
+  // With the joined rules the engine gives a smaller lattice in place of one that does not fit (ADR 0143): that is no offer.
+  use({ ...anEngine(1536, 1536), fit: (s: Settings) => ({ ...s, lattice: [1600, 904] }) });
+  expect(sharpGrid()).toBeUndefined();
 
   // ADR 0124: Full power has more memory, and one cell for each pixel.
   use(anEngine(1536, 1536, 1536, 4096));

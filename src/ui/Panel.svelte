@@ -95,7 +95,9 @@
   const left = $derived(latticeLeft());
   /** The scene's lattice that this device could not hold, while it runs on another grid (ADR 0026). */
   const lost = $derived(
-    app.lostLattice && !s.lattice && sameLattice(app.lostLattice, sceneNow()?.settings().lattice ?? null)
+    app.lostLattice &&
+      (!s.lattice || sameLattice(s.lattice, app.sceneBase?.lattice ?? null)) &&
+      sameLattice(app.lostLattice, sceneNow()?.settings().lattice ?? null)
       ? app.lostLattice
       : undefined,
   );
@@ -301,7 +303,7 @@
     </label>
     {#if left}
       <div class="lattice" id="lattice-help">
-        <p class="helptext">{latticeNotice(left, s, figure)}</p>
+        <p class="helptext">{latticeNotice(app.lostLattice ?? left, s, figure)}</p>
         <button type="button" class="action" onclick={useLattice}>Use {latticeText(left)}</button>
       </div>
     {:else if lost}

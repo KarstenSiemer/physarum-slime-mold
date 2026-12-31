@@ -5,7 +5,7 @@
 import type { Engine } from '../../engine/engine';
 import { OutOfMemoryError } from '../../engine/gpu';
 import { capacityCount, gridOf } from '../../engine/sizing';
-import type { Lattice, Settings } from '../../model/params';
+import { sameLattice, type Lattice, type Settings } from '../../model/params';
 import { presetById } from '../../model/presets';
 
 /** A package takes at most about this long. */
@@ -295,7 +295,7 @@ export async function runBench({ engine: e, plan, stopped, onprogress, now = () 
       const agents = Math.min(e.backend.maxAgents, capacityCount(c.settings, ...cells));
       const row: Row = { name: c.name, cells, agents, bytes: e.bytesOf(c.settings) };
       report.rows.push(row);
-      if (!e.fit(c.settings).lattice) {
+      if (!sameLattice(e.fit(c.settings).lattice, c.settings.lattice)) {
         row.note = 'left out: no room in the memory';
         continue;
       }

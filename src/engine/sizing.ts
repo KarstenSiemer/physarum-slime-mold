@@ -360,6 +360,25 @@ export function fits(s: Settings, w: number, h: number, l: Limits): boolean {
   );
 }
 
+/** The sides of a lattice that fitLattice() makes are multiples of this, and its long side is at least this long. */
+const LATTICE_STEP = 8;
+const LATTICE_LEAST = 256;
+
+/**
+ * The largest lattice in the shape of `lattice` with fewer cells that fits the limits, for a scene of the joined model
+ * (ADR 0143). Its sides are multiples of 8, so the shape is that of the scene to within half a step. Undefined where only
+ * a grid below 256 cells on the long side would fit.
+ */
+export function fitLattice(s: Settings, [w, h]: Lattice, l: Limits): Lattice | undefined {
+  const long = Math.max(w, h);
+  const side = (cells: number) => Math.max(2 * LATTICE_STEP, Math.round(cells / LATTICE_STEP) * LATTICE_STEP);
+  for (let to = (Math.ceil(long / LATTICE_STEP) - 1) * LATTICE_STEP; to >= LATTICE_LEAST; to -= LATTICE_STEP) {
+    const next: Lattice = [side((w * to) / long), side((h * to) / long)];
+    if (next[0] * next[1] < w * h && fits(s, ...next, l)) return next;
+  }
+  return undefined;
+}
+
 export function fitResolution(s: Settings, aspect: number, l: Limits): number {
   const options = RESOLUTIONS.filter((r) => r <= s.resolution);
   for (const r of options.reverse()) {

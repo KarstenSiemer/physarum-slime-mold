@@ -12,6 +12,15 @@ async function fresh() {
   return import('./state.svelte');
 }
 
+/** An engine on the CPU, on a square canvas. */
+const cpuEngine = (s: Settings, patch: Partial<CpuBackend> = {}) =>
+  Engine.create(
+    { width: 800, height: 800 } as HTMLCanvasElement,
+    structuredClone(s),
+    undefined,
+    Object.assign(new CpuBackend(), patch),
+  );
+
 beforeEach(() => {
   vi.useFakeTimers(); // notices hide themselves after a few seconds
 });
@@ -445,6 +454,94 @@ describe('the current scene', () => {
     expect([app.settings.resolution, app.maxResolution, sceneChanged()]).toEqual([768, 768, false]);
   });
 
+  // ADR 0143: with the joined rules the grid keeps the shape of the scene, and the Supply reach follows it.
+  it('takes a smaller lattice of the same shape with the joined rules, and counts it as no change', async () => {
+    const {
+      app,
+      currentDrawing,
+      deviceAdjusted,
+      latticeLeft,
+      linkUnchanged,
+      loadPreset,
+      openLink,
+      pickGrid,
+      sceneChanged,
+      setFullPower,
+    } = await fresh();
+    const now = () => [app.settings.lattice, app.settings.supplyReach, app.lostLattice, sceneChanged(), latticeLeft()];
+    const whole = [[896, 896], 2200, null, false, undefined];
+    loadPreset('living-dish');
+    deviceAdjusted('no room', 1024, [896, 896], [800, 800]);
+    // 2,200 · 800 / 896 = 1,964, up to the next step of the slider.
+    expect(now()).toEqual([[800, 800], 2000, [896, 896], false, undefined]);
+    expect(app.settings.resolution).toBe(presetById('living-dish')?.settings().resolution);
+    expect(app.maxResolution).toBe(4096);
+    // The card ran out of memory after that: the way back is the first grid.
+    deviceAdjusted('still no room', 1024, [800, 800], [688, 688]);
+    expect(now()).toEqual([[688, 688], 1700, [896, 896], false, undefined]);
+    setFullPower(true);
+    expect(now()).toEqual(whole);
+    setFullPower(false);
+
+    // Below 256 cells a grid shaped like the screen runs, and the reach follows that one too.
+    deviceAdjusted('no room', 256, [896, 896]);
+    expect(now()).toEqual([null, 650, [896, 896], false, undefined]);
+    setFullPower(true);
+    expect(now()).toEqual(whole);
+    setFullPower(false);
+
+    // A grid that the user picks is a change, and the way back is the lattice that runs here.
+    deviceAdjusted('no room', 1024, [896, 896], [800, 800]);
+    pickGrid('512');
+    expect(now()).toEqual([null, 1300, [896, 896], true, [800, 800]]);
+
+    // A reach that the user or a link set stays.
+    const settings = { ...(presetById('living-dish')?.settings() ?? defaultSettings()), supplyReach: 500 };
+    const link = await decodeLink((await encodeLink(settings, currentDrawing())).hash);
+    if (!link) throw new Error('no link');
+    openLink(link);
+    deviceAdjusted('no room', 1024, [896, 896], [800, 800]);
+    expect([app.settings.lattice, app.settings.supplyReach, linkUnchanged()]).toEqual([[800, 800], 500, true]);
+    setFullPower(true);
+    expect([app.settings.lattice, app.settings.supplyReach, linkUnchanged()]).toEqual([[896, 896], 500, true]);
+  });
+
+  it('gives a scene that the user switched to Slime mold the reach of its smaller lattice', async () => {
+    const { app, deviceAdjusted, loadPreset, setModel } = await fresh();
+    loadPreset('siege');
+    setModel('joined');
+    expect([app.settings.lattice, app.settings.supplyReach]).toEqual([[2048, 2048], 5050]);
+    deviceAdjusted('no room', 1024, [2048, 2048], [1112, 1112]);
+    expect([app.settings.lattice, app.settings.supplyReach]).toEqual([[1112, 1112], 2750]);
+  });
+
+  // The engine and the app together: one notice, and the engine runs what the app shows.
+  it('runs the lattice of the engine, and gives the whole one back with Full power', async () => {
+    const { app, deviceAdjusted, loadPreset, sceneChanged, setEngine, setFullPower, startScene } = await fresh();
+    vi.stubGlobal('navigator', { deviceMemory: 2 });
+    loadPreset('living-dish');
+    const engine = await cpuEngine(app.settings);
+    engine.onAdjust = deviceAdjusted;
+    setEngine(engine);
+    await startScene(engine);
+    expect(app.notice.replaceAll('\u00a0', ' ')).toBe(
+      'Without Full power the app cannot hold a lattice of 896 × 896 cells. The scene runs on 800 × 800 cells. The switch is under Scene.',
+    );
+    expect([engine.sim.width, app.settings.lattice, app.settings.supplyReach]).toEqual([800, [800, 800], 2000]);
+    await engine.apply(structuredClone(app.settings));
+    expect([engine.settings.supplyReach, sceneChanged()]).toEqual([2000, false]);
+    setFullPower(true);
+    expect([app.settings.lattice, app.settings.supplyReach, sceneChanged()]).toEqual([[896, 896], 2200, false]);
+    await engine.apply(structuredClone(app.settings));
+    expect(engine.sim.width).toBe(896);
+    // Off again: the engine finds the lattice that fits.
+    setFullPower(false);
+    await engine.apply(structuredClone(app.settings));
+    expect([engine.sim.width, app.settings.lattice, app.settings.supplyReach]).toEqual([800, [800, 800], 2000]);
+    setEngine(undefined);
+    vi.unstubAllGlobals();
+  });
+
   // ADR 0026: the startup check never lowers the scene's own lattice and counts none of its time; a larger lattice from
   // a link counts as the grid shaped like the screen with at least its cells, and goes.
   it('lowers a link’s lattice but never the scene’s own in the startup check', async () => {
@@ -661,13 +758,6 @@ describe('adding and removing strains', () => {
 describe('presets of single strains', () => {
   const weights = (s: Settings) => s.strains.map((st) => st.attraction.slice(0, s.strains.length));
   const LODGER = 'Lodger: it lives in the holes of the others, and they do not notice it.';
-  const cpuEngine = (s: Settings, patch: Partial<CpuBackend> = {}) =>
-    Engine.create(
-      { width: 800, height: 800 } as HTMLCanvasElement,
-      structuredClone(s),
-      undefined,
-      Object.assign(new CpuBackend(), patch),
-    );
   /** The page opens its own address again: a link. */
   const reload = async ({ app, currentDrawing, openLink }: Awaited<ReturnType<typeof fresh>>) => {
     const link = await decodeLink((await encodeLink(structuredClone(app.settings), currentDrawing())).hash);
