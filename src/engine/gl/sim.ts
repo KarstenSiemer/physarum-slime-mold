@@ -758,7 +758,7 @@ export class GlSim implements Sim {
     const trail = this.viewTrail().texture;
     this.writeParams();
     const tubes = this.ensureTubes();
-    const k = this.prog.tubes();
+    const k = this.prog.tubes(flow.solver !== undefined);
     const shape = this.shape.texture;
     const roots = tubes.roots.texture;
     this.pass(k.roots, tubes.roots, { ...this.flowMemories(flow), shape }, { strains: flow.memory.length });
@@ -2210,7 +2210,7 @@ export class GlSim implements Sim {
     if (supplyOn(s) && !joined) sets.push(later.flowSupply(supplyRules(s), territory, flowEight(s)));
     // What a frame draws from the state of a step.
     if (!senseFirst) for (const v of diffusePlanOf(s)) sets.push(v.box ? later.box(false, true) : later.view);
-    if (flow && tubesShown(s)) sets.push(later.tubes);
+    if (flow && tubesShown(s)) sets.push(later.tubes(joinedOn(s)));
     if (flow && grainsShown(s))
       sets.push(joined ? later.tubeStreamJoined : flowEight(s) ? later.tubeStreamEight : later.tubeStream);
     return sets;

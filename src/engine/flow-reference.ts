@@ -10,7 +10,7 @@ import type { Boundary } from '../model/params';
 import { dishRadius } from './brush';
 import { FLOW_CONSTANT_SLOTS, FLOW_EIGHT, FLOW_ITERATIONS, FLOW_SITES, FLOW_TAKE_SLOT, flowRoles } from './flow';
 import { roundFlux } from './flux';
-import { JOINED } from './joined';
+import { bodyOf, JOINED } from './joined';
 import { RATE_ONE, SINK_STATE_LANES, SUM_ONE } from './sinks';
 import { sumOf } from './sinks-reference';
 import { SUPPLY, supplyOf } from './supply';
@@ -232,13 +232,13 @@ export function flowUpdate(
         if (loss > 0) out[i + 3] = -1;
         continue;
       }
-      let mean = 0;
-      for (let k = 0; k < 4; k++) {
+      let d = fields.memory[i] ?? 0;
+      let mean = joined ? shearOf(flux.subarray(i, i + 4), Math.max(d, floor)) : 0;
+      for (let k = 0; k < 4 && !joined; k++) {
         const q = flux[i + k] ?? 0;
         const qg = q <= 0 ? 0 : Math.pow(q, gamma);
         mean += 0.25 * (qg / (1 + qg));
       }
-      let d = fields.memory[i] ?? 0;
       const bodyOld = fields.memory[i + 1] ?? 0;
       if (bodyOld >= bodyLow) {
         if (fed) d = Math.max(floor, d + rate * (mean - d));
@@ -247,12 +247,15 @@ export function flowUpdate(
       // The trail of the strain of the block alone.
       const own = trail[i + strain] ?? 0;
       const presence = Math.min(1, Math.max(0, (own - trailLow) * trailScale));
-      const body = bodyOld + bodyRate * (presence - bodyOld);
-      // A starved tube that vanishes leaves starved ground: its flow memory falls to the floor in this step (ADR 0054).
-      if (bodyOld >= bodyLow && body < bodyLow && d * d < half2) d = floor;
-      // Only a cell with a tube conducts; a food cell then with the conductivity of food.
       const food = (env[i + 1] ?? 0) > 0;
-      const g = body >= bodyLow ? body * (food ? foodG : base + d) : 0;
+      let [body, g] = [bodyOld + bodyRate * (presence - bodyOld), 0];
+      if (joined) [d, body, g] = wallOf(u, fields.memory.subarray(i, i + 4), d, presence, own, step, food);
+      else {
+        // A starved tube that vanishes leaves starved ground: its flow memory falls to the floor in this step (ADR 0054).
+        if (bodyOld >= bodyLow && body < bodyLow && d * d < half2) d = floor;
+        // Only a cell with a tube conducts; a food cell then with the conductivity of food.
+        if (body >= bodyLow) g = body * (food ? foodG : base + d);
+      }
       // The site whose port this cell is has its role: a food cell with a tube asks for it in the shader (roleCode()).
       // No two sites share a cell (sites.ts), so no two share a port. With the joined rules a port whose tube vanishes in
       // this step has no role.
@@ -263,6 +266,51 @@ export function flowUpdate(
       out.set([d, body, g, loss > 0 && code === 0 ? -1 - left() : code], i);
     }
   return out;
+}
+
+/**
+ * With the joined rules what the flow memory D of a tube goes to (ADR 0143, `update` in flow.wgsl): the mean of the square of
+ * the flux over the lanes, over shear² √D, shearMost at most. In float32, as wallOf().
+ */
+export function shearOf(flux: ArrayLike<number>, d: number): number {
+  const f = Math.fround;
+  const sum = Array.from(flux).reduce((all, q) => f(all + f(f(q) * f(q))), 0);
+  const most = f(sum * (0.25 / JOINED.shear ** 2));
+  return Math.min(JOINED.shearMost, f(most * f(1 / f(Math.sqrt(f(d))))));
+}
+
+/**
+ * A cell with the joined rules after a step (ADR 0143, `update` in flow.wgsl): D, the body with the age of the wall
+ * (joined.ts bodyOf()) and the conductivity. `cell`: these three before the step. `d`: D after the flux of the step.
+ * `presence`: how much of a full tube the trail shows.
+ */
+export function wallOf(
+  u: Float32Array,
+  [dOld = 0, y = 0, z = 0]: ArrayLike<number> & Iterable<number>,
+  d: number,
+  presence: number,
+  trail: number,
+  step: number,
+  food: boolean,
+): [d: number, y: number, g: number] {
+  const f = Math.fround;
+  const [base, foodG, bodyRate, bodyLow, floor] = [u[4] ?? 0, u[5] ?? 0, u[9] ?? 0, u[10] ?? 0, u[12] ?? 0];
+  const [was, old] = [y >= bodyLow, bodyOf(y)];
+  const next = f(old + bodyRate * (presence - old));
+  // Every tube that goes leaves the mark of a starved one (ADR 0054).
+  if (next < bodyLow) return [was ? floor : d, next, 0];
+  // The wall gets a tick older every few steps.
+  const ticks = Math.min(JOINED.wallTicks, Math.floor(y / 2) + (step % JOINED.wallEvery === 0 ? 1 : 0));
+  const held = f(Math.min(next, 1) + 2 * ticks);
+  // The thickness: that of the trail in a new tube. An old one goes to it slowly.
+  const share = Math.min(1, f(f(trail) * f(1 / JOINED.thickTrail)));
+  const aim = Math.max(f(JOINED.thickLeast), f(share * share));
+  let h = aim;
+  if (!food && was && z > 0) {
+    h = Math.min(1, f(z * f(1 / f(old * f(base + dOld)))));
+    h = f(h + f(f(JOINED.thickLag) * f(aim - h)));
+  }
+  return [d, held, f(bodyOf(held) * (food ? foodG : f(f(base + f(d)) * h)))];
 }
 
 /**

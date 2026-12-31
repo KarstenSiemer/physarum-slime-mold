@@ -234,6 +234,15 @@ float thickness(vec2 p, float h, int s) {
   return min(texelFetch(trail, q, 0)[s] / P.thickTrail[s], 1.0);
 }
 
+#if BACK
+// Extra sensor distance of an agent at p, which falls while the wall of its tube gets old (addedLook in agents.wgsl).
+float addedLook(vec2 p, int s) {
+  float ticks = floor(flowMemoryOf(uint(s), cellXY(ivec2(floor(p)))).y * 0.5);
+  float age = min(1.0, ticks * (1.0 / WALL_TICKS));
+  return P.sensorAdd[s] - age * max(0.0, P.sensorAdd[s] - WALL_ADD);
+}
+
+#endif
 #endif
 #if REPEL
 // The repellent of slime at the sensor at p that reads `read`, and whether one sensor lies better than another over it
@@ -252,7 +261,11 @@ float steer(vec4 a, int s, inout uint rng, int clear) {
 #if THICK
   // On thick trail the sensors lie farther ahead, by the cube of k at the heading before the turn.
   float k = thickness(a.xy, a.z, s);
+#if BACK
+  float so = P.sensorOffset[s] + addedLook(a.xy, s) * (k * k * k);
+#else
   float so = P.sensorOffset[s] + P.sensorAdd[s] * (k * k * k);
+#endif
 #else
   float so = P.sensorOffset[s];
 #endif

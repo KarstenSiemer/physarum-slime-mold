@@ -32,6 +32,8 @@ const uint WAYS = 8u;
 const float ALIVE_FROM = 0.01;
 const uint HOMEWARD = 22u;
 const float CLOSED_BELOW = 0.01; // Empty tubes close (ADR 0143)
+const float WALL_TICKS = 500.0; // The wall of a tube (ADR 0143)
+const float WALL_ADD = 15.0;
 #endif
 
 // Separate random streams, so a tool or shrinkage never shifts the steering draws.

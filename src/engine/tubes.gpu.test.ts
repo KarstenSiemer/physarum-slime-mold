@@ -324,6 +324,36 @@ describe.each(Object.entries(BACKENDS))('the picture of the tubes on %s', (kind,
     expect(backend.tubeMapBytesPerCell).toBe(kind === 'webgl2' ? TUBE_MAP_BYTES_PER_CELL_GL : 0);
   });
 
+  // The lane of the tube body holds the age of the wall too then (ADR 0143).
+  it('draws a tube with an old wall as one with a young wall with the joined rules', async () => {
+    const [w, h] = [40, 32];
+    const joined = { collisions: false, trailGrowth: 0.01, supplyReach: 200 };
+    const strains = [0, 1, 2, 3].map((i) => defaultStrain(i));
+    const sim = await make(flowing({ ...joined, strains }), w, h);
+    sim.writeTrail(Float32Array.from({ length: w * h * 4 }, (_, i) => (noise(i, 1) < 0.6 ? 20 * noise(i, 2) : 0)));
+    const drawn = async (ticks: (c: number, s: number) => number) => {
+      for (let s = 0; s < 4; s++)
+        sim.writeFlow(
+          memoryOf(w, h, (x, y) => {
+            const c = y * w + x;
+            // Bodies in steps of 1/64: a float32 holds them beside every age.
+            const body = Math.ceil(64 * noise(c, 50 + s)) / 64;
+            if (noise(c, 10 + s) < 0.3 || body < FLOW.bodyLow) return undefined;
+            return [10 ** (-4 * noise(c, 20 + s)), body + 2 * ticks(c, s)];
+          }),
+          s,
+        );
+      const want = await reference(sim, 'box', 4);
+      const [roots, picture] = [await sim.readTubeRoots(), await sim.readPicture()];
+      expect(worst(roots, want.roots), 'the factors of the radius').toBeLessThan(1e-5);
+      expect(worst(picture, want.picture, 1), 'the picture').toBeLessThan(1e-5);
+      return { roots, picture };
+    };
+    const young = await drawn(() => 0);
+    expect(young.roots.filter((v) => v > 0.05 && v < 0.95).length).toBeGreaterThan(500);
+    expect(await drawn((c, s) => Math.floor(501 * noise(c, 60 + s)))).toEqual(young);
+  }, 120_000);
+
   it('draws a tube as wide and as bright as the fourth root of its strength says', async () => {
     const [w, h] = [48, 40];
     const sim = await make(flowing(), w, h);

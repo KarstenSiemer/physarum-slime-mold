@@ -160,10 +160,10 @@ describe.each([
 describe.each([
   [
     './flow.wgsl',
-    ['@binding(17)', 'presIn', 'fluxIn', 'fn solve', 'fn links', 'CARRY', 'packF(', 'carried('],
+    ['@binding(17)', 'presIn', 'fluxIn', 'fn solve', 'fn links', 'CARRY', 'packF(', 'carried(', 'SHEAR', 'bodyOf(m.y)'],
     'fn pressure(',
   ],
-  ['./tubes.wgsl', ['@binding(9)', 'flux0', 'fluxOf('], 'let own = textureLoad(pressure'],
+  ['./tubes.wgsl', ['@binding(9)', 'flux0', 'fluxOf(', 'bodyOf(m.y)'], 'let own = textureLoad(pressure'],
 ] as const)('the solver of the joined rules in %s', (path, words, old) => {
   const source = read(path);
   const on = variant(source, ['EIGHT', 'JOINED']);
@@ -185,11 +185,19 @@ describe.each([
 // the limit of a crowd in the diffusion. Without them each source is the one of the code before.
 describe('the rules of shared cells', () => {
   /** `source` with every block of `name` cut out by its text: only the lines after its `//#else` stay. */
-  const cut = (source: string, name: string) =>
-    source.replace(
-      new RegExp(`^[ ]*//#if ${name}\\n([\\s\\S]*?)^[ ]*//#endif\\n`, 'gm'),
-      (_, block: string) => /^[ ]*\/\/#else\n([\s\S]*)$/m.exec(block)?.[1] ?? '',
-    );
+  const cut = (source: string, name: string) => {
+    const out: string[] = [];
+    // The depth of the open blocks, the depth of the block of `name`, and whether its `//#else` came.
+    let [depth, mine, other] = [0, 0, false];
+    for (const line of source.split('\n')) {
+      const mark = /^ *\/\/#(if|else|endif)\b *(\w*)/.exec(line);
+      if (mark?.[1] === 'if' && ++depth && mine === 0 && mark[2] === name) [mine, other] = [depth, false];
+      else if (mark?.[1] === 'else' && depth === mine) other = true;
+      else if (mark?.[1] === 'endif' && depth-- === mine) mine = 0;
+      else if (mine === 0 || other) out.push(line);
+    }
+    return out.join('\n');
+  };
 
   it.each([
     ['./agents.wgsl', 'THICK', ['thickness', 'STEP_MAX', 'stepNoise', 'sensorAdd'], 2, [[], ['FLOW']]],

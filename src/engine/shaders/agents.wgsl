@@ -107,6 +107,9 @@ const HOMEWARD = 22u; // the random stream of the first direction
 
 // Empty tubes close (ADR 0143): below this flow memory the tube of a cell has closed for agents that come from outside.
 const CLOSED_BELOW = 0.01;
+// The wall of a tube is old after this many ticks, and then Extra sensor distance is at most WALL_ADD (ADR 0143, joined.ts).
+const WALL_TICKS = 500.0;
+const WALL_ADD = 15.0;
 //#endif
 //#if REPEL
 
@@ -312,6 +315,16 @@ fn thickness(p: vec2f, h: f32, s: u32) -> f32 {
   return min(textureLoad(trail, q, 0)[s] / P.thickTrail[s], 1.0);
 }
 
+//#if BACK
+// Extra sensor distance of an agent at p with the joined rules (ADR 0143): it falls to WALL_ADD while the wall of the tube of
+// the strain in its cell gets old. The lane y of the flow memory holds the ticks of the wall (flow.wgsl `update`).
+fn addedLook(p: vec2f, s: u32) -> f32 {
+  let ticks = floor(textureLoad(flowMemory, cellXY(vec2i(floor(p))), s, 0).y * 0.5);
+  let age = min(1.0, ticks * (1.0 / WALL_TICKS));
+  return P.sensorAdd[s] - age * max(0.0, P.sensorAdd[s] - WALL_ADD);
+}
+
+//#endif
 //#endif
 //#if REPEL
 // The repellent of slime at the sensor at p that reads `read` (ADR 0134); none at a blocked sensor. Every strain flees it
@@ -335,7 +348,11 @@ fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
 //#if THICK
   // On thick trail the sensors lie farther ahead, by the cube of k at the heading before the turn.
   let k = thickness(a.pos, a.heading, s);
+//#if BACK
+  let so = P.sensorOffset[s] + addedLook(a.pos, s) * (k * k * k);
+//#else
   let so = P.sensorOffset[s] + P.sensorAdd[s] * (k * k * k);
+//#endif
 //#else
   let so = P.sensorOffset[s];
 //#endif

@@ -37,6 +37,12 @@ describe('the reference of thick trail', () => {
     expect([0, 0.3, 0.999].map((draw) => thickStep(p, 1, draw))).toEqual([4.5, 4.5, 4.5]);
   });
 
+  it('takes the extra sensor distance above 15 cells away while the wall of a tube gets old (ADR 0143)', () => {
+    expect([0, 0.5, 1].map((age) => thickOffset(p, 1, age))).toEqual([23, 20.5, 18]);
+    // A strain that adds less keeps what it adds.
+    expect([0, 0.5, 1].map((age) => thickOffset({ ...p, sensorAdd: 4 }, 1, age))).toEqual([7, 7, 7]);
+  });
+
   it('makes a step shorter or longer by the share of the noise, 8 cells at most', () => {
     const uneven = { stepSize: 2, stepAdd: 4, stepNoise: 0.5 };
     expect([0, 0.25, 0.5, 0.75].map((draw) => thickStep(uneven, 0, draw))).toEqual([1, 1.5, 2, 2.5]);

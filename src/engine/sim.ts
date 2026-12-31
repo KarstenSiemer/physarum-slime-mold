@@ -603,14 +603,15 @@ export class Simulation implements Sim {
     // The trail of the view: one of the pair, or the view's third.
     const from = trail === this.trail[0] ? 0 : trail === this.trail[1] ? 1 : 2;
     const trailView = from === 2 ? this.ensureViewThird().trailView : this.trailViews[from];
-    const k = this.kernels.tubes();
+    const joined = flow.solver !== undefined;
+    const k = this.kernels.tubes(joined);
     const groups = [Math.ceil(this.width / TUBE_TILE), Math.ceil(this.height / TUBE_TILE)] as const;
     const enc = this.device.createCommandEncoder();
     const pass = enc.beginComputePass();
     pass.setPipeline(k.roots);
     pass.setBindGroup(
       0,
-      this.bind(`tubeRoots${this.flowM}`, k.roots, [
+      this.bind(`tubeRoots${this.flowM}${joined ? '-joined' : ''}`, k.roots, [
         this.params,
         null,
         this.shapeBuffer,
@@ -622,7 +623,7 @@ export class Simulation implements Sim {
     pass.setPipeline(k.picture);
     pass.setBindGroup(
       0,
-      this.bind(`tubePicture${from}`, k.picture, [
+      this.bind(`tubePicture${from}${joined ? '-joined' : ''}`, k.picture, [
         this.params,
         trailView,
         this.shapeBuffer,
@@ -1922,7 +1923,7 @@ export class Simulation implements Sim {
     else if (flow) sets.push(k.flowUpdateSet(territory, eight, supplyRules(s)));
     // What a frame draws from the state of a step.
     if (!senseFirst) for (const v of diffusePlanOf(s)) sets.push(k.diffuseSet(v, false, false, true));
-    if (flow && tubesShown(s)) sets.push(k.tubeSet());
+    if (flow && tubesShown(s)) sets.push(k.tubeSet(joined));
     if (flow && grainsShown(s)) sets.push(k.streamSet(eight, joined));
     return sets;
   }
@@ -3442,17 +3443,19 @@ class Kernels {
 
   /**
    * The passes of the picture of the tubes (tubes.wgsl), built at their first use, with the numbers of tubes.ts. The
-   * source without the lines of EIGHT is the one of the code before, character for character.
+   * source without the lines of EIGHT is the one of the code before, character for character. `joined`: the memory of the
+   * flow holds the age of the wall beside the tube body (`//#if JOINED`, ADR 0143).
    */
-  tubeSet(): PipelineSet<TubeKernels> {
-    return this.set<TubeKernels>('tubes', () => ({
-      roots: this.tube([], 'roots', ['SPAN', 'BODY_LOW', 'TILE']),
-      picture: this.tube([], 'picture', ['RADIUS', 'EDGE', 'SHEET', 'TILE', 'WINDOW']),
+  tubeSet(joined: boolean): PipelineSet<TubeKernels> {
+    const names = joined ? ['EIGHT', 'JOINED'] : [];
+    return this.set<TubeKernels>(`tubes${names.join('')}`, () => ({
+      roots: this.tube(names, 'roots', ['SPAN', 'BODY_LOW', 'TILE']),
+      picture: this.tube(names, 'picture', ['RADIUS', 'EDGE', 'SHEET', 'TILE', 'WINDOW']),
     }));
   }
 
-  tubes(): TubeKernels {
-    return this.tubeSet().get();
+  tubes(joined: boolean): TubeKernels {
+    return this.tubeSet(joined).get();
   }
 
   /**

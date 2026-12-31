@@ -70,7 +70,12 @@ fn roots(@builtin(global_invocation_id) gid: vec3u) {
       for (var k = 0; k < 9; k++) {
         if ((open & (1u << u32(k))) == 0u) { continue; }
         let m = textureLoad(memory, cellXY(p + vec2i(k % 3 - 1, k / 3 - 1)), s, 0);
+//#if JOINED
+        // y holds the age of the wall too (flux.wgsl).
+        if (m.y >= BODY_LOW) { sum += m.x * bodyOf(m.y); }
+//#else
         if (m.y >= BODY_LOW) { sum += m.x * m.y; }
+//#endif
       }
       across[s] = min(sum / SPAN, 1.0);
     }

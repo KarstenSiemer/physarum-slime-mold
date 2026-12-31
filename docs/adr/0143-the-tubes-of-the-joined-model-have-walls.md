@@ -3,10 +3,12 @@
 - Status: accepted. The owner decided on 2026-12-27, after he saw the pictures: yes, build it in, since it seems to make our model
   more realistic (translated). On 2026-12-30 he decided that the model is close enough to the organism, so it goes into the app with
   its faults open. An agent chose the value 0.0004, the four choices below and the solver under the owner's delegation of 2026-11-12.
-- Date: 2026-12-27 and 2026-12-30
+- Date: 2026-12-27, 2026-12-30 and 2026-12-31
 - Extends [ADR 0133](0133-the-joined-rules-and-living-dish.md) (the joined rules and Living dish),
   [ADR 0029](0029-flow-in-the-tubes.md) (the rate at which a tube follows its flux) and
   [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (what makes the joined model).
+- Extends [ADR 0054](0054-a-starved-tube-leaves-starved-ground.md) (which tubes leave the mark) and
+  [ADR 0109](0109-rules-of-agents-that-share-cells.md) (Extra sensor distance), both only in the joined model.
 - Related: [ADR 0134](0134-slime-repels.md) (the ban on starved ground that the owner turned down).
 
 ## Context
@@ -241,6 +243,47 @@ before step 12,000, not 71 %. A later rule of this ADR changes these counts agai
 2. **The memory counted the settings of a link, not those that run.** WebGL2 without float blending has no rule of one agent per cell. A link with that rule, and with Growth on the trail resting
    behind it, runs the joined rules there. The fit counted 84 B per cell for the flow in place of 173. Now it counts what `constrain()` gives for the backend.
 3. **No test saw the flux of a wrong strain in the stream of the grains**, for strains 3 and 4. The code was right. The test now has 4 strains.
+
+## The wall of a tube (third step, 2026-12-31)
+
+The owner chose the set of rules on 2026-12-30, after the experiments in `research/`, and asked for the mechanisms of the real slime mold. This step brings the four rules of
+the wall. An agent chose the form in the code. [model.md](../model.md), section 8.9, rule 7, has the equations.
+
+| Rule                                                                   | Source                                                           | Fitted or invented                                                                           |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| The wall grows with the square of the shear, in place of Tero's f(Q)   | Marbach et al. 2023, Eq. 1; Murray's law as in Akita et al. 2017 | the level 2 is fitted; the limit of 10 is numerics                                           |
+| A tube with more plasm conducts more, and its thickness follows slowly | Poiseuille's law                                                 | trail 30, least 0.02, 0.002 per step and the power 2 are fitted                              |
+| Every tube that goes leaves the mark of slime                          | Reid et al. 2012: ground with slime is avoided                   | none, but see below                                                                          |
+| Plasm in a tube with an old wall looks less far ahead                  | a main vein shows after about 50 minutes (Schenz)                | **an invention**: that the age of a wall changes how far plasm looks, and the 15 cells of it |
+
+**The mark has a source against it.** Ground of a well-fed plasmodium attracts (Briard et al. 2020), and fed plasmodia on plain agar grew over ground that they had left as
+often as chance gives it (Patino-Ramirez et al. 2019; [fidelity.md](../fidelity.md), "Slime"). The rule marks the ground of such a tube too.
+
+**Four changes against the study**, found when the plan was read against the code. The first two repair faults of the study.
+
+1. **Whether a cell holds a tube is asked of the stored number, body and age together.** Beside 500 ticks a float32 has steps of 6e-5. So a body just above 0.05 comes back just
+   below it. The study then took the cell for one without a tube, and an old tube that went in the next step left no mark.
+2. **The conductivity takes the body as it is stored.** The next step reads the thickness back from the conductivity, the body and D. With the body before the rounding the thickness of a
+   thin old tube would drift by up to 6e-4 in a step, a third of the pace at which it follows the plasm.
+3. **An old wall only shortens the look.** The study went to 15 cells from both sides, so a strain with an Extra sensor distance of 4 would have looked farther in an old tube.
+   With the 30 of Living dish both forms are equal.
+4. x · x in place of a power, factors in place of quotients, and each step of the sums marked: the two backends give the same bits.
+
+The study with these four changes gives every bit of the engine: agents, trail, flow memory, pressure and flux of Living dish (seeds 101 and 106), Maze and Shortest path at
+steps 1, 2, 3, 100, 500 and 2,000. Against the study as it was, the living agents differ by at most 0.15 % at these steps (one run per scene and seed).
+
+**A side effect: thick tubes take back dead agents faster.** The chance of the respawn (ADR 0029) goes on with D: 20 % at D = 1, which was the most until now, and 100 % from D = 3 on. The study had this too, so its
+experiments hold it, but nobody chose it.
+
+**Memory and time.** No new field: the age shares a lane with the tube body, and the thickness is read back. The time of a step was not measured.
+
+**The counts above are out of date.** All tables of this ADR are from before this step. The late counts are due when the whole set is in.
+
+**The bound of the CPU copy** is now 3e-6 of the largest value of each lane of the memory over 60 steps, and about 2e-6 of each value in one step. Before it was 1e-7 of the largest value of all lanes
+together. That was the supply, up to 76, so it let 8e-6 pass in the flow memory. With the age in a lane it would have let 1e-4 pass. The largest difference over 60 steps is 1.4e-6, in the conductivity: the thickness is read
+back in each step, and the graphics card does not round a quotient as the CPU does.
+
+32 wrong rules (SW1W to SW15G, SW16 and SW17) each fail a test.
 
 ## Consequences
 

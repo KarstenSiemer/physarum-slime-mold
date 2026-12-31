@@ -3,10 +3,12 @@ import { constrain, defaultSettings, defaultStrain, type Settings } from '../mod
 import { PRESETS } from '../model/presets';
 import { agentRules } from './agent-rules';
 import { FLOW, packFlow, STEPS_PER_MINUTE } from './flow';
+import flowFrag from './gl/glsl/flow.frag?raw';
 import toolsGlsl from './gl/glsl/tools.glsl?raw';
-import { JOINED, joinedOn } from './joined';
+import { bodyOf, JOINED, joinedOn, wallAge } from './joined';
 import { closedTo, starves, type JoinedGround } from './joined-reference';
 import { packParams } from './pack';
+import { shearOf, wallOf } from './flow-reference';
 import { territoryOn } from './territory';
 import agentsWgsl from './shaders/agents.wgsl?raw';
 import flowWgsl from './shaders/flow.wgsl?raw';
@@ -101,14 +103,76 @@ describe('the joined rules (ADR 0133)', () => {
     ['tools.glsl', toolsGlsl],
   ])('have the same numbers in %s', (_name, source) => {
     const constant = (name: string) => Number(new RegExp(`\\b${name} = ([\\d.]+)u?;`).exec(source)?.[1]);
-    expect(['TRAIL_LEAST', 'TRAIL_MOST', 'ALIVE_FROM', 'AHEAD', 'WAYS', 'CLOSED_BELOW'].map(constant)).toEqual([
+    const names = [
+      'TRAIL_LEAST',
+      'TRAIL_MOST',
+      'ALIVE_FROM',
+      'AHEAD',
+      'WAYS',
+      'CLOSED_BELOW',
+      'WALL_TICKS',
+      'WALL_ADD',
+    ];
+    expect(names.map(constant)).toEqual([
       JOINED.least,
       JOINED.most,
       JOINED.alive,
       JOINED.ahead,
       JOINED.ways,
       JOINED.closed,
+      JOINED.wallTicks,
+      JOINED.wallAdd,
     ]);
+  });
+
+  it.each([
+    ['flow.wgsl', flowWgsl],
+    ['flow.frag', flowFrag],
+  ])('have the same numbers in the wall of a tube of %s (ADR 0143)', (_name, source) => {
+    const constant = (name: string) => Number(new RegExp(`\\b${name} = ([\\d.]+)u?;`).exec(source)?.[1]);
+    const names = ['SHEAR', 'SHEAR_MOST', 'THICK_TRAIL', 'THICK_LEAST', 'THICK_LAG', 'WALL_TICKS', 'WALL_EVERY'];
+    const { shear, shearMost, thickTrail, thickLeast, thickLag, wallTicks, wallEvery } = JOINED;
+    expect(names.map(constant)).toEqual([shear, shearMost, thickTrail, thickLeast, thickLag, wallTicks, wallEvery]);
+  });
+
+  it('let a tube come to rest where its flow memory goes with the flux to the power 4/3, up to 10 (ADR 0143)', () => {
+    const rest = (q: number) => {
+      let d: number = FLOW.fresh;
+      for (let i = 0; i < 60_000; i++) d += JOINED.rate * (shearOf([q, -q, q, q], Math.max(d, FLOW.floor)) - d);
+      return d;
+    };
+    for (const q of [0.5, 2, 6]) expect(rest(q)).toBeCloseTo((q / JOINED.shear) ** (4 / 3), 4);
+    expect(rest(24)).toBeCloseTo(JOINED.shearMost, 3);
+    // The mean over the lanes: a lane without flux counts.
+    expect(shearOf([4, 0, 0, 0], 1)).toBe(1);
+  });
+
+  it('make the wall of a tube old after 1,500 steps, and its thickness follow its plasm slowly (ADR 0143)', () => {
+    const u = new Float32Array(packFlow(on, { list: [], cells: new Uint32Array() }));
+    /** The cell after `steps` steps with this trail, whose tube stays full. */
+    const after = (cell: number[], trail: number, steps: number, presence = 1) => {
+      let now: [number, number, number] = [cell[0] ?? 0, cell[1] ?? 0, cell[2] ?? 0];
+      for (let step = 0; step < steps; step++) now = wallOf(u, now, now[0], presence, trail, step, false);
+      return { d: now[0], y: now[1], thick: now[2] / (bodyOf(now[1]) * (JOINED.base + now[0])) };
+    };
+    const thin = (h: number) => [0.2, 1, JOINED.base * h + 0.2 * h];
+    expect([0, 750, 1497, 1500].map((n) => wallAge(after(thin(1), 30, n).y))).toEqual([
+      0,
+      0.5,
+      expect.closeTo(0.998, 5),
+      1,
+    ]);
+    expect(after(thin(1), 30, 6000).y).toBe(1 + 2 * JOINED.wallTicks);
+    // From 1 to (15 / 30)² by 0.2 % per step, and never below 2 %.
+    expect(after(thin(1), 15, 500).thick).toBeCloseTo(0.25 + 0.75 * (1 - JOINED.thickLag) ** 500, 4);
+    expect(after(thin(1), 0, 6000).thick).toBeCloseTo(JOINED.thickLeast, 4);
+    // A new tube has the thickness of its trail at once.
+    expect(after([0.2, 0.049, 0], 15, 1).thick).toBeCloseTo(0.25, 6);
+    // A tube that goes leaves the mark with any flow memory, and its wall is gone.
+    expect(after([5, 0.0505 + 2 * JOINED.wallTicks, 0.1], 0, 1, 0)).toMatchObject({
+      d: u[12],
+      y: expect.closeTo(0.0495, 3) as number,
+    });
   });
 
   it('have the same numbers in the solver of flow.wgsl (ADR 0143)', () => {

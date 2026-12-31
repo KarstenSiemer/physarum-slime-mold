@@ -6,7 +6,7 @@ import { WebGl2Backend } from './gl/backend';
 import { program, readTarget, readUint4Target, target, textures, writeTarget } from './gl/gl';
 import fluxGlsl from './gl/glsl/flux.glsl?raw';
 import fullscreen from './gl/glsl/fullscreen.vert?raw';
-import { JOINED } from './joined';
+import { bodyOf, JOINED, wallAge } from './joined';
 import { arrived, closedTo, joinedStep, movedOn, type JoinedGround } from './joined-reference';
 import { FLOW, flowRoles, packFlow } from './flow';
 import {
@@ -237,7 +237,8 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
             randomTurn: 0.05,
             attraction: [-0.5, 1, 0, 0],
           },
-          ...{ sensorAdd: 4, stepAdd: 5.5, thickTrail: 500, lookAhead: 2.5, stepNoise: 1 },
+          // More than an old wall leaves (ADR 0143), and less in the other strain.
+          ...{ sensorAdd: 26, stepAdd: 5.5, thickTrail: 500, lookAhead: 2.5, stepNoise: 1 },
         },
       ],
     });
@@ -247,7 +248,11 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
     // The first step of a run turns no agent.
     sim.run(1);
     const memory = [0, 1].map(() =>
-      memoryOf(() => [pick([0, 0.0099, 0.0101, 0.3]), pick([0, 0.0499, 0.0501, 1]), -1.5]),
+      memoryOf(() => [
+        pick([0, 0.0099, 0.0101, 0.3]),
+        pick([0, 0.0499, 0.0501, 1, 2.1, 501, 1000.5, 1001]), // the ticks of the wall: 0, 1, 250, 500
+        -1.5,
+      ]),
     );
     for (const [strain, m] of memory.entries()) sim.writeFlow(m, strain);
     const trail = Float32Array.from({ length: CELLS * 4 }, (_, i) =>
@@ -270,7 +275,8 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
     const lanes = s.strains.map((_, k) => packLanes(s, k));
     const off = (d: number, n: number) => Math.abs(d - n * Math.round(d / n));
     // `turned`, `longer`: agents for which the cell along the old heading, or at the plain Step size, gives the other answer.
-    const seen = { closed: 0, open: 0, turned: 0, longer: 0 };
+    // `nearer`: agents that turn another way because the wall of their tube is old (ADR 0143).
+    const seen = { closed: 0, open: 0, turned: 0, longer: 0, nearer: 0 };
     for (const [i, b] of before.entries()) {
       const [a, p, st] = [after[i], lanes[b.bits & 3], s.strains[b.bits & 3]];
       if (!a || !p || !st) throw new Error(`no agent ${String(i)}`);
@@ -278,12 +284,17 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
       // Agents that a rounding of the GPU can decide stay out: a point near a cell edge, or two sensors that read the same.
       const points: [number, number][] = [];
       const reads: number[] = [];
-      const m = thickMove(map, p, b.bits & 3, b, steerDraws(i, g.step, s.seed), (x, y) => {
+      const sense = (x: number, y: number) => {
         points.push([x, y]);
         const read = trailAt(map, x, y, 0) * (st.attraction[0] ?? 0) + trailAt(map, x, y, 1) * (st.attraction[1] ?? 0);
         reads.push(read);
         return read;
-      });
+      };
+      const age = wallAge(memory[b.bits & 3]?.[(Math.floor(b.y) * W + Math.floor(b.x)) * 4 + 1] ?? 0);
+      const move = (wall: number) => thickMove(map, p, b.bits & 3, b, steerDraws(i, g.step, s.seed), sense, true, wall);
+      const young = move(0);
+      points.length = reads.length = 0;
+      const m = move(age);
       points.push(pointAhead(b.x, b.y, b.heading, p.lookAhead), pointAhead(b.x, b.y, m.heading, p.lookAhead), [
         m.x,
         m.y,
@@ -299,6 +310,7 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
       expect(off(a.y - w.y, H), name).toBeLessThan(DIR_ERROR * (1 + m.step));
       const shut = closedTo(g, b, m.x, m.y);
       seen[shut ? 'closed' : 'open']++;
+      if (age === 1 && off(young.heading - m.heading, 2 * Math.PI) > 0.1) seen.nearer++;
       if (closedTo(g, b, ...pointAhead(b.x, b.y, b.heading, m.step)) !== shut) seen.turned++;
       if (closedTo(g, b, ...pointAhead(b.x, b.y, m.heading, st.stepSize)) !== shut) seen.longer++;
     }
@@ -612,13 +624,13 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     sim.paint([...foods.flat(), ...walls]);
     const grid: FlowGrid = { width: w, height: h, boundary, env: await sim.readEnv() };
     const rnd = random(seed);
-    // Per strain the start and the fields of the CPU copy. Every tube has a body of 1 and a flow memory of its own, from
-    // 0.001 to 1.
+    // Per strain the start and the fields of the CPU copy. Every tube has a body of 1, a wall of its own age, and a flow
+    // memory of its own, from 0.001 to 10, as far as the joined rules let it go (ADR 0143).
     const nets = Array.from({ length: strains }, (_, k) => {
       const { memory } = flowStart(grid, FLOW.fresh);
       for (let c = 0; c < w * h; c++)
         if (openCell(grid, c % w, Math.floor(c / w)) >= 0 && tube(c % w, Math.floor(c / w), k))
-          memory.set([10 ** (-3 * rnd()), 1], c * 4);
+          memory.set([10 ** (1 - 4 * rnd()), 1 + 2 * Math.floor((JOINED.wallTicks + 1) * rnd())], c * 4);
       sim.writeFlow(memory, k);
       // The conductivity stands behind the body in the memory: here the body tells where the tubes are.
       const work = blocksAtWork(
@@ -634,17 +646,20 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     const trail = (where = everywhere) =>
       Float32Array.from({ length: w * h * 4 }, (_, i) => {
         const [x, y] = [(i >> 2) % w, Math.floor((i >> 2) / w)];
-        return i % 4 < strains && where(x, y) && tube(x, y, i % 4) ? 20 : 0;
+        // Every tube is full, and some hold more plasm than others: from thin to the thickest.
+        return i % 4 < strains && where(x, y) && tube(x, y, i % 4) ? 8 + 40 * (((i * 7919) % 97) / 97) : 0;
       });
-    const worst = (got: Float32Array, want: Float32Array) => {
+    // `lanes`: how many values of a cell are of their own kind, each against the largest value of its kind.
+    const worst = (got: Float32Array, want: Float32Array, lanes = 1) => {
       expect(got.length).toBe(want.length);
-      let [off, top] = [0, 0];
+      const [off, top] = [new Array<number>(lanes).fill(0), new Array<number>(lanes).fill(0)];
       for (let i = 0; i < want.length; i++) {
-        off = Math.max(off, Math.abs((got[i] ?? NaN) - (want[i] ?? 0)));
-        top = Math.max(top, Math.abs(want[i] ?? 0));
+        const k = i % lanes;
+        off[k] = Math.max(off[k] ?? 0, Math.abs((got[i] ?? NaN) - (want[i] ?? 0)));
+        top[k] = Math.max(top[k] ?? 0, Math.abs(want[i] ?? 0));
       }
       expect(got.every(Number.isFinite)).toBe(true);
-      return top > 0 ? off / top : off;
+      return Math.max(...off.map((v, k) => (top[k] ? v / top[k] : v)));
     };
     const run = async (where = everywhere) => {
       const step = sim.step;
@@ -660,7 +675,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
       for (const [k, net] of nets.entries()) {
         const u = new Float32Array(packFlow(s, sites, undefined, k));
         net.now = flowStep(grid, u, net.now, held, step, s.seed, sites.cells, undefined, supplyLoss(s), false, true);
-        off.memory = Math.max(off.memory, worst(await sim.readFlow(k), net.now.memory));
+        off.memory = Math.max(off.memory, worst(await sim.readFlow(k), net.now.memory, 4));
         off.pressure = Math.max(off.pressure, worst(await sim.readPressure(k), net.now.pressure));
         off.flux = Math.max(off.flux, worst(await sim.readFlux(k), fluxOf(net.now)));
       }
@@ -685,6 +700,12 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     }
     return { ...d, most };
   }
+  /**
+   * How far a lane of the memory may lie from the CPU copy, over the largest value of the lane. The thickness of a tube is read
+   * back from its conductivity in each step, and a GPU does not round 1 / x and √x as a CPU does: over 60 steps the last bits
+   * add up to 1.4e-6. The test of the wall of a tube has the bound of one step.
+   */
+  const MEMORY = 3e-6;
   const top = (v: Float32Array) => v.reduce((a, x) => Math.max(a, Math.abs(x)), 0);
 
   /** A ring and a bridge 3 cells wide near the border, moved by a cell for each strain. Most of the middle is at rest. */
@@ -728,7 +749,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
       const walls: Stroke[] = [{ kind: 'wall', from: [8.5, 19.5], to: [16.5, 27.5], radius: 0.5 }];
       const { most, nets } = await follow({ boundary, size: [w, h], strains, foods, walls, tube: ring(w, h) }, 60);
       for (const { now } of nets) expect(top(fluxOf(now))).toBeGreaterThan(1);
-      expect(most.memory).toBeLessThan(1e-7);
+      expect(most.memory).toBeLessThan(MEMORY);
       expect(most.pressure).toBeLessThan(3e-4);
       expect(most.flux).toBeLessThan(3e-4);
     },
@@ -739,7 +760,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     const net: Net = { boundary: 'dish', size: [64, 64], foods: roundFoods, tube: roundNet };
     const { most, nets } = await follow(net, 60);
     for (const { now } of nets) expect(top(fluxOf(now))).toBeGreaterThan(1);
-    expect(most.memory).toBeLessThan(1e-7);
+    expect(most.memory).toBeLessThan(MEMORY);
     expect(Math.max(most.pressure, most.flux)).toBeLessThan(3e-4);
   }, 240_000);
 
@@ -812,6 +833,95 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     return state;
   }
 
+  it('gives the wall of a tube the shear, the thickness, the age and the mark of the CPU copy', async () => {
+    const size = [64, 48] as const;
+    const [w, h] = size;
+    const d = await dish({ boundary: 'box', size, foods: corners(...size), tube: ring(...size) });
+    // The foods get their ports and their roles.
+    await d.step();
+    const [net] = d.nets;
+    if (!net) throw new Error('no net');
+    const { memory: start, ports } = net.now;
+    const rnd = random(23);
+    const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)] as T;
+    const [low, base] = [FLOW.bodyLow, JOINED.base];
+    const u = new Float32Array(packFlow(d.s, d.sites));
+    const seen = { marked: 0, rounded: 0, fresh: 0, food: 0, capped: 0, thinned: 0, thickened: 0, older: 0, old: 0 };
+    for (let round = 0; round < 6; round++) {
+      // Tubes of every kind, each with the conductivity of its thickness, and any flux. The foods keep their ports: a cell
+      // of a food with a tube keeps one, and with it its role.
+      const memory = start.slice();
+      for (let c = 0; c < w * h; c++) {
+        const food = (d.grid.env[c * 4 + 1] ?? 0) > 0;
+        // A body beside 1,000 can lie just below the level of a tube, by the rounding: 0.04999. It is a tube all the same.
+        const [body, ticks] = pick([
+          ...([0, 0.0499, 0.0501, 0.0505, 0.3, 1] as const).map((b) => [b, 0] as const),
+          ...[1, 250, 499, 500].flatMap((n) => [0.0501, 0.0508, 0.4, 1].map((b) => [b, n] as const)),
+          [0.04999, 500],
+        ]);
+        const y = Math.fround(body + 2 * ticks);
+        const D = Math.fround(10 ** (1 - 5 * rnd()));
+        const g = bodyOf(y) * (base + D) * 10 ** (-1.7 * rnd());
+        if (!food) memory.set([D, y, y >= low ? g : 0, -1.5], c * 4);
+        else if ((memory[c * 4 + 1] ?? 0) >= low && y >= low) memory.set([D, y], c * 4);
+      }
+      const flux = Float32Array.from({ length: w * h * 16 }, () => (rnd() - 0.5) * 10 ** (4 * rnd() - 2));
+      const stored = new Float32Array(flux.length);
+      for (let i = 0; i < flux.length; i += 4) stored.set(unpackedFlux(packedFlux(flux.subarray(i, i + 4))), i);
+      const trail = Float32Array.from({ length: w * h * 4 }, (_, i) =>
+        i % 4 ? 0 : pick([0, 0, 1.5, 5, 25, 60]) * rnd(),
+      );
+      d.sim.writeFlow(memory);
+      d.sim.writeFlux(stored);
+      d.sim.writeTrail(trail);
+      const step = d.sim.step;
+      d.sim.run(1);
+      const held = await d.sim.readTrail();
+      const got = await d.sim.readFlow();
+      const fields: FlowFields = { ...net.now, memory, flux: stored, ports };
+      const want = flowStep(
+        d.grid,
+        u,
+        fields,
+        held,
+        step,
+        d.s.seed,
+        d.sites.cells,
+        undefined,
+        supplyLoss(d.s),
+        false,
+        true,
+      );
+      for (let c = 0; c < w * h; c++) {
+        const [D = 0, y = 0, z = 0] = got.subarray(c * 4);
+        const [wantD = 0, wantY = 0, wantZ = 0] = want.memory.subarray(c * 4);
+        const [oldD = 0, oldY = 0, oldZ = 0] = memory.subarray(c * 4);
+        const name = `cell ${String(c)} of round ${String(round)}`;
+        expect(Math.abs(D / wantD - 1), `D of ${name}`).toBeLessThan(1e-6);
+        // The body beside the ticks has the steps of a float32 of that size.
+        expect(Math.abs(y - wantY), `body of ${name}`).toBeLessThanOrEqual(2 ** -22 * Math.max(1, wantY));
+        expect(Math.floor(y / 2), `age of ${name}`).toBe(Math.floor(wantY / 2));
+        // So the conductivity counts for each part of the body.
+        const [part, wantPart] = [z / Math.max(bodyOf(y), 1e-3), wantZ / Math.max(bodyOf(wantY), 1e-3)];
+        expect(Math.abs(part - wantPart), `conductivity of ${name}`).toBeLessThanOrEqual(2e-6 * wantPart);
+        const [was, is, food] = [oldY >= low, y >= low, (d.grid.env[c * 4 + 1] ?? 0) > 0];
+        const old = Math.min(1, oldZ / (Math.max(bodyOf(oldY), 1e-3) * (base + oldD)));
+        const share = Math.min(1, (held[c * 4] ?? 0) / JOINED.thickTrail) ** 2;
+        if (was && !is && oldD > 0.02) seen.marked += Number(D === Math.fround(FLOW.floor));
+        if (was && is && bodyOf(oldY) < low) seen.rounded++;
+        if (!was && is && !food) seen.fresh++;
+        if (is && food) seen.food += Number(Math.abs(part - FLOW.food) < 1e-5);
+        if (was && D - oldD > 0.9 * JOINED.rate * (JOINED.shearMost - oldD) && oldD < 1) seen.capped++;
+        if (was && is && !food && share < old - 0.1) seen.thinned++;
+        if (was && is && !food && share > old + 0.1) seen.thickened++;
+        if (was && is && y > oldY + 1.5) seen.older++;
+        if (is && wallAge(y) === 1) seen.old++;
+      }
+      net.now = { ...want, ports };
+    }
+    for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(20);
+  }, 240_000);
+
   it('holds the foods of tubes that do not meet at their limit, around the mean of the foods with a role', async () => {
     // Three foods, and a seed with which one of them neither gives nor takes: it has no role, but it holds supply.
     const seed = Array.from({ length: 200 }, (_, i) => i).find((i) => flowRoles([true, true, true], 1, i).includes(0));
@@ -855,7 +965,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     expect([top(await d.sim.readFlux()), top(await d.sim.readPressure())]).toEqual([0, 0]);
     expect(rest.pressure).toBe(0);
     // Also no role: the foods were covered before the step, and their tubes vanished in it.
-    expect(rest.memory).toBeLessThan(1e-7);
+    expect(rest.memory).toBeLessThan(MEMORY);
     expect((await d.sim.readFlow()).some((v, i) => i % 4 === 3 && v > 0)).toBe(false);
     d.again();
     for (let i = 0; i < 10; i++) {
@@ -867,7 +977,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     for (let i = 0; i < 10; i++) {
       const off = await d.step((x) => x < 32);
       expect(Math.max(off.pressure, off.flux), `step ${String(i)} of the left half`).toBeLessThan(3e-4);
-      expect(off.memory, `step ${String(i)} of the left half`).toBeLessThan(1e-7);
+      expect(off.memory, `step ${String(i)} of the left half`).toBeLessThan(MEMORY);
     }
     const flux = await d.sim.readFlux();
     expect(top(flux.filter((_, i) => (i >> 4) % 64 >= 40))).toBe(0);

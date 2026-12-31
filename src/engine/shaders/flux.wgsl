@@ -1,5 +1,5 @@
 // The flux of an edge as the solver of the joined rules stores it (ADR 0143): the 4 lanes in 3 words. Prepended to flow.wgsl
-// and tubes.wgsl with their lines of JOINED. flow-reference.ts packedFlux() and unpackedFlux() compute the same bits.
+// and tubes.wgsl with their lines of JOINED. flux.ts packedFlux() and unpackedFlux() compute the same bits.
 //
 // 22 bits per lane, a whole number of units of 2^-21 of the next power of two above the largest lane. The top 8 bits of the
 // last word hold the exponent of that power. Half floats are not enough: they have 11 bits, so at a flux of 24 the smallest
@@ -24,3 +24,7 @@ fn unpackF(w: array<u32, 3>) -> vec4f {
   let last = (w[0] >> 22u) | ((w[1] >> 22u) << 10u) | (((w[2] >> 22u) & 3u) << 20u);
   return vec4f(vec4i(vec4u(w[0], w[1], w[2], last) << vec4u(10u)) >> vec4u(10u)) * bitcast<f32>((e - 20u) << 23u);
 }
+
+// The tube body in the lane y of the flow memory: with the joined rules y holds body + 2 · ticks, the ticks the age of the wall
+// (joined.ts bodyOf()).
+fn bodyOf(y: f32) -> f32 { return y - 2.0 * floor(y * 0.5); }

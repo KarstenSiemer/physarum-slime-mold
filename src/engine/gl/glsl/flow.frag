@@ -175,10 +175,11 @@ ivec2 diagonalXY(ivec2 p, ivec2 o, ivec2 a, ivec2 b) {
 // The sign bit of the first half of the roots says that the cell gives or takes (GIVES in flow.wgsl).
 const uint GIVES = 0x8000u;
 #endif
-#if PASS == 9 || PASS == 10
+#if PASS == 9 || PASS == 10 || (PASS == 0 && JOINED)
 
 // The value v as it is: no compiler joins or reorders what stands on its two sides (exact in flow.wgsl, with the reason).
 vec4 exact(vec4 v) { return uintBitsToFloat(floatBitsToUint(v) ^ P.slime.w); }
+float exactly(float v) { return uintBitsToFloat(floatBitsToUint(v) ^ P.slime.w); }
 vec4 sumOf(vec4 a, vec4 b, vec4 c, vec4 d) { return exact(exact(exact(a + b) + c) + d); }
 #endif
 #if TERRITORY && (PASS == 1 || PASS == 5)
@@ -239,6 +240,15 @@ float conductivity(ivec2 q) {
 #if EIGHT
 
 #if JOINED
+// The wall of a tube, as in flow.wgsl (ADR 0143).
+const float SHEAR = 2.0;
+const float SHEAR_MOST = 10.0;
+const float THICK_TRAIL = 30.0;
+const float THICK_LEAST = 0.02;
+const float THICK_LAG = 0.002;
+const float WALL_TICKS = 500.0;
+const uint WALL_EVERY = 3u;
+
 // The stored flux of the own edge k of the cell at q (fluxOf in flow.wgsl).
 vec4 fluxOf(ivec2 q, int k) { return unpackF(fluxWords(fluxIn, q, k)); }
 
@@ -421,10 +431,18 @@ void main() {
 #endif
 #endif
   flux *= 0.5;
+#if JOINED
+  // What D goes to: the mean of Q² over the lanes, over SHEAR² √D (update in flow.wgsl, ADR 0143).
+  vec4 power = exact(flux * flux);
+  float root = exactly(sqrt(max(m.x, U.d.x)));
+  float most = exactly(sumOf(power.xxxx, power.yyyy, power.zzzz, power.wwww).x * (0.25 / (SHEAR * SHEAR)));
+  float mean = min(SHEAR_MOST, exactly(most * exactly(1.0 / root)));
+#else
   // f(Q) per lane and its mean. pow(0, gamma) is 0 by hand: GLSL leaves it undefined.
   vec4 qg = mix(pow(max(flux, vec4(1e-30)), vec4(U.a.y)), vec4(0.0), lessThanEqual(flux, vec4(0.0)));
   vec4 f = qg / (1.0 + qg);
   float mean = (f.x + f.y + f.z + f.w) * 0.25;
+#endif
   // A cell that held a tube adapts while a flux runs between foods (Tero 2007, Eq. 5). Ground without a tube has at
   // most the memory of fresh ground; a smaller memory stays, and the mark fades slowly (update in flow.wgsl).
   float d = m.x;
@@ -438,13 +456,41 @@ void main() {
   // The tube body follows the plasmodium of the strain, which the trail of the strain shows (ADR 0031).
   float t = texelFetch(trail, p, 0)[int(U.f.z)];
   float presence = clamp((t - U.d.y) * U.d.z, 0.0, 1.0);
+#if JOINED
+  float old = bodyOf(m.y);
+  float next = old + U.c.y * (presence - old);
+  bool tube = next >= U.c.z;
+  // Each tube that goes leaves the mark (update in flow.wgsl, ADR 0143).
+  if (m.y >= U.c.z && !tube) d = U.d.x;
+  // The wall gets a tick older every WALL_EVERY steps. `held` is the body and the age, `body` the body as it is stored.
+  float ticks = 0.0;
+  if (tube) ticks = min(WALL_TICKS, floor(m.y * 0.5) + (P.grid.w % WALL_EVERY == 0u ? 1.0 : 0.0));
+  float held = exactly(min(next, 1.0) + 2.0 * ticks);
+  float body = bodyOf(held);
+#else
   float body = m.y + U.c.y * (presence - m.y);
   // A starved tube that vanishes leaves its ground at the floor of the memory (ADR 0054; update in flow.wgsl).
   if (m.y >= U.c.z && body < U.c.z && d * d < U.e.y) d = U.d.x;
+#endif
   // Only a cell with a tube conducts: food that the plasmodium does not cover is open ground, as any other.
   bool food = texelFetch(env, p, 0).g > 0.0;
   float g = 0.0;
+#if JOINED
+  if (tube) {
+    // The thickness h of the tube, which follows its plasm slowly (update in flow.wgsl).
+    float share = min(1.0, exactly(t * (1.0 / THICK_TRAIL)));
+    float aim = max(THICK_LEAST, exactly(share * share));
+    float h = aim;
+    if (!food && m.y >= U.c.z && m.z > 0.0) {
+      float full = exactly(old * exactly(U.b.x + m.x));
+      h = clamp(exactly(m.z * exactly(1.0 / full)), 0.0, 1.0);
+      h = exactly(h + exactly(THICK_LAG * exactly(aim - h)));
+    }
+    g = body * (food ? U.b.y : exactly(exactly(U.b.x + d) * h));
+  }
+#else
   if (body >= U.c.z) g = body * (food ? U.b.y : U.b.x + d);
+#endif
   // The roles, if this cell is the port of a food site that the plasmodium covers (roleCode()).
   float code = 0.0;
 #if JOINED
@@ -456,7 +502,11 @@ void main() {
 #if SUPPLY
   if (code == 0.0) code = -1.0 - supply(p, t, food && m.y >= U.c.z);
 #endif
+#if JOINED
+  result = vec4(d, held, g, code);
+#else
   result = vec4(d, body, g, code);
+#endif
 }
 #elif PASS == 1
 // The share of its flux that the site at this port gives or takes, per lane: all of it while its pressure lies within

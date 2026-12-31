@@ -18,7 +18,8 @@
 // 1), y the tube body (the trail of the strain smoothed over time, 0 to 1), z the conductivity g, w the roles of a
 // site at its port while the site gives or takes in at least one lane, else 0. With a supply from the foods (`//#if
 // SUPPLY`, ADR 0132) w holds the supply of every other cell, as a number below 0 (common.wgsl supplyOf()). So a role is
-// a value above 0.
+// a value above 0. With the joined rules (`//#if JOINED`, ADR 0143) y holds the age of the wall too (bodyOf(), flux.wgsl), and
+// D goes up to 10.
 //
 // A step runs `blocks` and `sites` once for all strains, then for each strain `update` once and `pressure`
 // FLOW_ITERATIONS times:
@@ -171,6 +172,15 @@ fn diagonalFlux(g: f32, pc: vec4f, q: vec2i) -> vec4f {
 }
 //#endif
 //#if JOINED
+
+// The wall of a tube (ADR 0143). joined.ts names the source of each number and compares them (JOINED, joined.test.ts).
+const SHEAR = 2.0;
+const SHEAR_MOST = 10.0;
+const THICK_TRAIL = 30.0;
+const THICK_LEAST = 0.02;
+const THICK_LAG = 0.002;
+const WALL_TICKS = 500.0;
+const WALL_EVERY = 3u;
 
 // The stored flux of the own edge k of the cell at q.
 fn fluxOf(q: vec2i, k: i32) -> vec4f { return unpackF(fluxIn[indexOf(q)].e[k]); }
@@ -507,10 +517,19 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
 //#endif
 //#endif
   flux *= 0.5;
+//#if JOINED
+  // The wall grows with the square of the shear of the flow: what D goes to is the mean of Q² over the lanes, over SHEAR² √D
+  // (ADR 0143). exact() marks each step, for the bits of WebGL2.
+  let power = exact(flux * flux);
+  let root = exactly(sqrt(max(m.x, U.d.x)));
+  let most = exactly(sumOf(power.xxxx, power.yyyy, power.zzzz, power.wwww).x * (0.25 / (SHEAR * SHEAR)));
+  let mean = min(SHEAR_MOST, exactly(most * exactly(1.0 / root)));
+//#else
   // f(Q) per lane and its mean. pow(0, gamma) is 0 by hand: not every GPU gives it.
   let qg = select(pow(flux, vec4f(U.a.y)), vec4f(0.0), flux <= vec4f(0.0));
   let f = qg / (1.0 + qg);
   let mean = (f.x + f.y + f.z + f.w) * 0.25;
+//#endif
   // A cell that held a tube adapts while a flux runs between foods (Tero 2007, Eq. 5). Ground without a tube has at
   // most the memory of fresh ground: a larger memory falls to it at once. A smaller one stays, so starved ground stays
   // marked; the mark fades slowly, up to the memory of fresh ground. A starved tube that vanishes leaves its ground at
@@ -526,13 +545,44 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   // The tube body follows the plasmodium of the strain, which the trail of the strain shows (ADR 0031).
   let t = textureLoad(trail, p, 0)[u32(U.f.z)];
   let presence = clamp((t - U.d.y) * U.d.z, 0.0, 1.0);
+//#if JOINED
+  let old = bodyOf(m.y);
+  let next = old + U.c.y * (presence - old);
+  let tube = next >= U.c.z;
+  // Each tube that goes leaves the mark, not only a starved one (ADR 0143).
+  if (m.y >= U.c.z && !tube) { d = U.d.x; }
+  // The wall of a tube gets a tick older every WALL_EVERY steps, up to WALL_TICKS.
+  var ticks = 0.0;
+  if (tube) { ticks = min(WALL_TICKS, floor(m.y * 0.5) + select(0.0, 1.0, P.grid.w % WALL_EVERY == 0u)); }
+  let held = exactly(min(next, 1.0) + 2.0 * ticks);
+  // The body as the next step will read it, for the thickness below. `tube` tells whether a tube is here: the sum can round the
+  // body to just below the level.
+  let body = bodyOf(held);
+//#else
   let body = m.y + U.c.y * (presence - m.y);
   if (m.y >= U.c.z && body < U.c.z && d * d < U.e.y) { d = U.d.x; }
+//#endif
   // Only a cell with a tube conducts: food that the plasmodium does not cover is open ground, as any other. Else it
   // would hold a pressure of its own beside the network (ADR 0029, decision 6).
   let food = envOf(env[p.y * i32(W()) + p.x]).y > 0.0;
   var g = 0.0;
+//#if JOINED
+  if (tube) {
+    // The thickness h of the tube, from the plasm that it holds. A tube stands in g with its old h, and it follows slowly. A new
+    // tube starts with the h of its trail.
+    let share = min(1.0, exactly(t * (1.0 / THICK_TRAIL)));
+    let aim = max(THICK_LEAST, exactly(share * share));
+    var h = aim;
+    if (!food && m.y >= U.c.z && m.z > 0.0) {
+      let full = exactly(old * exactly(U.b.x + m.x));
+      h = clamp(exactly(m.z * exactly(1.0 / full)), 0.0, 1.0);
+      h = exactly(h + exactly(THICK_LAG * exactly(aim - h)));
+    }
+    g = body * select(exactly(exactly(U.b.x + d) * h), U.b.y, food);
+  }
+//#else
   if (body >= U.c.z) { g = body * select(U.b.x + d, U.b.y, food); }
+//#endif
   // The roles, if this cell is the port of a food site that the plasmodium covers (roleCode()).
   var code = 0.0;
 //#if JOINED
@@ -545,7 +595,11 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
 //#if SUPPLY
   if (code == 0.0) { code = -1.0 - supply(p, t, food && m.y >= U.c.z); }
 //#endif
+//#if JOINED
+  textureStore(memoryOut, p, vec4f(d, held, g, code));
+//#else
   textureStore(memoryOut, p, vec4f(d, body, g, code));
+//#endif
 }
 
 //#if JOINED
@@ -566,9 +620,10 @@ const SPEEDS = CARRY * WEIGHTS;
 // The value v as it is. The compiler of a graphics card may join a product and a sum into one operation, it may take the
 // factors of a product and the terms of a sum in another order, and it may divide through a product with the inverse. That
 // moves the last bits, and in WGSL in another way than in GLSL, and after some hundred steps the agents of the two backends
-// part. It cannot see through P.slime.w, which is always 0. So the solver marks each step of its sums, and flow.frag gives
-// the same bits.
+// part. It cannot see through P.slime.w, which is always 0. So the solver and the wall of a tube mark each step of their sums,
+// and flow.frag gives the same bits.
 fn exact(v: vec4f) -> vec4f { return bitcast<vec4f>(bitcast<vec4u>(v) ^ vec4u(P.slime.w)); }
+fn exactly(v: f32) -> f32 { return bitcast<f32>(bitcast<u32>(v) ^ P.slime.w); }
 fn sumOf(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> vec4f { return exact(exact(exact(a + b) + c) + d); }
 // The sum of 4 roots with the weights of their edges.
 fn weighted(v: vec4f) -> f32 {

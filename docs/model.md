@@ -104,9 +104,9 @@ where cells is W · H, or min(W, H)² in a dish (`src/engine/sizing.ts`).
 | ε⁺, ε⁻  | 1 where the electrode byte of `env` holds a cathode (ε⁺) or an anode (ε⁻), section 6.7 | 0 or 1    |
 | n_l     | agents of strain l whose move ended in the cell in this step                           | integers  |
 | occ     | alive agents in the cell after the moves; on a growth step after its deaths and births | integers  |
-| D_s     | flow memory of strain s (flow only, section 8)                                         | [1e-4, 1] |
-| B_s     | tube body of strain s (flow only, section 8)                                           | [0, 1]    |
-| G_s     | conductivity of the flow of strain s (flow only)                                       | [0, 4]    |
+| D_s     | flow memory of strain s (flow only, section 8); up to 10 with the joined rules (8.9)   | [1e-4, 1] |
+| B_s     | tube body of strain s (flow only, section 8); its lane holds the wall age too (8.9)    | [0, 1]    |
+| G_s     | conductivity of the flow of strain s (flow only); up to 10 with the joined rules       | [0, 4]    |
 | P_s,k   | pressure of the flow of strain s in lane k = 0 … 3 (flow only)                         | float     |
 | S       | stamp of the slime, one for all strains (extended model only, section 6.9)             | integers  |
 | A       | amount of slime, one for all strains (extended model only, section 6.9)                | 0 … 4095  |
@@ -672,6 +672,7 @@ k(θ) = min(T_s(p + LA · d(θ)) / T⁺, 1).
    turn and the random turn, and u the next draw of the stream steer after those of the turn (7.7).
 
 - The cube and the plain share are constants of the rule, not settings.
+- With the joined rules SO⁺ gets smaller while the wall of the tube around the agent gets old (8.9, rule 7).
 - SO + SO⁺ is at most 64 cells and SS + SS⁺ at most 8. `thickAdds()` cuts the extras to that for the passes. The
   settings keep the values of the user.
 - k reads the trail as it is, without the saturation K (6.8), and of the own strain only. It reads the map that the
@@ -733,7 +734,8 @@ bytes that it had with the flow of ADR 0029 (18 runs checked, ADR 0031).
 - **Conductivity**: G = B · (g0 + D) on a tube, 4 B on a tube on food, 0 elsewhere. g0 is the setting Base conductance
   (`flowBase`, ADR 0086): 0.02 by default and in every scene but the Crown of veins, which has 0.002 (ADR 0087), from
   0.001 to 0.1. The joined rules do not read it: they have 0.005 (8.9). At 0.001 the weakest tube, of B = 0.05
-  and D = 1e-4, still conducts 5.5 times the ghost conductance below.
+  and D = 1e-4, still conducts 5.5 times the ghost conductance below. With the joined rules G also has the thickness of the
+  tube as a factor (8.9, rule 7).
 - **Edge conductance**: the harmonic mean H(a, b) = 2ab / (a + b), 0 if a or b is 0, times the weight w of the edge.
   The pressure solve uses Ĝ = w · H(G_a + 1e-5, G_b + 1e-5), so a cell holds a pressure before it joins the network.
   With 4 neighbours every edge has w = 1.
@@ -747,7 +749,7 @@ bytes that it had with the flow of ADR 0029 (18 runs checked, ADR 0031).
   of the picture of the tubes ([design.md](design.md), section 5) take all 8 edges. The tube of a sink (6.11) keeps
   its path over 4 neighbours, as the prototype has it, and the drift (8.7) reads no edge. On a periodic grid a
   diagonal edge wraps as an axis edge does, and in the dish a cell outside it is closed.
-- **Flow memory** D ∈ [1e-4, 1], 0.2 at the start and on closed cells.
+- **Flow memory** D ∈ [1e-4, 1], 0.2 at the start and on closed cells. With the joined rules it goes up to 10 (8.9, rule 7).
 
 ### 8.2 Food sites and their roles
 
@@ -800,7 +802,8 @@ shifts the whole history and changes no difference.
 - Flux of a cell: Q = ½ · Σ_n w_n · H(G_c, G_n) · |P_c − P_n| over the edges of c (8.1), per lane, with G and P of the
   last step: N4 with w = 1, or the 8 edges with w_a and w_d. A vein of one cell along a diagonal then reads its flux as
   one along an axis does. With the joined rules Q is ½ of the sum of the sizes of the fluxes that their solver keeps (8.9).
-- f(Q) = Q^1.8 / (1 + Q^1.8) (Tero et al. 2010, γ = 1.8), averaged over the 4 lanes.
+- f(Q) = Q^1.8 / (1 + Q^1.8) (Tero et al. 2010, γ = 1.8), averaged over the 4 lanes. The joined rules have the shear in place
+  of f (8.9, rule 7).
 - On a tube, while at least 2 sites had a role in the flow of the strain in the last step (at their ports of that step):
   D ← max(1e-4, D + 0.003 · (f − D)), Tero's dD/dt = f(|Q|) − D at a rate of 0.003 per step, or 0.0004 with the joined
   rules (8.9). While the rules of
@@ -815,7 +818,7 @@ shifts the whole history and changes no difference.
   tube body falls below 0.05. If D < 0.01 after the update of that step, D ← 1e-4. So every cell of ground that a
   starved tube left holds the same mark, the floor of the flow memory, and it is open for births again (D ≥ 0.01,
   section 9) after ln(100) / ln(1 + r) steps: 160,182 at the default. A tube that vanishes with D ≥ 0.01 keeps its D, and a D
-  above 0.2 falls to 0.2 in the next step. Before ADR 0054 a starved tube kept its D when it vanished: each cell then
+  above 0.2 falls to 0.2 in the next step. With the joined rules every tube that vanishes leaves D = 1e-4 (8.9, rule 7). Before ADR 0054 a starved tube kept its D when it vanished: each cell then
   held a mark of its own depth, and most of the ground opened again after some thousand steps (ADR 0053).
 
 ### 8.5 The flow and the agents
@@ -825,7 +828,7 @@ An agent follows the flow of its own strain: D and B below are those of the agen
 - **Starvation** (7.1): the chance 0.02 · h² / (D² + h²) per step, h = 0.01: 2 % at D = 0, 1 % at D = 0.01, 0.005 % at
   D = 0.2. With the joined rules half of it (8.9).
 - **Respawn** (7.2): never for D ≤ 0.5, 20 % per step and dead agent at D = 1 on the cell it draws; never in the wound
-  of a held cut.
+  of a held cut. The chance goes on with D, so with the joined rules it is 1 from D = 3 on (8.9, rule 7).
 - **Growth**: an agent does not divide on a cell with D < 0.01, and no child is born onto a cell with D < 0.01
   (section 9).
 - The agent and growth passes of step k read D of step k − 1.
@@ -944,9 +947,9 @@ The app fits L_R to another grid of a scene: it grows with the long side, if the
 ### 8.9 The joined rules of the body
 
 ADR 0133, ADR 0143. The setting `trailGrowth` b_T, with the flow, with a Supply reach (8.8) and without one agent per cell, 0 = off by
-default. It turns on six rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
+default. It turns on seven rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
 and `BACK` in `agents.frag` and `tools.glsl`, `update` in `flow.wgsl` and `flow.frag`, the numbers in `src/engine/joined.ts`,
-CPU copies in `src/engine/joined-reference.ts` and `flow-reference.ts`. s is the strain of the agent, and D, B and R are
+CPU copies in `src/engine/joined-reference.ts`, `flow-reference.ts` and `thick-reference.ts`. s is the strain of the agent, and D, B and R are
 those of s.
 
 1. **Growth on the trail.** In each step a dead agent draws a point of the grid (the point of the respawn, 7.2). It comes to
@@ -993,6 +996,24 @@ those of s.
    edge hold no pressure and no flux.** So a food has a role (8.2) only while its port still conducts after the step: a food whose
    tube vanishes in the step has none. The 16 iterations of a step run two at a time. P̄ of the sites is taken once for both,
    and the first pass of a step takes the pressure of the zero point off every cell.
+
+7. **The wall of a tube** (ADR 0143). It has four parts. The first three are in the update (8.4), the last one is in 7.8.
+   - **Shear.** On a tube with roles D ← max(1e-4, D + 0.0004 · (F − D)) with F = min(10, mean of Q² over the 4 lanes / (2² · √max(D, 1e-4))) in
+     place of f(Q). With D as the fourth power of the radius a, the shear at the wall goes with Q / a³, so F = D · (shear / 2)²: the wall grows where the
+     shear is above its level and shrinks where it is below (Marbach et al. 2023). At rest D = (Q / 2)^(4/3), and that is Murray's law. The
+     level 2 was fitted. The limit of 10 is numerics.
+   - **Thickness.** G = B · (0.005 + D) · h on a tube and still 4 B on a tube on food. The thickness h follows the plasm in the tube: h ← h + 0.002 · (H − h), with
+     H = max(0.02, min(1, T_s / 30)²) and T_s the trail after this step's diffusion. A new tube starts with h = H. No field holds h: the update reads it
+     back from G, B and D of the step before. A tube on food has no h, so where a food is erased h starts from the 4 B of the food, 1 at most. A tube with more plasm conducts more, as Poiseuille's law says; the numbers 30, 0.02, 0.002 and the
+     power 2 were fitted.
+   - **The mark.** Every cell whose tube vanishes gets D = 1e-4, not only one with D < 0.01 (8.4).
+   - **Age.** The wall of a cell counts ticks: one in every third step while the cell holds a tube, 500 at most, 0 without a tube. So it is old after 1,500 steps, 50
+     minutes. a = ticks / 500 of the cell and the strain of the agent makes SO⁺ (7.8) smaller: SO⁺ − a · max(0, SO⁺ − 15). In an old tube a sensor
+     reaches at most 15 cells farther than SO, and a strain with a smaller SO⁺ keeps it. This part is an invention.
+
+   The age lies in the lane of the tube body: the memory holds y = B + 2 · ticks. B is y − 2 · ⌊y / 2⌋, and y ≥ 0.05 tells whether a tube is there. At 500 ticks a
+   float32 near y has steps of 6e-5, so B can come back a little below 0.05 in a cell with a tube. So every rule asks y for the tube, never B. And G takes the B
+   that the memory holds, or h would drift.
 
 - Supply rises toward the nearest covered food. So plasm of a dead end streams through its tube to the body, and the dead
   end empties from its tip.
@@ -1291,7 +1312,7 @@ differ in these points:
 - The solver of the joined rules (8.9, rule 6) is a variant on both backends (`//#if JOINED` in `flow.wgsl` and `tubes.wgsl`,
   `#if JOINED` in `flow.frag` and `tubes.frag`, ADR 0143). WebGPU runs two iterations in a pass, WebGL2 one per draw. **Memory,
   pressure and flux have the same bits on both** (`joined.gpu.test.ts`). The compilers of a graphics card put sums and products in
-  another order, so both shaders mark each step of the sums with `exact()`. The CPU copy differs in the last bits, because a
+  another order, so both shaders mark each step of the sums, and of the wall of a tube (rule 7), with `exact()` or `exactly()`. The CPU copy differs in the last bits, because a
   graphics card does not round a quotient and a root to the nearest number.
 - The joined rules (8.9) and the repellent of slime (6.13) are variants too: `TRAIL`, `BACK` and `REPEL`
   (`src/engine/agent-rules.ts`). They draw in the same order on both backends. Where agents share cells no claim conflicts,
@@ -1354,6 +1375,7 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
 | The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; empty tubes; Rest; walls, light; both backends; `joined.test.ts`     |
 | The solver of the joined rules (8.9)    | `joined.gpu.test.ts`: 60 steps against the CPU copy; Kirchhoff; blocks at rest; Reset; `flux.test.ts`; `tubes.gpu.test.ts`      |
+| The wall of a tube (8.9, rule 7)        | `joined.gpu.test.ts`: every kind of tube against the CPU copy; the look; `joined.test.ts`; its picture: `tubes.gpu.test.ts`     |
 | The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                |
 | Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link      |
 | The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                  |

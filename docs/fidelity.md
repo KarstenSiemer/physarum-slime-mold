@@ -650,7 +650,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   veins main veins fork toward the rim of one sheet (row 6; ADR 0087). The thickness of a tube is a number of agents,
   and the picture draws a radius from the flow memory (row 3; ADR 0034). The rule has f(Q) = Q^1.8 / (1 + Q^1.8). By the relation n = 4/μ of Akita et al. (Eq. 7), a rule
   f = Q^μ gives Murray's law at μ = 4/3; an exponent of 1.8 gives n = 2.2 where the flux is small, and no fixed n
-  where f saturates. This is an inference of this project, not a measurement.
+  where f saturates. This is an inference of this project, not a measurement. Slime mold, the model of Living dish, has the
+  shear at the wall in place of f: at rest D goes with Q^(4/3), so by the same relation n = 3, Murray's law (`docs/model.md`, 8.9, rule 7; ADR 0143).
 - **Measured**: nothing. Nobody measured an exponent at the branchings of the app.
 
 ### 25. Gates of channels and food

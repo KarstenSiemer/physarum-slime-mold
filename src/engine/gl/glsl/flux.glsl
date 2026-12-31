@@ -30,3 +30,6 @@ uvec3 fluxWords(usampler2DArray flux, ivec2 q, int k) {
     texelFetch(flux, ivec3(q, 2), 0)[k]
   );
 }
+
+// The tube body in the lane y of the flow memory (bodyOf in ../../shaders/flux.wgsl).
+float bodyOf(float y) { return y - 2.0 * floor(y * 0.5); }

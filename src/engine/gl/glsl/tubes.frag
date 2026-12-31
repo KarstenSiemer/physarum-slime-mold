@@ -75,7 +75,12 @@ float across(sampler2D memory, ivec2 near[9], int open) {
   for (int k = 0; k < 9; k++) {
     if ((open & (1 << k)) == 0) continue;
     vec4 m = texelFetch(memory, near[k], 0);
+#if JOINED
+    // y holds the age of the wall too (flux.glsl).
+    if (m.y >= BODY_LOW) sum += m.x * bodyOf(m.y);
+#else
     if (m.y >= BODY_LOW) sum += m.x * m.y;
+#endif
   }
   return min(sum / SPAN, 1.0);
 }

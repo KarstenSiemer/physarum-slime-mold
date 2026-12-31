@@ -3,6 +3,7 @@
 import type { Boundary } from '../model/params';
 import { dishRadius } from './brush';
 import { FLOW, FLOW_EIGHT } from './flow';
+import { bodyOf } from './joined';
 import { STREAM, TUBES, TUBE_REACH, TUBE_WINDOW, VEINS } from './tubes';
 
 /** The grid as the passes see it: 4 bytes per cell as Sim.readShape() returns them (the first is the wall byte). */
@@ -88,7 +89,8 @@ export function tubeRoots(grid: TubeGrid, memories: readonly Float32Array[]): Fl
         let sum = 0;
         for (const q of open) {
           const [d, body] = [memory[q * 4] ?? 0, memory[q * 4 + 1] ?? 0];
-          if (body >= FLOW.bodyLow) sum += d * body;
+          // With the joined rules y holds the age of the wall too. Else it is at most 1, and bodyOf() gives it as it is.
+          if (body >= FLOW.bodyLow) sum += d * bodyOf(body);
         }
         out[p * 4 + s] = Math.sqrt(Math.sqrt(Math.min(sum / TUBES.span, 1)));
       });

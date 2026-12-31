@@ -96,10 +96,15 @@ it('measures the passes of the picture of an old checkout against these, in turn
       if (kind === 'webgpu') {
         const inner = sim as unknown as {
           device: GPUDevice;
-          kernels: { tubes(): Passes; tubeStream(): unknown; tubePipelines?: Passes; tubeStreamPipeline?: unknown };
+          kernels: {
+            tubes(joined: boolean): Passes;
+            tubeStream(): unknown;
+            tubePipelines?: Passes;
+            tubeStreamPipeline?: unknown;
+          };
           forgetTubes(): void;
         };
-        ours = { ...inner.kernels.tubes(), stream: inner.kernels.tubeStream() };
+        ours = { ...inner.kernels.tubes(false), stream: inner.kernels.tubeStream() };
         const module = inner.device.createShaderModule({ code: wgslCommon + oldWgsl });
         const pipeline = (entryPoint: string, constants: Record<string, number>) =>
           inner.device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint, constants } });
@@ -115,8 +120,8 @@ it('measures the passes of the picture of an old checkout against these, in turn
           inner.forgetTubes();
         };
       } else {
-        const inner = sim as unknown as { gl: GL; prog: { tubes(): Passes; tubeStream(): unknown } };
-        ours = { ...inner.prog.tubes(), stream: inner.prog.tubeStream() };
+        const inner = sim as unknown as { gl: GL; prog: { tubes(joined: boolean): Passes; tubeStream(): unknown } };
+        ours = { ...inner.prog.tubes(false), stream: inner.prog.tubeStream() };
         const gl = inner.gl;
         // The old checkout has no map of the tiles: a pass that writes nothing in the place of each of its passes.
         const nothing = glProgram(gl, 'out vec4 result;\nvoid main() { result = vec4(0.0); }\n');

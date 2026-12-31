@@ -273,8 +273,11 @@ export interface Programs {
   flowPlain: () => PlainFlow;
   /** The passes with the joined rules (`rules`: supply.ts supplyRules()), compiled at their first use (ADR 0143). */
   flowJoined: (rules: readonly DoorRule[]) => JoinedFlow;
-  /** The passes of the picture of the tubes, compiled at their first use, with the numbers of tubes.ts. */
-  tubes: () => TubePrograms;
+  /**
+   * The passes of the picture of the tubes, compiled at their first use, with the numbers of tubes.ts. `joined`: the memory of
+   * the flow holds the age of the wall beside the tube body (JOINED, ADR 0143).
+   */
+  tubes: (joined: boolean) => TubePrograms;
   /**
    * PASS 2 of tubes.frag, the stream of the grains, compiled at its first use. The view draws the grains with the
    * picture of the tubes or without it (ADR 0095): a start without the picture compiles this pass alone.
@@ -649,7 +652,7 @@ export interface Later {
   flow: Lazy<FlowPrograms>;
   flowPlain: Lazy<PlainFlow>;
   flowJoined: (rules: readonly DoorRule[]) => Lazy<JoinedFlow>;
-  tubes: Lazy<TubePrograms>;
+  tubes: (joined: boolean) => Lazy<TubePrograms>;
   tubeStream: Lazy<Program>;
   tubeStreamEight: Lazy<Program>;
   tubeStreamJoined: Lazy<Program>;
@@ -760,12 +763,14 @@ export function compile(gl: GL): Programs {
         solve: overBlocks(10),
       }));
     }),
-    tubes: lazy<TubePrograms>(gl, () => ({
-      roots: sim(`#define PASS 0\n${TUBE_DEFINES}${tubesFrag}`),
-      rows: sim(`#define PASS 3\n${TUBE_DEFINES}${tubesFrag}`),
-      tiles: sim(`#define PASS 4\n${TUBE_DEFINES}${tubesFrag}`),
-      picture: sim(`#define PASS 1\n${TUBE_DEFINES}${tubesFrag}`),
-    })),
+    tubes: keyed((joined: boolean) =>
+      lazy<TubePrograms>(gl, () => ({
+        roots: sim(`#define PASS 0\n${joined ? JOINED_LINES : ''}${TUBE_DEFINES}${tubesFrag}`),
+        rows: sim(`#define PASS 3\n${TUBE_DEFINES}${tubesFrag}`),
+        tiles: sim(`#define PASS 4\n${TUBE_DEFINES}${tubesFrag}`),
+        picture: sim(`#define PASS 1\n${TUBE_DEFINES}${tubesFrag}`),
+      })),
+    ),
     tubeStream: lazyOne(gl, () => sim(`#define PASS 2\n${TUBE_DEFINES}${tubesFrag}`)),
     tubeStreamEight: lazyOne(gl, () => sim(`#define PASS 2\n#define EIGHT 1\n${TUBE_DEFINES}${tubesFrag}`)),
     tubeStreamJoined: lazyOne(gl, () => sim(`#define PASS 2\n${JOINED_LINES}${TUBE_DEFINES}${tubesFrag}`)),
@@ -867,7 +872,7 @@ export function compile(gl: GL): Programs {
     flow: () => later.flow(),
     flowPlain: () => later.flowPlain(),
     flowJoined: (rules) => later.flowJoined(rules)(),
-    tubes: () => later.tubes(),
+    tubes: (joined) => later.tubes(joined)(),
     tubeStream: () => later.tubeStream(),
     slime: () => later.slime(),
     slimeAmount: () => later.slimeAmount(),

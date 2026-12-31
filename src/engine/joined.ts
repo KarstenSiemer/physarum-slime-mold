@@ -14,6 +14,9 @@
 //    And the flow memory follows the flux at a slower rate (flow.ts packFlow()), also in rule 4.
 // 6. A flux with inertia (ADR 0143; `//#if JOINED` in flow.wgsl): the solver keeps the flux of every edge from step to step,
 //    always over 8 neighbours, and only the blocks near a tube work.
+// 7. The wall of a tube (ADR 0143; `//#if JOINED` in `update` of flow.wgsl): it follows the shear of the flow, a thicker tube
+//    conducts more, each tube that goes leaves the mark, and the wall gets older (wallAge()). Plasm in a tube with an old
+//    wall looks less far ahead (`//#if BACK` in agents.wgsl).
 //
 // flow.ts reads this file, so it imports nothing of the engine.
 import { sharesCells, type Settings } from '../model/params';
@@ -34,6 +37,14 @@ import { sharesCells, type Settings } from '../model/params';
  * - `carry`: how slowly a flux follows the pressure. In an iteration the flux q of an edge with the conductance g goes to
  *   (r q + carry g Δp) / (r + carry), r the root of g. At rest q = g Δp, as in the other models. `relax`: the pressure of a
  *   cell moves by the flux that is missing in it, over relax · carry · the sum of r over its edges. Both are numerics.
+ * - `shear`, `shearMost`: the flow memory D of a tube goes to Q² / (shear² √D), Q² the mean over the lanes, `shearMost` at
+ *   most. A wall that grows with the square of the shear gives this form (Marbach et al. 2023, Eq. 1), and at rest D goes with
+ *   Q^(4/3). The level `shear` was fitted. The limit is numerics: it keeps D in the range of the solver.
+ * - `thickTrail`, `thickLeast`, `thickLag`: a tube conducts in proportion to its thickness h. h goes at `thickLag` per step to
+ *   the square of trail / `thickTrail`, from `thickLeast` to 1. A tube with more plasm conducts more (Poiseuille). All three
+ *   numbers were fitted.
+ * - `wallTicks`, `wallEvery`: the wall is old after `wallTicks` ticks of `wallEvery` steps: 1,500 steps, 50 minutes (Schenz 2018).
+ * - `wallAdd`: in a tube with an old wall Extra sensor distance is this at most. An invention, the number and the rule.
  */
 export const JOINED = {
   death: 0.01,
@@ -47,6 +58,14 @@ export const JOINED = {
   base: 0.005,
   carry: 0.002,
   relax: 0.56,
+  shear: 2,
+  shearMost: 10,
+  thickTrail: 30,
+  thickLeast: 0.02,
+  thickLag: 0.002,
+  wallTicks: 500,
+  wallEvery: 3,
+  wallAdd: 15,
 } as const;
 
 type Grows = Pick<Settings, 'trailGrowth' | 'flow' | 'model' | 'collisions'>;
@@ -59,3 +78,11 @@ export const growsOnTrail = (s: Grows) => s.flow && sharesCells(s) && s.trailGro
 
 /** Whether the joined rules run. All of them need the supply from the foods (supply.ts supplyOn(), ADR 0143). */
 export const joinedOn = (s: Grows & Pick<Settings, 'supplyReach'>) => growsOnTrail(s) && s.supplyReach >= 1;
+
+/**
+ * With the joined rules the lane y of the flow memory holds the tube body and the age of the wall: body + 2 · ticks (ADR 0143).
+ * The ticks are 0 on ground without a tube, so y is at the level of a tube where a tube is, as in the other models.
+ */
+export const bodyOf = (y: number) => y - 2 * Math.floor(y / 2);
+/** The age of the wall, from 0 for a new tube to 1. */
+export const wallAge = (y: number) => Math.min(1, Math.fround(Math.floor(y / 2) * Math.fround(1 / JOINED.wallTicks)));
