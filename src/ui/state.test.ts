@@ -26,6 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 // The switch of the rule of one agent per cell (ADR 0008, ADR 0063). With the rule, Agents per cell is the share of
@@ -539,7 +540,6 @@ describe('the current scene', () => {
     await engine.apply(structuredClone(app.settings));
     expect([engine.sim.width, app.settings.lattice, app.settings.supplyReach]).toEqual([800, [800, 800], 2000]);
     setEngine(undefined);
-    vi.unstubAllGlobals();
   });
 
   // ADR 0026: the startup check never lowers the scene's own lattice and counts none of its time; a larger lattice from
