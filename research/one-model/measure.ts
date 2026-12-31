@@ -2,10 +2,10 @@
 //   OUT=<folder> node --import ./research/flow/register.mjs research/one-model/measure.ts <start of a run's name> [...]
 // In the picture: green = the net, grey = tubes outside it, white = its lines, orange = lines that were cut away, blue = foods.
 // For the scenes of Tokyo the 33 cities of the paper count (Tero 2010, Fig. 2); `CITIES=36` takes all.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { TOKYO_CITIES, TOKYO_MEASURED } from '../../src/model/tokyo.ts';
 import { writePng, type World } from '../flow/prototype/world.ts';
-import { groundOf, readDump, type Strain } from './dump.ts';
+import { groundOf, readDump, readRows, type Strain } from './dump.ts';
 import { joined, today } from './joined.ts';
 import { measureMaze, zones, type Zones } from './maze.ts';
 import { groundCells, measureNet, type Drawn, type Food } from './net.ts';
@@ -43,7 +43,7 @@ function draw(file: string, w: number, h: number, world: World, foods: Food[], {
 // A dump that is measured again takes the place of its old row.
 const table = `${OUT}/measures.jsonl`;
 const rows = new Map<string, string>();
-for (const line of existsSync(table) ? readFileSync(table, 'utf8').trim().split('\n').filter(Boolean) : []) {
+for (const line of readRows(table)) {
   const { name, step, strain, reading } = JSON.parse(line) as {
     name: string;
     step: number;

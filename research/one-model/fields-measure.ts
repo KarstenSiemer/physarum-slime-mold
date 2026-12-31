@@ -2,9 +2,9 @@
 //   OUT=<folder> node --import ./research/flow/register.mjs research/one-model/fields-measure.ts <start of a run's name> [...]
 // Two readings, as in measure.ts: `body` = tube body of 0.05 and more (it decides), `seen` = of these the cells with at least the mean
 // trail of the ground (near to the picture). The comment of each function below says what its scene gives.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, writeFileSync } from 'node:fs';
 import { cellsOfDots, edgeField, score } from '../voronoi/measure.ts';
-import { groundOf, readDump, type Head, type Strain } from './dump.ts';
+import { groundOf, readDump, readRows, type Head, type Strain } from './dump.ts';
 import { NECK, PRICE } from './fields.ts';
 import { CELLS_PER_MM, joined, today } from './joined.ts';
 import { depth, measureNet, pieces, thin, type Food } from './net.ts';
@@ -321,7 +321,7 @@ const files = readdirSync(`${OUT}/dumps`).filter((f) => names.some((n) => f.star
 if (files.length === 0) throw new Error('no such dump');
 const table = `${OUT}/fields.jsonl`;
 const rows = new Map<string, string>();
-for (const line of existsSync(table) ? readFileSync(table, 'utf8').trim().split('\n').filter(Boolean) : []) {
+for (const line of readRows(table)) {
   const { name, step, reading } = JSON.parse(line) as { name: string; step: number; reading: string };
   rows.set(`${name} ${String(step)} ${reading}`, line);
 }

@@ -90,3 +90,13 @@ export function groundOf({ scene, model, w, h, boundary }: Head): { world: World
   }
   return { world, foods };
 }
+
+/** The rows of a table of measures, one JSON per line; none when the table does not exist yet. */
+export function readRows(table: string): string[] {
+  try {
+    return readFileSync(table, 'utf8').trim().split('\n').filter(Boolean);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw e;
+  }
+}
