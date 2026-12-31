@@ -45,15 +45,17 @@ describe('the uniform of the view', () => {
     expect(wgsl.map(([, words]) => words)).toEqual(glsl.map(([, words]) => words));
     expect(wgsl.reduce((sum, [, words]) => sum + words, 0) * 4).toBe(VIEW_BYTES);
     // The slime comes after every member of the code before, so no pass of the code before reads another value. The
-    // looks of ADR 0113 come after the slime, for the same reason.
-    expect(wgsl.slice(-5)).toEqual([
+    // looks of ADR 0113 and the whole net of ADR 0145 come after the slime, for the same reason.
+    expect(wgsl.slice(-7)).toEqual([
       ['slime', 4],
       ['slimeFx', 4],
       ['slimeLight', 4],
       ['look', 4],
       ['gains', 4],
+      ['marks', 4],
+      ['net', 4],
     ]);
-    expect(VIEW_BYTES).toBe(304);
+    expect(VIEW_BYTES).toBe(336);
   });
 });
 
@@ -136,8 +138,9 @@ describe('the film of the slime in the uniform of the view', () => {
     const before = (data: ArrayBuffer) => new Uint8Array(data).slice(0, 56 * 4);
     expect(before(pack(d, 77))).toEqual(before(pack(d)));
     expect(before(pack({ ...d, showSlime: false }, 77))).toEqual(before(pack(d)));
-    // The slime ends at float 68: 3 members of 16 bytes. The looks of ADR 0113 follow it, 2 members of 16 bytes.
-    expect(68 * 4 + 2 * 16).toBe(VIEW_BYTES);
+    // The slime ends at float 68: 3 members of 16 bytes. The looks of ADR 0113 and the whole net of ADR
+    // 0145 follow it, 4 members of 16 bytes.
+    expect(68 * 4 + 4 * 16).toBe(VIEW_BYTES);
   });
 
   // One pale colour: little colour, and a lightness that stands out from the ground of the style. A share above 0
@@ -207,8 +210,10 @@ describe('the veins in the uniform of the view and in the render passes', () => 
 });
 
 describe('the height pass', () => {
-  it('runs for the gel, and for the glow only with Fine traces', () => {
-    const runs = (patch: Partial<Settings>) => readsHeights({ ...defaultSettings(), ...patch });
+  it('runs for the gel, for the glow with Fine traces, and for every style with the whole net', () => {
+    const runs = (patch: Partial<Settings>) => readsHeights({ ...defaultSettings(), collisions: true, ...patch });
+    // The whole net (ADR 0145): every style but Agents only reads the field.
+    expect(STYLES.map((style) => runs({ style, collisions: false }))).toEqual(STYLES.map((s) => s !== 'agents'));
     expect(STYLES.map((style) => runs({ style, fineTraces: 0 }))).toEqual(STYLES.map((s) => s === 'gel'));
     expect(STYLES.map((style) => runs({ style, fineTraces: 0.5 }))).toEqual(
       STYLES.map((s) => s === 'gel' || s === 'glow'),
@@ -228,8 +233,14 @@ describe('the looks in the uniform of the view', () => {
 
   it('holds Gel depth, Clear thin gel, Fine traces and Light and shade', () => {
     const looks = { gelDepth: 0.5, clearGel: 0.25, fineTraces: 0.75, relief: 0.125 };
-    expect([...pack({ ...defaultSettings(), ...looks }).slice(68, 72)]).toEqual([0.5, 0.25, 0.75, 0.125]);
-    expect([...pack(defaultSettings()).slice(68, 72)]).toEqual([1, 0, 0, 0]);
+    const one = { ...defaultSettings(), collisions: true };
+    expect([...pack({ ...one, ...looks }).slice(68, 72)]).toEqual([0.5, 0.25, 0.75, 0.125]);
+    expect([...pack(one).slice(68, 72)]).toEqual([1, 0, 0, 0]);
+    // With the whole net the gel is always clear, and Fine traces acts in the field of the cells (ADR 0145).
+    const shared = pack({ ...defaultSettings(), ...looks });
+    expect([...shared.slice(68, 72)]).toEqual([0.5, 1, 0, 0.125]);
+    expect([shared[80], shared[83]]).toEqual([1, 0.75]);
+    expect(pack(one)[80]).toBe(0);
   });
 
   it('holds the factors of Balance strains only while it is on and the scene has more than one strain', () => {

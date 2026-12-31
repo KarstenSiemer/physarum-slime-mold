@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colonyOf, detailOf, flicker, type Rgba } from './measure';
+import { colonyOf, detailOf, flicker, keptOf, type Rgba } from './measure';
 
 /** A grey picture from a level per pixel. */
 function grey(width: number, height: number, level: (x: number, y: number) => number): Rgba {
@@ -8,6 +8,26 @@ function grey(width: number, height: number, level: (x: number, y: number) => nu
     for (let x = 0; x < width; x++) data.set([level(x, y), level(x, y), level(x, y), 255], (y * width + x) * 4);
   return { width, height, data };
 }
+
+describe('what a look keeps of the net', () => {
+  it('counts the lines that show and the gaps that stay open', () => {
+    // A strong and a weak line per 48 pixels.
+    const net = (strong: number, weak: number, ground: number) =>
+      grey(96, 64, (x) => (x % 48 < 4 ? strong : x % 48 >= 24 && x % 48 < 28 ? weak : ground));
+    const agents = net(200, 200, 0);
+    const both = keptOf(agents, net(200, 60, 10));
+    expect(both.lines).toBeCloseTo(0.66, 1);
+    expect(both.open).toBe(1);
+    expect(keptOf(agents, net(200, 10, 10)).lines).toBeCloseTo(both.lines / 2, 1);
+    // Ground as bright as the lines leaves no gap open.
+    expect(
+      keptOf(
+        net(200, 200, 0),
+        grey(96, 64, (x) => (x < 4 ? 0 : 80)),
+      ).open,
+    ).toBeLessThan(0.1);
+  });
+});
 
 describe('the numbers of the looks', () => {
   // Lines 4 pixels wide, every 16 pixels, on black.

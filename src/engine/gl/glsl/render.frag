@@ -149,15 +149,17 @@ vec3 paper(vec4 v, vec3 base, vec4 vein) {
 
 // The gel height field (height.frag) with hardware bilinear filtering at grid position q, wrapped
 // for the periodic boundary; outside a closed arena the border holds the value of an empty cell.
-float heightAt(vec2 q) {
+// The parts of the strains: what the whole net draws of each (netAt in height.frag). Without it the first holds all.
+vec4 partsAt(vec2 q) {
   vec2 s = vec2(gridSize());
   vec2 p = V.boundary == 0u ? q - s * floor(q / s) : q;
-  return textureLod(heights, (p + 1.0) / (s + 2.0), 0.0).r;
+  return textureLod(heights, (p + 1.0) / (s + 2.0), 0.0);
 }
+float heightAt(vec2 q) { return dot(partsAt(q), vec4(1.0)); }
 
 // The height field at q as a quadratic B-spline over the 3 × 3 cells around q, from four bilinear lookups (see
 // heightSmooth in render.wgsl): the line at which the gel ends has no tooth at the edge of a cell.
-float heightSmooth(vec2 q) {
+vec4 partsSmooth(vec2 q) {
   vec2 c = floor(q);
   vec2 u = q - c - 0.5;
   vec2 w0 = 0.5 * (0.5 - u) * (0.5 - u);
@@ -167,9 +169,10 @@ float heightSmooth(vec2 q) {
   vec2 b = 0.5 * w1 + w2; // and of the one between the middle cell and the cell after
   vec2 lo = c - 0.5 + 0.5 * w1 / a;
   vec2 hi = c + 0.5 + w2 / b;
-  return a.x * a.y * heightAt(lo) + b.x * a.y * heightAt(vec2(hi.x, lo.y)) +
-         a.x * b.y * heightAt(vec2(lo.x, hi.y)) + b.x * b.y * heightAt(hi);
+  return a.x * a.y * partsAt(lo) + b.x * a.y * partsAt(vec2(hi.x, lo.y)) +
+         a.x * b.y * partsAt(vec2(lo.x, hi.y)) + b.x * b.y * partsAt(hi);
 }
+float heightSmooth(vec2 q) { return dot(partsSmooth(q), vec4(1.0)); }
 
 // Zoomed in, the height as a smooth surface. Zoomed out, four taps spread over the pixel footprint, against aliasing.
 float heightFiltered(vec2 p) {
@@ -177,6 +180,17 @@ float heightFiltered(vec2 p) {
   float o = 0.25 * V.scale;
   return 0.25 * (heightAt(p + vec2(-o, -o)) + heightAt(p + vec2(o, -o)) + heightAt(p + vec2(-o, o)) +
                  heightAt(p + vec2(o, o)));
+}
+
+// The parts of the strains at p for the colour. Zoomed out, taps at most 2 cells apart: a line is not left out.
+vec4 partsFiltered(vec2 p) {
+  if (V.scale <= 1.0) return partsSmooth(p);
+  int n = int(clamp(ceil(0.5 * V.scale), 2.0, 4.0));
+  vec4 sum = vec4(0.0);
+  for (int j = 0; j < n; j++) {
+    for (int i = 0; i < n; i++) sum += partsAt(p + V.scale * ((vec2(i, j) + 0.5) / float(n) - 0.5));
+  }
+  return sum / float(n * n);
 }
 
 // How thick the gel is where the height field holds y (see thick in render.wgsl).
@@ -198,6 +212,7 @@ const float GEL_HIGH = 4.0;  // cells of height for one unit of the gel's thickn
 // Clear thin gel (ADR 0113): the thickness of gel that hides the ground wholly, and the heights between which it ends.
 const float CLEAR_FULL = 1.2;
 const vec2 CLEAR_EDGE = vec2(0.06, 0.2);
+const vec2 NET_CLEAR = vec2(0.01, 0.2); // the same for the whole net (ADR 0145)
 
 // ---- Light and shade (ADR 0116, see render.wgsl) ----
 const float RELIEF_NEAR = 6.0;     // the two rings of points around p
@@ -277,7 +292,8 @@ Relief reliefAt(vec2 p, float h) {
 vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
   float here = heightFiltered(p);
   // Gel too thin to show is the ground (ADR 0142).
-  if (here <= mix(0.02, CLEAR_EDGE.x, V.look.y)) return base;
+  vec2 ends = V.net.x != 0.0 ? NET_CLEAR : CLEAR_EDGE;
+  if (here <= mix(0.02, ends.x, V.look.y)) return base;
   float a = 1.25 * max(V.scale, 1.0);
   float b = 0.5 * max(V.scale, 1.0);
   vec2 east = vec2(thick(heightFiltered(p + vec2(a, b))), thick(heightFiltered(p + vec2(a, -b))));
@@ -306,7 +322,7 @@ vec3 gel(vec2 p, vec4 v, vec3 base, Flake f, Veins vein) {
   // Clear thin gel (ADR 0113): no white, an edge a little higher, and it hides and shines by its thickness at p.
   float clear = V.look.y;
   vec3 lit = mix(albedo, vec3(1.0), V.gelFx.x * (1.0 - full) * (1.0 - clear)) * (0.3 + 0.8 * diffuse) * form.light;
-  float body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);
+  float body = smoothstep(mix(0.02, ends.x, clear), mix(0.14, ends.y, clear), here);
   float t = min(thick(here) / CLEAR_FULL, 1.0);
   float hides = t * (2.0 - t);
   return mix(base, lit, body * mix(mix(V.gelFx.y, 1.0, full), hides, clear)) + spec * body * mix(1.0, hides, clear);
@@ -1226,6 +1242,8 @@ vec3 scentView(vec2 p, Scent s, vec3 c, int k) {
 #endif
 
 vec3 scene(vec2 p, vec2 s) {
+  // The whole net (ADR 0145) reads the field of the cells below, and not the trail.
+  bool net = V.net.x != 0.0 && V.style != 3u;
 #if ENV
   bool near = false;
   vec4 cells[9];
@@ -1234,14 +1252,15 @@ vec3 scene(vec2 p, vec2 s) {
     shapeCells(ivec2(floor(p)), cells);
     for (int k = 0; k < 9; k++) near = near || cells[k] != vec4(0.0);
   }
-  vec4 raw = near && V.scale <= 1.0 && wallBeside(p, cells) ? trailBesideWalls(p, cells) : trailFiltered(p);
+  vec4 raw = net ? vec4(0.0) : near && V.scale <= 1.0 && wallBeside(p, cells) ? trailBesideWalls(p, cells) : trailFiltered(p);
 #else
-  vec4 raw = trailFiltered(p);
+  vec4 raw = net ? vec4(0.0) : trailFiltered(p);
 #endif
   // Balance strains (ADR 0113): each strain times its factor, 1 while it is off, before the black level goes off.
   vec4 v = levels(raw * V.gains);
   // Fine traces in the glow (ADR 0116): the height field holds the factor of each cell. In the gel it is in the height.
-  if (V.style == 0u && V.look.z > 0.0) v *= heightFiltered(p);
+  if (net) v = partsFiltered(p) / max(V.exposure * (V.style == 1u ? V.look.x : 1.0), 1e-12);
+  else if (V.style == 0u && V.look.z > 0.0) v *= heightFiltered(p);
   float grain = V.streamFx.x != 0.0 ? streaming(p) : 0.0;
   v *= 1.0 + STREAM_GAIN * grain;
   vec4 halo = texture(bloom, p / s);

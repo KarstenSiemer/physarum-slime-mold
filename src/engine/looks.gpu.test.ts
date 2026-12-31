@@ -63,14 +63,14 @@ const WITHOUT_LOOKS = {
       '  let t = trailAt(c);\n  return (t.x + t.y + t.z + t.w - V.fx.y) * V.exposure;',
     ],
     ['  return x * traceLift(c, x) * V.look.x;', '  return x;'],
-    ['  if (V.style == 0u && V.look.z > 0.0) { v *= heightFiltered(p); }\n', ''],
+    ['  } else if (V.style == 0u && V.look.z > 0.0) {\n    v *= heightFiltered(p);\n  }\n', '  }\n'],
     ['  if (relief > 0.0) { form = reliefAt(p, thick(here)); }\n', ''],
     ['-GEL_HIGH * (rise + relief * RELIEF_SLOPE * form.slope)', '-GEL_HIGH * rise'],
     ['-GEL_HIGH * (rise + relief * RELIEF_WET * form.slope)', '-GEL_HIGH * rise'],
     ['(0.9 - RELIEF_GLOSS * relief) * pow', '0.9 * pow'],
     [' * form.light;', ';'],
     [
-      '  let body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);',
+      '  let body = smoothstep(mix(0.02, ends.x, clear), mix(0.14, ends.y, clear), here);',
       '  let body = smoothstep(0.02, 0.14, here);',
     ],
     ['V.gelFx.x * (1.0 - full) * (1.0 - clear)', 'V.gelFx.x * (1.0 - full)'],
@@ -82,14 +82,14 @@ const WITHOUT_LOOKS = {
   ]),
   glsl: edited(lightsAll(renderFrag), [
     ['  vec4 v = levels(raw * V.gains);', '  vec4 v = levels(raw);'],
-    ['  if (V.style == 0u && V.look.z > 0.0) v *= heightFiltered(p);\n', ''],
+    ['  else if (V.style == 0u && V.look.z > 0.0) v *= heightFiltered(p);\n', ''],
     ['  if (relief > 0.0) form = reliefAt(p, thick(here));\n', ''],
     ['-GEL_HIGH * (rise + relief * RELIEF_SLOPE * form.slope)', '-GEL_HIGH * rise'],
     ['-GEL_HIGH * (rise + relief * RELIEF_WET * form.slope)', '-GEL_HIGH * rise'],
     ['(0.9 - RELIEF_GLOSS * relief) * pow', '0.9 * pow'],
     [' * form.light;', ';'],
     [
-      '  float body = smoothstep(mix(0.02, CLEAR_EDGE.x, clear), mix(0.14, CLEAR_EDGE.y, clear), here);',
+      '  float body = smoothstep(mix(0.02, ends.x, clear), mix(0.14, ends.y, clear), here);',
       '  float body = smoothstep(0.02, 0.14, here);',
     ],
     ['V.gelFx.x * (1.0 - full) * (1.0 - clear)', 'V.gelFx.x * (1.0 - full)'],
@@ -117,6 +117,12 @@ const scene = (patch: Partial<Settings>): Settings => ({
   bloom: 0,
   ...patch,
 });
+
+/**
+ * The picture of one agent per cell: the black level and the levels of the frame. While agents share cells the picture
+ * draws the whole net in their place (ADR 0145, net.gpu.test.ts).
+ */
+const alone = (s: Settings): Settings => ({ ...s, collisions: true });
 
 function luma(img: ImageData, x: number, y: number) {
   const i = (y * img.width + x) * 4;
@@ -270,9 +276,9 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
       { style: 'paper' },
     ] as Partial<Settings>[]) {
       const name = JSON.stringify(patch);
-      const off = await backend.capture(weak, scene(patch), view, SIZE, SIZE, levels);
-      const balanced = await backend.capture(weak, scene({ ...patch, balance: 1 }), view, SIZE, SIZE, levels);
-      const want = await backend.capture(strong, scene(patch), view, SIZE, SIZE, levels);
+      const off = await backend.capture(weak, alone(scene(patch)), view, SIZE, SIZE, levels);
+      const balanced = await backend.capture(weak, alone(scene({ ...patch, balance: 1 })), view, SIZE, SIZE, levels);
+      const want = await backend.capture(strong, alone(scene(patch)), view, SIZE, SIZE, levels);
       // Without Balance strains the weak strain lies below the black level: the right half is bare ground.
       expect(Math.abs(band(off, 100, 150) - band(off, 152, 158)), name).toBeLessThan(1);
       expect(Math.abs(band(balanced, 100, 150) - band(off, 100, 150)), name).toBeGreaterThan(10);
@@ -280,7 +286,7 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
       expect(maxDiff(balanced, want, 90, SIZE), name).toBeLessThanOrEqual(2);
       // Balance strains 0 changes nothing but the dither of the frame on WebGPU.
       expect(
-        maxDiff(await backend.capture(weak, scene({ ...patch, balance: 0 }), view, SIZE, SIZE, levels), off),
+        maxDiff(await backend.capture(weak, alone(scene({ ...patch, balance: 0 })), view, SIZE, SIZE, levels), off),
         name,
       ).toBeLessThanOrEqual(2);
     }
@@ -311,7 +317,7 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
     }
     const captures = async () => {
       const out: ImageData[] = [];
-      for (const c of cases) out.push(await backend.capture(c.sim, c.settings, c.view, 64, 48, levels));
+      for (const c of cases) out.push(await backend.capture(c.sim, alone(c.settings), c.view, 64, 48, levels));
       return out;
     };
     const hook = backend as WebGpuBackend | WebGl2Backend;
@@ -355,7 +361,7 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
     );
     const captures = async () => {
       const out: ImageData[] = [];
-      for (const c of cases) out.push(await backend.capture(sim, c.settings, c.view, SIZE, SIZE, levels));
+      for (const c of cases) out.push(await backend.capture(sim, alone(c.settings), c.view, SIZE, SIZE, levels));
       return out;
     };
     const hook = backend as WebGpuBackend | WebGl2Backend;
@@ -391,7 +397,14 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
     for (const gelColor of ['mild', 'strong'] as const)
       for (const gelDepth of [1, 2])
         for (const clearGel of [0, 0.5, 1]) {
-          const img = await backend.capture(sim, { ...s, gelColor, gelDepth, clearGel }, view, SIZE, SIZE, levels);
+          const img = await backend.capture(
+            sim,
+            alone({ ...s, gelColor, gelDepth, clearGel }),
+            view,
+            SIZE,
+            SIZE,
+            levels,
+          );
           heights.forEach((h, i) => {
             const at = ((SIZE / 2) * SIZE + 20 * i + 10) * 4;
             const want = gelSheet(h, color, ground, GEL_FX[gelColor], { gelDepth, clearGel });
@@ -421,7 +434,7 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
     for (const fineTraces of [0.5, 1]) {
       const lift: Field = (i, j) => traceLift(x, i, j, fineTraces);
       // In the glow, at the centre of each cell: there the trail is that of the cell.
-      const glow = await backend.capture(sim, { ...s, style: 'glow', fineTraces }, view, SIZE, SIZE, levels);
+      const glow = await backend.capture(sim, alone({ ...s, style: 'glow', fineTraces }), view, SIZE, SIZE, levels);
       const lit = (p: [number, number]) => {
         const v = Math.max(x(Math.floor(p[0]), Math.floor(p[1])), 0) * splineAt(lift, p);
         return agentsPixel([v], [color], hexToLinear(BACKGROUND.glow), 1);
@@ -431,7 +444,7 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
       const near: View = { center: [70.3, 40.2], scale: 1 / 2 };
       for (const v of [view, near]) {
         const look = { ...s, style: 'gel' as const, clearGel: 1, gelDepth: 1.5, fineTraces };
-        const gel = await backend.capture(sim, look, v, SIZE, SIZE, levels);
+        const gel = await backend.capture(sim, alone(look), v, SIZE, SIZE, levels);
         const high: Field = (i, j) => x(i, j) * lift(i, j) * 1.5;
         const want = (p: [number, number]) =>
           gelPixel(high, p, color, hexToLinear(BACKGROUND.gel), GEL_FX.mild, { clearGel: 1, relief: 0, beyond: past });
@@ -458,10 +471,10 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
     const s = scene({ style: 'gel', clearGel: 1 });
     const color = hexToLinear(s.strains[0]?.color ?? '#ffffff');
     const ground = hexToLinear(BACKGROUND.gel);
-    const off = await backend.capture(sim, s, view, SIZE, SIZE, levels);
+    const off = await backend.capture(sim, alone(s), view, SIZE, SIZE, levels);
     for (const relief of [0.5, 1])
       for (const v of [view, { center: [75.3, 48.2], scale: 1 / 3 }] as View[]) {
-        const img = await backend.capture(sim, { ...s, relief }, v, SIZE, SIZE, levels);
+        const img = await backend.capture(sim, alone({ ...s, relief }), v, SIZE, SIZE, levels);
         const want = (p: [number, number]) =>
           gelPixel(fieldOf(trail, levels), p, color, ground, GEL_FX.mild, { clearGel: 1, relief, beyond: past });
         expect(apart(img, v, want), `relief ${String(relief)} at ${String(v.scale)}`).toBeLessThanOrEqual(4);
@@ -496,7 +509,7 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
       const trail = sheet(tube);
       sim.writeTrail(trail);
       await sim.finish();
-      const img = await backend.capture(sim, { ...s, relief: 1 }, view, SIZE, SIZE, levels);
+      const img = await backend.capture(sim, alone({ ...s, relief: 1 }), view, SIZE, SIZE, levels);
       const field = fieldOf(trail, levels);
       const want = (p: [number, number]) =>
         gelPixel(field, p, color, ground, GEL_FX.mild, { clearGel: 1, relief: 1, beyond });
@@ -519,7 +532,7 @@ describe.each(Object.entries(BACKENDS))('the looks on %s', (_kind, create) => {
     sim.writeTrail(trail);
     await sim.finish();
     const levels: Levels = { gain: 1, black: 0, strand: 1 };
-    const img = await backend.capture(sim, scene({ style: 'glow', fineTraces: 1 }), view, SIZE, SIZE, levels);
+    const img = await backend.capture(sim, alone(scene({ style: 'glow', fineTraces: 1 })), view, SIZE, SIZE, levels);
     const at = (y: number) => {
       const row = [...Array(SIZE).keys()].find((py) => Math.floor(pointOf(view, 0, py)[1]) === y) ?? -1;
       return luma(img, SIZE / 2, row);

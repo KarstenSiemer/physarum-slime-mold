@@ -7517,7 +7517,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       for (const gelColor of GEL_COLORS) {
         const chosen: Settings = { ...settings, gelColor };
         sim.update(chosen);
-        const img = await backend.capture(sim, chosen, view, SIZE, SIZE);
+        // The levels of the frame, as with one agent per cell: shared cells draw the whole net (ADR 0145).
+        const img = await backend.capture(sim, { ...chosen, collisions: true }, view, SIZE, SIZE);
         const ref = styleReference({ trail }, [w, h], chosen, view, { exposure, black: levels.black }, sizes);
         frames.push(ref);
         // The dither moves a channel by at most 1, hardware filtering of the height field by at most 2.
@@ -7596,7 +7597,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
           const settings: Settings = { ...base, style };
           sim.update(settings);
           const levels = await backend.settle(sim);
-          const img = await backend.capture(sim, settings, view, SIZE, SIZE);
+          // The levels of the frame, as with one agent per cell: shared cells draw the whole net (ADR 0145).
+          const img = await backend.capture(sim, { ...settings, collisions: true }, view, SIZE, SIZE);
           const exposure = levels.gain * 2 ** settings.exposure;
           const stream = { field, phase: (step % 32) / 32, swing: (step % 60) / 60 };
           const drawn = { trail: await sim.readPicture(), stream };
@@ -8469,7 +8471,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         for (const style of ['glow', 'paper'] as const)
           for (const view of views) {
             const settings = { ...base, style };
-            const img = await backend.capture(sim, settings, view, 96, 64);
+            // The levels of the frame, as with one agent per cell: shared cells draw the whole net (ADR 0145).
+            const img = await backend.capture(sim, { ...settings, collisions: true }, view, 96, 64);
             const ref = styleReference(
               { trail },
               [w, h],
@@ -8531,7 +8534,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
             const settings = { ...base, style };
             const agents = style === 'agents';
             const exposure = (agents ? 0.4 / base.density : levels.gain) * 2 ** base.exposure;
-            const img = await backend.capture(sim, settings, view, SIZE, SIZE);
+            // The levels of the frame, as with one agent per cell: shared cells draw the whole net (ADR 0145).
+            const img = await backend.capture(sim, { ...settings, collisions: !agents }, view, SIZE, SIZE);
             const ref = styleReference(
               { trail, counts },
               [w, h],

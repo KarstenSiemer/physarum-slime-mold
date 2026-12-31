@@ -32,6 +32,8 @@ layout(std140) uniform View {
   vec4 slimeLight; // the slime: its highlight, its wide light, the height of its relief, the height of its beads
   vec4 look;  // the looks: Gel depth, Clear thin gel (ADR 0113), Fine traces, Light and shade (ADR 0116)
   vec4 gains; // the factor of each strain for Balance strains (ADR 0113), 1 while it is off
+  vec4 marks; // the whole net (ADR 0145): the trail that one agent of each strain leaves in its cell
+  vec4 net;   // 1 while the picture draws the whole net, the white level, the height of the thinnest line, how much a ridge is lifted
 } V;
 
 // The dish's diameter as a share of the grid's short side (DISH_FILL in common.wgsl, ADR 0027).
