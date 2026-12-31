@@ -1716,6 +1716,8 @@ it('stores the flux in GLSL with the bits of the CPU copy (ADR 0143)', () => {
 }, 120_000);
 
 // A net at rest has a closed skin around its tubes and slime beside them (ADR 0143). It must join a new food all the same.
+// Without the smell some plasm still comes through the skin by chance: over 12 seeds it reached the food after 80 to 880 steps, 460 in
+// the median, and with the smell after 60 or 80. So the test counts the runs that reach it within 100 steps.
 it.each(Object.entries(BACKENDS))(
   'a net at rest on %s grows an arm to a new food 26 cells beside its tube',
   async (_kind, create) => {
@@ -1730,8 +1732,8 @@ it.each(Object.entries(BACKENDS))(
       [48, 46],
     ].map(([x = 0, y = 0]) => [{ kind: 'food', from: [x, y], to: [x, y], radius: 4 }]);
     const backend = await create(document.createElement('canvas'));
-    const run = async (smells: boolean) => {
-      const sim = await backend.createSim(s, w, h, 4000);
+    const run = async (smells: boolean, seed: number) => {
+      const sim = await backend.createSim({ ...s, seed }, w, h, 4000);
       sim.foodSites(flowSites(foods, w, h, 'box'));
       sim.paint(foods.flat());
       // A tube of 9 cells between the first two foods, with all of the plasm. A closed skin of 5 cells lies around it.
@@ -1743,7 +1745,7 @@ it.each(Object.entries(BACKENDS))(
         else memory.set(inTube(x, y, 5) ? [1e-4, 1001, 1e-4, -1.5] : [1e-4, 0, 0, -1], c * 4);
         if (inTube(x, y, 0)) trail[c * 4] = 30;
       }
-      const rnd = random(3);
+      const rnd = random(seed);
       for (let i = 0; i < 4000; i++)
         sim.writeAgent(i, {
           ...{ x: 11 + 74 * rnd(), y: 12.5 + 7 * rnd(), heading: Math.fround(2 * Math.PI * rnd()) },
@@ -1753,13 +1755,11 @@ it.each(Object.entries(BACKENDS))(
       sim.writeTrail(trail);
       const smell = new Float32Array(w * h * 2);
       for (let k = 0; k < 9; k++) smell[((45 + Math.floor(k / 3) - 1) * w + 47 + (k % 3) - 1) * 2] = JOINED.smell;
-      const none = new Float32Array(w * h * 2);
+      // Else the food starts to smell now. After 100 steps the smell is 25 at the food, so it reaches 6 cells far.
       if (smells) sim.writeSmell(smell);
       let covered = -1;
-      while (sim.step < 400 && covered < 0) {
-        sim.run(smells ? 20 : 1);
-        if (!smells) sim.writeSmell(none);
-        if (sim.step % 20) continue;
+      while (sim.step < 100 && covered < 0) {
+        sim.run(20);
         const flow = await sim.readFlow();
         const near = (c: number) => Math.hypot((c % w) - 47.5, Math.floor(c / w) - 45.5) < 3;
         if (flow.some((v, i) => i % 4 === 1 && v >= FLOW.bodyLow && near(i >> 2))) covered = sim.step;
@@ -1767,20 +1767,24 @@ it.each(Object.entries(BACKENDS))(
       sim.destroy();
       return covered;
     };
-    const [led, alone] = [await run(true), await run(false)];
-    expect(led).toBeGreaterThan(0);
+    const reached = [0, 0];
+    for (let seed = 1; seed <= 3; seed++)
+      for (const [i, smells] of [true, false].entries())
+        if ((await run(smells, seed)) > 0) reached[i] = (reached[i] ?? 0) + 1;
+    expect(reached[0]).toBe(3);
     // Without the smell its skin holds the net in for longer.
-    expect(alone).toBe(-1);
+    expect(reached[1]).toBeLessThan(2);
     backend.destroy();
   },
-  240_000,
+  480_000,
 );
 
 // Both backends sort the agents themselves while they share cells (ADR 0005, ADR 0142). No rule may read the slot: the
 // steps, the way back, growth on the trail and slime that repels give the bytes of a run that never sorts. The last row
-// of the agents' layout holds 19 agents, so slots without an agent move too.
+// of the agents' layout holds 19 agents, so slots without an agent move too. The dish is small and the run short, since a runner of
+// CI needs four times as long for a step as a Mac with the same software graphics: 500 steps on 144 × 144 cells took half of a shard.
 it.each(Object.entries(BACKENDS))(
-  'the joined rules give the same state on %s after 500 steps, with the agents sorted and unsorted',
+  'the joined rules give the same state on %s after 200 steps, with the agents sorted and unsorted',
   async (_kind, create) => {
     const s = scene({
       boundary: 'dish',
@@ -1791,19 +1795,24 @@ it.each(Object.entries(BACKENDS))(
       strains: [{ ...defaultStrain(0), sensorAdd: 4, stepAdd: 1, stepSize: 0.5, crowdLimit: 64, stepNoise: 0.7 }],
     });
     const foods: FoodStroke[] = [
-      [72, 72],
-      [40, 60],
-      [100, 88],
+      [48, 48],
+      [30, 40],
+      [66, 58],
     ].map(([x = 0, y = 0]) => [{ kind: 'food', from: [x, y], to: [x, y], radius: 3 }]);
     const backend = await create(document.createElement('canvas'));
     const run = async (sortInterval: number) => {
-      const sim = await backend.createSim(s, 144, 144, 6 * 2048 + 19);
+      const sim = await backend.createSim(s, 96, 96, 6 * 2048 + 19);
       // Both simulations have `sortInterval`, and Sim does not: only tests and measurements change it.
       if (!('sortInterval' in sim)) throw new Error('no sort');
       sim.sortInterval = sortInterval;
-      sim.foodSites(flowSites(foods, 144, 144, 'dish'));
+      sim.foodSites(flowSites(foods, 96, 96, 'dish'));
       sim.paint(foods.flat());
-      sim.run(500);
+      sim.run(100);
+      // Most of the net starves, so its plasm goes back.
+      const flow = await sim.readFlow();
+      for (let c = 0; c < 96 * 96; c++) if (Math.abs((c % 96) - 38) < 14) flow[c * 4] = 0.001;
+      sim.writeFlow(flow);
+      sim.run(100);
       const out = {
         agents: await sim.readAgents(),
         trail: await sim.readTrail(),
@@ -1819,6 +1828,8 @@ it.each(Object.entries(BACKENDS))(
     const unsorted = await run(0);
     expect(unsorted.agents.filter(alive).length).toBeGreaterThan(500);
     expect(unsorted.agents.filter((v) => !alive(v)).length).toBeGreaterThan(20);
+    // Some of them are on their way back.
+    expect(unsorted.agents.filter((v) => !alive(v) && v.heading < 0).length).toBeGreaterThan(20);
     for (const interval of [32, 7]) expect(await run(interval), `sort every ${interval} steps`).toEqual(unsorted);
     backend.destroy();
   },
