@@ -1191,8 +1191,7 @@ describe.each(Object.entries(BACKENDS))('the picture of the tubes on %s', (kind,
   );
 
   // With the joined rules (ADR 0143) the stream reads the flux that the solver keeps, not the pressure.
-  // TODO(ADR 0143): also on WebGL2, when tubes.frag reads the flux.
-  it.skipIf(kind === 'webgl2').each(['box', 'wrap', 'dish'] as const)(
+  it.each(['box', 'wrap', 'dish'] as const)(
     'gives the stream of the stored flux with the joined rules on a %s grid with walls',
     async (boundary) => {
       const [w, h] = [40, 32];

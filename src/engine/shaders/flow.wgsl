@@ -555,6 +555,20 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
 const CARRY = 0.002;
 const RELAX = 0.56;
 const WEIGHTS = vec4f(AXIS, AXIS, DIAG, DIAG);
+const SPEEDS = CARRY * WEIGHTS;
+
+// The value v as it is. The compiler of a graphics card may join a product and a sum into one operation, it may take the
+// factors of a product and the terms of a sum in another order, and it may divide through a product with the inverse. That
+// moves the last bits, and in WGSL in another way than in GLSL, and after some hundred steps the agents of the two backends
+// part. It cannot see through P.slime.w, which is always 0. So the solver marks each step of its sums, and flow.frag gives
+// the same bits.
+fn exact(v: vec4f) -> vec4f { return bitcast<vec4f>(bitcast<vec4u>(v) ^ vec4u(P.slime.w)); }
+fn sumOf(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> vec4f { return exact(exact(exact(a + b) + c) + d); }
+// The sum of 4 roots with the weights of their edges.
+fn weighted(v: vec4f) -> f32 {
+  let w = exact(v * WEIGHTS);
+  return sumOf(w.xxxx, w.yyyy, w.zzzz, w.wwww).x;
+}
 // The words of `make` before the lists, and the groups in a row of an indirect dispatch. One dimension may have 65,535
 // groups at most, and a grid of 2048 × 2048 cells has 65,536 blocks.
 const LISTS = 8u;
@@ -689,28 +703,28 @@ fn meanLevel() -> vec4f {
   for (var i = 0; i < i32(U.d.w); i++) {
     let c = port(i);
     if (c >= 0 && textureLoad(memory, cellCoord(u32(c)), 0).w > 0.0) {
-      level += presIn[c] - startLevel();
+      level = exact(level + exact(presIn[c] - startLevel()));
       count += 1.0;
     }
   }
-  return level / max(1.0, count);
+  return exact(level / max(1.0, count));
 }
 
 // The flux that a food gives, solved together with the pressure x of its cell: x = (acc + given(x)) / sum, and given(x) is
-// `much` times the share that its limit leaves at x, as headroom() has it.
-fn limitAt(level: vec4f, acc: vec4f, sum: f32, signs: vec4f, much: f32) -> vec4f {
-  let rest = signs * (acc / sum - level);
-  let most = much / sum;
-  let full = rest + most;
-  let part = (rest + most * U.g.y * U.g.z) / (1.0 + most * U.g.z);
+// `much` times the share that its limit leaves at x, as headroom() has it. `inv`: 1 / sum.
+fn limitAt(level: vec4f, acc: vec4f, sum: f32, inv: f32, signs: vec4f, much: f32) -> vec4f {
+  let rest = signs * exact(exact(acc * inv) - level);
+  let most = exact(vec4f(much * inv));
+  let full = exact(rest + most);
+  let part = exact(rest + exact(exact(most * U.g.y) * U.g.z)) / exact(1.0 + exact(most * U.g.z));
   let there = select(select(full, part, full > vec4f(U.g.y - 1.0 / U.g.z)), rest, rest >= vec4f(U.g.y));
-  return signs * (there - rest) * sum;
+  return exact(signs * exact(there - rest) * sum);
 }
 
-// The new pressure of the cell p that gives or takes: pc before, `off` what leaves over its edges.
-fn pushed(p: vec2i, pc: vec4f, off: vec4f, r: f32) -> vec4f {
-  let acc = r * pc - off;
-  return (acc + limitAt(meanLevel(), acc, r, roleSigns(textureLoad(memory, p, 0).w), U.a.x)) / r;
+// The new pressure of the cell p that gives or takes: pc before, `off` what leaves over its edges, `inv` 1 / r.
+fn pushed(p: vec2i, pc: vec4f, off: vec4f, r: f32, inv: f32) -> vec4f {
+  let acc = exact(exact(r * pc) - off);
+  return exact(acc + limitAt(meanLevel(), acc, r, inv, roleSigns(textureLoad(memory, p, 0).w), U.a.x)) * inv;
 }
 
 // The tile of a group: its block and a border of 2 cells on each side. 12,672 bytes of the 16,384 that every device has.
@@ -763,15 +777,15 @@ fn solve(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) lane
         for (var k = 0; k < 4; k++) { was[k] = unpackF(packF(tileFlux[i][k])); }
       }
       let a = s / (s + CARRY);
-      let g = a * s * CARRY * WEIGHTS;
+      let g = exact(exact(a * s) * SPEEDS);
       let pc = tilePressure[i];
       var q: array<vec4f, 4>;
       if (x < turn + span) {
-        q[0] = a.x * was[0] + g.x * (pc - tilePressure[i + 1]);
-        q[1] = a.y * was[1] + g.y * (pc - tilePressure[i + TILE]);
-        q[2] = a.z * was[2] + g.z * (pc - tilePressure[i + TILE + 1]);
+        q[0] = exact(a.x * was[0]) + exact(g.x * (pc - tilePressure[i + 1]));
+        q[1] = exact(a.y * was[1]) + exact(g.y * (pc - tilePressure[i + TILE]));
+        q[2] = exact(a.z * was[2]) + exact(g.z * (pc - tilePressure[i + TILE + 1]));
       }
-      if (x > 0) { q[3] = a.w * was[3] + g.w * (pc - tilePressure[i + TILE - 1]); }
+      if (x > 0) { q[3] = exact(a.w * was[3]) + exact(g.w * (pc - tilePressure[i + TILE - 1])); }
       tileFlux[i] = q;
     }
     workgroupBarrier();
@@ -781,20 +795,21 @@ fn solve(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) lane
       let x = turn + 1 + j % side;
       let y = turn + 1 + j / side;
       let i = y * TILE + x;
-      let sum = dot(rootsAt(tileRoots[i]), WEIGHTS)
-        + AXIS * (rootsAt(tileRoots[i - 1]).x + rootsAt(tileRoots[i - TILE]).y)
-        + DIAG * (rootsAt(tileRoots[i - TILE - 1]).z + rootsAt(tileRoots[i - TILE + 1]).w);
+      let near = vec4f(rootsAt(tileRoots[i - 1]).x, rootsAt(tileRoots[i - TILE]).y, rootsAt(tileRoots[i - TILE - 1]).z,
+                       rootsAt(tileRoots[i - TILE + 1]).w);
+      let sum = weighted(rootsAt(tileRoots[i])) + weighted(near);
       if (sum == 0.0) {
         tilePressure[i] = vec4f(0.0);
         continue;
       }
-      let r = RELAX * CARRY * sum;
-      let off = tileFlux[i][0] + tileFlux[i][1] + tileFlux[i][2] + tileFlux[i][3]
-        - tileFlux[i - 1][0] - tileFlux[i - TILE][1] - tileFlux[i - TILE - 1][2] - tileFlux[i - TILE + 1][3];
+      let r = exact(vec4f(RELAX * CARRY * sum)).x;
+      let inv = exact(vec4f(1.0 / r)).x;
+      let off = exact(sumOf(tileFlux[i][0], tileFlux[i][1], tileFlux[i][2], tileFlux[i][3])
+        - sumOf(tileFlux[i - 1][0], tileFlux[i - TILE][1], tileFlux[i - TILE - 1][2], tileFlux[i - TILE + 1][3]));
       if ((tileRoots[i].x & GIVES) != 0u) {
-        tilePressure[i] = pushed(inside(corner + vec2i(x, y)), tilePressure[i], off, r);
+        tilePressure[i] = pushed(inside(corner + vec2i(x, y)), tilePressure[i], off, r, inv);
       } else {
-        tilePressure[i] -= off / r;
+        tilePressure[i] -= exact(off * inv);
       }
     }
   }

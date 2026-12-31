@@ -1287,17 +1287,19 @@ differ in these points:
   sources as variants (`//#if THICK` in `agents.wgsl`, `//#if CROWD` in `diffuse.wgsl`, `#if THICK` in `agents.frag`,
   `#if CROWD` in `diffuse.frag`). They draw in the same order. Without a rule each pass compiles from the lines of the
   code before, except for the six lanes at the end of `Params`.
-- **The solver of the joined rules (8.9, rule 6) runs on WebGPU only so far** (`//#if JOINED` in `flow.wgsl` and `tubes.wgsl`, ADR
-  0143). On WebGL2 the joined rules still run the solver of 8.3, with the base conductance of the setting.
+- The solver of the joined rules (8.9, rule 6) is a variant on both backends (`//#if JOINED` in `flow.wgsl` and `tubes.wgsl`,
+  `#if JOINED` in `flow.frag` and `tubes.frag`, ADR 0143). WebGPU runs two iterations in a pass, WebGL2 one per draw. **Memory,
+  pressure and flux have the same bits on both** (`joined.gpu.test.ts`). The compilers of a graphics card put sums and products in
+  another order, so both shaders mark each step of the sums with `exact()`. The CPU copy differs in the last bits, because a
+  graphics card does not round a quotient and a root to the nearest number.
 - The joined rules (8.9) and the repellent of slime (6.13) are variants too: `TRAIL`, `BACK` and `REPEL`
   (`src/engine/agent-rules.ts`). They draw in the same order on both backends. Where agents share cells no claim conflicts,
-  so with the same solver both gave the same number of living agents and of cells with a tube over the scene Living dish to
-  step 1,500.
+  so both give the same number of living agents and of cells with a tube over the scene Living dish to step 1,500 (6 seeds).
 
 - The placement of the cut (7.2) reads the trail in every pass that looks for the spot: on WebGPU `claim`, `settle`,
   `pay` and `reborn`, on WebGL2 the agent pass and the claim points. All read the trail of the step before.
 
-No test compares the bytes of the two backends; the ADRs quote digests of runs made off-line.
+Only the test of this solver compares the bytes of the two backends; the ADRs quote digests of runs made off-line.
 
 ## 13. Tests of the rules
 

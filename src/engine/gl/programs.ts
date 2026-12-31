@@ -2,12 +2,14 @@ import agentLightFrag from './glsl/agent-light.frag?raw';
 import agentLightVert from './glsl/agent-light.vert?raw';
 import agentsFrag from './glsl/agents.frag?raw';
 import bloomFrag from './glsl/bloom.frag?raw';
+import blocksVert from './glsl/blocks.vert?raw';
 import brushGlsl from './glsl/brush.glsl?raw';
 import common from './glsl/common.glsl?raw';
 import countsFrag from './glsl/counts.frag?raw';
 import diffuseFrag from './glsl/diffuse.frag?raw';
 import fillFrag from './glsl/fill.frag?raw';
 import flowFrag from './glsl/flow.frag?raw';
+import fluxGlsl from './glsl/flux.glsl?raw';
 import fullscreen from './glsl/fullscreen.vert?raw';
 import growthFrag from './glsl/growth.frag?raw';
 import growthGlsl from './glsl/growth.glsl?raw';
@@ -39,6 +41,7 @@ import tubesFrag from './glsl/tubes.frag?raw';
 import viewGlsl from './glsl/view.glsl?raw';
 import wallsFrag from './glsl/walls.frag?raw';
 import { FLOW } from '../flow';
+import { JOINED } from '../joined';
 import type { AgentRule } from '../agent-rules';
 import type { DoorRule } from '../supply';
 import { STREAM, TUBE_TILE, TUBE_WINDOW, TUBES } from '../tubes';
@@ -66,6 +69,14 @@ const TUBE_DEFINES =
   `#define RADIUS ${literal(TUBES.radius)}\n#define EDGE ${literal(TUBES.edge)}\n#define SHEET ${literal(TUBES.sheet)}\n` +
   `#define SPAN ${literal(TUBES.span)}\n#define BODY_LOW ${literal(FLOW.bodyLow)}\n#define FAST ${literal(STREAM.fast)}\n` +
   `#define TILE ${String(TUBE_TILE)}\n#define WINDOW ${String(TUBE_WINDOW)}\n`;
+
+/**
+ * The defines of the passes with the joined rules (ADR 0143), and the store of the flux: CARRY is JOINED.carry, and STIFF is
+ * RELAX · CARRY of flow.wgsl.
+ */
+const JOINED_LINES =
+  `#define EIGHT 1\n#define JOINED 1\n#define CARRY ${literal(JOINED.carry)}\n` +
+  `#define STIFF ${literal(JOINED.relax * JOINED.carry)}\n${fluxGlsl}`;
 
 export interface Program {
   program: WebGLProgram;
@@ -121,19 +132,38 @@ export interface Order {
   gather: Program;
 }
 
-/** The passes of the flow in the tubes (flow.frag, ADR 0029). */
+/** The passes that every flow in the tubes runs (flow.frag, ADR 0029). Its update and its solver: PlainFlow and JoinedFlow. */
 export interface FlowPrograms {
   /** PASS 2 to 4: the hits of the blocks of the list of cells, the lanes of each site, and the port of every site and
    *  strain (decision 17). */
   blocks: Program;
   lanes: Program;
   sites: Program;
+  /** The claim points whose agents the flow brings to life (FLOW in tools.glsl). */
+  points: Program;
+}
+
+/** The passes of the flow of a strain (flow.frag), but not with the joined rules. */
+export interface PlainFlow {
   /** PASS 0: the memory of each cell. */
   update: Program;
   /** PASS 1: one iteration of the pressure. */
   pressure: Program;
-  /** The claim points whose agents the flow brings to life (FLOW in tools.glsl). */
-  points: Program;
+}
+
+/** The passes of the flow of a strain with the joined rules (JOINED in flow.frag, ADR 0143). */
+export interface JoinedFlow {
+  /** PASS 0: the memory of each cell, from the stored flux. */
+  update: Program;
+  /** PASS 6 and 7: the quarters with a tube, and the blocks at work. */
+  quarters: Program;
+  blocks: Program;
+  /** PASS 8, over the blocks (blocks.vert): the roots of the conductances. */
+  links: Program;
+  /** PASS 9: the levels of the pressure. */
+  levels: Program;
+  /** PASS 10, over the blocks: one iteration of the flux and of the pressure. */
+  solve: Program;
 }
 
 /** The passes of the territory (territory.frag, owners.vert, ADR 0068), and the passes that read it. */
@@ -239,6 +269,10 @@ export interface Programs {
   growth: () => Growth;
   /** The passes of the flow in the tubes, compiled at their first use: only scenes with the flow need them. */
   flow: () => FlowPrograms;
+  /** PASS 0 and 1 of flow.frag over 4 neighbours and without the sinks, compiled at their first use. */
+  flowPlain: () => PlainFlow;
+  /** The passes with the joined rules (`rules`: supply.ts supplyRules()), compiled at their first use (ADR 0143). */
+  flowJoined: (rules: readonly DoorRule[]) => JoinedFlow;
   /** The passes of the picture of the tubes, compiled at their first use, with the numbers of tubes.ts. */
   tubes: () => TubePrograms;
   /**
@@ -305,9 +339,11 @@ export interface Programs {
    * PASS 0 and 1 of flow.frag over 8 neighbours (EIGHT, ADR 0086), with the sinks of the rules of stage 4 (`sinks`,
    * TERRITORY) or without them, compiled at their first use: one scene has 8 neighbours (ADR 0087).
    */
-  flowEight: (sinks: boolean) => { update: Program; pressure: Program };
+  flowEight: (sinks: boolean) => PlainFlow;
   /** PASS 2 of tubes.frag over 8 neighbours (EIGHT, ADR 0086), compiled at its first use. */
   tubeStreamEight: () => Program;
+  /** PASS 2 of tubes.frag from the stored flux of the joined rules (JOINED, ADR 0143), compiled at its first use. */
+  tubeStreamJoined: () => Program;
   diffuse: Program;
   /** The diffusion pass with covered food (COVERED in diffuse.frag, ADR 0022), compiled at its first use. */
   covered: () => Program;
@@ -611,9 +647,12 @@ export interface Later {
   growth: Lazy<Growth>;
   growthFlowing: Lazy<Program>;
   flow: Lazy<FlowPrograms>;
+  flowPlain: Lazy<PlainFlow>;
+  flowJoined: (rules: readonly DoorRule[]) => Lazy<JoinedFlow>;
   tubes: Lazy<TubePrograms>;
   tubeStream: Lazy<Program>;
   tubeStreamEight: Lazy<Program>;
+  tubeStreamJoined: Lazy<Program>;
   slime: Lazy<Program>;
   slimeAmount: Lazy<Program>;
   slimeFront: Lazy<Program>;
@@ -629,7 +668,7 @@ export interface Later {
   flowSupply: (rules: readonly DoorRule[], sinks: boolean, eight: boolean) => Lazy<Program>;
   territory: Lazy<TerritoryPrograms>;
   sinks: Lazy<SinkPrograms>;
-  flowEight: (sinks: boolean) => Lazy<{ update: Program; pressure: Program }>;
+  flowEight: (sinks: boolean) => Lazy<PlainFlow>;
   covered: Lazy<Program>;
   crowd: (covered: boolean) => Lazy<Program>;
   view: Lazy<Program>;
@@ -703,10 +742,24 @@ export function compile(gl: GL): Programs {
       blocks: sim('#define PASS 2\n' + flowFrag),
       lanes: sim('#define PASS 3\n' + flowFrag),
       sites: sim('#define PASS 4\n' + flowFrag),
-      update: sim('#define PASS 0\n' + flowFrag),
-      pressure: sim('#define PASS 1\n' + flowFrag),
       points: [V + common + '#define FLOW 1\n' + toolsGlsl + pointsVert, V + common + pointsFrag],
     })),
+    flowPlain: lazy<PlainFlow>(gl, () => ({
+      update: sim('#define PASS 0\n' + flowFrag),
+      pressure: sim('#define PASS 1\n' + flowFrag),
+    })),
+    flowJoined: keyed((rules) => {
+      const pass = (k: number) => `#define PASS ${String(k)}\n${JOINED_LINES}${defined(rules)}${flowFrag}`;
+      const overBlocks = (k: number): Source => [V + common + blocksVert, V + common + pass(k)];
+      return lazy<JoinedFlow>(gl, () => ({
+        update: sim(pass(0)),
+        quarters: sim(pass(6)),
+        blocks: sim(pass(7)),
+        links: overBlocks(8),
+        levels: sim(pass(9)),
+        solve: overBlocks(10),
+      }));
+    }),
     tubes: lazy<TubePrograms>(gl, () => ({
       roots: sim(`#define PASS 0\n${TUBE_DEFINES}${tubesFrag}`),
       rows: sim(`#define PASS 3\n${TUBE_DEFINES}${tubesFrag}`),
@@ -715,6 +768,7 @@ export function compile(gl: GL): Programs {
     })),
     tubeStream: lazyOne(gl, () => sim(`#define PASS 2\n${TUBE_DEFINES}${tubesFrag}`)),
     tubeStreamEight: lazyOne(gl, () => sim(`#define PASS 2\n#define EIGHT 1\n${TUBE_DEFINES}${tubesFrag}`)),
+    tubeStreamJoined: lazyOne(gl, () => sim(`#define PASS 2\n${JOINED_LINES}${TUBE_DEFINES}${tubesFrag}`)),
     slime: lazyOne(gl, () => sim(`#define PASS 0\n${slimeFrag}`)),
     slimeAmount: lazyOne(gl, () => sim(`#define PASS 1\n${amountGlsl}${slimeFrag}`)),
     slimeFront: lazyOne(gl, () => sim(`#define PASS 2\n${amountGlsl}${slimeFrag}`)),
@@ -771,7 +825,7 @@ export function compile(gl: GL): Programs {
     })),
     flowEight: keyed((withSinks: boolean) => {
       const defines = `#define EIGHT 1\n${withSinks ? '#define TERRITORY 1\n' : ''}`;
-      return lazy<{ update: Program; pressure: Program }>(gl, () => ({
+      return lazy<PlainFlow>(gl, () => ({
         update: sim(`#define PASS 0\n${defines}${flowFrag}`),
         pressure: sim(`#define PASS 1\n${defines}${flowFrag}`),
       }));
@@ -811,6 +865,8 @@ export function compile(gl: GL): Programs {
     growth: () => later.growth(),
     growthFlowing: () => later.growthFlowing(),
     flow: () => later.flow(),
+    flowPlain: () => later.flowPlain(),
+    flowJoined: (rules) => later.flowJoined(rules)(),
     tubes: () => later.tubes(),
     tubeStream: () => later.tubeStream(),
     slime: () => later.slime(),
@@ -830,6 +886,7 @@ export function compile(gl: GL): Programs {
     sinks: () => later.sinks(),
     flowEight: (withSinks) => later.flowEight(withSinks)(),
     tubeStreamEight: () => later.tubeStreamEight(),
+    tubeStreamJoined: () => later.tubeStreamJoined(),
     diffuse: one('diffuse'),
     covered: () => later.covered(),
     crowd: (withCovered) => later.crowd(withCovered)(),

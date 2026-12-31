@@ -4,6 +4,11 @@
 // per block of the list of cells and strain; PASS 3 looks at the blocks of a site, a texel per site, strain and lane
 // of 64; PASS 4 takes the least of the lanes, a texel per site and strain. PASS 5, only with the rules of stage 4, is
 // what the sensors read of the flow of a strain (`takes` in flow.wgsl, ADR 0075).
+//
+// With the joined rules (JOINED, ADR 0143) the solver runs in place of PASS 1 (`find`, `gather`, `links` and `solve` in
+// flow.wgsl). A texel per block of 8 × 8 cells: PASS 6 finds the quarters with a tube, and PASS 7 the blocks at work.
+// PASS 8 gives the roots of the conductances, PASS 9 the levels of the pressure, and PASS 10 is one iteration. PASS 8 and
+// PASS 10 draw a square for each block (blocks.vert), so a block at rest costs nothing.
 
 // The flow takes the sinks of its strain while the rules of stage 4 run (ADR 0070; `//#if TERRITORY` in
 // ../../shaders/flow.wgsl): programs.ts compiles the update and the pressure with it, and gl/sim.ts uses them only
@@ -23,6 +28,14 @@
 #endif
 #ifndef SHUT
 #define SHUT 0
+#endif
+// The solver of the joined rules (`//#if JOINED` in ../../shaders/flow.wgsl, ADR 0143), always with EIGHT and with flux.glsl
+// before this file: programs.ts compiles the update and the solver with it, and gl/sim.ts uses them only then.
+#ifndef JOINED
+#define JOINED 0
+#endif
+#if JOINED
+precision highp usampler2D;
 #endif
 layout(std140) uniform Flow {
   vec4 a; // I0, gamma, rate, recover
@@ -45,7 +58,11 @@ layout(std140) uniform Flow {
 uniform sampler2D env;
 uniform sampler2D memory; // x flow memory, y tube body, z conductivity, w above 0 the roles of a site that gives or takes
 #if PASS == 0
+#if JOINED
+uniform usampler2DArray fluxIn; // the flux that the solver keeps (flux.glsl)
+#else
 uniform sampler2D pressureIn;
+#endif
 uniform sampler2D trail;
 #elif PASS == 1
 uniform sampler2D pressureIn;
@@ -55,7 +72,22 @@ uniform int recentre;
 #elif PASS == 5
 // The pressure of the strain as the flow of the step before left it.
 uniform sampler2D pressureIn;
-#else
+#elif PASS == 7
+uniform usampler2D quarters; // PASS 6
+uniform usampler2D blocksBefore; // PASS 7 of the step before, for the same strain
+#elif PASS == 8
+uniform usampler2D blocks; // PASS 7
+#elif PASS == 9
+uniform sampler2D pressureIn;
+// 1 in the first iteration of a step.
+uniform int first;
+#elif PASS == 10
+uniform sampler2D pressureIn;
+uniform usampler2DArray fluxIn;
+uniform usampler2D roots; // PASS 8
+uniform sampler2D levels; // PASS 9
+uniform int first;
+#elif PASS < 5
 // The cells of every site, as indices y · W + x, W per row of the texture, and −1 for no cell (siteCells in
 // flow.wgsl).
 uniform sampler2D cells;
@@ -76,7 +108,7 @@ uniform sampler2D lanes;
 // The ports of the step before (`ports` in flow.wgsl): texel (site, strain), x the port, y the port before it.
 uniform sampler2D portsIn;
 #endif
-#if PASS < 2
+#if PASS < 2 || PASS == 9
 // The ports of this step: texel (site, strain), x the port of the site, y its port in the step before; −1 for none.
 uniform sampler2D ports;
 #endif
@@ -95,11 +127,18 @@ uniform sampler2D rates;
 // Lane s of two targets, which gl/sim.ts masks to the lane of the strain of the pass.
 layout(location = 0) out vec4 result;
 layout(location = 1) out vec4 share;
+#elif PASS == 10
+layout(location = 0) out vec4 result; // the pressure
+layout(location = 1) out uvec4 word0; // word k of the flux of the 4 own edges
+layout(location = 2) out uvec4 word1;
+layout(location = 3) out uvec4 word2;
+#elif PASS >= 6 && PASS <= 8
+out uvec4 result;
 #else
 out vec4 result;
 #endif
 
-#if PASS < 2
+#if PASS < 2 || PASS == 9
 // The port of site i for the strain of the pass in this step, or −1 (port in flow.wgsl).
 int port(int i) { return int(texelFetch(ports, ivec2(i, int(U.f.z)), 0).x); }
 #endif
@@ -117,7 +156,7 @@ float edge(float a, float b) {
   if (a <= 0.0 || b <= 0.0) return 0.0;
   return 2.0 * a * b / (a + b);
 }
-#if EIGHT && PASS < 2
+#if EIGHT && (PASS < 2 || PASS == 8 || PASS == 10)
 
 // The weights of an axis edge and of a diagonal edge over 8 neighbours (AXIS and DIAG in flow.wgsl, ADR 0086). U.g.w is
 // 1 then: no pass reads it, the CPU copy does.
@@ -130,6 +169,17 @@ ivec2 diagonalXY(ivec2 p, ivec2 o, ivec2 a, ivec2 b) {
   if (a.x < 0 || b.x < 0) return ivec2(-1);
   return openXY(p + o);
 }
+#endif
+#if PASS == 8 || PASS == 10
+
+// The sign bit of the first half of the roots says that the cell gives or takes (GIVES in flow.wgsl).
+const uint GIVES = 0x8000u;
+#endif
+#if PASS == 9 || PASS == 10
+
+// The value v as it is: no compiler joins or reorders what stands on its two sides (exact in flow.wgsl, with the reason).
+vec4 exact(vec4 v) { return uintBitsToFloat(floatBitsToUint(v) ^ P.slime.w); }
+vec4 sumOf(vec4 a, vec4 b, vec4 c, vec4 d) { return exact(exact(exact(a + b) + c) + d); }
 #endif
 #if TERRITORY && (PASS == 1 || PASS == 5)
 
@@ -147,6 +197,39 @@ float taken(ivec2 p) {
 }
 #endif
 
+#if PASS == 1 || PASS == 8
+// The edge for the pressure iteration: both cells with the ghost conductivity; 0 without a neighbour.
+float ghostEdge(float a, ivec2 q) {
+  if (q.x < 0) return 0.0;
+  return edge(a + U.b.z, texelFetch(memory, q, 0).z + U.b.z);
+}
+#endif
+#if PASS == 1 || PASS == 10
+
+// The roles of a site's cell as a sign per lane: +1 gives, −1 takes, 0 neither.
+vec4 roleSigns(float code) {
+  uint c = uint(code);
+  uvec4 d = uvec4(c % 3u, (c / 3u) % 3u, (c / 9u) % 3u, (c / 27u) % 3u);
+  return vec4(equal(d, uvec4(1u))) - vec4(equal(d, uvec4(2u)));
+}
+#endif
+#if PASS == 1 || PASS == 9
+
+// The cell whose pressure the first two iterations of a step take off: the port of the first site that gives or
+// takes, else the cell of the uniform block (referenceCell in flow.wgsl).
+ivec2 referenceCell() {
+  int n = int(U.d.w);
+  for (int i = 0; i < 64; i++) {
+    if (i >= n) break;
+    int c = port(i);
+    if (c < 0) continue;
+    ivec2 s = cellCoord(c);
+    if (texelFetch(memory, s, 0).w > 0.0) return s;
+  }
+  return ivec2(U.f.xy);
+}
+#endif
+
 #if PASS == 0
 // The conductivity of the cell at q (openXY), 0 for none.
 float conductivity(ivec2 q) {
@@ -155,6 +238,31 @@ float conductivity(ivec2 q) {
 }
 #if EIGHT
 
+#if JOINED
+// The stored flux of the own edge k of the cell at q (fluxOf in flow.wgsl).
+vec4 fluxOf(ivec2 q, int k) { return unpackF(fluxWords(fluxIn, q, k)); }
+
+// The sum of the sizes of the fluxes over the edges of the cell p, whose conductivity is g, from the flux that the solver
+// keeps (carried in flow.wgsl).
+vec4 carried(ivec2 p, float g, ivec2 qe, ivec2 qw, ivec2 qs, ivec2 qn) {
+  vec4 f = vec4(0.0);
+  if (g <= 0.0) return f;
+  ivec2 qse = diagonalXY(p, ivec2(1, 1), qe, qs);
+  ivec2 qnw = diagonalXY(p, ivec2(-1, -1), qw, qn);
+  ivec2 qsw = diagonalXY(p, ivec2(-1, 1), qw, qs);
+  ivec2 qne = diagonalXY(p, ivec2(1, -1), qe, qn);
+  if (conductivity(qe) > 0.0) f += abs(fluxOf(p, 0));
+  if (conductivity(qs) > 0.0) f += abs(fluxOf(p, 1));
+  if (conductivity(qse) > 0.0) f += abs(fluxOf(p, 2));
+  if (conductivity(qsw) > 0.0) f += abs(fluxOf(p, 3));
+  if (conductivity(qw) > 0.0) f += abs(fluxOf(qw, 0));
+  if (conductivity(qn) > 0.0) f += abs(fluxOf(qn, 1));
+  if (conductivity(qnw) > 0.0) f += abs(fluxOf(qnw, 2));
+  if (conductivity(qne) > 0.0) f += abs(fluxOf(qne, 3));
+  return f;
+}
+#else
+
 // The size of the flux per lane over the diagonal edge from the cell whose conductivity is g and whose pressure is pc to
 // the cell q (diagonalXY()), without its weight; 0 without the edge (diagonalFlux in flow.wgsl).
 vec4 diagonalFlux(float g, vec4 pc, ivec2 q) {
@@ -162,6 +270,7 @@ vec4 diagonalFlux(float g, vec4 pc, ivec2 q) {
   if (e <= 0.0) return vec4(0.0);
   return abs(e * (pc - texelFetch(pressureIn, q, 0)));
 }
+#endif
 #endif
 
 // Whether the plasmodium covers site i: a cell of the site held food and a tube in the step before (covered in
@@ -289,6 +398,9 @@ void main() {
   ivec2 qs = openXY(p + ivec2(0, 1));
   ivec2 qn = openXY(p + ivec2(0, -1));
   // The flux through the cell per lane: half the sum of the absolute fluxes over its edges.
+#if JOINED
+  vec4 flux = carried(p, m.z, qe, qw, qs, qn);
+#else
   vec4 pc = texelFetch(pressureIn, p, 0);
   vec4 flux = vec4(0.0);
   float ge = edge(m.z, conductivity(qe));
@@ -306,6 +418,7 @@ void main() {
     + diagonalFlux(m.z, pc, diagonalXY(p, ivec2(-1, 1), qw, qs))
     + diagonalFlux(m.z, pc, diagonalXY(p, ivec2(1, -1), qe, qn));
   flux = AXIS * flux + DIAG * across;
+#endif
 #endif
   flux *= 0.5;
   // f(Q) per lane and its mean. pow(0, gamma) is 0 by hand: GLSL leaves it undefined.
@@ -341,19 +454,6 @@ void main() {
   result = vec4(d, body, g, code);
 }
 #elif PASS == 1
-// The edge for the pressure iteration: both cells with the ghost conductivity; 0 without a neighbour.
-float ghostEdge(float a, ivec2 q) {
-  if (q.x < 0) return 0.0;
-  return edge(a + U.b.z, texelFetch(memory, q, 0).z + U.b.z);
-}
-
-// The roles of a site's cell as a sign per lane: +1 gives, −1 takes, 0 neither.
-vec4 roleSigns(float code) {
-  uint c = uint(code);
-  uvec4 d = uvec4(c % 3u, (c / 3u) % 3u, (c / 9u) % 3u, (c / 27u) % 3u);
-  return vec4(equal(d, uvec4(1u))) - vec4(equal(d, uvec4(2u)));
-}
-
 // The share of its flux that the site at this port gives or takes, per lane: all of it while its pressure lies within
 // the limit U.g.y of the mean pressure of the sites that give or take in at least one lane, and none beyond (headroom
 // in flow.wgsl).
@@ -401,20 +501,6 @@ float sinksAndSources(ivec2 p, float g) {
   return q;
 }
 #endif
-
-// The cell whose pressure the first two iterations of a step take off: the port of the first site that gives or
-// takes, else the cell of the uniform block (referenceCell in flow.wgsl).
-ivec2 referenceCell() {
-  int n = int(U.d.w);
-  for (int i = 0; i < 64; i++) {
-    if (i >= n) break;
-    int c = port(i);
-    if (c < 0) continue;
-    ivec2 s = cellCoord(c);
-    if (texelFetch(memory, s, 0).w > 0.0) return s;
-  }
-  return ivec2(U.f.xy);
-}
 
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -514,6 +600,180 @@ void main() {
     }
   }
   result = vec4(hit, 0.0, 0.0, 0.0);
+}
+#elif PASS == 6
+// The quarters of the block in which a cell conducts, as 4 bits: north-west, north-east, south-west, south-east (find in
+// flow.wgsl).
+void main() {
+  ivec2 b = ivec2(gl_FragCoord.xy);
+  uint quarters = 0u;
+  for (int k = 0; k < 64; k++) {
+    ivec2 o = ivec2(k % 8, k / 8);
+    ivec2 p = 8 * b + o;
+    if (p.x >= W() || p.y >= H()) continue;
+    if (texelFetch(memory, p, 0).z > 0.0) quarters |= 1u << (o.x / 4 + 2 * (o.y / 4));
+  }
+  result = uvec4(quarters, 0u, 0u, 0u);
+}
+#elif PASS == 7
+// The quarters that lie next to the block, for the 3 × 3 blocks around it.
+const uint NEAR[9] = uint[9](8u, 12u, 4u, 10u, 15u, 5u, 2u, 3u, 1u);
+
+// What the block does for the strain of the pass: 1 while it works, 2 in the step in which it stops, else 0 (gather in
+// flow.wgsl, where the rule is described).
+void main() {
+  ivec2 b = ivec2(gl_FragCoord.xy);
+  ivec2 n = textureSize(quarters, 0);
+  bool periodic = P.cfg.z == 0u;
+  bool on = false;
+  for (int k = 0; k < 9; k++) {
+    ivec2 q = b + ivec2(k % 3 - 1, k / 3 - 1);
+    if (periodic) q = (q + n) % n;
+    if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, n))) continue;
+    on = on || (texelFetch(quarters, q, 0).r & (periodic ? 15u : NEAR[k])) != 0u;
+  }
+  bool was = texelFetch(blocksBefore, b, 0).r == 1u;
+  result = uvec4(on ? 1u : was ? 2u : 0u, 0u, 0u, 0u);
+}
+#elif PASS == 8
+bool working(ivec2 q) { return texelFetch(blocks, q / 8, 0).r == 1u; }
+
+// The 4 roots as half floats (packRoots in flow.wgsl). The rounding is by hand, to the nearest and to the even one of two.
+uvec2 packRoots(vec4 v) {
+  uvec4 b = floatBitsToUint(v);
+  vec4 r = uintBitsToFloat((b + 0xfffu + ((b >> 13u) & 1u)) & 0xffffe000u);
+  return uvec2(packHalf2x16(r.xy), packHalf2x16(r.zw));
+}
+
+// The roots of the conductances of the own edges, which stay the same for all iterations of a step (links in flow.wgsl). A
+// block that stops gets none: then the first two iterations leave no pressure and no flux in both copies.
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  result = uvec4(0u);
+  if (!working(p)) return;
+  vec4 s = vec4(0.0);
+  vec4 m = texelFetch(memory, p, 0);
+  if (openXY(p).x >= 0) {
+    ivec2 qe = openXY(p + ivec2(1, 0));
+    ivec2 qw = openXY(p + ivec2(-1, 0));
+    ivec2 qs = openXY(p + ivec2(0, 1));
+    ivec2 to[4] = ivec2[4](qe, qs, diagonalXY(p, ivec2(1, 1), qe, qs), diagonalXY(p, ivec2(-1, 1), qw, qs));
+    for (int k = 0; k < 4; k++) {
+      if (to[k].x >= 0 && working(to[k])) s[k] = sqrt(ghostEdge(m.z, to[k]));
+    }
+  }
+  result.xy = packRoots(s);
+  if (m.w > 0.0) result.x |= GIVES;
+}
+#elif PASS == 9
+// Before every second iteration, as a pass of flow.wgsl runs two. Texel 0: the mean pressure of the sites that give or take
+// (meanLevel). Texel 1: the pressure of the reference cell at the start of the step, which the first iteration takes off
+// every pressure that it reads (startLevel); 0 later in the step.
+void main() {
+  vec4 start = first == 1 ? texelFetch(pressureIn, referenceCell(), 0) : vec4(0.0);
+  if (int(gl_FragCoord.x) == 1) {
+    result = start;
+    return;
+  }
+  vec4 level = vec4(0.0);
+  float count = 0.0;
+  int n = int(U.d.w);
+  for (int i = 0; i < 64; i++) {
+    if (i >= n) break;
+    int c = port(i);
+    if (c < 0) continue;
+    ivec2 s = cellCoord(c);
+    if (texelFetch(memory, s, 0).w > 0.0) {
+      level = exact(level + exact(texelFetch(pressureIn, s, 0) - start));
+      count += 1.0;
+    }
+  }
+  result = level / max(1.0, count);
+}
+#elif PASS == 10
+const vec4 WEIGHTS = vec4(AXIS, AXIS, DIAG, DIAG);
+const vec4 SPEEDS = CARRY * WEIGHTS;
+
+// The sum of 4 roots with the weights of their edges.
+float weighted(vec4 v) {
+  vec4 w = exact(v * WEIGHTS);
+  return sumOf(w.xxxx, w.yyyy, w.zzzz, w.wwww).x;
+}
+
+vec4 rootsAt(uvec2 w) { return vec4(unpackHalf2x16(w.x & ~GIVES), unpackHalf2x16(w.y)); }
+vec4 rootsOf(ivec2 q) { return rootsAt(texelFetch(roots, q, 0).xy); }
+
+// The flux that a food gives, solved together with the pressure of its cell (limitAt in flow.wgsl).
+vec4 limitAt(vec4 level, vec4 acc, float sum, float inv, vec4 signs, float much) {
+  vec4 rest = signs * exact(exact(acc * inv) - level);
+  vec4 most = exact(vec4(much * inv));
+  vec4 full = exact(rest + most);
+  vec4 part = exact(rest + exact(exact(most * U.g.y) * U.g.z)) / exact(1.0 + exact(most * U.g.z));
+  vec4 there = mix(full, part, greaterThan(full, vec4(U.g.y - 1.0 / U.g.z)));
+  there = mix(there, rest, greaterThanEqual(rest, vec4(U.g.y)));
+  return exact(signs * exact(there - rest) * sum);
+}
+
+// One iteration at a cell (solve in flow.wgsl, where the solver is described): the flux of its 4 own edges and of the 4 edges
+// that end at it, then its pressure. The neighbour computes the same flux for the edge that it owns, to the last bit.
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  ivec2 n = ivec2(W(), H());
+  result = vec4(0.0);
+  word0 = word1 = word2 = uvec4(0u);
+  uvec2 mine = texelFetch(roots, p, 0).xy;
+  vec4 s = rootsAt(mine);
+  // The cells whose own edges end here: west, north, north-west, north-east.
+  ivec2 qw = wrapCell(p + ivec2(-1, 0), n);
+  ivec2 qn = wrapCell(p + ivec2(0, -1), n);
+  ivec2 qnw = wrapCell(p + ivec2(-1, -1), n);
+  ivec2 qne = wrapCell(p + ivec2(1, -1), n);
+  vec4 t = vec4(rootsOf(qw).x, rootsOf(qn).y, rootsOf(qnw).z, rootsOf(qne).w);
+  float sum = weighted(s) + weighted(t);
+  // A cell without an edge holds no pressure and no flux.
+  if (sum == 0.0) return;
+  vec4 start = first == 1 ? texelFetch(levels, ivec2(1, 0), 0) : vec4(0.0);
+  vec4 pc = exact(texelFetch(pressureIn, p, 0) - start);
+  vec4 a = s / (s + CARRY);
+  vec4 g = exact(exact(a * s) * SPEEDS);
+  uvec4 was0 = texelFetch(fluxIn, ivec3(p, 0), 0);
+  uvec4 was1 = texelFetch(fluxIn, ivec3(p, 1), 0);
+  uvec4 was2 = texelFetch(fluxIn, ivec3(p, 2), 0);
+  ivec2 to[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(1, 1), ivec2(-1, 1));
+  vec4 own[4];
+  uvec3 kept[4];
+  for (int k = 0; k < 4; k++) {
+    own[k] = vec4(0.0);
+    kept[k] = uvec3(0u);
+    if (s[k] == 0.0) continue;
+    vec4 there = exact(texelFetch(pressureIn, wrapCell(p + to[k], n), 0) - start);
+    own[k] = exact(exact(a[k] * unpackF(uvec3(was0[k], was1[k], was2[k]))) + exact(g[k] * (pc - there)));
+    kept[k] = packF(own[k]);
+  }
+  word0 = uvec4(kept[0].x, kept[1].x, kept[2].x, kept[3].x);
+  word1 = uvec4(kept[0].y, kept[1].y, kept[2].y, kept[3].y);
+  word2 = uvec4(kept[0].z, kept[1].z, kept[2].z, kept[3].z);
+  vec4 b = t / (t + CARRY);
+  vec4 h = exact(exact(b * t) * SPEEDS);
+  ivec2 from[4] = ivec2[4](qw, qn, qnw, qne);
+  vec4 into[4];
+  for (int k = 0; k < 4; k++) {
+    into[k] = vec4(0.0);
+    if (t[k] == 0.0) continue;
+    vec4 there = exact(texelFetch(pressureIn, from[k], 0) - start);
+    into[k] = exact(exact(b[k] * unpackF(fluxWords(fluxIn, from[k], k))) + exact(h[k] * (there - pc)));
+  }
+  // The pressure moves by what leaves the cell, before the flux is stored.
+  vec4 off = exact(sumOf(own[0], own[1], own[2], own[3]) - sumOf(into[0], into[1], into[2], into[3]));
+  float r = exact(vec4(STIFF * sum)).x;
+  float inv = exact(vec4(1.0 / r)).x;
+  if ((mine.x & GIVES) != 0u) {
+    vec4 acc = exact(exact(r * pc) - off);
+    vec4 level = texelFetch(levels, ivec2(0, 0), 0);
+    result = exact(acc + limitAt(level, acc, r, inv, roleSigns(texelFetch(memory, p, 0).w), U.a.x)) * inv;
+  } else {
+    result = pc - exact(off * inv);
+  }
 }
 #elif PASS == 3
 // Lane l of site i and strain s: every 64th block of the site from the block l on, up to the first block with a hit

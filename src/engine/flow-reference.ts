@@ -597,7 +597,7 @@ export function flowCarry(
           const s = roots[c * 4 + e] ?? 0;
           if (s === 0) continue;
           const a = f(s / f(s + carry));
-          const g = f(f(f(a * s) * carry) * (weights[e] ?? 0));
+          const g = f(f(a * s) * f(carry * (weights[e] ?? 0)));
           const [dx, dy] = OWN[e] ?? [0, 0];
           const to = wrapped(x + dx, y + dy);
           const at = c * 16 + e * 4;
@@ -614,31 +614,33 @@ export function flowCarry(
         const own = c * 4;
         const from = FROM.map(([dx, dy]) => wrapped(x + dx, y + dy));
         const mine = weights.reduce((a, wt, e) => f(a + f((roots[own + e] ?? 0) * wt)), 0);
-        const other = (e: number) => roots[(from[e] ?? 0) * 4 + e] ?? 0;
-        const sum = f(f(mine + f(AXIS * f(other(0) + other(1)))) + f(DIAG * f(other(2) + other(3))));
+        const other = weights.reduce((a, wt, e) => f(a + f((roots[(from[e] ?? 0) * 4 + e] ?? 0) * wt)), 0);
+        const sum = f(mine + other);
         if (sum === 0) continue;
         const r = f(stiff * sum);
+        const inv = f(1 / r);
         const code = memory[own + 3] ?? 0;
         const signs = roleSigns(Math.max(0, code));
         for (let k = 0; k < 4; k++) {
-          let off = 0;
-          for (let e = 0; e < 4; e++) off = f(off + (raw[c * 16 + e * 4 + k] ?? 0));
-          from.forEach((q, e) => (off = f(off - (raw[q * 16 + e * 4 + k] ?? 0))));
+          let [out, into] = [0, 0];
+          for (let e = 0; e < 4; e++) out = f(out + (raw[c * 16 + e * 4 + k] ?? 0));
+          from.forEach((q, e) => (into = f(into + (raw[q * 16 + e * 4 + k] ?? 0))));
+          const off = f(out - into);
           const pc = p[own + k] ?? 0;
           if (!(code > 0)) {
-            next[own + k] = f(pc - f(off / r));
+            next[own + k] = f(pc - f(off * inv));
             continue;
           }
           // What a food gives, solved together with the pressure of its cell (flow.wgsl limitAt()).
           const sign = signs[k] ?? 0;
           const acc = f(f(r * pc) - off);
-          const rest = f(sign * f(f(acc / r) - (level[k] ?? 0)));
-          const most = f(i0 / r);
+          const rest = f(sign * f(f(acc * inv) - (level[k] ?? 0)));
+          const most = f(i0 * inv);
           const full = f(rest + most);
           const part = f(f(rest + f(f(most * limit) * limitScale)) / f(1 + f(most * limitScale)));
           const there = rest >= limit ? rest : full > f(limit - f(1 / limitScale)) ? part : full;
           const given = f(f(sign * f(there - rest)) * r);
-          next[own + k] = f(f(acc + given) / r);
+          next[own + k] = f(f(acc + given) * inv);
         }
       }
     [p, q] = [next, kept];

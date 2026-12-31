@@ -328,6 +328,7 @@ export function packParams(s: Settings, rt: Runtime, buf = new ArrayBuffer(PARAM
   u[slot('slime')] = slimeSteps(s);
   // slime.y: what a cell with slime gives off in a step, in grains (ADR 0134); 0 while slime does not repel.
   u[slot('slime') + 1] = repelGrains(s);
+  // slime.w stays 0: the solver of the joined rules needs a 0 that no compiler knows (flow.wgsl exact(), ADR 0143).
   // The drift of the rules of stage 4 (ADR 0070; ADR 0065, decision 6): per strain the weight of the pressure of its
   // flow in its sensors, as the food weight. One setting for all strains for now. Only the agent passes of the rules
   // read it (agents.wgsl `//#if TERRITORY`).

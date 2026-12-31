@@ -190,10 +190,30 @@ WebGPU a device with 2 GB runs it at up to 768 cells on the long side, no longer
 12.4 / 12.3 / 12.3. That is 11 % more. The dish is full at that step, so most blocks work. Later the net leaves ground free, and that ground costs nothing;
 that time was not measured in the engine.
 
-**WebGL2 does not have it yet.** There the joined rules still run the solver of ADR 0029, with the base conductance of the setting. Its tests carry a TODO.
+**WebGL2 gives the same bits** (2026-12-31). Memory, pressure and flux are equal in every bit over 60 steps in a box and on a periodic grid with 1, 2 and 4 strains, in a dish, and with foods
+that do not meet, also while half of the net stops and wakes up. So the agents are equal too. Living dish at step 500 has the same digests of agents, trail,
+flow memory and pressure on both. The counts at step 1,500, which are the same number on WebGPU and on WebGL2:
 
-26 wrong rules (SM1 to SM26) each fail a test. **One choice has no wrong rule**: without choice 2 the two iterations differ only in the last bits, below what the
-tests can tell from the rounding of the compiler. The comparison of the bits above holds it.
+| Seed          | 101       | 102       | 103       | 104       | 105       | 106       |
+| ------------- | --------- | --------- | --------- | --------- | --------- | --------- |
+| Living agents | 1,254,681 | 1,253,698 | 1,253,684 | 1,251,899 | 1,253,484 | 1,252,797 |
+| Tube cells    | 552,717   | 552,273   | 550,021   | 551,992   | 552,309   | 551,467   |
+| Joined foods  | 9 of 9    | 9 of 9    | 9 of 9    | 9 of 9    | 9 of 9    | 9 of 9    |
+
+At first they were not equal: 8,030 of 12,288 values of the pressure differed after one step. The compiler of a graphics card changes the sums, in WGSL in another way than in GLSL. It computed (α · s) · (0.002 · w) in one and α · (s · (0.002 · w)) in the
+other, and it joined the products and the mean level of the foods with the sums that read them. So both shaders now put each step of a sum through `exact()`, which the compiler cannot see through. They also take one
+inverse for all quotients of a cell, so that no compiler chooses how to divide. On this chip that changes no bit in a cell without food. This moved the last bits of WebGPU. The prototype with the same marks still gives the bits of the engine (the five runs above, without the new food), and its living agents are the same number as before the marks.
+
+**The CPU copy keeps a bound** of 3e-4 for the pressure and the flux. The cause is the graphics card: WGSL lets a quotient and a root miss the nearest float32, and of 20,000 values 28 % of the quotients and 28 % of the roots did on this
+chip. With both rounded to the nearest in a trial, and from the same flow memory, WebGPU gave every bit of the pressure and the flux of the CPU copy in six tests of 60 steps or less. The app does not do that, since it costs work and changes nothing that shows.
+
+**WebGL2 pays 53 %** in Living dish at step 6,000, the median of each run in ms, in turns: before 13.8 / 13.9 / 13.6, after 21.2 / 20.9 / 21.5. An iteration there is a draw of its own, and each edge is computed twice, once
+for each of its cells. A trial of the solver alone had shown the same: 15.7 in place of 8.2 ms. `exact()` costs WebGPU nothing that we can measure: before 12.4 / 12.3 / 12.3, after 12.4 / 12.0 / 12.1.
+
+**Open**: an iteration writes 64 B per pixel. WebGL2 promises the four targets, but an old phone may hold less at once. We could not test one. The app then shows an error that names the cause.
+
+26 wrong rules (SM1 to SM26) of WebGPU and 26 (SN1 to SN26), most of them of WebGL2, each fail a test. **One choice has no wrong rule**: without choice 2 the two iterations differ
+only in the last bits. The equal bits of the two backends hold it now.
 
 ## Consequences
 
@@ -212,7 +232,7 @@ tests can tell from the rounding of the compiler. The comparison of the bits abo
   hours. We chose the pace of the whole net. Experiments need more steps: Tokyo 46,800, which is 26 hours, as in Tero et al. 2010.
 - **Rest is slower too**: when the colony covers fewer than two foods, a starved tube is open again after 127 steps, not after 17.
 - The rule needs two foods. Coarsening network has none, so no tube starves there. In Slime everywhere the front is slow, and the front has no empty tubes.
-- **WebGL2 is slower on Living dish**: 20 to 23 ms per step before ADR 0142. More plasm lives, and each agent costs time.
+- **WebGL2 is slower on Living dish**: 20 to 23 ms per step before ADR 0142, and about 21 ms after it with the new solver.
 - The bristles beside thick tubes become a lace that stays. It is not gone.
 - The change touches no other scene: they run without the joined rules.
 - 26 new wrong rules (EC1 to EC17 in `research/flow/engine/mutate.ts`) each fail a test.

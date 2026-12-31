@@ -3,6 +3,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultSettings, defaultStrain, type Settings } from '../model/params';
 import { WebGl2Backend } from './gl/backend';
+import { program, readTarget, readUint4Target, target, textures, writeTarget } from './gl/gl';
+import fluxGlsl from './gl/glsl/flux.glsl?raw';
+import fullscreen from './gl/glsl/fullscreen.vert?raw';
 import { JOINED } from './joined';
 import { arrived, closedTo, joinedStep, movedOn, type JoinedGround } from './joined-reference';
 import { FLOW, flowRoles, packFlow } from './flow';
@@ -517,8 +520,6 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
     const c = 4;
     expect((await after(0, 1))[c]).toBe(Math.fround(0.005));
     expect((await after(0.01, 1))[c]).toBeCloseTo(0.005 + 3 * JOINED.rate * 0.195, 6);
-    // TODO(ADR 0143): take this line away when flow.frag has the solver of the joined rules.
-    if (kind === 'webgl2') return;
     // With two foods the first step gives them their roles, and from then on the tube adapts, at the same slow rate.
     expect((await after(0.01, 2))[c]).toBeCloseTo((0.005 + JOINED.rate * 0.195) * (1 - JOINED.rate) ** 2, 6);
   }, 240_000);
@@ -553,23 +554,21 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
   }, 240_000);
 });
 
-/**
- * The backends that run the solver of the joined rules (ADR 0143).
- * TODO(ADR 0143): BACKENDS, when flow.frag and tubes.frag have the solver.
- */
-const SOLVED = { webgpu: BACKENDS.webgpu };
-
-describe.each(Object.entries(SOLVED))('the solver of the joined rules on %s (ADR 0143)', (_kind, create) => {
+describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (ADR 0143)', (kind, create) => {
   let backend: Backend;
+  /** On WebGL2 the backend WebGPU, whose bits it must give. One for all tests, since its passes take long to build. */
+  let other: Backend | undefined;
   const live: Sim[] = [];
   beforeAll(async () => {
     backend = await create(document.createElement('canvas'));
+    if (kind === 'webgl2') other = await BACKENDS.webgpu(document.createElement('canvas'));
   }, 600_000);
   afterEach(() => {
     for (const s of live.splice(0)) s.destroy();
   });
   afterAll(() => {
     backend.destroy();
+    other?.destroy();
   });
 
   const everywhere = (_x: number, _y: number) => true;
@@ -587,16 +586,16 @@ describe.each(Object.entries(SOLVED))('the solver of the joined rules on %s (ADR
    * A dish without agents whose trail the test lays anew in each step, so that the tubes stay where the net has them. The
    * CPU copy runs beside it: `step` runs both and gives the largest differences of the memory, the pressure and the flux,
    * each over the largest value of the CPU copy. `where`: the part of the grid where the net has tubes in this step.
-   * Every cell of a block at work starts with some pressure, also one in a wall.
+   * Every cell of a block at work starts with some pressure, also one in a wall. `on`: the backend.
    */
-  async function dish(net: Net, seed = 3) {
+  async function dish(net: Net, seed = 3, on = backend) {
     const { boundary, tube, walls = [], strains = 1 } = net;
     const [w, h] = net.size;
     const s = scene({
       ...{ boundary, seed, layout: 'empty', flowStrength: 24 },
       strains: Array.from({ length: strains }, (_, i) => defaultStrain(i, strains)),
     });
-    const sim = await backend.createSim(s, w, h, 8);
+    const sim = await on.createSim(s, w, h, 8);
     live.push(sim);
     const foods: FoodStroke[] = net.foods.map(([x, y]) => [{ kind: 'food', from: [x, y], to: [x, y], radius: 2 }]);
     const sites = flowSites(foods, w, h, boundary);
@@ -698,6 +697,15 @@ describe.each(Object.entries(SOLVED))('the solver of the joined rules on %s (ADR
       [w - 6, h - 6],
     ] as const;
 
+  /** A ring with a bridge for a dish of 64 × 64 cells, and its foods. */
+  const roundNet = (x: number, y: number) =>
+    Math.abs(Math.hypot(x - 31.5, y - 31.5) - 24) < 1.2 || (y === 31 && x > 6 && x < 57);
+  const roundFoods = [
+    [8, 32],
+    [55, 32],
+    [32, 8],
+  ] as const;
+
   it.each([
     ['box', 1, 64, 48],
     ['box', 2, 64, 48],
@@ -719,19 +727,66 @@ describe.each(Object.entries(SOLVED))('the solver of the joined rules on %s (ADR
   );
 
   it('follows the CPU copy in a dish', async () => {
-    const size = [64, 64] as const;
-    const tube = (x: number, y: number) =>
-      Math.abs(Math.hypot(x - 31.5, y - 31.5) - 24) < 1.2 || (y === 31 && x > 6 && x < 57);
-    const foods = [
-      [8, 32],
-      [55, 32],
-      [32, 8],
-    ] as const;
-    const { most, nets } = await follow({ boundary: 'dish', size, foods, tube }, 60);
+    const net: Net = { boundary: 'dish', size: [64, 64], foods: roundFoods, tube: roundNet };
+    const { most, nets } = await follow(net, 60);
     for (const { now } of nets) expect(top(fluxOf(now))).toBeGreaterThan(1);
     expect(most.memory).toBeLessThan(1e-7);
     expect(Math.max(most.pressure, most.flux)).toBeLessThan(3e-4);
   }, 240_000);
+
+  /** Three foods whose tubes do not meet, so they come to their limit. */
+  const apart = [
+    [8, 10],
+    [32, 24],
+    [55, 37],
+  ] as const;
+  /** A net with a thin wall whose cells touch only at their corners. */
+  const arena = (boundary: 'box' | 'wrap', strains: number): Net => {
+    const size: readonly [number, number] = boundary === 'wrap' ? [60, 44] : [64, 48];
+    const walls: Stroke[] = [{ kind: 'wall', from: [8.5, 19.5], to: [16.5, 27.5], radius: 0.5 }];
+    return { boundary, size, strains, foods: corners(...size), walls, tube: ring(...size) };
+  };
+  const arenas: [name: string, net: Net][] = [
+    ...([1, 2, 4] as const).flatMap((n) =>
+      (['box', 'wrap'] as const).map((b): [string, Net] => [`a ${b} with ${String(n)} strains`, arena(b, n)]),
+    ),
+    ['a dish with 2 strains', { boundary: 'dish', size: [64, 64], strains: 2, foods: roundFoods, tube: roundNet }],
+    [
+      'a box with foods that do not meet',
+      {
+        boundary: 'box',
+        size: [64, 48],
+        foods: apart,
+        tube: (x, y) => apart.some(([a, b]) => Math.hypot(x - a, y - b) < 4.5),
+      },
+    ],
+  ];
+  // The CPU copy above needs a bound, since a graphics card does not round a quotient and a root to the nearest number. With
+  // both rounded so, and from the same memory, WebGPU gave every bit of its pressure and its flux (2026-12-31, ADR 0143).
+  it.runIf(kind === 'webgl2').each(arenas)(
+    'gives every bit of WebGPU for 60 steps in %s, also when half of the net stops and wakes up',
+    async (_, net) => {
+      const pair = [await dish(net, 3, other), await dish(net)] as const;
+      for (let i = 0; i < 60; i++) {
+        const [a, b] = [await lay(pair[0], i), await lay(pair[1], i)];
+        // Counted, since a list of so many values is slow to compare and to print.
+        const off = a.map((v, j) => (v.length === b[j]?.length ? v.filter((x, c) => x !== b[j]?.[c]).length : -1));
+        expect(off, `step ${String(i)}: memory, pressure and flux of each strain`).toEqual(a.map(() => 0));
+        if (i === 29)
+          for (const k of pair[0].nets.keys()) expect(top(a[k * 3 + 2] ?? new Float32Array(0))).toBeGreaterThan(1);
+      }
+    },
+    240_000,
+  );
+  /** Step `i` of that test: the right half stops for ten steps. The state of each strain after it. */
+  async function lay({ sim, nets, trail }: Awaited<ReturnType<typeof dish>>, i: number) {
+    if (i === 40) for (const [k, net] of nets.entries()) sim.writeFlow(net.memory, k);
+    sim.writeTrail(trail(i >= 30 && i < 40 ? (x) => x < 32 : everywhere));
+    sim.run(1);
+    const state: Float32Array[] = [];
+    for (const k of nets.keys()) state.push(await sim.readFlow(k), await sim.readPressure(k), await sim.readFlux(k));
+    return state;
+  }
 
   it('holds the foods of tubes that do not meet at their limit, around the mean of the foods with a role', async () => {
     // Three foods, and a seed with which one of them neither gives nor takes: it has no role, but it holds supply.
@@ -868,13 +923,21 @@ describe.each(Object.entries(SOLVED))('the solver of the joined rules on %s (ADR
   }, 240_000);
 });
 
+/** Fluxes of many sizes, 4 lanes each, with the special ones first, and what the CPU copy stores for them and gives back. */
+function fluxCases(n: number) {
+  const rnd = random(11);
+  const values = Float32Array.from({ length: n * 4 }, () => (rnd() < 0.5 ? -1 : 1) * 10 ** (18 * rnd() - 12));
+  values.set([0, 0, 0, 0, 2 ** -68, 0, 0, 0, 1, 2 ** -21, 3 * 2 ** -21, -5 * 2 ** -21], 0);
+  const words = Array.from({ length: n }, (_, i) => packedFlux(values.subarray(i * 4, i * 4 + 4)));
+  return { values, words, back: Float32Array.from(words.flatMap((v) => [...unpackedFlux(v)])) };
+}
+
 it('stores the flux in WGSL with the bits of the CPU copy (ADR 0143)', async () => {
   const backend = await WebGpuBackend.create(document.createElement('canvas'));
   const { device } = backend.gpu;
-  const rnd = random(11);
   const n = 10_000;
-  const values = Float32Array.from({ length: n * 4 }, () => (rnd() < 0.5 ? -1 : 1) * 10 ** (18 * rnd() - 12));
-  values.set([0, 0, 0, 0, 2 ** -68, 0, 0, 0, 1, 2 ** -21, 3 * 2 ** -21, -5 * 2 ** -21], 0);
+  const want = fluxCases(n);
+  const { values } = want;
   const code = `${fluxWgsl}
     @group(0) @binding(0) var<storage, read> values: array<vec4f>;
     @group(0) @binding(1) var<storage, read_write> words: array<array<u32, 3>>;
@@ -900,12 +963,35 @@ it('stores the flux in WGSL with the bits of the CPU copy (ADR 0143)', async () 
   pass.dispatchWorkgroups(Math.ceil(n / 64));
   pass.end();
   device.queue.submit([enc.finish()]);
-  const want = Array.from({ length: n }, (_, i) => packedFlux(values.subarray(i * 4, i * 4 + 4)));
-  expect(new Uint32Array(await readBuffer(device, words))).toEqual(Uint32Array.from(want.flatMap((v) => [...v])));
-  expect(new Float32Array(await readBuffer(device, back))).toEqual(
-    Float32Array.from(want.flatMap((v) => [...unpackedFlux(v)])),
-  );
+  expect(new Uint32Array(await readBuffer(device, words))).toEqual(Uint32Array.from(want.words.flatMap((v) => [...v])));
+  expect(new Float32Array(await readBuffer(device, back))).toEqual(want.back);
   backend.destroy();
+}, 120_000);
+
+it('stores the flux in GLSL with the bits of the CPU copy (ADR 0143)', () => {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl?.getExtension('EXT_color_buffer_float')) throw new Error('no WebGL2 context with float targets');
+  const side = 100;
+  const want = fluxCases(side * side);
+  const run = (out: string, value: string, format: number) => {
+    const fragment = `#version 300 es
+      precision highp float; precision highp int; precision highp sampler2D;
+      ${fluxGlsl}
+      uniform sampler2D values; out ${out} result;
+      void main() { uvec3 words = packF(texelFetch(values, ivec2(gl_FragCoord.xy), 0)); result = ${value}; }`;
+    const p = program(gl, `#version 300 es\n${fullscreen}`, fragment);
+    const [from, to] = [target(gl, side, side, gl.RGBA32F), target(gl, side, side, format)];
+    writeTarget(gl, from, 0, 0, side, side, want.values);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.fbo);
+    gl.viewport(0, 0, side, side);
+    gl.useProgram(p);
+    textures(gl, p, { values: from.texture });
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return to;
+  };
+  const words = readUint4Target(gl, run('uvec4', 'uvec4(words, 0u)', gl.RGBA32UI));
+  expect(words).toEqual(Uint32Array.from(want.words.flatMap((v) => [...v, 0])));
+  expect(readTarget(gl, run('vec4', 'unpackF(words)', gl.RGBA32F))).toEqual(want.back);
 }, 120_000);
 
 // Both backends sort the agents themselves while they share cells (ADR 0005, ADR 0142). No rule may read the slot: the
@@ -957,8 +1043,7 @@ it.each(Object.entries(BACKENDS))(
   600_000,
 );
 
-// TODO(ADR 0143): take `.skip` off when flow.frag has the solver of the joined rules. Until then WebGL2 runs the old one.
-it.skip('the joined rules, empty tubes and slime that repels give the same agents on WebGPU and WebGL2 for 200 steps', async () => {
+it('the joined rules, empty tubes and slime that repels give the same agents on WebGPU and WebGL2 for 200 steps', async () => {
   const s = scene({
     boundary: 'dish',
     layout: 'center',
