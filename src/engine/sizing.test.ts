@@ -252,9 +252,9 @@ describe('the flow in the tubes', () => {
     expect(flowBytesPerCell({ ...on, strains: strains(1) })).toBe(84);
     expect(flowBytesPerCell({ ...on, strains: strains(3) })).toBe(244);
     expect(flowBytesPerCell({ ...on, strains: strains(4) })).toBe(324);
-    // The solver of the joined rules: 2 · (16 + 16 + 48) + 8 B per strain, and 1 B for the blocks (ADR 0143).
+    // The solver of the joined rules: 2 · (16 + 16 + 48 + 8) + 8 B per strain, and 1 B for the blocks (ADR 0143).
     const joined = { ...on, collisions: false, trailGrowth: 0.01, supplyReach: 2200 };
-    expect([1, 3, 4].map((n) => flowBytesPerCell({ ...joined, strains: strains(n) }))).toEqual([173, 509, 677]);
+    expect([1, 3, 4].map((n) => flowBytesPerCell({ ...joined, strains: strains(n) }))).toEqual([189, 557, 741]);
     expect(flowBytesPerCell({ ...joined, supplyReach: 0, strains: strains(1) })).toBe(84);
     expect(flowBytesPerCell({ ...on, flow: false, strains: strains(3) })).toBe(0);
     expect(flowBytesPerCell({ ...on, model: 'jones', strains: strains(1) })).toBe(0);

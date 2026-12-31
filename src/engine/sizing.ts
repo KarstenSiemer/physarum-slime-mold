@@ -154,9 +154,10 @@ export const FLUX_BYTES_PER_CELL = 48;
 
 /**
  * The same as FLOW_BYTES_PER_CELL with the joined rules (ADR 0143; sim.ts FlowState and SolverState): two copies of the
- * memory (16 B each), of the pressure (16 B) and of the flux (FLUX_BYTES_PER_CELL), and the roots of the conductances (8 B).
+ * memory (16 B each), of the pressure (16 B), of the flux (FLUX_BYTES_PER_CELL) and of the smell of new food with its signal
+ * (8 B), and the roots of the conductances (8 B).
  */
-export const JOINED_FLOW_BYTES_PER_CELL = 2 * (16 + 16 + FLUX_BYTES_PER_CELL) + 8;
+export const JOINED_FLOW_BYTES_PER_CELL = 2 * (16 + 16 + FLUX_BYTES_PER_CELL + 8) + 8;
 
 /**
  * More bytes per cell with the joined rules, once for all strains: the marks and the lists of the blocks at work. At most 7

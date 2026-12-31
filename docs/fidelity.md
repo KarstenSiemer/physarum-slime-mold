@@ -434,9 +434,10 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   (Whiting et al., logic gates, p. 3 and Table 1 on p. 4 [V]).
 - **Model**: a newly covered food gets a role in the flow, and the flow memory adapts with a time of 11 min, in Slime mold 83 min (row 4).
   The model has no oscillation (row 17), so it has no frequency that a food could raise.
-- **Slime mold does not reach the food** ([ADR 0143](adr/0143-the-tubes-of-the-joined-model-have-walls.md)): when its net has thinned, a closed skin lies around each
-  tube, and the net does not grow to a food beside it. In Living dish three foods added at step 24,000 stay bare for 8,000 steps, 4.4 h (1 seed), and in
-  Shortest path one for 10,000 steps, 5.6 h (2 seeds). With the closing off they are joined within 1,000 steps. The organism grows toward new food.
+- **Slime mold sends one arm to the food** ([ADR 0143](adr/0143-the-tubes-of-the-joined-model-have-walls.md), fifth step): a new food smells, the news goes through the tubes, and only the part nearest
+  to it opens. The organism does so too: one front from the nearest part, held back elsewhere through the tubes (Schenz 2018; Adamatzky and Jones 2009, p. 13 to 14). Invented are the smell that reaches
+  300 cells, and that a food knows whether it is joined. In Shortest path at step 12,000 a food 30 to 40 cells beside the net has a tube after 600 to 1,080 steps, 20 to 36 min (4 runs), and in Living dish at step
+  18,000 one 40 cells beside it after 1,160 and 1,340 steps, 39 and 45 min (2 seeds).
 - **Measured**: the width of the tubes, nothing. A test would add a food on a settled network and measure it over time.
 
 ### 15. Memory in the tube network

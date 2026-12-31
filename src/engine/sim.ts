@@ -135,13 +135,21 @@ interface FlowState {
   cellsCurrent: boolean;
   solver?: SolverState;
 }
+/** The layer of a strain in a texture with a layer per strain. */
+const layer = (t: GPUTexture, strain: number) =>
+  t.createView({ dimension: '2d', baseArrayLayer: strain, arrayLayerCount: 1 });
+
 /**
  * The state of the solver of the joined rules (flow.wgsl `//#if JOINED`, ADR 0143), JOINED_FLOW_BYTES_PER_CELL of
  * sizing.ts with the memory. Per strain two copies of the pressure and of the flux of every edge, and the roots of the
  * conductances. The first copy holds the state between two steps. Once for all strains: the marks and the lists of the
- * blocks at work.
+ * blocks at work. And two textures of the smell of new food and its signal, 2 values per cell and a layer per strain, that the
+ * update writes in turn, as the memory.
  */
 interface SolverState {
+  smell: Pair<GPUTexture>;
+  /** Per strain: its layer of each texture of the smell. */
+  smellViews: Pair<GPUTextureView>[];
   pressure: Pair<GPUBuffer>[];
   flux: Pair<GPUBuffer>[];
   roots: GPUBuffer[];
@@ -1096,8 +1104,6 @@ export class Simulation implements Sim {
       const size = [this.width, this.height, strains];
       const make = () => this.device.createTexture({ size, format: 'rgba32float', usage });
       const whole = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
-      const layer = (t: GPUTexture, strain: number) =>
-        t.createView({ dimension: '2d', baseArrayLayer: strain, arrayLayerCount: 1 });
       const each = <T>(of: (strain: number) => T) => Array.from({ length: strains }, (_, strain) => of(strain));
       const memory: Pair<GPUTexture> = [make(), make()];
       const pressure = joined ? [] : [make(), make(), make()];
@@ -1120,7 +1126,7 @@ export class Simulation implements Sim {
         cells: this.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }),
         hits: this.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }),
         cellsCurrent: false,
-        ...(joined ? { solver: this.makeSolver(strains) } : {}),
+        ...(joined ? { solver: this.makeSolver(strains, usage) } : {}),
       };
       const enc = this.device.createCommandEncoder();
       this.clearFlow(enc, this.flow);
@@ -1129,15 +1135,20 @@ export class Simulation implements Sim {
     return this.flow;
   }
 
-  private makeSolver(strains: number): SolverState {
+  /** `usage`: that of the textures of the flow. */
+  private makeSolver(strains: number, usage: GPUTextureUsageFlags): SolverState {
     const cells = this.width * this.height;
     const blocks = Math.ceil(this.width / FLOW_GROUP) * Math.ceil(this.height / FLOW_GROUP);
     const make = (size: number, more = 0) => {
       const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC | more;
       return this.device.createBuffer({ size, usage });
     };
-    const each = <T>(of: () => T) => Array.from({ length: strains }, of);
+    const each = <T>(of: (strain: number) => T) => Array.from({ length: strains }, (_, strain) => of(strain));
+    const size = [this.width, this.height, strains];
+    const smell = [0, 1].map(() => this.device.createTexture({ size, format: 'rg32float', usage })) as Pair<GPUTexture>;
     return {
+      smell,
+      smellViews: each((strain): Pair<GPUTextureView> => [layer(smell[0], strain), layer(smell[1], strain)]),
       pressure: each((): Pair<GPUBuffer> => [make(cells * 16), make(cells * 16)]),
       flux: each((): Pair<GPUBuffer> => [make(cells * FLUX_WORDS * 4), make(cells * FLUX_WORDS * 4)]),
       roots: each(() => make(cells * 8)),
@@ -1147,14 +1158,17 @@ export class Simulation implements Sim {
     };
   }
 
-  /** The start of the flow of every strain: every cell with the memory of fresh ground, no tube, no pressure, no flux. */
+  /** The start of the flow of every strain: every cell with the memory of fresh ground, no tube, pressure, flux or smell. */
   private clearFlow(enc: GPUCommandEncoder, flow: FlowState) {
     const clear = (view: GPUTextureView, clearValue: number[]) => {
       enc.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue }] }).end();
     };
     for (const view of flow.memoryViews.flat()) clear(view, [FLOW.fresh, 0, 0, 0]);
     for (const view of flow.pressureViews.flat()) clear(view, [0, 0, 0, 0]);
-    if (flow.solver) for (const b of solverBuffers(flow.solver)) enc.clearBuffer(b);
+    if (flow.solver) {
+      for (const b of solverBuffers(flow.solver)) enc.clearBuffer(b);
+      for (const view of flow.solver.smellViews.flat()) clear(view, [0, 0, 0, 0]);
+    }
     // No site has a port yet, nor had one in a step before.
     this.device.queue.writeBuffer(flow.ports, 0, new Int32Array(flow.ports.size / 4).fill(-1));
     this.flowM = 0;
@@ -1166,7 +1180,7 @@ export class Simulation implements Sim {
     if (!this.flow) return;
     for (const t of [...this.flow.memory, ...this.flow.pressure]) t.destroy();
     for (const b of [...this.flow.uniforms, this.flow.ports, this.flow.cells, this.flow.hits]) b.destroy();
-    if (this.flow.solver) for (const b of solverBuffers(this.flow.solver)) b.destroy();
+    if (this.flow.solver) for (const b of [...solverBuffers(this.flow.solver), ...this.flow.solver.smell]) b.destroy();
     this.flow = undefined;
     for (const key of [...this.bindCache.keys()]) if (key.includes('flow')) this.bindCache.delete(key);
     this.forgetTubes();
@@ -1235,6 +1249,28 @@ export class Simulation implements Sim {
     if (!joinedOn(this.settings) || strain >= flowStrains(this.settings)) return;
     const { solver } = this.ensureFlow();
     if (solver) this.device.queue.writeBuffer(at(solver.flux, strain)[0], 0, packedCells(data));
+    this.changed();
+    this.revision++;
+  }
+
+  /** For tests: the smell of new food and its signal (types.ts); empty without the joined rules. */
+  async readSmell(strain = 0): Promise<Float32Array> {
+    if (!this.flow?.solver || !this.flowHolds(strain)) return new Float32Array(0);
+    return readTexture(this.device, this.flow.solver.smell[this.flowM], 2, strain);
+  }
+
+  /** For tests: replaces the smell and the signal of a strain, as writeFlow() replaces its memory. */
+  writeSmell(data: Float32Array, strain = 0) {
+    if (!joinedOn(this.settings) || strain >= flowStrains(this.settings)) return;
+    const { solver } = this.ensureFlow();
+    const size = [this.width, this.height];
+    if (solver)
+      this.device.queue.writeTexture(
+        { texture: solver.smell[this.flowM], origin: [0, 0, strain] },
+        data,
+        { bytesPerRow: this.width * 8 },
+        size,
+      );
     this.changed();
     this.revision++;
   }
@@ -2607,19 +2643,19 @@ export class Simulation implements Sim {
       at(solver.pressure, strain),
       at(solver.flux, strain),
     ];
-    const roots = at(solver.roots, strain);
+    const [roots, smell] = [at(solver.roots, strain), at(solver.smellViews, strain)];
     const now = memory[next];
     /** Sets a pass and its parts by their binding. */
     const set = (name: string, pipeline: GPUComputePipeline, parts: Record<number, GPUBuffer | GPUTextureView>) => {
-      const list = Array.from({ length: 23 }, (_, binding) => parts[binding] ?? null);
+      const list = Array.from({ length: 25 }, (_, binding) => parts[binding] ?? null);
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, this.bind(`flow${name}${strain}-${m}${rules}`, pipeline, list));
     };
     const groups = [Math.ceil(this.width / FLOW_GROUP), Math.ceil(this.height / FLOW_GROUP)] as const;
     const trailView = this.trailViews[trail];
     const block = { 0: this.params, 1: uniform };
-    const from = { 2: trailView, 3: this.env, 4: memory[m], 5: now, 10: flow.ports, 18: flux[0] };
-    set(`Update${trail}`, k.update, { ...block, ...from });
+    const from = { 2: trailView, 3: this.env, 4: memory[m], 5: now, 10: flow.ports, 16: pressure[0], 18: flux[0] };
+    set(`Update${trail}`, k.update, { ...block, ...from, 23: smell[m], 24: smell[next] });
     pass.dispatchWorkgroups(...groups);
     set('Reset', k.reset, { 22: order });
     pass.dispatchWorkgroups(1);
@@ -2629,7 +2665,7 @@ export class Simulation implements Sim {
     // One invocation per block.
     pass.dispatchWorkgroups(...(groups.map((n) => Math.ceil(n / FLOW_GROUP)) as [number, number]));
     const links = { 3: this.env, 4: now, 17: pressure[0], 19: flux[0], 20: roots, 21: marks, 22: order };
-    set('Links', k.links, { ...block, ...links });
+    set('Links', k.links, { ...block, ...links, 23: smell[next] });
     pass.dispatchWorkgroupsIndirect(order, 12);
     // The number of passes is even, so the first copy holds the state after the step.
     for (let i = 0; i < FLOW_ITERATIONS / 2; i++) {

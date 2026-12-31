@@ -101,8 +101,9 @@ function inOrder(less: string, more: string, skip = new Set<string>()) {
 // source is the one of the code before: with the flow alone, and without the flow. They add lines to the source of
 // the flow, and replace only the lines after a `//#else` of TERRITORY: in agents.wgsl the name of the sensor of the
 // flow, which the drift wraps (ADR 0070), the three calls of the sensors, which pass them what the cell of the agent
-// gives (ADR 0075), and the claim of a placement, which a respawn leaves to the budget (ADR 0100); in growth.wgsl the
-// claim of a parent of Jones' rule, which waits for the budget (ADR 0100).
+// gives (ADR 0075), the same calls with the smell of the joined rules (ADR 0143), which never run with the territory, and
+// the claim of a placement, which a respawn leaves to the budget (ADR 0100); in growth.wgsl the claim of a parent of
+// Jones' rule, which waits for the budget (ADR 0100).
 describe.each(['./agents.wgsl', './growth.wgsl'])('the territory in %s', (path) => {
   const source = read(path);
 
@@ -111,7 +112,7 @@ describe.each(['./agents.wgsl', './growth.wgsl'])('the territory in %s', (path) 
     for (const off of [variant(source), flow]) expect(off.includes('territory')).toBe(false);
     expect(both.includes('var territory: texture_2d<u32>;')).toBe(true);
     const replaced = elseLines(source, 'TERRITORY');
-    expect(replaced.size).toBe(path === './agents.wgsl' ? 5 : 1);
+    expect(replaced.size).toBe(path === './agents.wgsl' ? 8 : 1);
     inOrder(flow, both, replaced);
   });
 });
@@ -337,10 +338,11 @@ describe('the random streams of the agent passes', () => {
           ),
         );
     const all = [...calls('./'), ...calls('../gl/glsl/')];
-    // Both backends draw in the same places: 23 calls each (agents, growth, the start, the push of the territory, the
+    // Both backends draw in the same places: 24 calls each (agents, growth, the start, the push of the territory, the
     // key and the cell of a child of the births that the flux pays, and the draws of the budget and the test of a dab of
-    // Inoculate for them, ADR 0100, the way back, ADR 0133, and its hops and the walls of the tubes, ADR 0143).
-    expect(all.length).toBe(46);
+    // Inoculate for them, ADR 0100, the way back, ADR 0133, and its hops, the walls of the tubes and the wall of a new arm,
+    // ADR 0143).
+    expect(all.length).toBe(48);
     for (const [file, stream] of all) {
       if (file.startsWith('init.')) expect(stream, file).toBe('7u + round * 0x10000u');
       else expect(names, `${file}: ${stream}`).toContain(stream);

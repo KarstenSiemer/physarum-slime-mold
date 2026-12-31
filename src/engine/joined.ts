@@ -18,6 +18,9 @@
 // 7. The wall of a tube (ADR 0143; `//#if JOINED` in `update` of flow.wgsl): it follows the shear of the flow, a thicker tube
 //    conducts more, each tube that goes leaves the mark, and the wall gets older (wallAge()). Plasm in a tube with an old
 //    wall looks less far ahead (`//#if BACK` in agents.wgsl). The wall of a thick tube holds its plasm (`//#if BACK`).
+// 8. New food smells (ADR 0143; `smells` in flow.wgsl): a food that the strain does not hold smells through the open ground, and
+//    the tubes pass the news on. Where plasm smells it best it is a front, which takes flux. So a new arm grows there. The
+//    sensors read the smell, closed tubes let plasm in toward the food, and the arm has a wall from its first step on.
 //
 // flow.ts reads this file, so it imports nothing of the engine.
 import { sharesCells, type Settings } from '../model/params';
@@ -50,6 +53,12 @@ import { sharesCells, type Settings } from '../model/params';
  * - `holdFrom`, `holdShare`, `leave`: from a tube of a thickness h above `holdFrom` an agent steps into a tube with less than
  *   `holdShare` times h only with the chance `leave`. A tube of the organism has a wall of gel around its stream. That it holds
  *   the plasm in this form, and the three numbers, are inventions.
+ * - `smell`, `smellLoss`, `smellGrow`: a food that the strain does not hold smells with up to `smell` at its middle. The smell
+ *   loses `smellLoss` per hop of the supply (3 cells), so it reaches 300 cells far, and it grows by `smellGrow` per step. That
+ *   plasm senses food from afar is a guess. The reach, the form and the pace are inventions.
+ * - `frontTakes`: a front takes this part of the flux of a food. That plasm streams to a front is known, the amount is an invention.
+ * - `armTrail`, `armShare`: the wall of a new arm holds an agent on more trail than `armTrail` before a cell of the arm with less than
+ *   `armShare` of it, with the chance `leave` to pass. It ends when the wall is old. An invention: it keeps the arm narrow.
  */
 export const JOINED = {
   death: 0.01,
@@ -74,6 +83,12 @@ export const JOINED = {
   holdFrom: 0.1,
   holdShare: 0.25,
   leave: 0.05,
+  smell: 1000,
+  smellLoss: 10,
+  smellGrow: 0.25,
+  frontTakes: 0.3,
+  armTrail: 9.5,
+  armShare: 0.5,
 } as const;
 
 type Grows = Pick<Settings, 'trailGrowth' | 'flow' | 'model' | 'collisions'>;
@@ -89,7 +104,8 @@ export const joinedOn = (s: Grows & Pick<Settings, 'supplyReach'>) => growsOnTra
 
 /**
  * With the joined rules the lane y of the flow memory holds the tube body and the age of the wall: body + 2 · ticks (ADR 0143).
- * The ticks are 0 on ground without a tube, so y is at the level of a tube where a tube is, as in the other models.
+ * The ticks are 0 on ground without a tube, so y is at the level of a tube where a tube is, as in the other models. The tube of
+ * a new arm counts from `wallTicks` + 1 to 2 · `wallTicks` + 1.
  */
 export const bodyOf = (y: number) => y - 2 * Math.floor(y / 2);
 /** The age of the wall, from 0 for a new tube to 1. */

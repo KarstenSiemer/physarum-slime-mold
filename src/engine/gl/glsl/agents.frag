@@ -241,8 +241,38 @@ float addedLook(vec2 p, int s) {
   float age = min(1.0, ticks * (1.0 / WALL_TICKS));
   return P.sensorAdd[s] - age * max(0.0, P.sensorAdd[s] - WALL_ADD);
 }
-
 #endif
+#endif
+#if BACK
+float exactly(float v) { return uintBitsToFloat(floatBitsToUint(v) ^ P.slime.w); }
+vec2 exactly(vec2 v) { return uintBitsToFloat(floatBitsToUint(v) ^ P.slime.w); }
+
+// The smell of new food at the sensor at p of an agent at pos, and what the sensor reads with it (smellAt and smelled in
+// agents.wgsl, ADR 0143).
+float smellAt(vec2 pos, vec2 p, int s, float so) {
+  float there = smellOf(flowMemoryOf(uint(s), cellXY(ivec2(floor(p)))).w);
+  if (there <= 0.0) return 0.0;
+  int cells = int(ceil(so));
+  vec2 part = exactly((p - pos) * exactly(1.0 / float(max(cells, 1))));
+  for (int j = 0; j < cells; j++) {
+    ivec2 q = cellXY(ivec2(floor(exactly(pos + exactly(float(j) * part)))));
+    if (q.x < 0) return 0.0;
+    vec4 m = flowMemoryOf(uint(s), q);
+    if (m.y < F.c.z) {
+      if (smellOf(m.w) <= 0.0) return 0.0;
+      break;
+    }
+  }
+  return exactly(exactly((1.0 / SMELL) * there) * exactly(P.scent.x * exactly(1.0 / exactly(1.0 - P.scent.z))));
+}
+
+float smelled(vec2 pos, vec2 p, int s, int clear, float so) {
+  float read = sense(pos, p, s, clear);
+  if (read == BLOCKED) return read;
+  float smell = smellAt(pos, p, s, so);
+  if (smell <= 0.0) return read;
+  return exactly(exactly(read) + exactly(P.food[s] * smell));
+}
 #endif
 #if REPEL
 // The repellent of slime at the sensor at p that reads `read`, and whether one sensor lies better than another over it
@@ -276,6 +306,10 @@ float steer(vec4 a, int s, inout uint rng, int clear) {
   float f = sense(a.xy, a.xy + so * dir(a.z), s, clear, d);
   float l = sense(a.xy, a.xy + so * dir(a.z - sa), s, clear, d);
   float r = sense(a.xy, a.xy + so * dir(a.z + sa), s, clear, d);
+#elif BACK
+  float f = smelled(a.xy, a.xy + so * dir(a.z), s, clear, so);
+  float l = smelled(a.xy, a.xy + so * dir(a.z - sa), s, clear, so);
+  float r = smelled(a.xy, a.xy + so * dir(a.z + sa), s, clear, so);
 #else
   float f = sense(a.xy, a.xy + so * dir(a.z), s, clear);
   float l = sense(a.xy, a.xy + so * dir(a.z - sa), s, clear);
@@ -325,7 +359,11 @@ bool starved(vec4 a, uint i) {
   uint r = rngSeed(i, STARVE);
 #if SUPPLY
   // Without supply an agent starves with the full chance, whatever the flow memory says (ADR 0132).
+#if BACK
+  if (outOf(flowMemoryOf(bitsOf(a) & 3u, q).w)) return rand(r) < F.e.x;
+#else
   if (cutOff(flowMemoryOf(bitsOf(a) & 3u, q).w)) return rand(r) < F.e.x;
+#endif
 #endif
   return rand(r) < F.e.x * F.e.y / (d * d + F.e.y);
 }
@@ -337,7 +375,7 @@ bool starved(vec4 a, uint i) {
 float homeward(vec4 a, uint i) {
   uint s = bitsOf(a) & 3u;
   int clear = clearanceAt(a.xy);
-  float best = supplyOf(flowMemoryOf(s, cellXY(ivec2(floor(a.xy)))).w);
+  float best = supplyIn(flowMemoryOf(s, cellXY(ivec2(floor(a.xy)))).w);
   float h = -1.0;
   uint r = rngSeed(i, HOMEWARD);
   uint first = uint(rand(r) * float(WAYS));
@@ -346,7 +384,7 @@ float homeward(vec4 a, uint i) {
     vec2 p = a.xy + AHEAD * dir(t);
     ivec2 q = cellXY(ivec2(floor(p)));
     if (q.x < 0) continue;
-    float there = supplyOf(flowMemoryOf(s, q).w);
+    float there = supplyIn(flowMemoryOf(s, q).w);
 #if SHUT
     if (there > best && openWay(a.xy, p, q, clear)) {
 #else
@@ -376,7 +414,7 @@ bool hopOpen(ivec2 c, ivec2 o) {
 vec2 hopHome(vec4 a, uint i) {
   uint s = bitsOf(a) & 3u;
   ivec2 c = ivec2(floor(a.xy));
-  float best = supplyOf(flowMemoryOf(s, cellXY(c)).w);
+  float best = supplyIn(flowMemoryOf(s, cellXY(c)).w);
   vec2 hop = vec2(0.0);
   uint r = rngSeed(i, HOP);
   uint first = uint(rand(r) * 9.0);
@@ -385,7 +423,7 @@ vec2 hopHome(vec4 a, uint i) {
     ivec2 o = ivec2(n % 3 - 1, n / 3 - 1);
     ivec2 q = cellXY(ivec2(floor(a.xy + float(HOP_CELLS) * vec2(o))));
     if (n == 4 || q.x < 0) continue;
-    float there = supplyOf(flowMemoryOf(s, q).w);
+    float there = supplyIn(flowMemoryOf(s, q).w);
     if (there > best && hopOpen(c, o)) {
       best = there;
       hop = float(HOP_CELLS) * vec2(o);
@@ -397,7 +435,7 @@ vec2 hopHome(vec4 a, uint i) {
 // One step of a dead agent on its way back (goBack in agents.wgsl, ADR 0143).
 void goBack(inout vec4 a, uint i) {
   ivec2 q = cellXY(ivec2(floor(a.xy)));
-  if (q.x < 0 || cutOff(flowMemoryOf(bitsOf(a) & 3u, q).w)) {
+  if (q.x < 0 || outOf(flowMemoryOf(bitsOf(a) & 3u, q).w)) {
     a.z = 0.0;
     return;
   }
@@ -409,14 +447,16 @@ void goBack(inout vec4 a, uint i) {
   a.xy = wrapPos(a.xy + AHEAD * dir(h));
 }
 
-// The number v as it is (exactly in agents.wgsl), and the tube body without the ticks of the wall.
-float exactly(float v) { return uintBitsToFloat(floatBitsToUint(v) ^ P.slime.w); }
+// The tube body without the ticks of the wall.
 float bodyOf(float y) { return y - 2.0 * floor(y * 0.5); }
 
-// The walls of the tubes (ADR 0143): whether a tube that starves lets the plasm in, whether the wall of a thick tube holds it,
-// and whether one of them stops the step from `at` to `p` (letsIn, holds and stopped in agents.wgsl).
+// Whether a step leads to new food (leads in agents.wgsl).
+bool leads(float here, float there) { return smellOf(there) > 0.0 && smellOf(there) >= smellOf(here); }
+
+// The walls of the tubes (ADR 0143): whether a tube that starves lets the plasm in, whether the wall of a thick tube or of a new
+// arm holds it, and whether one of them stops the step from `at` to `p` (letsIn, holds, armHolds and stopped in agents.wgsl).
 bool letsIn(vec4 here, vec4 there, uint i) {
-  if (there.x >= CLOSED_BELOW || there.y < F.c.z || here.x < CLOSED_BELOW) return true;
+  if (there.x >= CLOSED_BELOW || there.y < F.c.z || here.x < CLOSED_BELOW || leads(here.w, there.w)) return true;
   uint r = rngSeed(i, LUMEN);
   return rand(r) * CLOSED_BELOW < there.x;
 }
@@ -431,20 +471,31 @@ bool holds(vec4 here, vec4 there, uint i) {
   return rand(r) >= LEAVE;
 }
 
+bool armHolds(ivec2 start, ivec2 end, vec4 there, uint s, uint i) {
+  float ticks = floor(there.y * 0.5);
+  if (ticks <= WALL_TICKS || ticks > 2.0 * WALL_TICKS) return false;
+  float t = texelFetch(trail, start, 0)[s];
+  if (t <= ARM_TRAIL || texelFetch(trail, end, 0)[s] >= ARM_SHARE * t) return false;
+  uint r = rngSeed(i, WALL);
+  return rand(r) >= LEAVE;
+}
+
 bool stopped(vec2 at, vec2 p, uint s, uint i) {
   ivec2 start = cellXY(ivec2(floor(at)));
   ivec2 end = cellXY(ivec2(floor(p)));
   if (start.x < 0 || end.x < 0) return false;
   vec4 here = flowMemoryOf(s, start);
   vec4 there = flowMemoryOf(s, end);
-  return !letsIn(here, there, i) || holds(here, there, i);
+  return !letsIn(here, there, i) || holds(here, there, i) || armHolds(start, end, there, s, i);
 }
 
 // Whether a step into the cell q lays its trail (laysTrail in agents.wgsl, ADR 0143). points.vert draws the deposit of an agent
 // with the bit MOVED, and nothing else reads the bit here: growth never runs with these rules.
-bool laysTrail(ivec2 q, uint s, uint i) {
+bool laysTrail(vec2 at, ivec2 q, uint s, uint i) {
   vec4 m = flowMemoryOf(s, q);
+  ivec2 start = cellXY(ivec2(floor(at)));
   if (m.x >= CLOSED_BELOW || m.y < F.c.z) return true;
+  if (start.x >= 0 && leads(flowMemoryOf(s, start).w, m.w)) return true;
   uint r = rngSeed(i, LAY);
   return rand(r) * CLOSED_BELOW < m.x;
 }
@@ -529,10 +580,13 @@ void main() {
 #else
       if (habitable(to) && clearPath(a.xy, p, clear)) {
 #endif
+#if BACK
+        vec2 at = a.xy;
+#endif
         a.xy = wrapPos(p);
         a.z = h;
 #if BACK
-        if (laysTrail(to, uint(s), i)) a.w += float(MOVED);
+        if (laysTrail(at, to, uint(s), i)) a.w += float(MOVED);
 #else
         a.w += float(MOVED);
 #endif

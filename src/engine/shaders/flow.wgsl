@@ -18,8 +18,8 @@
 // 1), y the tube body (the trail of the strain smoothed over time, 0 to 1), z the conductivity g, w the roles of a
 // site at its port while the site gives or takes in at least one lane, else 0. With a supply from the foods (`//#if
 // SUPPLY`, ADR 0132) w holds the supply of every other cell, as a number below 0 (common.wgsl supplyOf()). So a role is
-// a value above 0. With the joined rules (`//#if JOINED`, ADR 0143) y holds the age of the wall too (bodyOf(), flux.wgsl), and
-// D goes up to 10.
+// a value above 0. With the joined rules (`//#if JOINED`, ADR 0143) y holds the age of the wall too (bodyOf(), flux.wgsl), w
+// the smell of new food beside the supply (smellOf()), and D goes up to 10.
 //
 // A step runs `blocks` and `sites` once for all strains, then for each strain `update` once and `pressure`
 // FLOW_ITERATIONS times:
@@ -114,6 +114,10 @@ override RECENTRE: u32 = 0u;
 // the blocks at work, and the same with the ones that stop in this step. `make` while they are made.
 @group(0) @binding(22) var<storage, read_write> make: array<atomic<u32>>;
 @group(0) @binding(22) var<storage, read> order: array<u32>;
+// Per cell x the smell of new food, 0 to 1,000, and y the signal of it in the tubes, with a minus sign at a front (`smells`).
+// `update` reads the copy of the step before and writes the other one, and `links` reads that.
+@group(0) @binding(23) var smellIn: texture_2d<f32>;
+@group(0) @binding(24) var smellOut: texture_storage_2d<rg32float, write>;
 //#endif
 
 const SITE_BLOCK = 64u;
@@ -181,6 +185,17 @@ const THICK_LEAST = 0.02;
 const THICK_LAG = 0.002;
 const WALL_TICKS = 500.0;
 const WALL_EVERY = 3u;
+// The smell of new food, its signal and the front (`smells`).
+const SMELL = 1000.0;
+const SMELL_LOSS = 10.0;
+const SMELL_GROW = 0.25;
+const FRONT_TAKES = 0.3;
+const CLOSED_BELOW = 0.01;
+
+// The lane w of the memory below 0 is -1 - R - 2 S: R the supply, 0 to 1, and S the smell as a whole number, 0 to 1,000 (ADR
+// 0143). `smellOf` gives S and `supplyIn` gives R, which is 1 for a role, as in common.wgsl supplyOf().
+fn smellOf(w: f32) -> f32 { return select(floor((-1.0 - w) * 0.5), 0.0, w >= 0.0); }
+fn supplyIn(w: f32) -> f32 { return select(-1.0 - w - 2.0 * smellOf(w), 1.0, w >= 0.0); }
 
 // The stored flux of the own edge k of the cell at q.
 fn fluxOf(q: vec2i, k: i32) -> vec4f { return unpackF(fluxIn[indexOf(q)].e[k]); }
@@ -468,11 +483,102 @@ fn supply(p: vec2i, t: f32, fed: bool) -> f32 {
     if (k == 4 || q.x < 0) { continue; }
     var way = true;
     for (var j = 1; j < HOP; j++) { way = way && passXY(p + j * o).x >= 0; }
+//#if JOINED
+    if (way) { left = max(left, supplyIn(textureLoad(memory, q, 0).w)); }
+//#else
     if (way) { left = max(left, supplyOf(textureLoad(memory, q, 0).w)); }
+//#endif
   }
   let thin = t < THIN * (U.d.y + 1.0 / U.d.z);
+//#if JOINED
+  return max(0.0, exactly(left - select(P.electrode.z, THIN_LOSS, thin)));
+//#else
   return max(0.0, left - select(P.electrode.z, THIN_LOSS, thin));
+//#endif
 }
+//#if JOINED
+
+// Whether the cell q holds a tube before the step.
+fn tubeOn(q: vec2i) -> bool { return q.x >= 0 && textureLoad(memory, q, 0).y >= U.c.z; }
+
+// The smell of new food and its signal at the open cell p after this step (ADR 0143). m: the memory of p, `food`: p holds food.
+//
+// A food smells while the strain does not hold it: no tube covers it, or its tube is not joined to the other foods, so its pressure
+// lies at its limit. The smell spreads through the open ground of the arena, one hop of HOP cells per step, and loses SMELL_LOSS with each
+// hop in every direction (the upwind step of |grad S| = loss, Rouy and Tourin 1992). At the food it grows by SMELL_GROW per step.
+// Plasm that smells it passes the news on through its tubes: the signal falls with the loss of the supply. Where living plasm smells
+// the food stronger than all news around it, it is a front: it takes flux (`pushed`), so a new arm grows there and nowhere else.
+fn smells(p: vec2i, m: vec4f, food: bool) -> vec2f {
+  let sites = i32(U.d.w);
+  var level = vec4f(0.0);
+  var held = 0.0;
+  for (var i = 0; i < sites; i++) {
+    if (covered(i)) {
+      level = exact(level + presIn[port(i)]);
+      held += 1.0;
+    }
+  }
+  level = exact(level / max(1.0, held));
+  var any = false;
+  var source = false;
+  for (var i = 0; i < sites; i++) {
+    if (covered(i)) {
+      if (held < 2.0) { continue; }
+      let off = abs(exact(presIn[port(i)] - level));
+      if (max(max(off.x, off.y), max(off.z, off.w)) < U.g.y - 1.0 / U.g.z) { continue; }
+    }
+    // The smell comes from the 3 x 3 cells around the middle of the food, so that the hops reach every cell. A food whose middle
+    // is erased or under a wall has none.
+    let middle = vec2i(U.sites[i].xy);
+    let e = env[indexOf(middle)];
+    if (isWall(e) || envOf(e).y <= 0.0) { continue; }
+    any = true;
+    var o = abs(p - middle);
+    if (P.cfg.z == 0u) { o = min(o, vec2i(P.grid.xy) - o); }
+    if (max(o.x, o.y) <= 1) { source = true; }
+  }
+  if (!any) { return vec2f(0.0); }
+  let tube = tubeOn(p);
+  var ns = 0.0;
+  var ew = 0.0;
+  var near = 0.0;
+  for (var k = 0; k < 9; k++) {
+    if (k == 4) { continue; }
+    let o = vec2i(k % 3 - 1, k / 3 - 1);
+    let n = openXY(p + o);
+    if (tubeOn(n)) { near = max(near, abs(textureLoad(smellIn, n, 0).y)); }
+    let q = openXY(p + HOP * o);
+    if (q.x < 0) { continue; }
+    var way = true;
+    var full = true;
+    for (var j = 1; j < HOP; j++) {
+      let b = openXY(p + j * o);
+      way = way && b.x >= 0;
+      full = full && tubeOn(b);
+    }
+    if (!way) { continue; }
+    let far = textureLoad(smellIn, q, 0).xy;
+    if (o.x == 0) { ns = max(ns, far.x); }
+    if (o.y == 0) { ew = max(ew, far.x); }
+    // A hop of the signal stays in the tube. Only ground without a tube hears it from every tube.
+    if ((full || !tube) && tubeOn(q)) { near = max(near, abs(far.y)); }
+  }
+  let was = textureLoad(smellIn, p, 0).x;
+  let gap = exactly(abs(ns - ew));
+  var s = max(ns, ew) - SMELL_LOSS;
+  if (gap < SMELL_LOSS) {
+    let root = exactly(sqrt(exactly(2.0 * SMELL_LOSS * SMELL_LOSS - exactly(gap * gap))));
+    s = exactly(0.5 * exactly(exactly(ns + ew) - root));
+  }
+  s = max(s, 0.0);
+  if (source) { s = max(s, min(exactly(was + SMELL_GROW), SMELL)); }
+  var signal = max(0.0, exactly(near - exactly(SMELL * P.electrode.z)));
+  let lives = tube && m.x >= CLOSED_BELOW;
+  if (lives) { signal = max(signal, s); }
+  let front = lives && !food && held >= 2.0 && was > near && signal > 0.0;
+  return vec2f(s, select(signal, -signal, front));
+}
+//#endif
 
 //#endif
 @compute @workgroup_size(8, 8)
@@ -483,6 +589,10 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
 //#if SUPPLY
     // A closed cell has no supply, also not in the step after its wall is erased.
     textureStore(memoryOut, p, vec4f(U.c.w, 0.0, 0.0, -1.0));
+//#if JOINED
+    // And no smell.
+    textureStore(smellOut, p, vec4f(0.0));
+//#endif
 //#else
     textureStore(memoryOut, p, vec4f(U.c.w, 0.0, 0.0, 0.0));
 //#endif
@@ -551,9 +661,18 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   let tube = next >= U.c.z;
   // Each tube that goes leaves the mark, not only a starved one (ADR 0143).
   if (m.y >= U.c.z && !tube) { d = U.d.x; }
-  // The wall of a tube gets a tick older every WALL_EVERY steps, up to WALL_TICKS.
+  // An arm that grows to new food takes marked ground as fresh ground (ADR 0143).
+  let led = smellOf(m.w) > 0.0;
+  if (m.y < U.c.z && tube && led) { d = max(d, U.c.w); }
+  // The wall of a tube gets a tick older every WALL_EVERY steps, up to WALL_TICKS. The tube of a new arm counts from WALL_TICKS + 1
+  // on, up to twice as far: so its wall is old at once, and agents.wgsl stopped() knows the arm.
   var ticks = 0.0;
-  if (tube) { ticks = min(WALL_TICKS, floor(m.y * 0.5) + select(0.0, 1.0, P.grid.w % WALL_EVERY == 0u)); }
+  if (tube) {
+    let was = floor(m.y * 0.5);
+    let tick = select(0.0, 1.0, P.grid.w % WALL_EVERY == 0u);
+    if (led && was <= WALL_TICKS) { ticks = WALL_TICKS + 1.0; }
+    else { ticks = min(select(WALL_TICKS, 2.0 * WALL_TICKS + 1.0, was > WALL_TICKS), was + tick); }
+  }
   let held = exactly(min(next, 1.0) + 2.0 * ticks);
   // The body as the next step will read it, for the thickness below. `tube` tells whether a tube is here: the sum can round the
   // body to just below the level.
@@ -593,7 +712,15 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   if (food && m.y >= U.c.z) { code = roleCode(p); }
 //#endif
 //#if SUPPLY
+//#if JOINED
+  let smell = smells(p, m, food);
+  // S counts only where the smell itself is as strong as the signal: on the way of the new arm, not in the whole net.
+  let nose = select(0.0, floor(smell.x), smell.x >= abs(smell.y));
+  if (code == 0.0) { code = exactly(exactly(-1.0 - supply(p, t, food && m.y >= U.c.z)) - 2.0 * nose); }
+  textureStore(smellOut, p, vec4f(smell, 0.0, 0.0));
+//#else
   if (code == 0.0) { code = -1.0 - supply(p, t, food && m.y >= U.c.z); }
+//#endif
 //#endif
 //#if JOINED
   textureStore(memoryOut, p, vec4f(d, held, g, code));
@@ -715,7 +842,7 @@ fn packRoots(v: vec4f) -> vec2u {
   let r = bitcast<vec4f>((b + vec4u(0xfffu) + ((b >> vec4u(13u)) & vec4u(1u))) & vec4u(0xffffe000u));
   return vec2u(pack2x16float(r.xy), pack2x16float(r.zw));
 }
-// The sign bit of the first half says that the cell gives or takes (GIVES).
+// The sign bit of the first half says that the cell gives or takes (GIVES): the port of a food, or a front.
 const GIVES = 0x8000u;
 fn rootsAt(w: vec2u) -> vec4f { return vec4f(unpack2x16float(w.x & ~GIVES), unpack2x16float(w.y)); }
 
@@ -746,7 +873,7 @@ fn links(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) lid: ve
     }
   }
   var word = packRoots(s);
-  if (m.w > 0.0) { word.x |= GIVES; }
+  if (m.w > 0.0 || textureLoad(smellIn, p, 0).y < 0.0) { word.x |= GIVES; }
   roots[c] = word;
 }
 
@@ -782,10 +909,18 @@ fn limitAt(level: vec4f, acc: vec4f, sum: f32, inv: f32, signs: vec4f, much: f32
   return exact(signs * exact(there - rest) * sum);
 }
 
-// The new pressure of the cell p that gives or takes: pc before, `off` what leaves over its edges, `inv` 1 / r.
+// The new pressure of the cell p that gives or takes: pc before, `off` what leaves over its edges, `inv` 1 / r. A cell without a
+// role is a front of an arm to new food: it takes FRONT_TAKES of the flux of a food in every lane.
 fn pushed(p: vec2i, pc: vec4f, off: vec4f, r: f32, inv: f32) -> vec4f {
   let acc = exact(exact(r * pc) - off);
-  return exact(acc + limitAt(meanLevel(), acc, r, inv, roleSigns(textureLoad(memory, p, 0).w), U.a.x)) * inv;
+  let role = textureLoad(memory, p, 0).w;
+  var signs = vec4f(-1.0);
+  var much = exactly(FRONT_TAKES * U.a.x);
+  if (role > 0.0) {
+    signs = roleSigns(role);
+    much = U.a.x;
+  }
+  return exact(acc + limitAt(meanLevel(), acc, r, inv, signs, much)) * inv;
 }
 
 // The tile of a group: its block and a border of 2 cells on each side. 12,672 bytes of the 16,384 that every device has.

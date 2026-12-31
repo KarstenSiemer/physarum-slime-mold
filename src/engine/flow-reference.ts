@@ -13,7 +13,7 @@ import { roundFlux } from './flux';
 import { bodyOf, JOINED } from './joined';
 import { RATE_ONE, SINK_STATE_LANES, SUM_ONE } from './sinks';
 import { sumOf } from './sinks-reference';
-import { SUPPLY, supplyOf } from './supply';
+import { SUPPLY, smellOf, supplyIn, supplyOf } from './supply';
 
 /** The grid as the passes see it: 4 bytes per cell as Sim.readEnv() returns them (wall, food, light, unused). */
 export interface FlowGrid {
@@ -35,6 +35,8 @@ export interface FlowFields {
    * south, south-east, south-west), 4 lanes each, above 0 where the flux leaves the cell (Sim.readFlux()).
    */
   flux?: Float32Array;
+  /** With them also the smell of new food and its signal, 2 values per cell (ADR 0143, Sim.readSmell()). */
+  smell?: Float32Array;
   /**
    * Per site (FLOW_SITES of them) the port of this step and the port of the step before, as cell indices, −1 for
    * none: `ports` of flow.wgsl for the strain of the block.
@@ -63,6 +65,7 @@ export function flowStart(grid: FlowGrid, fresh: number): FlowFields {
     pressure: new Float32Array(n * 4),
     before: new Float32Array(n * 4),
     flux: new Float32Array(n * 16),
+    smell: new Float32Array(n * 2),
     ports: new Int32Array(FLOW_SITES * 2).fill(-1),
   };
 }
@@ -185,7 +188,7 @@ export function flowPorts(grid: FlowGrid, u: Float32Array, cells: Uint32Array, f
  * foods what a hop over thick trail costs (supply.ts supplyLoss(), ADR 0132); 0 without it. `shut`:
  * a lit cell passes no supply on (Light shuts the way). `joined`: with the joined rules (ADR 0133) a tube takes back the
  * memory of fresh ground while no flux runs between foods, the flux is the one that the solver keeps, and only a food whose
- * tube still conducts after the step has a role (ADR 0143).
+ * tube still conducts after the step has a role (ADR 0143). `smell`: with them the smell of new food after this step (smells()).
  */
 export function flowUpdate(
   grid: FlowGrid,
@@ -199,6 +202,7 @@ export function flowUpdate(
   loss = 0,
   shut = false,
   joined = false,
+  smell?: Float32Array,
 ): Float32Array {
   const { width: w, height: h, env } = grid;
   const [gamma, rate, recover] = [u[1] ?? 0, u[2] ?? 0, u[3] ?? 0];
@@ -262,8 +266,14 @@ export function flowUpdate(
       const acts = food && bodyOld >= bodyLow && (!joined || g > 0);
       const site = acts ? sites.lastIndexOf(y * w + x) : -1;
       const code = site >= 0 ? (roles[site] ?? 0) : 0;
-      const left = () => supply(grid, u, fields.memory, x, y, own, food && bodyOld >= bodyLow, covered, loss, shut);
-      out.set([d, body, g, loss > 0 && code === 0 ? -1 - left() : code], i);
+      const left = () => {
+        const s = supply(grid, u, fields.memory, x, y, own, food && bodyOld >= bodyLow, covered, loss, shut, joined);
+        if (!smell) return -1 - s;
+        // The smell counts only where it is as strong as its signal (`update` in flow.wgsl).
+        const [here = 0, signal = 0] = smell.subarray((i / 4) * 2);
+        return Math.fround(Math.fround(-1 - s) - 2 * (here >= Math.abs(signal) ? Math.floor(here) : 0));
+      };
+      out.set([d, body, g, loss > 0 && code === 0 ? left() : code], i);
     }
   return out;
 }
@@ -281,12 +291,12 @@ export function shearOf(flux: ArrayLike<number>, d: number): number {
 
 /**
  * A cell with the joined rules after a step (ADR 0143, `update` in flow.wgsl): D, the body with the age of the wall
- * (joined.ts bodyOf()) and the conductivity. `cell`: these three before the step. `d`: D after the flux of the step.
+ * (joined.ts bodyOf()) and the conductivity. `cell`: the four values before the step. `d`: D after the flux of the step.
  * `presence`: how much of a full tube the trail shows.
  */
 export function wallOf(
   u: Float32Array,
-  [dOld = 0, y = 0, z = 0]: ArrayLike<number> & Iterable<number>,
+  [dOld = 0, y = 0, z = 0, w = 0]: ArrayLike<number> & Iterable<number>,
   d: number,
   presence: number,
   trail: number,
@@ -294,13 +304,20 @@ export function wallOf(
   food: boolean,
 ): [d: number, y: number, g: number] {
   const f = Math.fround;
-  const [base, foodG, bodyRate, bodyLow, floor] = [u[4] ?? 0, u[5] ?? 0, u[9] ?? 0, u[10] ?? 0, u[12] ?? 0];
+  const [base, foodG, bodyRate, bodyLow] = [u[4] ?? 0, u[5] ?? 0, u[9] ?? 0, u[10] ?? 0];
+  const [fresh, floor] = [u[11] ?? 0, u[12] ?? 0];
   const [was, old] = [y >= bodyLow, bodyOf(y)];
   const next = f(old + bodyRate * (presence - old));
   // Every tube that goes leaves the mark of a starved one (ADR 0054).
   if (next < bodyLow) return [was ? floor : d, next, 0];
+  // An arm that grows to new food takes marked ground as fresh ground, and its wall counts from wallTicks + 1 on.
+  const led = smellOf(w) > 0;
+  if (!was && led) d = Math.max(d, fresh);
   // The wall gets a tick older every few steps.
-  const ticks = Math.min(JOINED.wallTicks, Math.floor(y / 2) + (step % JOINED.wallEvery === 0 ? 1 : 0));
+  const { wallTicks, wallEvery } = JOINED;
+  const age = Math.floor(y / 2);
+  const most = age > wallTicks ? 2 * wallTicks + 1 : wallTicks;
+  const ticks = led && age <= wallTicks ? wallTicks + 1 : Math.min(most, age + (step % wallEvery === 0 ? 1 : 0));
   const held = f(Math.min(next, 1) + 2 * ticks);
   // The thickness: that of the trail in a new tube. An old one goes to it slowly.
   const share = Math.min(1, f(f(trail) * f(1 / JOINED.thickTrail)));
@@ -329,7 +346,9 @@ function supply(
   covered: readonly boolean[],
   loss: number,
   shut: boolean,
+  joined: boolean,
 ): number {
+  const f = Math.fround;
   const [low, scale] = [u[13] ?? 0, u[14] ?? 0];
   const pass = (px: number, py: number) => {
     const c = openCell(grid, px, py);
@@ -344,10 +363,79 @@ function supply(
       if (dx === 0 && dy === 0) continue;
       const way = Array.from({ length: SUPPLY.hop }, (_, k) => pass(x + (k + 1) * dx, y + (k + 1) * dy));
       const from = way.at(-1) ?? -1;
-      if (way.every((c) => c >= 0)) left = Math.max(left, supplyOf(memory[from * 4 + 3] ?? 0));
+      const of = joined ? supplyIn : supplyOf;
+      if (way.every((c) => c >= 0)) left = Math.max(left, of(memory[from * 4 + 3] ?? 0));
     }
   const thin = trail < SUPPLY.thin * (low + 1 / scale);
-  return Math.max(0, left - (thin ? SUPPLY.thinLoss : loss));
+  const cost = thin ? SUPPLY.thinLoss : loss;
+  return Math.max(0, joined ? f(left - f(cost)) : left - cost);
+}
+
+/**
+ * The smell of new food and its signal at every cell after a step, 2 values per cell (ADR 0143, `smells` in flow.wgsl): the smell
+ * from 0 to JOINED.smell, and the signal in the tubes, below 0 at a front. In float32. `loss`: what a hop costs (supplyLoss()).
+ */
+export function smells(
+  grid: FlowGrid,
+  u: Float32Array,
+  { memory, pressure, smell = new Float32Array(0) }: FlowFields,
+  ports: Int32Array,
+  loss: number,
+): Float32Array {
+  const f = Math.fround;
+  const { width: w, height: h, env } = grid;
+  const [bodyLow, limit, scale] = [u[10] ?? 0, u[25] ?? 0, u[26] ?? 0];
+  const out = new Float32Array(w * h * 2);
+  // The foods that the strain does not hold: not covered, or at the limit of their pressure against the mean of all.
+  const sites = portsOf(u, ports);
+  const held = sites.filter((c) => c >= 0);
+  const mean = [0, 1, 2, 3].map((k) =>
+    f(held.reduce((a, c) => f(a + (pressure[c * 4 + k] ?? 0)), 0) / Math.max(1, held.length)),
+  );
+  const sources = new Set<number>();
+  for (const [i, port] of sites.entries()) {
+    const off = Math.max(...mean.map((v, k) => Math.abs(f((pressure[port * 4 + k] ?? 0) - v))));
+    if (port >= 0 && (held.length < 2 || off < f(limit - f(1 / scale)))) continue;
+    const at = FLOW_CONSTANT_SLOTS * 4 + i * 4;
+    const [x, y] = [Math.trunc(u[at] ?? 0), Math.trunc(u[at + 1] ?? 0)];
+    const middle = (y * w + x) * 4;
+    if ((env[middle] ?? 0) >= 128 || !((env[middle + 1] ?? 0) > 0)) continue;
+    for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) sources.add(openCell(grid, x + dx, y + dy));
+  }
+  if (sources.size === 0) return out;
+  const tube = (c: number) => c >= 0 && (memory[c * 4 + 1] ?? 0) >= bodyLow;
+  const { smell: full, smellLoss, smellGrow, closed } = JOINED;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const c = openCell(grid, x, y);
+      if (c < 0) continue;
+      let [ns, ew, near] = [0, 0, 0];
+      for (const dy of [-1, 0, 1])
+        for (const dx of [-1, 0, 1]) {
+          if (dx === 0 && dy === 0) continue;
+          const way = [1, 2, SUPPLY.hop].map((k) => openCell(grid, x + k * dx, y + k * dy));
+          const [first = -1, , far = -1] = way;
+          if (tube(first)) near = Math.max(near, Math.abs(smell[first * 2 + 1] ?? 0));
+          if (way.includes(-1)) continue;
+          if (dx === 0) ns = Math.max(ns, smell[far * 2] ?? 0);
+          if (dy === 0) ew = Math.max(ew, smell[far * 2] ?? 0);
+          const through = way.every(tube) || (!tube(c) && tube(far));
+          if (through) near = Math.max(near, Math.abs(smell[far * 2 + 1] ?? 0));
+        }
+      const was = smell[c * 2] ?? 0;
+      const gap = f(Math.abs(ns - ew));
+      let s = f(Math.max(ns, ew) - smellLoss);
+      if (gap < smellLoss) s = f(0.5 * f(f(ns + ew) - f(Math.sqrt(f(2 * smellLoss ** 2 - f(gap * gap))))));
+      s = Math.max(s, 0);
+      if (sources.has(c)) s = Math.max(s, Math.min(f(was + smellGrow), full));
+      let signal = Math.max(0, f(near - f(full * f(loss))));
+      const lives = tube(c) && (memory[c * 4] ?? 0) >= f(closed);
+      if (lives) signal = Math.max(signal, s);
+      const food = (env[c * 4 + 1] ?? 0) > 0;
+      const front = lives && !food && held.length >= 2 && was > near && signal > 0;
+      out.set([s, front ? -signal : signal], c * 2);
+    }
+  return out;
 }
 
 /** The roles of a site's cell as a sign per lane: +1 gives, −1 takes, 0 none. */
@@ -592,7 +680,8 @@ export function carriedFlux(grid: FlowGrid, memory: Float32Array, flux: Float32A
  * drop of the pressure slowly (JOINED.carry), and then the pressure of every cell moves by what is missing in it. A pass
  * runs two iterations, and both hold the pressure of a food against the mean level of the foods at the start of the pass.
  * The second one reads the flux as it is stored. The pressure moves by the flux before it is stored. A cell without an
- * edge, and a block at rest, hold no pressure and no flux. `pressure` and `flux`: those of the step before.
+ * edge, and a block at rest, hold no pressure and no flux. `pressure` and `flux`: those of the step before. `smell`: that of this
+ * step: a front takes a part of the flux of a food (smells()).
  */
 export function flowCarry(
   grid: FlowGrid,
@@ -601,6 +690,7 @@ export function flowCarry(
   pressure: Float32Array,
   flux: Float32Array,
   ports: Int32Array,
+  smell: Float32Array = new Float32Array(0),
 ): Required<Pick<FlowFields, 'pressure' | 'flux'>> {
   const f = Math.fround;
   const { width: w, height: h } = grid;
@@ -671,22 +761,24 @@ export function flowCarry(
         const r = f(stiff * sum);
         const inv = f(1 / r);
         const code = memory[own + 3] ?? 0;
-        const signs = roleSigns(Math.max(0, code));
+        const front = !(code > 0) && (smell[c * 2 + 1] ?? 0) < 0;
+        const signs = front ? [-1, -1, -1, -1] : roleSigns(Math.max(0, code));
+        const much = front ? f(f(JOINED.frontTakes) * i0) : i0;
         for (let k = 0; k < 4; k++) {
           let [out, into] = [0, 0];
           for (let e = 0; e < 4; e++) out = f(out + (raw[c * 16 + e * 4 + k] ?? 0));
           from.forEach((q, e) => (into = f(into + (raw[q * 16 + e * 4 + k] ?? 0))));
           const off = f(out - into);
           const pc = p[own + k] ?? 0;
-          if (!(code > 0)) {
+          if (!(code > 0 || front)) {
             next[own + k] = f(pc - f(off * inv));
             continue;
           }
-          // What a food gives, solved together with the pressure of its cell (flow.wgsl limitAt()).
+          // What a food gives, or a front takes, solved together with the pressure of its cell (flow.wgsl limitAt()).
           const sign = signs[k] ?? 0;
           const acc = f(f(r * pc) - off);
           const rest = f(sign * f(f(acc * inv) - (level[k] ?? 0)));
-          const most = f(i0 * inv);
+          const most = f(much * inv);
           const full = f(rest + most);
           const part = f(f(rest + f(f(most * limit) * limitScale)) / f(1 + f(most * limitScale)));
           const there = rest >= limit ? rest : full > f(limit - f(1 / limitScale)) ? part : full;
@@ -718,8 +810,9 @@ export function flowStep(
   joined = false,
 ): FlowFields {
   const ports = flowPorts(grid, u, cells, fields);
-  const memory = flowUpdate(grid, u, fields, trail, step, seed, ports, sinks?.took, loss, shut, joined);
-  if (joined) {
+  const smell = joined ? smells(grid, u, fields, ports, loss) : undefined;
+  const memory = flowUpdate(grid, u, fields, trail, step, seed, ports, sinks?.took, loss, shut, joined, smell);
+  if (joined && smell) {
     const solved = flowCarry(
       grid,
       u,
@@ -727,8 +820,9 @@ export function flowStep(
       fields.pressure,
       fields.flux ?? new Float32Array(memory.length * 4),
       ports,
+      smell,
     );
-    return { memory, ...solved, before: solved.pressure, ports };
+    return { memory, ...solved, smell, before: solved.pressure, ports };
   }
   const extra = sinks ? sinksAndSources(u, memory, ports, sinks.rates, sinks.state) : undefined;
   let [pressure, before] = [fields.pressure, fields.before];

@@ -550,8 +550,8 @@ Also open for the owner:
 - [ ] What Living dish still does wrong (ADR 0133, ADR 0143):
   - A lace of short twigs beside thick tubes stays to the end. It no longer starves and grows again. The owner accepted the bristles of before
     for now (2026-12-26).
-  - **A net at rest does not join new food** (ADR 0143, Consequences): a closed skin lies around each tube. Three foods added at step 24,000 stay bare to
-    step 32,000. It also takes 4,000 to 6,000 steps to go around a painted wall. The smell of new food is to repair it (ADR 0143).
+  - A net at rest joins new food since the fifth step of ADR 0143. Open: the late counts of the experiments, and the time to go around a painted wall, which was 4,000 to
+    6,000 steps before.
   - Between steps 9,000 and 12,000 the net leaves the rim all at once, since all unused tubes starve at about the same time. The organism thins bit by bit.
   - Plasm that is cut off dies within some hundred steps. A real piece lives for days (ADR 0132).
   - Without food, or with one food, the colony grows to its Capacity and does not thin. A real one leaves or shrinks.

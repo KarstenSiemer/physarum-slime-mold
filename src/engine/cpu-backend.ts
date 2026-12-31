@@ -121,6 +121,9 @@ export class CpuSim implements Sim {
   readFlux() {
     return Promise.resolve(new Float32Array(0));
   }
+  readSmell() {
+    return Promise.resolve(new Float32Array(0));
+  }
   readRepellent() {
     return Promise.resolve(new Float32Array(0));
   }
@@ -179,6 +182,9 @@ export class CpuSim implements Sim {
     // nothing to write
   }
   writeFlux() {
+    // nothing to write
+  }
+  writeSmell() {
     // nothing to write
   }
   destroy() {

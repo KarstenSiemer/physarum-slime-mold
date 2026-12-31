@@ -300,7 +300,7 @@ Six rules of the set that the owner chose on 2026-12-30. They say where starved 
 | The wall of a thick tube lets 5 % of the steps pass into one less than ¼ as thick | a tube has a wall. We read no source for how much passes through it  | **an invention**: the form and the numbers 0.1, ¼, 0.05 |
 
 **This replaces "none comes in" of the first step.** The skin around a living tube is now as closed as its flow memory is low. D of a tube never falls below 1e-4, so 1 % of the steps
-into the emptiest one still pass. Whether a net at rest now joins new food was not measured. The smell of food, the next step, is there for that.
+into the emptiest one still pass. Whether a net at rest joins new food with these rules alone was not measured. The smell of food, the next step, is there for that.
 
 **Before**, starved plasm that found no more supply 6 cells away joined the reserve, also beside a food. From there it came back only by growth, anywhere in the
 colony. And a hop that passed the end of a wall was closed to plasm and open to supply, so some would now wait there for ever.
@@ -325,10 +325,61 @@ runs with these rules.
 
 41 wrong rules (WH1W to WH20G and WH21) each fail a test. 24 older ones got a new text and still fail (JR10, JR11, JR13, JR16, EC1 to EC5 and EC10 to EC12).
 
+## The smell, the front and the new arm (fifth step, 2026-12-31)
+
+The last rules of the set that the owner chose on 2026-12-30: a net at rest grows one arm to new food. An agent chose the form in the code.
+[model.md](../model.md), section 8.9, rule 9, has the equations.
+
+| Rule                                                                          | Source                                                                     | Fitted or invented                                                                       |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| New food smells over open ground, 300 cells far; walls stop it                | the upwind step of Rouy and Tourin 1992 makes the reach round              | **an invention**: a smell with an end, and that a food knows whether it is joined        |
+| The tubes pass the news on, and only the part nearest to the food opens       | one front from the nearest part, held back through the tubes (Schenz 2018) | **an invention**: the form of the news, and its loss, that of the supply                 |
+| The front takes 0.3 of the flux of a food                                     | plasm flows to the front                                                   | **an invention**: the number                                                             |
+| Plasm at the front smells the food, enters a closed tube there and lays trail | plasm goes to food                                                         | the strength is that of the food scent; that it needs no flow memory is **an invention** |
+| An arm that smells food takes old slime as fresh ground                       | with food ahead it goes over slime (Reid et al. 2012)                      | none                                                                                     |
+| A new arm has a wall around its channel for 1,500 steps                       | a main vein shows about 50 minutes behind the front (Schenz 2018)          | **an invention**: that only a new arm has this wall, and its numbers 9.5, ½ and 0.05     |
+
+**Changes against the study.**
+
+1. **A front needs a signal above 0**, since the sign of the signal marks it. In the study a cell whose smell fell to 0 in a step stayed a front for this step.
+2. **A cell in a wall has no smell.** The study kept the old one there, so ground came back from under an erased wall with a smell.
+3. **A food whose middle is erased or under a wall has no smell.** The study let the bare place smell. The cost: a food of which only a part beside the middle is left
+   has no smell either. An arm then finds it only by the food scent.
+4. The distance to the middle of a food goes over the border of a periodic grid. The study let a food at the border smell on one side only.
+5. The age of a tube on ground that smells is asked of the ticks alone, and each step of the sums is marked.
+
+The study with changes 1, 2 and 5 gives every bit of the engine on WebGPU: agents, trail, flow memory, pressure and flux of Living dish (seeds 101 and 106), Maze and Shortest path, and of Living dish and Maze with
+a new food at step 600, at steps 1, 2, 3, 100, 500, 700 and 2,000 (42 states). Changes 3 and 4 do not show in these scenes. Changes 1 and 2 together change one of the 42 states, Living dish with the new
+food at step 2,000: 0.06 % of the living agents. The marks of change 5 change last bits from step 500 on, in Living dish only, and the living agents by at most 0.4 %.
+
+At step 500 only Living dish has another digest than before this step (108 runs, every scene on both backends), and its digest is the same on both backends.
+
+**A net at rest joins new food now.** In Shortest path a new food at step 12,000, 30 to 40 cells beside the net, had a tube after 600, 620, 760 and 1,080 steps (4 runs). In Living dish one
+at step 18,000, 40 cells beside the net, had one after 1,160 and 1,340 steps (seeds 101 and 102). It is the smell that does it:
+the same 4 runs without it leave the food bare for all of the 4,000 steps that we ran.
+
+**Most of the time no cell is a front.** The smell goes in hops of 3 cells, so it is the same in blocks of 3 × 3 cells. A front must smell more than every tube cell around it, so a straight edge of a tube has none. Only a
+tip that reaches into the next block alone is one. We tried two other forms on Shortest path at step 12,000, with a new food 30 to 40 cells beside the net (4 runs each). With one front for each such block, and with
+every cell of the block a front, the food had a tube after 700 to 1,060 and 720 to 1,020 steps; with the rule as it is, after 600 to 1,080. So the front helps little to reach the food, and we kept the rule that the experiments had.
+
+**A fault that the comparison with the study did not see.** First the code of the smell stood in the lines for thick trail. A model with the joined rules and without thick trail did not compile. All scenes of the
+comparison have thick trail. The tests of the rules do not, and they found it.
+
+**Memory.** Two copies of the smell and its signal, 16 B per cell and strain: 184 B in place of 168. Living dish gets a smaller grid in 4 of 108 cases, all on WebGL2 with a memory hint of 1 GB or less.
+
+**Time of a step** of Living dish at step 6,000 on the same chip, the median of each run in ms, in turns, before the third step and after the fifth. WebGPU: before 12.4 / 12.3 / 12.3, after 12.5 / 12.4 / 12.6.
+WebGL2: before 21.2 / 21.1 / 21.3, after 21.9 / 21.8 / 21.7. So the three steps cost 1 % and 3 %. At step 18,000 on WebGPU, one run each: before the third step 7.2, after the
+fourth 9.1, after the fifth 9.5. We did not look for the cause of the 1.9 ms of the third and fourth step. The late net is another one with them.
+
+**Two tries to make WebGL2 faster gave nothing**, and are not in the code. Both kept the plasm the same. The first found the foods that smell once per step, not in each cell: 22.3 and 21.9 ms at step 1,000 in place of
+21.9 and 22.0. The second stored the roots of the four edges that end at a cell beside its own, so each of the 16 iterations read one texel in place of five: 22.4 and 22.2 ms in place of 22.0.
+
+The 70 new wrong rules (NF1 to NF36), and the 23 older ones whose text changed, each fail a test.
+
 ## Consequences
 
 - **The picture of Living dish changes**: no full net for ever, but a net that draws back from the rim after five hours. The text of the scene says so.
-- **A net at rest does not join new food.** Its plasm cannot step into the skin around its tubes, and no agent is born there, since a birth
+- **A net at rest does not join new food.** (The fifth step repairs this; the numbers here are from before it.) Its plasm cannot step into the skin around its tubes, and no agent is born there, since a birth
   needs a flow memory of 0.01. Before about step 9,000 the net fills the dish, so it covers a new food at once.
   - Living dish, three foods added at step 24,000: none is covered to step 32,000, where the run ends. With the closing off from step 24,000 on
     all three are joined at step 25,000. Then the leak is back: 1.07 of 1.35 million agents live at step 32,000 (1 seed).
@@ -346,7 +397,7 @@ runs with these rules.
 - The bristles beside thick tubes become a lace that stays. It is not gone.
 - The change touches no other scene: they run without the joined rules.
 - 26 new wrong rules (EC1 to EC17 in `research/flow/engine/mutate.ts`) each fail a test.
-- **Open**: a net at rest that grows toward new food. To open the skin for all plasm
-  brings the leak back (the runs above). An opening only where the plasm senses food would need a scent that reaches farther than a few cells.
+- **Done in the fifth step**: a net at rest grows toward new food. To open the skin for all plasm brought the leak back (the runs above). Now it opens only where the plasm smells
+  new food, 300 cells far.
 - **Open**: full campaigns with all seeds; Snail maze needs a longer Supply reach than the app gives it; two strains with the rule; plasm that streams by
   pressure, for the scenes without food.

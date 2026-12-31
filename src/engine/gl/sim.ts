@@ -134,10 +134,17 @@ interface GlGrowth {
  * JOINED_FLOW_BYTES_PER_CELL of sizing.ts with the memory. Per strain two copies of the pressure (RGBA32F) and of the flux
  * of the 4 own edges (RGBA32UI, 3 layers, flux.glsl), the frame buffer of each two (`joint`), which an iteration writes at
  * once, the roots of the conductances (RG32UI), and the blocks at work in this step and in the one before (R8UI). The first
- * copy holds the state between two steps. Once for all strains: the quarters with a tube, and the levels of the pressure.
+ * copy holds the state between two steps. And two targets of the smell of new food and its signal (RG32F), which the update writes
+ * in turn, each at once with its memory (`written`). Once for all strains: the quarters with a tube, and the levels of the pressure.
  */
 interface GlSolver {
-  strains: { pressure: Pair<Target>; flux: Pair<Target>; joint: Pair<Target> }[];
+  strains: {
+    pressure: Pair<Target>;
+    flux: Pair<Target>;
+    joint: Pair<Target>;
+    smell: Pair<Target>;
+    written: Pair<Target>;
+  }[];
   roots: Target[];
   blocks: Pair<Target>[];
   quarters: Target;
@@ -1052,7 +1059,7 @@ export class GlSim implements Sim {
         const ports: Pair<Target> = [port(), port()];
         const lanes = target(gl, FLOW_SITES, 64 * strains, gl.RGBA32F);
         made.push(lanes);
-        const solver = joined ? this.makeSolver(strains) : undefined;
+        const solver = joined ? this.makeSolver(memory) : undefined;
         this.flow = {
           memory,
           pressure,
@@ -1074,8 +1081,8 @@ export class GlSim implements Sim {
     return this.flow;
   }
 
-  /** The state of the solver of the joined rules: all of its targets, or none if one of them does not fit. */
-  private makeSolver(strains: number): GlSolver {
+  /** The state of the solver of the joined rules: all of its targets, or none if one of them does not fit. `memory`: per strain. */
+  private makeSolver(memory: readonly Pair<Target>[]): GlSolver {
     const gl = this.gl;
     const [w, h] = [this.width, this.height];
     const [across, down] = [Math.ceil(w / FLOW_BLOCK), Math.ceil(h / FLOW_BLOCK)];
@@ -1083,19 +1090,23 @@ export class GlSim implements Sim {
     try {
       return allOrNothing(gl, (keep) => {
         const pair = (of: () => Target): Pair<Target> => [keep(of()), keep(of())];
-        const each = <T>(of: () => T) => Array.from({ length: strains }, of);
-        const both = each(() => {
+        const each = <T>(of: (own: Pair<Target>) => T) => memory.map((own) => of(own));
+        /** The frame buffer over two targets, as a target. */
+        const joined = (a: Target, b: Target): Target => {
+          const fbo = jointFramebuffer(gl, [a, b]);
+          joints.push(fbo);
+          return { ...a, fbo };
+        };
+        const all = each((own) => {
           const pressure = pair(() => target(gl, w, h, gl.RGBA32F));
           const flux = pair(() => layeredTarget(gl, w, h, gl.RGBA32UI, FLUX_WORDS / 4));
-          const joint = (k: Bit): Target => {
-            const fbo = jointFramebuffer(gl, [pressure[k], flux[k]]);
-            joints.push(fbo);
-            return { ...pressure[k], fbo };
-          };
-          return { pressure, flux, joint: [joint(0), joint(1)] as Pair<Target> };
+          const smell = pair(() => target(gl, w, h, gl.RG32F));
+          const joint: Pair<Target> = [joined(pressure[0], flux[0]), joined(pressure[1], flux[1])];
+          const written: Pair<Target> = [joined(own[0], smell[0]), joined(own[1], smell[1])];
+          return { pressure, flux, joint, smell, written };
         });
         return {
-          strains: both,
+          strains: all,
           roots: each(() => keep(target(gl, w, h, gl.RG32UI))),
           blocks: each(() => pair(() => target(gl, across, down, gl.R8UI))),
           quarters: keep(target(gl, across, down, gl.R8UI)),
@@ -1108,7 +1119,7 @@ export class GlSim implements Sim {
     }
   }
 
-  /** The start of the flow of every strain: every cell with the memory of fresh ground, no tube, no pressure, no flux. */
+  /** The start of the flow of every strain: every cell with the memory of fresh ground, no tube, pressure, flux or smell. */
   private clearFlow() {
     const gl = this.gl;
     if (!this.flow) return;
@@ -1121,7 +1132,7 @@ export class GlSim implements Sim {
     for (const t of this.flow.pressure.flat()) clear(gl, t);
     if (this.flow.solver) {
       const { strains, roots, blocks, quarters, levels } = this.flow.solver;
-      for (const t of [...strains.flatMap((s) => s.pressure), levels]) clear(gl, t);
+      for (const t of [...strains.flatMap((s) => [...s.pressure, ...s.smell]), levels]) clear(gl, t);
       for (const t of [...strains.flatMap((s) => s.flux), ...roots, ...blocks.flat(), quarters]) clearUint(gl, t);
     }
     // No site has a port yet, nor had one in a step before.
@@ -1232,14 +1243,14 @@ export class GlSim implements Sim {
     if (this.flow.solver) {
       const { strains, roots, blocks, quarters, levels } = this.flow.solver;
       for (const t of [
-        ...strains.flatMap((s) => [...s.pressure, ...s.flux]),
+        ...strains.flatMap((s) => [...s.pressure, ...s.flux, ...s.smell]),
         ...roots,
         ...blocks.flat(),
         quarters,
         levels,
       ])
         destroyTarget(this.gl, t);
-      for (const { fbo } of strains.flatMap((s) => s.joint)) this.gl.deleteFramebuffer(fbo);
+      for (const { fbo } of strains.flatMap((s) => [...s.joint, ...s.written])) this.gl.deleteFramebuffer(fbo);
     }
     this.gl.deleteBuffer(this.flow.ubo);
     this.flow = undefined;
@@ -1324,6 +1335,22 @@ export class GlSim implements Sim {
         k,
         Uint32Array.from({ length: words.length / 3 }, (_, edge) => words[edge * 3 + k] ?? 0),
       );
+    this.changed();
+    this.revision++;
+  }
+
+  /** The smell of new food and its signal, 2 values per cell (../types.ts); empty without the joined rules. */
+  readSmell(strain = 0): Promise<Float32Array> {
+    const smell = strain < flowStrains(this.settings) ? this.flow?.solver?.strains[strain]?.smell : undefined;
+    if (!smell) return Promise.resolve(new Float32Array(0));
+    return Promise.resolve(readTarget(this.gl, smell[this.flowM]).filter((_, i) => i % 4 < 2) as Float32Array);
+  }
+
+  writeSmell(data: Float32Array, strain = 0) {
+    if (!joinedOn(this.settings) || strain >= flowStrains(this.settings)) return;
+    this.ensureFlow();
+    const smell = this.flow?.solver?.strains[strain]?.smell[this.flowM];
+    if (smell) writeTarget(this.gl, smell, 0, 0, this.width, this.height, data);
     this.changed();
     this.revision++;
   }
@@ -2862,25 +2889,22 @@ export class GlSim implements Sim {
   private encodeSolver(solver: GlSolver, k: JoinedFlow, memories: Pair<Target>, strain: number, ports: Target) {
     const env = this.env.texture;
     const [m, next] = [this.flowM, flip(this.flowM)];
-    const { pressure, flux, joint } = at(solver.strains, strain);
+    const { pressure, flux, joint, smell, written } = at(solver.strains, strain);
     const { quarters, levels } = solver;
     const roots = at(solver.roots, strain);
     const [before, now] = [at(solver.blocks, strain)[m], at(solver.blocks, strain)[next]];
     const memory = memories[next].texture;
     const trail = this.trail[this.p].texture;
-    this.pass(
-      k.update,
-      memories[next],
-      { env, memory: memories[m].texture, trail, ports: ports.texture },
-      {},
-      undefined,
-      { fluxIn: flux[0].texture },
-    );
+    const from = { memory: memories[m].texture, pressureIn: pressure[0].texture, smellIn: smell[m].texture };
+    this.pass(k.update, written[next], { env, trail, ports: ports.texture, ...from }, {}, undefined, {
+      fluxIn: flux[0].texture,
+    });
     this.pass(k.quarters, quarters, { memory }, {});
     this.pass(k.blocks, now, { quarters: quarters.texture, blocksBefore: before.texture }, {});
     const blocks = now.texture;
     const count = now.width * now.height;
-    this.pass(k.links, roots, { env, memory, blocks }, { stopping: 1 }, undefined, {}, count);
+    const smellIn = smell[next].texture;
+    this.pass(k.links, roots, { env, memory, blocks, smellIn }, { stopping: 1 }, undefined, {}, count);
     for (let i = 0; i < FLOW_ITERATIONS; i++) {
       const [a, b] = i % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const);
       const pressureIn = pressure[a].texture;

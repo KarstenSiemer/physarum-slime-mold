@@ -60,9 +60,9 @@ uniform sampler2D memory; // x flow memory, y tube body, z conductivity, w above
 #if PASS == 0
 #if JOINED
 uniform usampler2DArray fluxIn; // the flux that the solver keeps (flux.glsl)
-#else
-uniform sampler2D pressureIn;
+uniform sampler2D smellIn; // the smell of new food and its signal after the step before (smells in flow.wgsl)
 #endif
+uniform sampler2D pressureIn;
 uniform sampler2D trail;
 #elif PASS == 1
 uniform sampler2D pressureIn;
@@ -77,6 +77,7 @@ uniform usampler2D quarters; // PASS 6
 uniform usampler2D blocksBefore; // PASS 7 of the step before, for the same strain
 #elif PASS == 8
 uniform usampler2D blocks; // PASS 7
+uniform sampler2D smellIn; // the smell and its signal of this step
 #elif PASS == 9
 uniform sampler2D pressureIn;
 // 1 in the first iteration of a step.
@@ -134,6 +135,9 @@ layout(location = 2) out uvec4 word1;
 layout(location = 3) out uvec4 word2;
 #elif PASS >= 6 && PASS <= 8
 out uvec4 result;
+#elif PASS == 0 && JOINED
+layout(location = 0) out vec4 result; // the memory
+layout(location = 1) out vec4 smellOut;
 #else
 out vec4 result;
 #endif
@@ -174,6 +178,9 @@ ivec2 diagonalXY(ivec2 p, ivec2 o, ivec2 a, ivec2 b) {
 
 // The sign bit of the first half of the roots says that the cell gives or takes (GIVES in flow.wgsl).
 const uint GIVES = 0x8000u;
+#endif
+#if PASS == 10
+const float FRONT_TAKES = 0.3; // the part of the flux of a food that a front takes (ADR 0143)
 #endif
 #if PASS == 9 || PASS == 10 || (PASS == 0 && JOINED)
 
@@ -248,6 +255,13 @@ const float THICK_LEAST = 0.02;
 const float THICK_LAG = 0.002;
 const float WALL_TICKS = 500.0;
 const uint WALL_EVERY = 3u;
+// The smell of new food (ADR 0143), and the smell and the supply in the lane w of the memory (smellOf and supplyIn in flow.wgsl).
+const float SMELL = 1000.0;
+const float SMELL_LOSS = 10.0;
+const float SMELL_GROW = 0.25;
+const float CLOSED_BELOW = 0.01;
+float smellOf(float w) { return w >= 0.0 ? 0.0 : floor((-1.0 - w) * 0.5); }
+float supplyIn(float w) { return w >= 0.0 ? 1.0 : -1.0 - w - 2.0 * smellOf(w); }
 
 // The stored flux of the own edge k of the cell at q (fluxOf in flow.wgsl).
 vec4 fluxOf(ivec2 q, int k) { return unpackF(fluxWords(fluxIn, q, k)); }
@@ -385,11 +399,96 @@ float supply(ivec2 p, float t, bool fed) {
     if (k == 4 || q.x < 0) continue;
     bool way = true;
     for (int j = 1; j < HOP; j++) way = way && passXY(p + j * o).x >= 0;
+#if JOINED
+    if (way) left = max(left, supplyIn(texelFetch(memory, q, 0).w));
+#else
     if (way) left = max(left, supplyOf(texelFetch(memory, q, 0).w));
+#endif
   }
   bool thin = t < THIN * (U.d.y + 1.0 / U.d.z);
+#if JOINED
+  return max(0.0, exactly(left - (thin ? THIN_LOSS : P.electrode.z)));
+#else
   return max(0.0, left - (thin ? THIN_LOSS : P.electrode.z));
+#endif
 }
+#if JOINED
+
+// Whether the cell q holds a tube before the step.
+bool tubeOn(ivec2 q) { return q.x >= 0 && texelFetch(memory, q, 0).y >= U.c.z; }
+
+// The smell of new food and its signal at the open cell p after this step, below 0 at a front (smells in flow.wgsl, where the rule
+// is described, ADR 0143).
+vec2 smells(ivec2 p, vec4 m, bool food) {
+  int sites = int(U.d.w);
+  vec4 level = vec4(0.0);
+  float held = 0.0;
+  for (int i = 0; i < 64; i++) {
+    if (i >= sites) break;
+    if (covered(i)) {
+      level = exact(level + texelFetch(pressureIn, cellCoord(port(i)), 0));
+      held += 1.0;
+    }
+  }
+  level = exact(level / max(1.0, held));
+  bool any = false;
+  bool source = false;
+  for (int i = 0; i < 64; i++) {
+    if (i >= sites) break;
+    if (covered(i)) {
+      if (held < 2.0) continue;
+      vec4 off = abs(exact(texelFetch(pressureIn, cellCoord(port(i)), 0) - level));
+      if (max(max(off.x, off.y), max(off.z, off.w)) < U.g.y - 1.0 / U.g.z) continue;
+    }
+    ivec2 middle = ivec2(U.sites[i].xy);
+    vec4 e = texelFetch(env, middle, 0);
+    if (isWall(e) || e.g <= 0.0) continue;
+    any = true;
+    ivec2 o = abs(p - middle);
+    if (P.cfg.z == 0u) o = min(o, ivec2(P.grid.xy) - o);
+    if (max(o.x, o.y) <= 1) source = true;
+  }
+  if (!any) return vec2(0.0);
+  bool tube = tubeOn(p);
+  float ns = 0.0;
+  float ew = 0.0;
+  float near = 0.0;
+  for (int k = 0; k < 9; k++) {
+    if (k == 4) continue;
+    ivec2 o = ivec2(k % 3 - 1, k / 3 - 1);
+    ivec2 n = openXY(p + o);
+    if (tubeOn(n)) near = max(near, abs(texelFetch(smellIn, n, 0).y));
+    ivec2 q = openXY(p + HOP * o);
+    if (q.x < 0) continue;
+    bool way = true;
+    bool full = true;
+    for (int j = 1; j < HOP; j++) {
+      ivec2 b = openXY(p + j * o);
+      way = way && b.x >= 0;
+      full = full && tubeOn(b);
+    }
+    if (!way) continue;
+    vec2 far = texelFetch(smellIn, q, 0).xy;
+    if (o.x == 0) ns = max(ns, far.x);
+    if (o.y == 0) ew = max(ew, far.x);
+    if ((full || !tube) && tubeOn(q)) near = max(near, abs(far.y));
+  }
+  float was = texelFetch(smellIn, p, 0).x;
+  float gap = exactly(abs(ns - ew));
+  float s = max(ns, ew) - SMELL_LOSS;
+  if (gap < SMELL_LOSS) {
+    float root = exactly(sqrt(exactly(2.0 * SMELL_LOSS * SMELL_LOSS - exactly(gap * gap))));
+    s = exactly(0.5 * exactly(exactly(ns + ew) - root));
+  }
+  s = max(s, 0.0);
+  if (source) s = max(s, min(exactly(was + SMELL_GROW), SMELL));
+  float signal = max(0.0, exactly(near - exactly(SMELL * P.electrode.z)));
+  bool lives = tube && m.x >= CLOSED_BELOW;
+  if (lives) signal = max(signal, s);
+  bool front = lives && !food && held >= 2.0 && was > near && signal > 0.0;
+  return vec2(s, front ? -signal : signal);
+}
+#endif
 #endif
 
 void main() {
@@ -397,6 +496,9 @@ void main() {
   if (openXY(p).x < 0) {
 #if SUPPLY
     result = vec4(U.c.w, 0.0, 0.0, -1.0);
+#if JOINED
+    smellOut = vec4(0.0);
+#endif
 #else
     result = vec4(U.c.w, 0.0, 0.0, 0.0);
 #endif
@@ -462,9 +564,18 @@ void main() {
   bool tube = next >= U.c.z;
   // Each tube that goes leaves the mark (update in flow.wgsl, ADR 0143).
   if (m.y >= U.c.z && !tube) d = U.d.x;
-  // The wall gets a tick older every WALL_EVERY steps. `held` is the body and the age, `body` the body as it is stored.
+  // An arm that grows to new food takes marked ground as fresh ground.
+  bool led = smellOf(m.w) > 0.0;
+  if (m.y < U.c.z && tube && led) d = max(d, U.c.w);
+  // The wall gets a tick older every WALL_EVERY steps, and that of a new arm counts from WALL_TICKS + 1 on. `held` is the body and
+  // the age, `body` the body as it is stored.
   float ticks = 0.0;
-  if (tube) ticks = min(WALL_TICKS, floor(m.y * 0.5) + (P.grid.w % WALL_EVERY == 0u ? 1.0 : 0.0));
+  if (tube) {
+    float was = floor(m.y * 0.5);
+    float tick = P.grid.w % WALL_EVERY == 0u ? 1.0 : 0.0;
+    if (led && was <= WALL_TICKS) ticks = WALL_TICKS + 1.0;
+    else ticks = min(was > WALL_TICKS ? 2.0 * WALL_TICKS + 1.0 : WALL_TICKS, was + tick);
+  }
   float held = exactly(min(next, 1.0) + 2.0 * ticks);
   float body = bodyOf(held);
 #else
@@ -500,7 +611,15 @@ void main() {
   if (food && m.y >= U.c.z) code = roleCode(p);
 #endif
 #if SUPPLY
+#if JOINED
+  // The smell counts for the agents only where it is as strong as its signal (update in flow.wgsl).
+  vec2 smell = smells(p, m, food);
+  float nose = smell.x >= abs(smell.y) ? floor(smell.x) : 0.0;
+  if (code == 0.0) code = exactly(exactly(-1.0 - supply(p, t, food && m.y >= U.c.z)) - 2.0 * nose);
+  smellOut = vec4(smell, 0.0, 0.0);
+#else
   if (code == 0.0) code = -1.0 - supply(p, t, food && m.y >= U.c.z);
+#endif
 #endif
 #if JOINED
   result = vec4(d, held, g, code);
@@ -718,7 +837,7 @@ void main() {
     }
   }
   result.xy = packRoots(s);
-  if (m.w > 0.0) result.x |= GIVES;
+  if (m.w > 0.0 || texelFetch(smellIn, p, 0).y < 0.0) result.x |= GIVES;
 }
 #elif PASS == 9
 // Before every second iteration, as a pass of flow.wgsl runs two. Texel 0: the mean pressure of the sites that give or take
@@ -825,7 +944,15 @@ void main() {
   if ((mine.x & GIVES) != 0u) {
     vec4 acc = exact(exact(r * pc) - off);
     vec4 level = texelFetch(levels, ivec2(0, 0), 0);
-    result = exact(acc + limitAt(level, acc, r, inv, roleSigns(texelFetch(memory, p, 0).w), U.a.x)) * inv;
+    // A cell without a role is a front (pushed in flow.wgsl).
+    float role = texelFetch(memory, p, 0).w;
+    vec4 signs = vec4(-1.0);
+    float much = exactly(FRONT_TAKES * U.a.x);
+    if (role > 0.0) {
+      signs = roleSigns(role);
+      much = U.a.x;
+    }
+    result = exact(acc + limitAt(level, acc, r, inv, signs, much)) * inv;
   } else {
     result = pc - exact(off * inv);
   }

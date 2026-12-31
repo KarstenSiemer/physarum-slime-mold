@@ -153,7 +153,7 @@ export interface PlainFlow {
 
 /** The passes of the flow of a strain with the joined rules (JOINED in flow.frag, ADR 0143). */
 export interface JoinedFlow {
-  /** PASS 0: the memory of each cell, from the stored flux. */
+  /** PASS 0: the memory of each cell, from the stored flux, and the smell of new food. */
   update: Program;
   /** PASS 6 and 7: the quarters with a tube, and the blocks at work. */
   quarters: Program;

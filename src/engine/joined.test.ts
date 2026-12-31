@@ -117,6 +117,9 @@ describe('the joined rules (ADR 0133)', () => {
       'HOLD_SHARE',
       'LEAVE',
       'HOP_CELLS',
+      'SMELL',
+      'ARM_TRAIL',
+      'ARM_SHARE',
     ];
     expect(names.map(constant)).toEqual([
       JOINED.least,
@@ -131,6 +134,9 @@ describe('the joined rules (ADR 0133)', () => {
       JOINED.holdShare,
       JOINED.leave,
       SUPPLY.hop,
+      JOINED.smell,
+      JOINED.armTrail,
+      JOINED.armShare,
     ]);
   });
 
@@ -142,6 +148,11 @@ describe('the joined rules (ADR 0133)', () => {
     const names = ['SHEAR', 'SHEAR_MOST', 'THICK_TRAIL', 'THICK_LEAST', 'THICK_LAG', 'WALL_TICKS', 'WALL_EVERY'];
     const { shear, shearMost, thickTrail, thickLeast, thickLag, wallTicks, wallEvery } = JOINED;
     expect(names.map(constant)).toEqual([shear, shearMost, thickTrail, thickLeast, thickLag, wallTicks, wallEvery]);
+    const smell = ['SMELL', 'SMELL_LOSS', 'SMELL_GROW', 'FRONT_TAKES', 'CLOSED_BELOW'];
+    const { smellLoss, smellGrow, frontTakes, closed } = JOINED;
+    expect(smell.map(constant)).toEqual([JOINED.smell, smellLoss, smellGrow, frontTakes, closed]);
+    // The reach that the texts name: 300 cells.
+    expect((JOINED.smell / smellLoss) * SUPPLY.hop).toBe(300);
   });
 
   it('let a tube come to rest where its flow memory goes with the flux to the power 4/3, up to 10 (ADR 0143)', () => {

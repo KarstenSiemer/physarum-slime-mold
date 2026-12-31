@@ -108,6 +108,7 @@ where cells is W · H, or min(W, H)² in a dish (`src/engine/sizing.ts`).
 | B_s     | tube body of strain s (flow only, section 8); its lane holds the wall age too (8.9)    | [0, 1]    |
 | G_s     | conductivity of the flow of strain s (flow only); up to 10 with the joined rules       | [0, 4]    |
 | P_s,k   | pressure of the flow of strain s in lane k = 0 … 3 (flow only)                         | float     |
+| E, N    | smell of new food of strain s and its news in the tubes (joined rules only, 8.9)       | [0, 1000] |
 | S       | stamp of the slime, one for all strains (extended model only, section 6.9)             | integers  |
 | A       | amount of slime, one for all strains (extended model only, section 6.9)                | 0 … 4095  |
 | Θ       | territory: bit s while the cell lies in the territory of strain s (section 6.10)       | bits 0–3  |
@@ -938,7 +939,8 @@ What R = 0 does, for an agent of the strain:
 Where a way to the food is open, R falls by 3 / L_R per hop. So L_R must be longer than the longest way through the plasm
 from a food. After a cut, R falls everywhere behind it by one hop per step, so the plasm there starts to starve after
 about L_R / 3 steps. R lies in the lane w of the flow memory as −1 − R. A value above 0 there is the role of a site
-(8.2), which has R = 1. The value 0 means that the rule has not written the cell yet, and also counts as R = 1.
+(8.2), which has R = 1. The value 0 means that the rule has not written the cell yet, and also counts as R = 1. With the joined rules
+the lane holds the smell of new food too (8.9, rule 9).
 
 **The trail of a full tube** (`flowFull`, ADR 0132) is the full level of 8.1 in deposits of the strain at a decay of 0.1.
 The default 1 is the level of ADR 0029. With a lower level a wire of few agents counts as a full tube.
@@ -949,7 +951,7 @@ The app fits L_R to another grid of a scene: it grows with the long side, if the
 ### 8.9 The joined rules of the body
 
 ADR 0133, ADR 0143. The setting `trailGrowth` b_T, with the flow, with a Supply reach (8.8) and without one agent per cell, 0 = off by
-default. It turns on eight rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
+default. It turns on nine rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
 and `BACK` in `agents.frag` and `tools.glsl`, `update` in `flow.wgsl` and `flow.frag`, the numbers in `src/engine/joined.ts`,
 CPU copies in `src/engine/joined-reference.ts`, `flow-reference.ts` and `thick-reference.ts`. s is the strain of the agent, and D, B and R are
 those of s.
@@ -984,7 +986,7 @@ those of s.
    sensors do not know the rule. The straight line in D is a guess. And the flow memory follows the flux at **0.0004 per step** in
    place of 0.003 (8.4), so a tube without flux falls from D = 0.2 to 0.01 in 7,489 steps (4.2 h).
    The trail of a living tube spreads into the cells beside it and holds their B at 0.05 or more. Where D < 0.01 there, they stay closed, a skin of about 5
-   cells. Few agents step into it, and none is born in it. So a net that has thinned does not grow out to new food.
+   cells. Few agents step into it, and none is born in it. So a net that has thinned grows out only where it smells new food (rule 9).
 
 6. **Every edge keeps its flux** (ADR 0143). This solver runs in place of the one of 8.3, always over 8 neighbours and with the base
    conductance g0 = **0.005** (`JOINED.base`). The flux q of an edge from a to b is a state in each lane. It follows the drop of
@@ -1029,6 +1031,30 @@ those of s.
    with less than ¼ of that h only with the chance 0.05. Else it does what it does at a wall. Ground without a tube is free. A tube on food conducts 4 B, so it counts as
    thick. The code compares products and no quotients, since a graphics card does not round a quotient as the other does. The rule and its three numbers are an invention;
    that a tube has a wall is not.
+
+9. **New food smells, and the nearest tube grows an arm to it** (ADR 0143). Code: `smells` in `flow.wgsl` and `flow.frag`, `smellAt`, `leads` and `armHolds` in the agent pass.
+   Each strain has a smell E of 0 to 1,000 on all open ground, also on ground without a tube.
+   - **Which food smells.** One that no tube of s covers. And, while s covers two or more, a covered one whose pressure lies at its limit against the mean of
+     them: its tube does not join it to the others. A food whose middle cell holds no food or lies under a wall has no smell. The held foods of a net are silent.
+   - **How it spreads.** At the 3 × 3 cells around the middle of the food E ← min(1000, E + 0.25), so a food has its full smell after 4,000 steps. Everywhere else, once per
+     step, with a and b the largest E of the two cells 3 cells away along each axis: E ← (a + b − √(2 · 10² − (a − b)²)) / 2 where |a − b| < 10, and else max(a, b) − 10. That is the upwind
+     step of |∇E| = 10 / 3 per cell (Rouy and Tourin 1992), so E falls by 10 per 3 cells in every direction and reaches 300 cells far. A hop counts only
+     if its target and the two cells between are open. Light does not matter. No food smells: E = 0 at once.
+   - **The news.** Living tubes (D ≥ 0.01) tell each other what they smell: N ← max(E, the most N of a tube cell 1 or 3 cells away − 1000 · 3 / L_R), a hop of 3 cells
+     only through a tube. It falls with the loss of the supply (8.8), so with a reach above 300 cells it falls more slowly than the smell. Ground beside a tube hears it too, and passes nothing on.
+   - **The front.** A living tube cell is a front where its E of the step before is above every N around it. E is the same in blocks of 3 × 3 cells, counted from the middle of the food,
+     so a straight edge of a tube has no front, and a tip that reaches into the next block alone is one. A front needs two covered foods, and food itself is no front. A front takes 0.3 I0 from
+     its cell in every lane, as a food with only outflow does (rule 6). So flux runs into the arm and keeps it open.
+   - **What the plasm smells.** S = ⌊E⌋ where E ≥ N, and else 0: only the part of the net that lies nearest smells the food. A sensor in a cell with S > 0 reads A_F · S / 1000 · the strength of
+     the food scent at a food (6.4) more. But the first cell without a tube on the way from the agent to the sensor must smell too, so no agent smells through old slime.
+     The lane w of the memory holds −1 − R − 2 · S. R has steps of 1.2e-4 beside S = 1000, and a hop costs at least 5e-4 (8.8).
+   - **The way is open.** A step into a cell with S > 0 and with at least the S of the cell where it starts enters a closed tube always and lays its whole trail there (rule 5).
+   - **Old slime does not stop the arm.** Where a cell with S > 0 gets a tube, D ← max(D, 0.2).
+   - **The arm has a wall of its own.** Its ticks (rule 7) start at 501 and end at 1,001, so its wall counts as old at once. Until then an agent that stands on more trail than 9.5 steps into an
+     arm cell with less than half of that trail only with the chance 0.05, by the same draw as in rule 8. So the arm stays narrow.
+
+   The organism sends one front to a new food, from its nearest part, and the news goes through its tubes (Schenz 2018; Adamatzky and Jones 2009). Over old slime it
+   goes when food lies ahead (Reid et al. 2012). The other parts are inventions: that ground carries a smell 300 cells far, that a food knows whether it is joined, and all numbers.
 
 - Supply rises toward the nearest covered food. So plasm of a dead end streams through its tube to the body, and the dead
   end empties from its tip.
@@ -1327,7 +1353,7 @@ differ in these points:
 - The solver of the joined rules (8.9, rule 6) is a variant on both backends (`//#if JOINED` in `flow.wgsl` and `tubes.wgsl`,
   `#if JOINED` in `flow.frag` and `tubes.frag`, ADR 0143). WebGPU runs two iterations in a pass, WebGL2 one per draw. **Memory,
   pressure and flux have the same bits on both** (`joined.gpu.test.ts`). The compilers of a graphics card put sums and products in
-  another order, so both shaders mark each step of the sums, and of the wall of a tube (rule 7), with `exact()` or `exactly()`. The CPU copy differs in the last bits, because a
+  another order, so both shaders mark each step of the sums, of the wall of a tube (rule 7) and of the smell (rule 9), with `exact()` or `exactly()`. The CPU copy differs in the last bits, because a
   graphics card does not round a quotient and a root to the nearest number.
 - The joined rules (8.9) and the repellent of slime (6.13) are variants too: `TRAIL`, `BACK` and `REPEL`
   (`src/engine/agent-rules.ts`). They draw in the same order on both backends. Where agents share cells no claim conflicts,
@@ -1390,6 +1416,7 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
 | The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; the walls of tubes; the way home; Rest; light; `joined.test.ts`      |
 | The solver of the joined rules (8.9)    | `joined.gpu.test.ts`: 60 steps against the CPU copy; Kirchhoff; blocks at rest; Reset; `flux.test.ts`; `tubes.gpu.test.ts`      |
+| The smell of new food (8.9, rule 9)     | `joined.gpu.test.ts`: 60 steps and any state against the CPU copy; the reach; one front; the plasm; `supply.test.ts`            |
 | The wall of a tube (8.9, rule 7)        | `joined.gpu.test.ts`: every kind of tube against the CPU copy; the look; `joined.test.ts`; its picture: `tubes.gpu.test.ts`     |
 | The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                |
 | Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link      |
