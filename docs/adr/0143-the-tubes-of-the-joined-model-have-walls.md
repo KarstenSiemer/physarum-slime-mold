@@ -43,7 +43,7 @@ This is the first step of the walls: a tube without flow closes. Option 5, a fif
 3. **0.0008 and 0.0015 are out.** With 0.0015 the dish is a frame of straight beams at step 6,000 to 9,000, with 0.0008 at 9,000 to 12,000 (one seed each).
    **0.0004 only puts this off.** At step 18,000 to 24,000 it shows straight beams from food to food too, with a lace beside them (2 seeds).
    Seed 102 has 253 thousand cells with a tube at step 24,000, 2.12 times as long as the minimum tree; with 0.0008 it has 236 thousand and
-   2.26 at step 12,000.
+   2.26 at step 12,000. These numbers are from before the solver below, as those of "The counts" are.
 
 **Four choices of an agent (2026-12-30)**
 
@@ -75,6 +75,10 @@ We found the skin after the owner's yes. What it does to new food is under Conse
 |                                              | None comes in: our reading. And the skin (above)        |
 
 ## The counts
+
+**All numbers of this section, and those of Living dish and Shortest path under Consequences, are from before the second step.** They were measured
+with the solver of ADR 0029 and a base conductance of 0.02. With the new solver the late net of Living dish is clearly thinner: its counts are at the end
+of "The solver". The experiments below were not run again.
 
 **Living dish**, WebGPU, seed 101, living agents and cells with a tube in thousands:
 
@@ -191,7 +195,7 @@ WebGPU a device with 2 GB runs it at up to 768 cells on the long side, no longer
 that time was not measured in the engine.
 
 **WebGL2 gives the same bits** (2026-12-31). Memory, pressure and flux are equal in every bit over 60 steps in a box and on a periodic grid with 1, 2 and 4 strains, in a dish, and with foods
-that do not meet, also while half of the net stops and wakes up. So the agents are equal too. Living dish at step 500 has the same digests of agents, trail,
+that do not meet, also when the tubes of half of the net, with the foods on them, vanish in one step and come back. So the agents are equal too. Living dish at step 500 has the same digests of agents, trail,
 flow memory and pressure on both. The counts at step 1,500, which are the same number on WebGPU and on WebGL2:
 
 | Seed          | 101       | 102       | 103       | 104       | 105       | 106       |
@@ -212,8 +216,31 @@ for each of its cells. A trial of the solver alone had shown the same: 15.7 in p
 
 **Open**: an iteration writes 64 B per pixel. WebGL2 promises the four targets, but an old phone may hold less at once. We could not test one. The app then shows an error that names the cause.
 
-26 wrong rules (SM1 to SM26) of WebGPU and 26 (SN1 to SN26), most of them of WebGL2, each fail a test. **One choice has no wrong rule**: without choice 2 the two iterations differ
+30 wrong rules (SM1 to SM30), most of them of WebGPU, and 28 (SN1 to SN28), most of them of WebGL2, each fail a test. **One choice has no wrong rule**: without choice 2 the two iterations differ
 only in the last bits. The equal bits of the two backends hold it now.
+
+**The late counts of Living dish** (2026-12-31), WebGPU, with both steps, living agents and cells with a tube in thousands:
+
+| Step                         | 1,500 | 6,000 | 9,000 | 12,000 | 18,000 | 24,000 |
+| ---------------------------- | ----- | ----- | ----- | ------ | ------ | ------ |
+| Living agents, seed 101      | 1,255 | 1,349 | 1,349 | 1,324  | 1,341  | 1,339  |
+| Cells with a tube, seed 101  | 553   | 555   | 553   | 322    | 226    | 149    |
+| Living agents, seed 102      | 1,254 | 1,349 | 1,349 | 1,318  | 1,344  | 1,340  |
+| Cells with a tube, seed 102  | 552   | 555   | 553   | 326    | 226    | 147    |
+| Cells before the solver, 101 | 552   | 555   | 552   | 333    | 270    | 243    |
+
+All nine foods are in one net at every count. The plasm stays as before. But the net goes on thinning to the end of the run: 57 and 56 % of the tube cells that go after step 9,000 go
+before step 12,000, not 71 %. A later rule of this ADR changes these counts again, so they must be measured anew after it.
+
+**Three faults that a review found** (2026-12-31, repaired by an agent):
+
+1. **A food kept its role in the step in which its tube vanished.** Its block could stop in that step, and WebGPU then read an old pressure for that food in every
+   second pass, and WebGL2 read 0. In Living dish on 200 × 200 cells, with the Cut tool held on a food, the pressures parted by 2,864 in that step, and the last bits stayed unequal. Now a food
+   has a role only while its port conducts after the step. The same run gives equal bits in all 260 steps of the cut and 200 steps later. The test of the equal bits had not seen it: its
+   tubes had only faded to a body of 0.8 when it let half of the net stop.
+2. **The memory counted the settings of a link, not those that run.** WebGL2 without float blending has no rule of one agent per cell. A link with that rule, and with Growth on the trail resting
+   behind it, runs the joined rules there. The fit counted 84 B per cell for the flow in place of 173. Now it counts what `constrain()` gives for the backend.
+3. **No test saw the flux of a wrong strain in the stream of the grains**, for strains 3 and 4. The code was right. The test now has 4 strains.
 
 ## Consequences
 

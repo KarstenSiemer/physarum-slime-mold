@@ -1196,13 +1196,18 @@ describe.each(Object.entries(BACKENDS))('the picture of the tubes on %s', (kind,
     async (boundary) => {
       const [w, h] = [40, 32];
       const joined = { collisions: false, trailGrowth: 0.01, supplyReach: 200 };
-      const sim = await make(flowing({ boundary, ...joined, strains: [0, 1].map((i) => defaultStrain(i)) }), w, h);
+      const sim = await make(
+        flowing({ boundary, ...joined, strains: [0, 1, 2, 3].map((i) => defaultStrain(i)) }),
+        w,
+        h,
+      );
       sim.paint([
         { kind: 'wall', from: [6, 4], to: [20, 18], radius: 0.5 },
         { kind: 'wall', from: [30.5, 2], to: [30.5, 28], radius: 0.5 },
       ]);
       const grid: TubeGrid = { width: w, height: h, boundary, shape: await sim.readShape() };
-      const nets = [0, 1].map((s) => {
+      // Four strains, each with a flux of its own: the stream reads four buffers, and no two of them are the same.
+      const nets = [0, 1, 2, 3].map((s) => {
         const [memory, flux, pressure] = [4, 16, 4].map((n) => new Float32Array(w * h * n)) as [
           Float32Array,
           Float32Array,
@@ -1239,7 +1244,7 @@ describe.each(Object.entries(BACKENDS))('the picture of the tubes on %s', (kind,
       for (let y = 12; y < 24; y++) flux[(y * w + 34 - y) * 16 + 12] = -0.5;
       sim.writeFlow(tube, 0);
       sim.writeFlux(flux, 0);
-      sim.writeFlow(new Float32Array(w * h * 4), 1);
+      for (const s of [1, 2, 3]) sim.writeFlow(new Float32Array(w * h * 4), s);
       const one = await sim.readStream();
       const at = (x: number, y: number) => [one[(y * w + x) * 4], one[(y * w + x) * 4 + 1]].map((v) => near(v));
       expect(at(14, 24)).toEqual([0.5, 0]);

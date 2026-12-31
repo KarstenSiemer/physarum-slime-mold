@@ -709,11 +709,11 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - The slime acts through two rules (row 23): in the five scenes with the rules of the growth front, a part of the front with
   only slime around it takes less flux, and in Living dish slime gives off a repellent that the sensors flee. No birth
   reads it.
-- In Living dish the living plasm stays: 98 % of its most lives at step 12,000 (6.7 h of model time, 2 seeds) and all of it at step 24,000 (2 seeds,
+- In Living dish the living plasm stays: 98 % of its most lives at step 12,000 (6.7 h of model time, 2 seeds) and 99 % at step 24,000 (2 seeds,
   [ADR 0143](adr/0143-the-tubes-of-the-joined-model-have-walls.md); before, half was gone at step 12,000). In the organism the mass read from pictures changes by
   less than 10 % within an hour (Marbach et al. 2023, Appendix 1). The pace of the thinning does not match: that of the
-  organism thins over 6 to 13 h (Nakagaki et al. 2004, Fig. 2). Ours does not thin for 5 h. Then it loses its tubes at once: 71 % of
-  the tube cells that go between steps 9,000 and 24,000 go before step 12,000, within 1.7 h (2 seeds). The rate behind it, 0.0004 per step, was
+  organism thins over 6 to 13 h (Nakagaki et al. 2004, Fig. 2). Ours does not thin for 5 h. Then it loses many tubes at once: 56 and 57 % of
+  the tube cells that go between steps 9,000 and 24,000 go before step 12,000, within 1.7 h (2 seeds, 2026-12-31, with the solver that keeps the flux). The rate behind it, 0.0004 per step, was
   chosen for the 6 to 13 h. So one tube without flow stands for hours, where the organism loses it within 15 to 40 min (row 4).
 - Without food, or with one food, the colony of Living dish grows to its Capacity and stays: its flow needs two foods. A real one
   leaves a place without food, or it shrinks. With two foods close together the full net dissolves within 1.4 h of model time, where

@@ -397,48 +397,60 @@ export class Engine {
    */
   fit(s: Settings, fullPower = this.fullPower): Settings {
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-    // With the rule the capacity is at most one agent per cell (capacityOf()): count what this backend runs.
-    const run = { ...s, collisions: s.collisions && this.backend.supportsCollisions };
+    const asked = this.withoutRule(s);
+    const run = constrain(asked);
     const limits = this.limits(s, fullPower);
-    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return constrain(run);
-    return constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
+    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return run;
+    // From the settings before constrain(): a Supply reach that it gives follows the grid (ADR 0143).
+    return constrain({ ...asked, lattice: null, resolution: fitResolution(run, aspect, limits) });
+  }
+
+  /** The settings without one agent per cell where the backend does not have that rule. */
+  private withoutRule(s: Settings): Settings {
+    return { ...s, collisions: s.collisions && this.backend.supportsCollisions };
+  }
+
+  /**
+   * The settings that this backend runs, for the memory. Without one agent per cell other rules run: a Jones model runs as
+   * the extended one, a higher capacity counts, and Growth on the trail can wake, with the joined rules (ADR 0143).
+   */
+  private runsAs(s: Settings): Settings {
+    return constrain(this.withoutRule(s));
   }
 
   /** The bytes that the simulation of these settings takes on the graphics card, as fit() counts them. */
   bytesOf(s: Settings): number {
-    const [w, h] = gridOf(s, this.canvas.width / Math.max(1, this.canvas.height));
+    const run = this.runsAs(s);
+    const [w, h] = gridOf(run, this.canvas.width / Math.max(1, this.canvas.height));
     const { maxAgents, bytesPerCell, bytesPerAgent } = this.limits(s);
-    return estimateBytes(w, h, Math.min(maxAgents, capacityCount(s, w, h)), bytesPerCell, bytesPerAgent);
+    return estimateBytes(w, h, Math.min(maxAgents, capacityCount(run, w, h)), bytesPerCell, bytesPerAgent);
   }
 
   /** What this device can hold, and the bytes per cell and per agent of these settings. */
   private limits(s: Settings, fullPower = this.fullPower): Limits {
     const memory = (navigator as { deviceMemory?: number }).deviceMemory;
     const { maxAgents, maxBufferBytes, maxGridSide, coveredBytesPerCell, tubeMapBytesPerCell } = this.backend;
-    const collisions = s.collisions && this.backend.supportsCollisions;
+    const run = this.runsAs(s);
     // Covered food needs more memory only on some backends, and only while it is on; growth only while it is on.
-    const growth = growthOn({ ...s, collisions });
+    const growth = growthOn(run);
     // The view of a step that moves first needs a third trail texture from two diffusion passes on (ADR 0027), and
     // with a mean window above 3 × 3 (ADR 0046).
     const bytesPerCell =
       this.backend.bytesPerCell +
-      (s.coveredFood ? coveredBytesPerCell : 0) +
+      (run.coveredFood ? coveredBytesPerCell : 0) +
       (growth ? GROWTH_BYTES_PER_CELL : 0) +
-      flowBytesPerCell(s) +
-      tubesBytesPerCell(s, tubeMapBytesPerCell) +
-      // The slime field by the model that runs (ADR 0055): on a backend without the rule, a scene of the Jones model
-      // runs on the extended model (constrain()).
-      slimeBytesPerCell(constrain({ ...s, collisions })) +
-      repelBytesPerCell(constrain({ ...s, collisions })) +
-      // The rules of stage 4 by the rule that the backend runs: they need growth (ADR 0068).
-      territoryBytesPerCell({ ...s, collisions }) +
-      sinkBytesPerCell({ ...s, collisions }, this.backend.sinkBytesPerCell) +
+      flowBytesPerCell(run) +
+      tubesBytesPerCell(run, tubeMapBytesPerCell) +
+      slimeBytesPerCell(run) +
+      repelBytesPerCell(run) +
+      // The rules of stage 4 need growth (ADR 0068).
+      territoryBytesPerCell(run) +
+      sinkBytesPerCell(run, this.backend.sinkBytesPerCell) +
       // What the sensors read of the flow, on a backend that holds it apart from the strains (ADR 0075).
-      driftBytesPerCell({ ...s, collisions }, this.backend.driftBytesPerCell) +
-      (viewTrailOn(s) ? VIEW_BYTES_PER_CELL : 0);
+      driftBytesPerCell(run, this.backend.driftBytesPerCell) +
+      (viewTrailOn(run) ? VIEW_BYTES_PER_CELL : 0);
     // The key of the births that the flux pays while the rules of stage 4 run (ADR 0071).
-    const bytesPerAgent =
-      this.backend.bytesPerAgent + (growth ? GROWTH_BYTES_PER_AGENT : 0) + paidBytesPerAgent({ ...s, collisions });
+    const bytesPerAgent = this.backend.bytesPerAgent + (growth ? GROWTH_BYTES_PER_AGENT : 0) + paidBytesPerAgent(run);
     const budget = memoryBudget(memory, fullPower);
     return { maxAgents, maxBufferBytes, maxGridSide, bytesPerCell, bytesPerAgent, budget };
   }

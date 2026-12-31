@@ -535,7 +535,13 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   if (body >= U.c.z) { g = body * select(U.b.x + d, U.b.y, food); }
   // The roles, if this cell is the port of a food site that the plasmodium covers (roleCode()).
   var code = 0.0;
+//#if JOINED
+  // A port whose tube vanishes in this step has no role. Its block can stop, and `links` clears only the copy of the
+  // pressure that the first pass of `solve` reads: the next pass would read an old pressure there (meanLevel()).
+  if (food && m.y >= U.c.z && g > 0.0) { code = roleCode(p); }
+//#else
   if (food && m.y >= U.c.z) { code = roleCode(p); }
+//#endif
 //#if SUPPLY
   if (code == 0.0) { code = -1.0 - supply(p, t, food && m.y >= U.c.z); }
 //#endif

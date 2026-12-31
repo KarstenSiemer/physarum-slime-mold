@@ -447,7 +447,12 @@ void main() {
   if (body >= U.c.z) g = body * (food ? U.b.y : U.b.x + d);
   // The roles, if this cell is the port of a food site that the plasmodium covers (roleCode()).
   float code = 0.0;
+#if JOINED
+  // A port whose tube vanishes in this step has no role (update in flow.wgsl).
+  if (food && m.y >= U.c.z && g > 0.0) code = roleCode(p);
+#else
   if (food && m.y >= U.c.z) code = roleCode(p);
+#endif
 #if SUPPLY
   if (code == 0.0) code = -1.0 - supply(p, t, food && m.y >= U.c.z);
 #endif

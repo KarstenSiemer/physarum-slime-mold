@@ -275,7 +275,7 @@ export class CpuBackend implements Backend<CpuSim> {
   readonly kind = 'webgpu';
   readonly description = 'CPU test backend';
   readonly maxAgents = 2 ** 24;
-  readonly maxBufferBytes = 2 ** 30;
+  maxBufferBytes = 2 ** 30;
   readonly maxGridSide = 8192;
   bytesPerCell = BYTES_PER_CELL; // as the WebGPU backend
   bytesPerAgent = BYTES_PER_AGENT;

@@ -184,7 +184,8 @@ export function flowPorts(grid: FlowGrid, u: Float32Array, cells: Uint32Array, f
  * before (FlowSinks); a tube then adapts also without two sites with a role (ADR 0070). `loss`: with a supply from the
  * foods what a hop over thick trail costs (supply.ts supplyLoss(), ADR 0132); 0 without it. `shut`:
  * a lit cell passes no supply on (Light shuts the way). `joined`: with the joined rules (ADR 0133) a tube takes back the
- * memory of fresh ground while no flux runs between foods, and the flux is the one that the solver keeps (ADR 0143).
+ * memory of fresh ground while no flux runs between foods, the flux is the one that the solver keeps, and only a food whose
+ * tube still conducts after the step has a role (ADR 0143).
  */
 export function flowUpdate(
   grid: FlowGrid,
@@ -253,8 +254,10 @@ export function flowUpdate(
       const food = (env[i + 1] ?? 0) > 0;
       const g = body >= bodyLow ? body * (food ? foodG : base + d) : 0;
       // The site whose port this cell is has its role: a food cell with a tube asks for it in the shader (roleCode()).
-      // No two sites share a cell (sites.ts), so no two share a port.
-      const site = food && bodyOld >= bodyLow ? sites.lastIndexOf(y * w + x) : -1;
+      // No two sites share a cell (sites.ts), so no two share a port. With the joined rules a port whose tube vanishes in
+      // this step has no role.
+      const acts = food && bodyOld >= bodyLow && (!joined || g > 0);
+      const site = acts ? sites.lastIndexOf(y * w + x) : -1;
       const code = site >= 0 ? (roles[site] ?? 0) : 0;
       const left = () => supply(grid, u, fields.memory, x, y, own, food && bodyOld >= bodyLow, covered, loss, shut);
       out.set([d, body, g, loss > 0 && code === 0 ? -1 - left() : code], i);

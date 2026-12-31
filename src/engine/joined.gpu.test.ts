@@ -572,6 +572,15 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
   });
 
   const everywhere = (_x: number, _y: number) => true;
+  /**
+   * The tubes outside `where` are about to vanish: without trail their body falls below the level of a tube in the next step.
+   * So a food whose tube vanishes still counts as covered in that step.
+   */
+  const fade = (memory: Float32Array, w: number, where: (x: number, y: number) => boolean) => {
+    for (let i = 0; i < memory.length; i += 4)
+      if (!where((i / 4) % w, Math.floor(i / 4 / w)))
+        memory[i + 1] = Math.min(memory[i + 1] ?? 0, 1.001 * FLOW.bodyLow);
+  };
   const fluxOf = (f: FlowFields) => f.flux ?? new Float32Array(0);
   interface Net {
     boundary: Settings['boundary'];
@@ -641,7 +650,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
       const step = sim.step;
       if (where !== everywhere)
         for (const [k, { now }] of nets.entries()) {
-          for (let c = 0; c < w * h; c++) if (!where(c % w, Math.floor(c / w))) now.memory[c * 4 + 1] = 0;
+          fade(now.memory, w, where);
           sim.writeFlow(now.memory, k);
         }
       sim.writeTrail(trail(where));
@@ -772,16 +781,31 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
         // Counted, since a list of so many values is slow to compare and to print.
         const off = a.map((v, j) => (v.length === b[j]?.length ? v.filter((x, c) => x !== b[j]?.[c]).length : -1));
         expect(off, `step ${String(i)}: memory, pressure and flux of each strain`).toEqual(a.map(() => 0));
-        if (i === 29)
-          for (const k of pair[0].nets.keys()) expect(top(a[k * 3 + 2] ?? new Float32Array(0))).toBeGreaterThan(1);
+        for (const k of pair[0].nets.keys()) {
+          const [memory, , flux] = a.slice(k * 3) as [Float32Array, Float32Array, Float32Array];
+          if (i === 29) expect(top(flux)).toBeGreaterThan(1);
+          // The right half holds a food that gives or takes, and while it stops nothing there conducts or has a role. Beside
+          // the left half some cells keep a tube: the trail spreads into them.
+          const right = Array.from({ length: memory.length / 4 }, (_, c) => c).filter((c) => c % net.size[0] >= 40);
+          const count = (lane: number) => right.filter((c) => (memory[c * 4 + lane] ?? 0) > 0).length;
+          if (i === 29) expect(Math.min(count(2), count(3)), `strain ${String(k)}`).toBeGreaterThan(0);
+          if (i >= 30 && i < 40) expect([count(2), count(3)], `step ${String(i)}, strain ${String(k)}`).toEqual([0, 0]);
+        }
       }
     },
     240_000,
   );
-  /** Step `i` of that test: the right half stops for ten steps. The state of each strain after it. */
-  async function lay({ sim, nets, trail }: Awaited<ReturnType<typeof dish>>, i: number) {
+  /** Step `i` of that test: the tubes of the right half vanish for ten steps. The state of each strain after it. */
+  async function lay({ sim, grid, nets, trail }: Awaited<ReturnType<typeof dish>>, i: number) {
+    const left = (x: number) => x < 32;
+    if (i === 30)
+      for (const k of nets.keys()) {
+        const memory = await sim.readFlow(k);
+        fade(memory, grid.width, left);
+        sim.writeFlow(memory, k);
+      }
     if (i === 40) for (const [k, net] of nets.entries()) sim.writeFlow(net.memory, k);
-    sim.writeTrail(trail(i >= 30 && i < 40 ? (x) => x < 32 : everywhere));
+    sim.writeTrail(trail(i >= 30 && i < 40 ? left : everywhere));
     sim.run(1);
     const state: Float32Array[] = [];
     for (const k of nets.keys()) state.push(await sim.readFlow(k), await sim.readPressure(k), await sim.readFlux(k));
@@ -830,6 +854,9 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     const rest = await d.step(() => false);
     expect([top(await d.sim.readFlux()), top(await d.sim.readPressure())]).toEqual([0, 0]);
     expect(rest.pressure).toBe(0);
+    // Also no role: the foods were covered before the step, and their tubes vanished in it.
+    expect(rest.memory).toBeLessThan(1e-7);
+    expect((await d.sim.readFlow()).some((v, i) => i % 4 === 3 && v > 0)).toBe(false);
     d.again();
     for (let i = 0; i < 10; i++) {
       const off = await d.step();
@@ -840,6 +867,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     for (let i = 0; i < 10; i++) {
       const off = await d.step((x) => x < 32);
       expect(Math.max(off.pressure, off.flux), `step ${String(i)} of the left half`).toBeLessThan(3e-4);
+      expect(off.memory, `step ${String(i)} of the left half`).toBeLessThan(1e-7);
     }
     const flux = await d.sim.readFlux();
     expect(top(flux.filter((_, i) => (i >> 4) % 64 >= 40))).toBe(0);

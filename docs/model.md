@@ -990,7 +990,8 @@ those of s.
 
    The solver works on blocks of 8 × 8 cells. A block works while a tube lies in it, or in the quarter beside it of one of the 8
    blocks around it (on a periodic grid: anywhere in one of them). A block at rest costs nothing. **A block at rest and a cell without an
-   edge hold no pressure and no flux.** The 16 iterations of a step run two at a time. P̄ of the sites is taken once for both,
+   edge hold no pressure and no flux.** So a food has a role (8.2) only while its port still conducts after the step: a food whose
+   tube vanishes in the step has none. The 16 iterations of a step run two at a time. P̄ of the sites is taken once for both,
    and the first pass of a step takes the pressure of the zero point off every cell.
 
 - Supply rises toward the nearest covered food. So plasm of a dead end streams through its tube to the body, and the dead

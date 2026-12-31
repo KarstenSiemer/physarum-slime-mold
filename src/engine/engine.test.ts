@@ -1,14 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import { defaultSettings, type Settings } from '../model/params';
+import { constrain, defaultSettings, type Settings } from '../model/params';
 import { presetById } from '../model/presets';
 import { CpuBackend, hold } from './cpu-backend';
+import { joinedOn } from './joined';
 import { Engine, MAX_IN_FLIGHT, SETTLE_FRAMES, type HeldTool } from './engine';
 import { AgentToolKind, stepChance } from './pack';
 import {
+  BLOCK_BYTES_PER_CELL,
   diffusePlan,
   equilibrium,
   FLOW_BYTES_PER_CELL,
+  FLUX_BYTES_PER_CELL,
   gridSize,
+  JOINED_FLOW_BYTES_PER_CELL,
   memoryBudget,
   PAID_BYTES_PER_AGENT,
   SITE_BYTES_PER_CELL,
@@ -388,6 +392,41 @@ describe('the memory of the repellent of slime (ADR 0134)', () => {
     const at = (patch: Partial<Settings>) => engine.bytesOf({ ...off, lattice: [160, 100], ...patch });
     expect(at({ slimeRepels: 0.08 }) - at({})).toBe(8 * cells);
     expect(at({ slimeRepels: 0.08, slimeLife: 0 }) - at({})).toBe(0);
+  });
+});
+
+// A backend without one agent per cell (WebGL2 without float blending) runs a link that asks for it with shared cells. Growth
+// on the trail, which rests behind that switch, then runs, and with it the joined rules (ADR 0143).
+describe('the memory of a link whose joined rules wake on a backend without one agent per cell', () => {
+  const canvas = { width: 160, height: 100 } as HTMLCanvasElement;
+  const dish = presetById('living-dish')?.settings() ?? defaultSettings();
+  const link: Settings = { ...dish, lattice: [160, 100], collisions: true };
+  const cells = 160 * 100;
+  const setUp = async () => {
+    const backend = new CpuBackend();
+    Object.defineProperty(backend, 'supportsCollisions', { value: false });
+    return { backend, engine: await Engine.create(canvas, link, undefined, backend) };
+  };
+
+  it('counts the flow of the joined rules', async () => {
+    expect(joinedOn(link)).toBe(false);
+    const { engine } = await setUp();
+    expect(joinedOn(engine.settings)).toBe(true);
+    expect(engine.bytesOf(link)).toBe(engine.bytesOf(engine.settings));
+    const more = JOINED_FLOW_BYTES_PER_CELL - FLOW_BYTES_PER_CELL + BLOCK_BYTES_PER_CELL;
+    expect(engine.bytesOf(link) - engine.bytesOf({ ...link, trailGrowth: 0 })).toBe(more * cells);
+  });
+
+  it('takes the flux as the largest buffer, also without a Supply reach, and gives it the reach of the grid that fits', async () => {
+    const { backend, engine } = await setUp();
+    const bare = { ...link, supplyReach: 0 };
+    backend.maxBufferBytes = FLUX_BYTES_PER_CELL * cells;
+    expect(engine.fit(bare).lattice).toEqual([160, 100]);
+    backend.maxBufferBytes--;
+    const smaller = engine.fit(bare);
+    expect(smaller.lattice).toBeNull();
+    expect(joinedOn(smaller)).toBe(true);
+    expect(smaller.supplyReach).toBe(constrain({ ...smaller, supplyReach: 0 }).supplyReach);
   });
 });
 
