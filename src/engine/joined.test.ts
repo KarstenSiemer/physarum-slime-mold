@@ -263,6 +263,10 @@ describe('the joined rules (ADR 0133)', () => {
       expect(shares([0.2, 0.09, y], [0.2, 0.02, 1])).toEqual([1, 1, false]);
     }
     expect(shares([0.2, 1, 1], [0.2, 0.02, 0])).toEqual([1, 1, false]);
+    // A tube on food conducts 4 times its body: it holds no more than a tube of full thickness.
+    const food = FLOW.food / (JOINED.base + 0.2);
+    expect(shares([0.2, food, 1], [0.2, 0.26, 1])).toEqual([1, 1, false]);
+    expect(shares([0.2, food, 1], [0.2, 0.24, 1])).toEqual([near(JOINED.leave), 1, true]);
   });
 
   it('close a tube in the CPU copy only for plasm that comes from ground with flow', () => {

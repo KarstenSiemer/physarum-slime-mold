@@ -158,26 +158,21 @@ const portsOf = (u: Float32Array, ports: Int32Array) =>
  */
 export function flowPorts(grid: FlowGrid, u: Float32Array, cells: Uint32Array, fields: FlowFields): Int32Array {
   const bodyLow = u[10] ?? 0;
-  const n = u[15] ?? 0;
   const out = new Int32Array(FLOW_SITES * 2);
   for (let i = 0; i < FLOW_SITES; i++) {
-    let found = -1;
-    if (i < n) {
-      const at = FLOW_CONSTANT_SLOTS * 4 + i * 4;
-      const [from, count] = [u[at + 2] ?? 0, u[at + 3] ?? 0];
-      for (let k = from; k < from + count; k++) {
-        const c = cells[k] ?? 0;
-        const open = (grid.env[c * 4] ?? 0) < 128;
-        if (open && (grid.env[c * 4 + 1] ?? 0) > 0 && (fields.memory[c * 4 + 1] ?? 0) >= bodyLow) {
-          found = c;
-          break;
-        }
-      }
-    }
-    out[i * 2] = found;
+    out[i * 2] = firstOf(grid, u, cells, i, (c) => (fields.memory[c * 4 + 1] ?? 0) >= bodyLow);
     out[i * 2 + 1] = fields.ports[i * 2] ?? -1;
   }
   return out;
+}
+
+/** The first cell in the list of site i that is open and holds food and for which `asks` is true, or −1. */
+function firstOf(grid: FlowGrid, u: Float32Array, cells: Uint32Array, i: number, asks: (c: number) => boolean): number {
+  if (i >= (u[15] ?? 0)) return -1;
+  const at = FLOW_CONSTANT_SLOTS * 4 + i * 4;
+  const from = u[at + 2] ?? 0;
+  const list = cells.subarray(from, from + (u[at + 3] ?? 0));
+  return list.find((c) => (grid.env[c * 4] ?? 0) < 128 && (grid.env[c * 4 + 1] ?? 0) > 0 && asks(c)) ?? -1;
 }
 
 /**
@@ -373,11 +368,13 @@ function supply(
 
 /**
  * The smell of new food and its signal at every cell after a step, 2 values per cell (ADR 0143, `smells` in flow.wgsl): the smell
- * from 0 to JOINED.smell, and the signal in the tubes, below 0 at a front. In float32. `loss`: what a hop costs (supplyLoss()).
+ * from 0 to JOINED.smell, and the signal in the tubes, below 0 at a front. In float32. `cells`: the lists of the sites. `loss`: what a
+ * hop costs (supplyLoss()).
  */
 export function smells(
   grid: FlowGrid,
   u: Float32Array,
+  cells: Uint32Array,
   { memory, pressure, smell = new Float32Array(0) }: FlowFields,
   ports: Int32Array,
   loss: number,
@@ -396,12 +393,19 @@ export function smells(
   for (const [i, port] of sites.entries()) {
     const off = Math.max(...mean.map((v, k) => Math.abs(f((pressure[port * 4 + k] ?? 0) - v))));
     if (port >= 0 && (held.length < 2 || off < f(limit - f(1 / scale)))) continue;
-    const at = FLOW_CONSTANT_SLOTS * 4 + i * 4;
-    const [x, y] = [Math.trunc(u[at] ?? 0), Math.trunc(u[at + 1] ?? 0)];
-    const middle = (y * w + x) * 4;
-    if ((env[middle] ?? 0) >= 128 || !((env[middle + 1] ?? 0) > 0)) continue;
-    for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) sources.add(openCell(grid, x + dx, y + dy));
+    // It smells from its open cell nearest the centre and the 8 cells around it, and where one of them is closed also from the
+    // cells at a distance of 2 whose way there is open (sourceOf() and startsAt()).
+    const from = firstOf(grid, u, cells, i, () => true);
+    if (from < 0) continue;
+    const at = (dx: number, dy: number) => openCell(grid, (from % w) + dx, Math.floor(from / w) + dy);
+    const around = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => at(dx, dy)));
+    for (const c of around) sources.add(c);
+    if (!around.includes(-1)) continue;
+    const between = (d: number) => (Math.abs(d) === 2 ? d / 2 : d);
+    for (const dy of [-2, -1, 0, 1, 2])
+      for (const dx of [-2, -1, 0, 1, 2]) if (at(between(dx), between(dy)) >= 0) sources.add(at(dx, dy));
   }
+  sources.delete(-1);
   if (sources.size === 0) return out;
   const tube = (c: number) => c >= 0 && (memory[c * 4 + 1] ?? 0) >= bodyLow;
   const { smell: full, smellLoss, smellGrow, closed } = JOINED;
@@ -718,7 +722,8 @@ export function flowCarry(
     }
   const acting = portsOf(u, ports).filter((c) => c >= 0 && (memory[c * 4 + 3] ?? 0) > 0);
   const ref = acting[0] ?? Math.trunc(u[21] ?? 0) * w + Math.trunc(u[20] ?? 0);
-  const start = [0, 1, 2, 3].map((k) => pressure[ref * 4 + k] ?? 0);
+  // A block at rest holds no pressure, also one that stops in this step.
+  const start = [0, 1, 2, 3].map((k) => (working(ref) ? (pressure[ref * 4 + k] ?? 0) : 0));
   // The state of the blocks at work, the pressure less the one of the reference cell.
   let p = pressure.map((v, i) => (working(i >> 2) ? f(v - (start[i & 3] ?? 0)) : 0));
   let q = flux.map((v, i) => (working(i >> 4) ? v : 0));
@@ -810,7 +815,7 @@ export function flowStep(
   joined = false,
 ): FlowFields {
   const ports = flowPorts(grid, u, cells, fields);
-  const smell = joined ? smells(grid, u, fields, ports, loss) : undefined;
+  const smell = joined ? smells(grid, u, cells, fields, ports, loss) : undefined;
   const memory = flowUpdate(grid, u, fields, trail, step, seed, ports, sinks?.took, loss, shut, joined, smell);
   if (joined && smell) {
     const solved = flowCarry(

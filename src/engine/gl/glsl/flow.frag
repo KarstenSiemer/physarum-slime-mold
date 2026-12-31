@@ -79,6 +79,7 @@ uniform usampler2D blocksBefore; // PASS 7 of the step before, for the same stra
 uniform usampler2D blocks; // PASS 7
 uniform sampler2D smellIn; // the smell and its signal of this step
 #elif PASS == 9
+uniform usampler2D blocks; // PASS 7
 uniform sampler2D pressureIn;
 // 1 in the first iteration of a step.
 uniform int first;
@@ -103,6 +104,8 @@ uniform int hitRows;
 uniform sampler2D memory1;
 uniform sampler2D memory2;
 uniform sampler2D memory3;
+// The row after the strains, which asks for no tube: where each food smells (sourceOf in flow.wgsl, ADR 0143).
+uniform int bareRow;
 #elif PASS == 4
 // The hit of each lane of PASS 3: texel (site, strain · 64 + lane), x the block, y the entry in it; −1 for none.
 uniform sampler2D lanes;
@@ -417,6 +420,23 @@ float supply(ivec2 p, float t, bool fed) {
 // Whether the cell q holds a tube before the step.
 bool tubeOn(ivec2 q) { return q.x >= 0 && texelFetch(memory, q, 0).y >= U.c.z; }
 
+// Where the food of site i smells, or −1 (sourceOf in flow.wgsl): the last row of the ports.
+int sourceOf(int i) { return int(texelFetch(ports, ivec2(i, textureSize(ports, 0).y - 1), 0).x); }
+
+// Whether the open cell p is a source of the smell of the food at c (startsAt in flow.wgsl).
+bool startsAt(ivec2 p, ivec2 c) {
+  ivec2 o = p - c;
+  ivec2 n = ivec2(P.grid.xy);
+  if (P.cfg.z == 0u) o = (o + n + n / 2) % n - n / 2;
+  int far = max(abs(o.x), abs(o.y));
+  if (far != 2) return far < 2;
+  if (openXY(c + ivec2(abs(o.x) == 2 ? o.x / 2 : o.x, abs(o.y) == 2 ? o.y / 2 : o.y)).x < 0) return false;
+  for (int k = 0; k < 9; k++) {
+    if (openXY(c + ivec2(k % 3 - 1, k / 3 - 1)).x < 0) return true;
+  }
+  return false;
+}
+
 // The smell of new food and its signal at the open cell p after this step, below 0 at a front (smells in flow.wgsl, where the rule
 // is described, ADR 0143).
 vec2 smells(ivec2 p, vec4 m, bool food) {
@@ -440,13 +460,10 @@ vec2 smells(ivec2 p, vec4 m, bool food) {
       vec4 off = abs(exact(texelFetch(pressureIn, cellCoord(port(i)), 0) - level));
       if (max(max(off.x, off.y), max(off.z, off.w)) < U.g.y - 1.0 / U.g.z) continue;
     }
-    ivec2 middle = ivec2(U.sites[i].xy);
-    vec4 e = texelFetch(env, middle, 0);
-    if (isWall(e) || e.g <= 0.0) continue;
+    int cell = sourceOf(i);
+    if (cell < 0) continue;
     any = true;
-    ivec2 o = abs(p - middle);
-    if (P.cfg.z == 0u) o = min(o, ivec2(P.grid.xy) - o);
-    if (max(o.x, o.y) <= 1) source = true;
+    source = source || startsAt(p, cellCoord(cell));
   }
   if (!any) return vec2(0.0);
   bool tube = tubeOn(p);
@@ -767,7 +784,7 @@ void main() {
       if (c < 0) break;
       ivec2 q = cellCoord(c);
       vec4 e = texelFetch(env, q, 0);
-      if (!isWall(e) && e.g > 0.0 && memoryOf(s, q).y >= U.c.z) {
+      if (!isWall(e) && e.g > 0.0 && (s == bareRow || memoryOf(s, q).y >= U.c.z)) {
         hit = float(o);
         break;
       }
@@ -842,9 +859,12 @@ void main() {
 #elif PASS == 9
 // Before every second iteration, as a pass of flow.wgsl runs two. Texel 0: the mean pressure of the sites that give or take
 // (meanLevel). Texel 1: the pressure of the reference cell at the start of the step, which the first iteration takes off
-// every pressure that it reads (startLevel); 0 later in the step.
+// every pressure that it reads (startLevel); 0 later in the step. A block at rest holds no pressure. One that stops in this step
+// still has the old one here, which `links` in flow.wgsl has cleared: so it counts as 0 too.
 void main() {
-  vec4 start = first == 1 ? texelFetch(pressureIn, referenceCell(), 0) : vec4(0.0);
+  ivec2 at = referenceCell();
+  bool on = first == 1 && texelFetch(blocks, at / 8, 0).r == 1u;
+  vec4 start = on ? texelFetch(pressureIn, at, 0) : vec4(0.0);
   if (int(gl_FragCoord.x) == 1) {
     result = start;
     return;

@@ -76,7 +76,8 @@ override RECENTRE: u32 = 0u;
 // cells of two sites (sites.ts FlowSites).
 @group(0) @binding(9) var<storage, read> siteCells: array<u32>;
 // Per strain and site (64 per strain): x the port of the site in this step, y its port in the step before; −1 for
-// none. `sites` writes them; `update` and `pressure` read them.
+// none. `sites` writes them; `update` and `pressure` read them. With the joined rules 64 more follow after the strains: x where
+// each food smells (sourceOf()).
 @group(0) @binding(10) var<storage, read_write> ports: array<vec2i>;
 // Every layer of the memory before the step, for `blocks`.
 @group(0) @binding(11) var memories: texture_2d_array<f32>;
@@ -395,18 +396,20 @@ fn referenceCell() -> vec2i {
 // cells of a large site that no tube covers one after the other, in every step; so the list is cut into blocks.
 //
 // `blocks`: one invocation per block of SITE_BLOCK entries and strain, the strain in gid.y. It finds the first entry of
-// the block that covers its site.
+// the block that covers its site. With the joined rules a row more runs after the strains, here and in `sites`, which asks for
+// no tube: it finds the open food nearest the centre, where a food smells (sourceOf(), ADR 0143).
 @compute @workgroup_size(64)
 fn blocks(@builtin(global_invocation_id) gid: vec3u) {
   let b = gid.x;
   let n = u32(U.f.w);
   if (b >= n) { return; }
+  let bare = gid.y == textureNumLayers(memories);
   var hit = -1;
   for (var o = 0u; o < SITE_BLOCK; o++) {
     let c = siteCells[b * SITE_BLOCK + o];
     if (c == NO_CELL) { break; }
     let e = env[c];
-    if (!isWall(e) && envOf(e).y > 0.0 && textureLoad(memories, cellCoord(c), gid.y, 0).y >= U.c.z) {
+    if (!isWall(e) && envOf(e).y > 0.0 && (bare || textureLoad(memories, cellCoord(c), gid.y, 0).y >= U.c.z)) {
       hit = i32(o);
       break;
     }
@@ -501,6 +504,26 @@ fn supply(p: vec2i, t: f32, fed: bool) -> f32 {
 // Whether the cell q holds a tube before the step.
 fn tubeOn(q: vec2i) -> bool { return q.x >= 0 && textureLoad(memory, q, 0).y >= U.c.z; }
 
+// Where the food of site i smells: its open cell with food nearest the centre of the stroke, with a tube or without one, or −1. So
+// a food that lost its middle, or has a wall over it, smells from what is left of it.
+fn sourceOf(i: i32) -> i32 { return ports[i32(arrayLength(&ports)) - 64 + i].x; }
+
+// Whether the open cell p is a source of the smell of the food whose cell sourceOf() is at c. The hops of the smell are 3 cells long, so
+// the 3 x 3 cells around c start it, and the hops reach every cell. Where a wall or the border closes one of them, the cells at a
+// distance of 2 start it too, each if the cell between is open: else a third of the rows beside a wall would never smell.
+fn startsAt(p: vec2i, c: vec2i) -> bool {
+  var o = p - c;
+  let n = vec2i(P.grid.xy);
+  if (P.cfg.z == 0u) { o = (o + n + n / 2) % n - n / 2; }
+  let far = max(abs(o.x), abs(o.y));
+  if (far != 2) { return far < 2; }
+  if (openXY(c + select(o, o / 2, abs(o) == vec2i(2))).x < 0) { return false; }
+  for (var k = 0; k < 9; k++) {
+    if (openXY(c + vec2i(k % 3 - 1, k / 3 - 1)).x < 0) { return true; }
+  }
+  return false;
+}
+
 // The smell of new food and its signal at the open cell p after this step (ADR 0143). m: the memory of p, `food`: p holds food.
 //
 // A food smells while the strain does not hold it: no tube covers it, or its tube is not joined to the other foods, so its pressure
@@ -527,15 +550,11 @@ fn smells(p: vec2i, m: vec4f, food: bool) -> vec2f {
       let off = abs(exact(presIn[port(i)] - level));
       if (max(max(off.x, off.y), max(off.z, off.w)) < U.g.y - 1.0 / U.g.z) { continue; }
     }
-    // The smell comes from the 3 x 3 cells around the middle of the food, so that the hops reach every cell. A food whose middle
-    // is erased or under a wall has none.
-    let middle = vec2i(U.sites[i].xy);
-    let e = env[indexOf(middle)];
-    if (isWall(e) || envOf(e).y <= 0.0) { continue; }
+    // A food of which no open cell is left has no smell.
+    let cell = sourceOf(i);
+    if (cell < 0) { continue; }
     any = true;
-    var o = abs(p - middle);
-    if (P.cfg.z == 0u) { o = min(o, vec2i(P.grid.xy) - o); }
-    if (max(o.x, o.y) <= 1) { source = true; }
+    source = source || startsAt(p, cellCoord(u32(cell)));
   }
   if (!any) { return vec2f(0.0); }
   let tube = tubeOn(p);

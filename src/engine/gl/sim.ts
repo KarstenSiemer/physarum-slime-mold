@@ -1010,13 +1010,14 @@ export class GlSim implements Sim {
     const w = this.width;
     const [rows, blocks] = [Math.max(1, Math.ceil(cells.length / w)), cells.length / SITE_BLOCK];
     const hitRows = Math.max(1, Math.ceil(blocks / w));
-    const strains = flow.memory.length;
+    // A row for each strain, and with the joined rules the one of the sources of the smell (sourceOf in flow.wgsl).
+    const lists = flow.ports[0].height;
     if (!flow.cells || !flow.hits || !flow.cellsCurrent) {
-      if (!flow.cells || !flow.hits || flow.cells.height < rows || flow.hits.height < hitRows * strains) {
+      if (!flow.cells || !flow.hits || flow.cells.height < rows || flow.hits.height < hitRows * lists) {
         for (const t of [flow.cells, flow.hits]) if (t) destroyTarget(gl, t);
         [flow.cells, flow.hits] = [undefined, undefined];
         flow.cells = target(gl, w, rows, gl.R32F);
-        flow.hits = target(gl, w, hitRows * strains, gl.R32F);
+        flow.hits = target(gl, w, hitRows * lists, gl.R32F);
       }
       const data = new Float32Array(w * rows).fill(-1);
       cells.forEach((c, i) => {
@@ -1025,8 +1026,8 @@ export class GlSim implements Sim {
       writeTarget(gl, flow.cells, 0, 0, w, rows, data);
       flow.cellsCurrent = true;
     }
-    // The hits of a strain start at a multiple of hitRows: the rows of the target as made, divided by the strains.
-    return { cells: flow.cells, hits: flow.hits, hitRows: flow.hits.height / strains };
+    // The hits of a strain start at a multiple of hitRows: the rows of the target as made, divided by the lists.
+    return { cells: flow.cells, hits: flow.hits, hitRows: flow.hits.height / lists };
   }
 
   /**
@@ -1051,13 +1052,14 @@ export class GlSim implements Sim {
       try {
         const memory = each((): Pair<Target> => [make(), make()]);
         const pressure = each(() => (joined ? [] : [make(), make(), make()]));
+        const lists = strains + (joined ? 1 : 0);
         const port = () => {
-          const t = target(gl, FLOW_SITES, strains, gl.RGBA32F);
+          const t = target(gl, FLOW_SITES, lists, gl.RGBA32F);
           made.push(t);
           return t;
         };
         const ports: Pair<Target> = [port(), port()];
-        const lanes = target(gl, FLOW_SITES, 64 * strains, gl.RGBA32F);
+        const lanes = target(gl, FLOW_SITES, 64 * lists, gl.RGBA32F);
         made.push(lanes);
         const solver = joined ? this.makeSolver(memory) : undefined;
         this.flow = {
@@ -2822,7 +2824,8 @@ export class GlSim implements Sim {
     const ports = flow.ports[flow.port];
     const memoryOf = (strain: number) => (flow.memory[strain] ?? at(flow.memory, 0))[m].texture;
     const memories = { memory: memoryOf(0), memory1: memoryOf(1), memory2: memoryOf(2), memory3: memoryOf(3) };
-    this.pass(programs.blocks, hits, { env, ...memories, cells: cells.texture }, { hitRows });
+    const bareRow = flow.memory.length;
+    this.pass(programs.blocks, hits, { env, ...memories, cells: cells.texture }, { hitRows, bareRow });
     this.pass(programs.lanes, flow.lanes, { hits: hits.texture }, { hitRows });
     this.pass(programs.sites, ports, { cells: cells.texture, lanes: flow.lanes.texture, portsIn: before.texture }, {});
     flow.memory.forEach((memories, strain) => {
@@ -2909,7 +2912,7 @@ export class GlSim implements Sim {
       const [a, b] = i % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const);
       const pressureIn = pressure[a].texture;
       const first = i === 0 ? 1 : 0;
-      if (i % 2 === 0) this.pass(k.levels, levels, { memory, ports: ports.texture, pressureIn }, { first });
+      if (i % 2 === 0) this.pass(k.levels, levels, { memory, blocks, ports: ports.texture, pressureIn }, { first });
       this.pass(
         k.solve,
         joint[b],

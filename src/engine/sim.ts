@@ -125,11 +125,13 @@ interface FlowState {
   pressureViews: GPUTextureView[][];
   /** Per strain: the uniform block of its passes (flow.ts packFlow()). */
   uniforms: GPUBuffer[];
-  /** Per strain and site (FLOW_SITES per strain): the port of this step and of the step before (flow.wgsl `ports`). */
+  /** The lists of ports: one per strain, and with the joined rules one of the sources of the smell (flow.wgsl sourceOf()). */
+  lists: number;
+  /** Per list and site (FLOW_SITES per list): the port of this step and of the step before (flow.wgsl `ports`). */
   ports: GPUBuffer;
   /** The cells of the sites (flow.wgsl `siteCells`), made again when the list outgrows it (foodSites()). */
   cells: GPUBuffer;
-  /** Per strain and block of `cells`: the first entry that covers its site (flow.wgsl `blockHits`), with `cells`. */
+  /** Per list and block of `cells`: the first entry that covers its site (flow.wgsl `blockHits`), with `cells`. */
   hits: GPUBuffer;
   /** Whether `cells` holds the cells of the sites of now. */
   cellsCurrent: boolean;
@@ -1070,7 +1072,7 @@ export class Simulation implements Sim {
   private siteCells(flow: FlowState) {
     const { cells } = this.sites;
     if (!flow.cellsCurrent) {
-      const hits = (cells.length / SITE_BLOCK) * flow.strains * 4;
+      const hits = (cells.length / SITE_BLOCK) * flow.lists * 4;
       if (flow.cells.size < cells.byteLength || flow.hits.size < hits) {
         flow.cells.destroy();
         flow.hits.destroy();
@@ -1107,9 +1109,12 @@ export class Simulation implements Sim {
       const each = <T>(of: (strain: number) => T) => Array.from({ length: strains }, (_, strain) => of(strain));
       const memory: Pair<GPUTexture> = [make(), make()];
       const pressure = joined ? [] : [make(), make(), make()];
+      // The joined rules also look for the source of the smell of each food (flow.wgsl sourceOf()).
+      const lists = strains + (joined ? 1 : 0);
       this.flow = {
         joined,
         strains,
+        lists,
         memory,
         memoryArrays: [whole(memory[0]), whole(memory[1])],
         memoryViews: each((strain): Pair<GPUTextureView> => [layer(memory[0], strain), layer(memory[1], strain)]),
@@ -1120,7 +1125,7 @@ export class Simulation implements Sim {
           this.device.createBuffer({ size: FLOW_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
         ),
         ports: this.device.createBuffer({
-          size: FLOW_SITES * strains * 8,
+          size: FLOW_SITES * lists * 8,
           usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         }),
         cells: this.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }),
@@ -2550,7 +2555,7 @@ export class Simulation implements Sim {
         ...[null, at(flow.memoryArrays, m), hits],
       ]),
     );
-    pass.dispatchWorkgroups(Math.ceil(blocks / 64), flow.strains);
+    pass.dispatchWorkgroups(Math.ceil(blocks / 64), flow.lists);
     pass.setPipeline(passes.sites);
     pass.setBindGroup(
       0,
@@ -2559,7 +2564,7 @@ export class Simulation implements Sim {
         ...[flow.ports, null, hits],
       ]),
     );
-    pass.dispatchWorkgroups(FLOW_SITES, flow.strains);
+    pass.dispatchWorkgroups(FLOW_SITES, flow.lists);
     for (let strain = 0; strain < flow.strains; strain++) {
       const [uniform, memory] = [at(flow.uniforms, strain), at(flow.memoryViews, strain)];
       if (solver && solving) {

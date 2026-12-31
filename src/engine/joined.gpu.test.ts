@@ -197,9 +197,9 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
     });
     const rnd = random(5);
     const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)] as T;
-    const seen = { shut: 0, entered: 0, bare: 0, out: 0, other: 0, held: 0, dry: 0, laid: 0, led: 0, away: 0 };
+    const seen = { shut: 0, entered: 0, bare: 0, out: 0, other: 0, held: 0, dry: 0, laid: 0, led: 0, away: 0, food: 0 };
     let left = 0;
-    for (let round = 0; round < 3; round++) {
+    for (let round = 0; round < 5; round++) {
       const sim = await make(s, 3000);
       // In the middle of a cell and in one of 8 directions, so that the last bits of a sine move no agent to another cell.
       for (const [i, a] of (await sim.readAgents()).entries())
@@ -210,13 +210,17 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
           heading: Math.fround((Math.floor(rnd() * 8) * Math.PI) / 4),
         });
       const memory = [0, 1].map(() =>
-        memoryOf(() => [
-          pick([0, 0.004, 0.0099, 0.0101, 0.05, 0.3]),
-          pick([0, 0.0499, 0.0501, 1, 1000.5]),
-          // The smell of new food opens a closed tube for a step toward the food and along it (ADR 0143).
-          -1.5 - 2 * pick([0, 0, 1, 499, 500, 1000]),
-          pick([0.02, 0.09, 0.11, 0.2, 0.3, 0.6, 1]),
-        ]),
+        memoryOf(() => {
+          const D = pick([0, 0.004, 0.0099, 0.0101, 0.05, 0.3]);
+          return [
+            D,
+            pick([0, 0.0499, 0.0501, 1, 1000.5]),
+            // The smell of new food opens a closed tube for a step toward the food and along it (ADR 0143).
+            -1.5 - 2 * pick([0, 0, 1, 499, 500, 1000]),
+            // A tube on food conducts 4 times its body. It counts as thick, and its wall holds no more than that of a thick tube.
+            pick([0.02, 0.09, 0.11, 0.2, 0.3, 0.6, 1, FLOW.food / (JOINED.base + D)]),
+          ];
+        }),
       );
       for (const [strain, m] of memory.entries()) sim.writeFlow(m, strain);
       sim.writeTrail(new Float32Array(CELLS * 4));
@@ -255,6 +259,12 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
         const shut = !dry(own, here) && dry(own, cell * 4) && tube(own, cell * 4);
         if (shut && leads(g, b, ...to)) seen.led++;
         else if (shut && (own?.[cell * 4 + 3] ?? 0) < -3) seen.away++;
+        // Steps from a food into its own tube that a wall as thick as the food conducts would hold.
+        const most = (c: number) => bodyOf(own?.[c + 1] ?? 0) * (JOINED.base + (own?.[c] ?? 0));
+        const onFood = tube(own, here) && tube(own, cell * 4) && (own?.[here + 2] ?? 0) > 2 * most(here);
+        const less =
+          (own?.[cell * 4 + 2] ?? 0) * most(here) < JOINED.holdShare * (own?.[here + 2] ?? 0) * most(cell * 4);
+        if (onFood && less && !wallAt(g, b, ...to)) seen.food++;
         if (closedTo(g, b, ...to)) seen[stays ? 'shut' : 'entered']++;
         else if (dry(own, here) && tube(own, here)) seen.out++;
         else if (dry(own, cell * 4)) seen.bare++;
@@ -805,6 +815,10 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     /** A food without a tube over it is an open one, and it smells (ADR 0143). */
     foods: readonly (readonly [number, number])[];
     walls?: Stroke[];
+    /** Walls that the foods are painted over. */
+    under?: Stroke[];
+    /** The radius of a food, 2 without it. */
+    radius?: number;
     /** Tubes with the most trail, so that all of their corners stay tubes. */
     full?: (x: number, y: number) => boolean;
     /** Reach of supply. */
@@ -836,7 +850,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
    * Every cell of a block at work starts with some pressure, also one in a wall. `on`: the backend.
    */
   async function dish(net: Net, seed = 3, on = backend) {
-    const { boundary, tube, walls = [], strains = 1 } = net;
+    const { boundary, tube, walls = [], under = [], radius = 2, strains = 1 } = net;
     const [w, h] = net.size;
     const s = scene({
       ...{ boundary, seed, layout: 'empty', flowStrength: 24, supplyReach: net.reach ?? 300 },
@@ -844,10 +858,10 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     });
     const sim = await on.createSim(s, w, h, 8);
     live.push(sim);
-    const foods: FoodStroke[] = net.foods.map(([x, y]) => [{ kind: 'food', from: [x, y], to: [x, y], radius: 2 }]);
+    const foods: FoodStroke[] = net.foods.map(([x, y]) => [{ kind: 'food', from: [x, y], to: [x, y], radius }]);
     const sites = flowSites(foods, w, h, boundary);
     sim.foodSites(sites);
-    sim.paint([...foods.flat(), ...walls]);
+    sim.paint([...under, ...foods.flat(), ...walls]);
     const grid: FlowGrid = { width: w, height: h, boundary, env: await sim.readEnv() };
     const rnd = random(seed);
     // Per strain the start and the fields of the CPU copy. Every tube has a body of 1, a wall of its own age, and a flow
@@ -1216,6 +1230,26 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     expect((await d.sim.readFlow()).filter((v, i) => i % 4 === 3 && v > 0)).toHaveLength(2);
   }, 240_000);
 
+  it('takes no old pressure off when the block of the first food stops while no food has a role', async () => {
+    const size = [64, 48] as const;
+    const net: Net = { boundary: 'box', size, foods: corners(...size), tube: ring(...size) };
+    const pair = await Promise.all((other ? [other, backend] : [backend]).map((on) => dish(net, 3, on)));
+    for (const d of pair) {
+      for (let i = 0; i < 10; i++) await d.step();
+      expect(
+        Math.max(...(await d.sim.readPressure()).subarray((5 * 64 + 5) * 4, (5 * 64 + 6) * 4).map(Math.abs)),
+      ).toBeGreaterThan(1);
+      // Only the spot far from the foods stays, and it holds a pressure of its own.
+      const off = await d.step((x, y) => x >= 32 && x <= 34 && y >= 24 && y <= 26);
+      expect((await d.sim.readFlow()).some((v, i) => i % 4 === 3 && v > 0)).toBe(false);
+      const pressure = await d.sim.readPressure();
+      expect(top(pressure)).toBeGreaterThan(0.1);
+      expect(Math.max(off.pressure, off.flux)).toBeLessThan(3e-4);
+    }
+    const [a, b] = await Promise.all(pair.map((d) => d.sim.readPressure()));
+    if (a && b) expect(a.filter((v, i) => v !== b[i]).length).toBe(0);
+  }, 240_000);
+
   it('works on every block of a list with more than one row of groups', async () => {
     // 41 × 17 = 697 blocks, and a tube in every cell: the lists fill two rows of 256 groups and a part of a third one.
     const size = [328, 136] as const;
@@ -1364,6 +1398,62 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     }
     for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(5);
   }, 240_000);
+
+  // A food smells from its open cell nearest the centre, so also where an eraser or a wall took its middle (ADR 0143).
+  const line = (radius: number): Stroke => ({ kind: 'wall', from: [33.5, 8.5], to: [33.5, 38.5], radius });
+  const spot = (kind: 'erase' | 'wall', radius: number): Stroke => ({
+    kind,
+    from: [33.5, 23.5],
+    to: [33.5, 23.5],
+    radius,
+  });
+  it.each<[string, boolean, Partial<Net>]>([
+    ['without its middle', true, { walls: [spot('erase', 2)] }],
+    [
+      'without its middle at the border of a periodic grid',
+      true,
+      {
+        ...{ boundary: 'wrap', size: [60, 44], foods: [[0.5, 23.5]], strains: 2 },
+        walls: [{ kind: 'erase', from: [0.5, 23.5], to: [0.5, 23.5], radius: 2 }],
+      },
+    ],
+    ['with a wall over its middle', true, { walls: [spot('wall', 2)] }],
+    ['that a thin wall parts', true, { walls: [line(0.5)] }],
+    ['painted over a wall', true, { under: [line(1.5)] }],
+    ['wholly under a wall', false, { walls: [spot('wall', 6)] }],
+    ['painted onto a wall', false, { under: [spot('wall', 6)] }],
+    ['wholly erased', false, { walls: [spot('erase', 6)] }],
+  ])(
+    'spreads the smell of a food %s as the CPU copy: %s',
+    async (_, smells, patch) => {
+      const d = await dish({
+        ...{ boundary: 'box', size: [64, 48], foods: [[33.5, 23.5]], radius: 5, tube: () => false },
+        ...patch,
+      });
+      // Every open cell smells with full strength. It loses 10 in each step in which no source holds its smell up.
+      const open = (c: number) => (d.grid.env[c * 4] ?? 0) < 128;
+      for (const [k, { now }] of d.nets.entries()) {
+        const full = smellOn(now).map((_, i) => (i % 2 === 0 && open(i >> 1) ? JOINED.smell : 0));
+        now.smell = full;
+        d.sim.writeSmell(full, k);
+      }
+      const most = { smell: 0, whole: 0 };
+      for (let i = 0; i < 110; i++) {
+        const off = await d.step();
+        most.smell = Math.max(most.smell, off.smell);
+        most.whole = Math.max(most.whole, off.whole);
+      }
+      expect(most.smell).toBeLessThan(2e-3);
+      expect(most.whole).toBe(0);
+      for (const k of d.nets.keys()) {
+        const smell = await d.sim.readSmell(k);
+        const cells = Array.from({ length: smell.length / 2 }, (_, c) => c).filter(open);
+        expect(cells.filter((c) => (smell[c * 2] ?? 0) > 0).length).toBe(smells ? cells.length : 0);
+        expect(top(smell)).toBe(smells ? JOINED.smell : 0);
+      }
+    },
+    240_000,
+  );
 
   it('carries the smell 300 cells far in every direction, and with the bits of WebGPU', async () => {
     const size = [336, 336] as const;
