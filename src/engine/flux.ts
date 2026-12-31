@@ -22,13 +22,14 @@ function exponentOf(lanes: ArrayLike<number>, at: number): number {
   const e = bits.getUint32(0) >>> 23;
   return e < 60 ? 0 : e;
 }
-/** A lane as a whole number of units of the store. The 0 at the end turns −0 into 0. */
-const steps = (x: number, e: number) => Math.min(TOP, Math.max(-TOP, roundEven(x * 2 ** (147 - e)))) + 0;
+/** A lane as a whole number of units of the store, `up` of them for 1. The 0 at the end turns −0 into 0. */
+const steps = (x: number, up: number) => Math.min(TOP, Math.max(-TOP, roundEven(x * up))) + 0;
 
 /** Rounds the 4 lanes from `at` on to what the store gives back: unpackedFlux(packedFlux()) in place, and faster. */
 export function roundFlux(lanes: Float32Array, at: number): void {
   const e = exponentOf(lanes, at);
-  for (let k = at; k < at + 4; k++) lanes[k] = e === 0 ? 0 : steps(lanes[k] ?? 0, e) * 2 ** (e - 147);
+  const [up, down] = [2 ** (147 - e), 2 ** (e - 147)];
+  for (let k = at; k < at + 4; k++) lanes[k] = e === 0 ? 0 : steps(lanes[k] ?? 0, up) * down;
 }
 
 /**
@@ -40,7 +41,7 @@ export function packedFlux(lanes: ArrayLike<number>): Uint32Array {
   const v = Float32Array.from({ length: 4 }, (_, k) => lanes[k] ?? 0);
   const e = exponentOf(v, 0);
   if (e === 0) return new Uint32Array(3);
-  const [a = 0, b = 0, c = 0, d = 0] = Array.from(v, (x) => steps(x, e) & 0x3fffff);
+  const [a = 0, b = 0, c = 0, d = 0] = Array.from(v, (x) => steps(x, 2 ** (147 - e)) & 0x3fffff);
   return Uint32Array.of(a | (d << 22), b | ((d >>> 10) << 22), c | ((d >>> 20) << 22) | (e << 24));
 }
 

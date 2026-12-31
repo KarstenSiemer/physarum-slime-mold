@@ -605,12 +605,12 @@ export function flowPressure(
 
 /** The nearest half float of a value that is 0 or lies in the range of the normal half floats, and the even one of two. */
 const half = (v: number) => {
-  const view = new DataView(new ArrayBuffer(4));
-  view.setFloat32(0, v);
-  const bits = view.getUint32(0);
-  view.setUint32(0, (bits + 0xfff + ((bits >>> 13) & 1)) & 0xffffe000);
-  return view.getFloat32(0);
+  bits.setFloat32(0, v);
+  const word = bits.getUint32(0);
+  bits.setUint32(0, (word + 0xfff + ((word >>> 13) & 1)) & 0xffffe000);
+  return bits.getFloat32(0);
 };
+const bits = new DataView(new ArrayBuffer(4));
 
 /** The cells per side of a block of the solver of the joined rules. */
 const BLOCK = 8;
@@ -726,74 +726,95 @@ export function flowCarry(
   const start = [0, 1, 2, 3].map((k) => (working(ref) ? (pressure[ref * 4 + k] ?? 0) : 0));
   // The state of the blocks at work, the pressure less the one of the reference cell.
   let p = pressure.map((v, i) => (working(i >> 2) ? f(v - (start[i & 3] ?? 0)) : 0));
-  let q = flux.map((v, i) => (working(i >> 4) ? v : 0));
+  // The own edges, a line of `edges` each: its cell, its number, the cell at its other end; `parts`: what stays of its flux, and what
+  // the drop of the pressure adds. The cells with an edge: a line of `cells` each, the cell and the cells whose own edges end there;
+  // `sums`: the sum of the conductances there. All of it is the same in every iteration.
+  const [edges, parts, cells, sums]: [number[], number[], number[], number[]] = [[], [], [], []];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const c = y * w + x;
+      const from = FROM.map(([dx, dy]) => wrapped(x + dx, y + dy));
+      let [mine, other] = [0, 0];
+      for (let e = 0; e < 4; e++) {
+        const [s, weight] = [roots[c * 4 + e] ?? 0, weights[e] ?? 0];
+        mine = f(mine + f(s * weight));
+        other = f(other + f((roots[(from[e] ?? 0) * 4 + e] ?? 0) * weight));
+        if (s === 0) continue;
+        const [dx, dy] = OWN[e] ?? [0, 0];
+        const a = f(s / f(s + carry));
+        edges.push(c, e, wrapped(x + dx, y + dy));
+        parts.push(a, f(f(a * s) * f(carry * weight)));
+      }
+      const sum = f(mine + other);
+      if (sum === 0) continue;
+      cells.push(c, ...from);
+      sums.push(f(stiff * sum));
+    }
+  // The flux of every own edge: `raw` moves the pressure, and `kept` is what the store gives back.
+  const [raw, kept] = [new Float32Array(w * h * 16), new Float32Array(w * h * 16)];
+  for (let n = 0; n < edges.length; n += 3) {
+    const at = (edges[n] ?? 0) * 16 + (edges[n + 1] ?? 0) * 4;
+    for (let k = at; k < at + 4; k++) kept[k] = flux[k] ?? 0;
+  }
+  const buffers = [new Float32Array(w * h * 4), new Float32Array(w * h * 4)] as const;
   let level = [0, 0, 0, 0];
   for (let i = 0; i < FLOW_ITERATIONS; i++) {
     if (i % 2 === 0)
       level = level.map((_, k) =>
         f(acting.reduce((a, c) => f(a + (p[c * 4 + k] ?? 0)), 0) / Math.max(1, acting.length)),
       );
-    // The flux of every own edge: `raw` moves the pressure, and `kept` is what the store gives back.
-    const raw = new Float32Array(w * h * 16);
-    const kept = new Float32Array(w * h * 16);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const c = y * w + x;
+    for (let n = 0; n < edges.length / 3; n++) {
+      const c = (edges[n * 3] ?? 0) * 4;
+      const to = (edges[n * 3 + 2] ?? 0) * 4;
+      const at = c * 4 + (edges[n * 3 + 1] ?? 0) * 4;
+      const a = parts[n * 2] ?? 0;
+      const g = parts[n * 2 + 1] ?? 0;
+      for (let k = 0; k < 4; k++) {
+        const now = f(f(a * (kept[at + k] ?? 0)) + f(g * f((p[c + k] ?? 0) - (p[to + k] ?? 0))));
+        raw[at + k] = now;
+        kept[at + k] = now;
+      }
+      roundFlux(kept, at);
+    }
+    const next = buffers[i % 2 === 0 ? 0 : 1];
+    for (let n = 0; n < sums.length; n++) {
+      const c = cells[n * 5] ?? 0;
+      const own = c * 4;
+      const r = sums[n] ?? 0;
+      const inv = f(1 / r);
+      const code = memory[own + 3] ?? 0;
+      const front = !(code > 0) && (smell[c * 2 + 1] ?? 0) < 0;
+      const role = code > 0 || front;
+      const signs = front ? [-1, -1, -1, -1] : role ? roleSigns(code) : [];
+      const much = front ? f(f(JOINED.frontTakes) * i0) : i0;
+      for (let k = 0; k < 4; k++) {
+        let out = 0;
+        let into = 0;
         for (let e = 0; e < 4; e++) {
-          const s = roots[c * 4 + e] ?? 0;
-          if (s === 0) continue;
-          const a = f(s / f(s + carry));
-          const g = f(f(a * s) * f(carry * (weights[e] ?? 0)));
-          const [dx, dy] = OWN[e] ?? [0, 0];
-          const to = wrapped(x + dx, y + dy);
-          const at = c * 16 + e * 4;
-          for (let k = 0; k < 4; k++)
-            raw[at + k] = f(f(a * (q[at + k] ?? 0)) + f(g * f((p[c * 4 + k] ?? 0) - (p[to * 4 + k] ?? 0))));
-          kept.set(raw.subarray(at, at + 4), at);
-          roundFlux(kept, at);
+          out = f(out + (raw[c * 16 + e * 4 + k] ?? 0));
+          into = f(into + (raw[(cells[n * 5 + 1 + e] ?? 0) * 16 + e * 4 + k] ?? 0));
         }
-      }
-    const next = new Float32Array(w * h * 4);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const c = y * w + x;
-        const own = c * 4;
-        const from = FROM.map(([dx, dy]) => wrapped(x + dx, y + dy));
-        const mine = weights.reduce((a, wt, e) => f(a + f((roots[own + e] ?? 0) * wt)), 0);
-        const other = weights.reduce((a, wt, e) => f(a + f((roots[(from[e] ?? 0) * 4 + e] ?? 0) * wt)), 0);
-        const sum = f(mine + other);
-        if (sum === 0) continue;
-        const r = f(stiff * sum);
-        const inv = f(1 / r);
-        const code = memory[own + 3] ?? 0;
-        const front = !(code > 0) && (smell[c * 2 + 1] ?? 0) < 0;
-        const signs = front ? [-1, -1, -1, -1] : roleSigns(Math.max(0, code));
-        const much = front ? f(f(JOINED.frontTakes) * i0) : i0;
-        for (let k = 0; k < 4; k++) {
-          let [out, into] = [0, 0];
-          for (let e = 0; e < 4; e++) out = f(out + (raw[c * 16 + e * 4 + k] ?? 0));
-          from.forEach((q, e) => (into = f(into + (raw[q * 16 + e * 4 + k] ?? 0))));
-          const off = f(out - into);
-          const pc = p[own + k] ?? 0;
-          if (!(code > 0 || front)) {
-            next[own + k] = f(pc - f(off * inv));
-            continue;
-          }
-          // What a food gives, or a front takes, solved together with the pressure of its cell (flow.wgsl limitAt()).
-          const sign = signs[k] ?? 0;
-          const acc = f(f(r * pc) - off);
-          const rest = f(sign * f(f(acc * inv) - (level[k] ?? 0)));
-          const most = f(much * inv);
-          const full = f(rest + most);
-          const part = f(f(rest + f(f(most * limit) * limitScale)) / f(1 + f(most * limitScale)));
-          const there = rest >= limit ? rest : full > f(limit - f(1 / limitScale)) ? part : full;
-          const given = f(f(sign * f(there - rest)) * r);
-          next[own + k] = f(f(acc + given) * inv);
+        const off = f(out - into);
+        const pc = p[own + k] ?? 0;
+        if (!role) {
+          next[own + k] = f(pc - f(off * inv));
+          continue;
         }
+        // What a food gives, or a front takes, solved together with the pressure of its cell (flow.wgsl limitAt()).
+        const sign = signs[k] ?? 0;
+        const acc = f(f(r * pc) - off);
+        const rest = f(sign * f(f(acc * inv) - (level[k] ?? 0)));
+        const most = f(much * inv);
+        const full = f(rest + most);
+        const part = f(f(rest + f(f(most * limit) * limitScale)) / f(1 + f(most * limitScale)));
+        const there = rest >= limit ? rest : full > f(limit - f(1 / limitScale)) ? part : full;
+        const given = f(f(sign * f(there - rest)) * r);
+        next[own + k] = f(f(acc + given) * inv);
       }
-    [p, q] = [next, kept];
+    }
+    p = next;
   }
-  return { pressure: p, flux: q };
+  return { pressure: p, flux: kept };
 }
 
 /**

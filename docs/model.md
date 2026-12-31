@@ -1354,7 +1354,7 @@ differ in these points:
   code before, except for the six lanes at the end of `Params`.
 - The solver of the joined rules (8.9, rule 6) is a variant on both backends (`//#if JOINED` in `flow.wgsl` and `tubes.wgsl`,
   `#if JOINED` in `flow.frag` and `tubes.frag`, ADR 0143). WebGPU runs two iterations in a pass, WebGL2 one per draw. **Memory,
-  pressure and flux have the same bits on both** (`joined.gpu.test.ts`). The compilers of a graphics card put sums and products in
+  pressure and flux have the same bits on both** (`joined.solver.gpu.test.ts`). The compilers of a graphics card put sums and products in
   another order, so both shaders mark each step of the sums, of the wall of a tube (rule 7) and of the smell (rule 9), with `exact()` or `exactly()`. The CPU copy differs in the last bits, because a
   graphics card does not round a quotient and a root to the nearest number.
 - The joined rules (8.9) and the repellent of slime (6.13) are variants too: `TRAIL`, `BACK` and `REPEL`
@@ -1417,9 +1417,9 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 7 cases; bytes 127 and 128; under light; tools; births; the sensors       |
 | The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
 | The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; the walls of tubes; the way home; Rest; light; `joined.test.ts`      |
-| The solver of the joined rules (8.9)    | `joined.gpu.test.ts`: 60 steps against the CPU copy; Kirchhoff; blocks at rest; Reset; `flux.test.ts`; `tubes.gpu.test.ts`      |
-| The smell of new food (8.9, rule 9)     | `joined.gpu.test.ts`: 60 steps and any state against the CPU copy; the reach; one front; the plasm; `supply.test.ts`            |
-| The wall of a tube (8.9, rule 7)        | `joined.gpu.test.ts`: every kind of tube against the CPU copy; the look; `joined.test.ts`; its picture: `tubes.gpu.test.ts`     |
+| The solver of the joined rules (8.9)    | `joined.solver.gpu.test.ts`: 60 steps against the CPU copy; Kirchhoff; blocks at rest; Reset; `flux.test.ts`                    |
+| The smell of new food (8.9, rule 9)     | `joined.solver.gpu.test.ts`: 60 steps and any state against the CPU copy; the reach; one front; `joined.gpu.test.ts`: the plasm |
+| The wall of a tube (8.9, rule 7)        | `joined.solver.gpu.test.ts`: every kind of tube against the CPU copy; `joined.test.ts`; its picture: `tubes.gpu.test.ts`        |
 | The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                |
 | Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link      |
 | The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                  |

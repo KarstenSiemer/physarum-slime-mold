@@ -116,6 +116,9 @@ the solver alone. We did not look for the cause.
 
 **Checks.** Each of 247 new wrong rules fails a test: 238 of the rules (EC, SM, SN, SW, WH and NF in `research/flow/engine/mutate.ts`) and 9 of the fit of the grid (LF). The digests of the 33 scenes with the flow after 3,000 steps, on both backends, are those of `main` (387c6bf2), but for Living dish.
 
+**The time of the tests on CI.** The tests of the solver are a file of their own, `joined.solver.gpu.test.ts`. In one file with the tests of the joined rules, the part of CI that
+holds it would take about 2,000 seconds by our estimate, and its limit is 1,800. Apart, the two files fall into two parts (ADR 0128), and the longest part takes about 1,650 seconds. Three parts in place of two would bring that to about 1,350.
+
 ## What the built rules do
 
 Runs of the engine on WebGPU, on grids of 0.077 mm per cell. 30 steps are one minute. "Length" is that of the net over the shortest tree between its foods.

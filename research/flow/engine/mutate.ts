@@ -99,8 +99,8 @@ const [MARK_GPU, MARK_GL] = [`webgpu .*${MARK}`, `webgl2 .*${MARK}`];
 const STARVED = 'no child be born onto starved ground';
 const [STARVED_GPU, STARVED_GL] = [`webgpu .*${STARVED}`, `webgl2 .*${STARVED}`];
 
-/** The solver of the joined rules (ADR 0143): the tests of it, in the file of the joined rules, and of its stream. */
-const JOINED_SPEC = 'src/engine/joined.gpu.test.ts';
+/** The joined rules and their solver (ADR 0143): the two files of their tests, with a space between them. */
+const JOINED_SPEC = 'src/engine/joined.gpu.test.ts src/engine/joined.solver.gpu.test.ts';
 const JOINED_TS = 'src/engine/joined.ts';
 /** The tests of the smell of new food (ADR 0143): the solver, the plasm that follows it, and a reset. */
 const SMELL_W = 'solver of the joined rules on webgpu.*(smell|front|open food)';
@@ -12151,7 +12151,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'm.x * m.x >= F.e.y && near >= TRAIL_LEAST',
     'near >= TRAIL_LEAST',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR1G tools.glsl: growth on the trail on starved ground too',
@@ -12159,7 +12159,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'm.x * m.x >= F.e.y && near >= TRAIL_LEAST',
     'near >= TRAIL_LEAST',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR2W agents.wgsl: growth on trail that is no plasm',
@@ -12167,7 +12167,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'near >= TRAIL_LEAST && ',
     '',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR2G tools.glsl: growth on trail that is no plasm',
@@ -12175,7 +12175,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'near >= TRAIL_LEAST && ',
     '',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR3W agents.wgsl: growth on trail of any thickness',
@@ -12183,7 +12183,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     ' && near <= TRAIL_MOST',
     '',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR3G tools.glsl: growth on trail of any thickness',
@@ -12191,7 +12191,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     ' && near <= TRAIL_MOST',
     '',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR4W agents.wgsl: light does not lower growth on the trail',
@@ -12199,7 +12199,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'P.electrode.w * (1.0 - P.electrode.y * envOf(env[c]).z)',
     'P.electrode.w',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR4G tools.glsl: light does not lower growth on the trail',
@@ -12207,7 +12207,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'P.electrode.w * (1.0 - P.electrode.y * texelFetch(env, q, 0).b)',
     'P.electrode.w',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR5W agents.wgsl: growth on the trail of the first strain',
@@ -12215,7 +12215,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'textureLoad(trail, q, 0)[a.bits & 3u] / P.slimeLow',
     'textureLoad(trail, q, 0)[0] / P.slimeLow',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR5G tools.glsl: growth on the trail of the first strain',
@@ -12223,7 +12223,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'texelFetch(trail, q, 0)[bitsOf(a) & 3u] / P.slimeLow',
     'texelFetch(trail, q, 0)[0] / P.slimeLow',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR6W agents.wgsl: growth with the low level of the first strain',
@@ -12231,7 +12231,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '/ P.slimeLow[a.bits & 3u];',
     '/ P.slimeLow[0];',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR6G tools.glsl: growth with the low level of the first strain',
@@ -12239,7 +12239,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '/ P.slimeLow[bitsOf(a) & 3u];',
     '/ P.slimeLow[0];',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR7W agents.wgsl: growth on the trail without supply',
@@ -12247,7 +12247,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '  if (cutOff(m.w)) { return none; }\n',
     '  if (cutOff(m.w) && textureLoad(trail, q, 0).x == 0.0) { return none; }\n',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR7G tools.glsl: growth on the trail without supply',
@@ -12255,7 +12255,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '  if (cutOff(m.w)) return none;\n',
     '  if (cutOff(m.w) && texelFetch(trail, q, 0).x == 0.0) return none;\n',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR8W agents.wgsl: starved plasm joins the reserve at once',
@@ -12263,7 +12263,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (!alive) { (*a).heading = ON_WAY; }',
     '',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR8G agents.frag: starved plasm joins the reserve at once',
@@ -12271,7 +12271,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (!alive) a.z = ON_WAY;',
     '',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR9W agents.wgsl: starved plasm goes down the supply',
@@ -12279,7 +12279,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'best = supplyIn(textureLoad(flowMemory, cellXY(vec2i(floor(a.pos))), s, 0).w);',
     'best = 1.0 - supplyIn(textureLoad(flowMemory, cellXY(vec2i(floor(a.pos))), s, 0).w);',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR9G agents.frag: starved plasm goes down the supply',
@@ -12287,7 +12287,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'best = supplyIn(flowMemoryOf(s, cellXY(ivec2(floor(a.xy)))).w);',
     'best = 1.0 - supplyIn(flowMemoryOf(s, cellXY(ivec2(floor(a.xy)))).w);',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR10W agents.wgsl: plasm on its way back lives again where no flow passes',
@@ -12295,7 +12295,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'here.x < ALIVE_FROM && envOf(env[indexOf(at)]).y <= 0.0',
     'false',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR10G tools.glsl: plasm on its way back lives again where no flow passes',
@@ -12303,7 +12303,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'here.x < ALIVE_FROM && texelFetch(env, at, 0).g <= 0.0',
     'false',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR11W agents.wgsl: plasm on its way back lives again outside a tube',
@@ -12311,7 +12311,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (outOf(here.w) || here.y < F.c.z) {',
     'if (outOf(here.w)) {',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR11G tools.glsl: plasm on its way back lives again outside a tube',
@@ -12319,7 +12319,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (outOf(here.w) || here.y < F.c.z) return none;',
     'if (outOf(here.w)) return none;',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR12W agents.wgsl: an agent without supply keeps its mark',
@@ -12327,7 +12327,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '    (*a).heading = 0.0;\n',
     '',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR12G agents.frag: an agent without supply keeps its mark',
@@ -12335,7 +12335,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '    a.z = 0.0;\n',
     '',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR13W agents.wgsl: the way back follows the supply of the first strain',
@@ -12343,7 +12343,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'let there = supplyIn(textureLoad(flowMemory, q, s, 0).w);\n//#if SHUT',
     'let there = supplyIn(textureLoad(flowMemory, q, 0, 0).w);\n//#if SHUT',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR13G agents.frag: the way back follows the supply of the first strain',
@@ -12351,7 +12351,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'float there = supplyIn(flowMemoryOf(s, q).w);\n#if SHUT',
     'float there = supplyIn(flowMemoryOf(0u, q).w);\n#if SHUT',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR14W agents.wgsl: the way back goes through walls',
@@ -12359,7 +12359,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'there > best && clearPath(a.pos, p, clear)',
     'there > best',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR14G agents.frag: the way back goes through walls',
@@ -12367,7 +12367,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'there > best && clearPath(a.xy, p, clear)',
     'there > best',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR15W agents.wgsl: plasm lives again in the wound of a held cut',
@@ -12375,7 +12375,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '!openCell(indexOf(at)) || (P.tool.w == 2.0 && toolDistance(a.pos, P.tool.xy) < P.tool.z)',
     '!openCell(indexOf(at))',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR15G tools.glsl: plasm lives again in the wound of a held cut',
@@ -12383,7 +12383,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '!openCell(indexOf(at)) || (P.tool.w == 2.0 && toolDistance(a.xy, P.tool.xy) < P.tool.z)',
     '!openCell(indexOf(at))',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR16W agents.wgsl: plasm without supply goes on its way too',
@@ -12391,7 +12391,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (q.x < 0 || outOf(textureLoad(flowMemory, q, (*a).bits & 3u, 0).w)) {',
     'if (q.x < 0) {',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR16G agents.frag: plasm without supply goes on its way too',
@@ -12399,7 +12399,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (q.x < 0 || outOf(flowMemoryOf(bitsOf(a) & 3u, q).w)) {',
     'if (q.x < 0) {',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR17W agents.wgsl: a step of the way back is 3 cells long',
@@ -12407,7 +12407,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'const AHEAD = 6.0;',
     'const AHEAD = 3.0;',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR17G tools.glsl: a step of the way back is 3 cells long',
@@ -12415,7 +12415,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'const float AHEAD = 6.0;',
     'const float AHEAD = 3.0;',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR18W agents.wgsl: a death by Random shrinkage gets the mark too',
@@ -12423,7 +12423,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '    if (!alive) { (*a).heading = ON_WAY; }\n  }\n',
     '  }\n  if (!alive) { (*a).heading = ON_WAY; }\n',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR18G agents.frag: a death by Random shrinkage gets the mark too',
@@ -12431,7 +12431,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '    if (!alive) a.z = ON_WAY;\n  }\n',
     '  }\n  if (!alive) a.z = ON_WAY;\n',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR19W agents.wgsl: light that shuts the way does not stop the way back',
@@ -12439,7 +12439,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'there > best && openWay(a.pos, p, indexOf(q), clear)',
     'there > best && clearPath(a.pos, p, clear)',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR19G agents.frag: light that shuts the way does not stop the way back',
@@ -12447,7 +12447,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'there > best && openWay(a.xy, p, q, clear)',
     'there > best && clearPath(a.xy, p, clear)',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR20W repel.wgsl: the repellent is lost at walls and at the rim',
@@ -12735,7 +12735,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (!openCell(indexOf(at)) || (P.tool.w',
     'if ((P.tool.w',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR47G tools.glsl: plasm on its way back lives again in a wall',
@@ -12743,7 +12743,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (!openCell(indexOf(at)) || (P.tool.w',
     'if ((P.tool.w',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR48W agents.wgsl: Inoculate leaves plasm on its way back alone',
@@ -12751,7 +12751,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (P.tool.w == 1.0 && !alive && ',
     'if (P.tool.w == 1.0 && !alive && a.heading >= 0.0 && ',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR48G tools.glsl: Inoculate leaves plasm on its way back alone',
@@ -12759,7 +12759,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'if (P.tool.w == 1.0 && !alive && ',
     'if (P.tool.w == 1.0 && !alive && a.z >= 0.0 && ',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR49W sim.ts: the sensors keep the texture of an old step',
@@ -12807,7 +12807,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'd = max(d, d + U.a.z * (U.c.w - d))',
     'd = max(d, d)',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR52G flow.frag: a tube without a flux between foods keeps its memory',
@@ -12815,7 +12815,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'd = max(d, d + U.a.z * (U.c.w - d))',
     'd = max(d, d)',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR53W flow.wgsl: every tube without a flux between foods recovers',
@@ -12823,7 +12823,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'else if (P.electrode.w > 0.0)',
     'else if (true)',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR53G flow.frag: every tube without a flux between foods recovers',
@@ -12831,7 +12831,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'else if (P.electrode.w > 0.0)',
     'else if (true)',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR54W flow.wgsl: a strong tube without a flux between foods gets weaker',
@@ -12839,7 +12839,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'd = max(d, d + U.a.z * (U.c.w - d))',
     'd = d + U.a.z * (U.c.w - d)',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR54G flow.frag: a strong tube without a flux between foods gets weaker',
@@ -12847,7 +12847,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'd = max(d, d + U.a.z * (U.c.w - d))',
     'd = d + U.a.z * (U.c.w - d)',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'JR55 state.svelte.ts: the way back to a scene forgets the view that the user chose there',
@@ -12863,7 +12863,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '!letsIn(here, there, id) || ',
     '',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC1G agents.frag: an empty tube stays open',
@@ -12871,7 +12871,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     '!letsIn(here, there, i) || ',
     '',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC2W agents.wgsl: starved ground without a tube is closed too',
@@ -12879,7 +12879,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'there.x >= CLOSED_BELOW || there.y < F.c.z ||',
     'there.x >= CLOSED_BELOW ||',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC2G agents.frag: starved ground without a tube is closed too',
@@ -12887,7 +12887,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'there.x >= CLOSED_BELOW || there.y < F.c.z ||',
     'there.x >= CLOSED_BELOW ||',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC3W agents.wgsl: plasm in an empty tube cannot go on in it',
@@ -12895,7 +12895,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     ' || here.x < CLOSED_BELOW',
     '',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC3G agents.frag: plasm in an empty tube cannot go on in it',
@@ -12903,7 +12903,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     ' || here.x < CLOSED_BELOW',
     '',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC4W agents.wgsl: the tubes of the first strain have the walls for every strain',
@@ -12911,7 +12911,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'stopped(a.pos, p, s, id)',
     'stopped(a.pos, p, 0u, id)',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC4G agents.frag: the tubes of the first strain have the walls for every strain',
@@ -12919,7 +12919,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'stopped(a.xy, p, uint(s), i)',
     'stopped(a.xy, p, 0u, i)',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC5W agents.wgsl: the less flow memory a starved tube has, the more plasm gets in',
@@ -12927,7 +12927,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'return rand(&r) * CLOSED_BELOW < there.x;',
     'return rand(&r) * CLOSED_BELOW >= there.x;',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC5G agents.frag: the less flow memory a starved tube has, the more plasm gets in',
@@ -12935,7 +12935,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'return rand(r) * CLOSED_BELOW < there.x;',
     'return rand(r) * CLOSED_BELOW >= there.x;',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC6W agents.wgsl: a tube closes at another flow memory',
@@ -12943,7 +12943,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'const CLOSED_BELOW = 0.01;',
     'const CLOSED_BELOW = 0.0098;',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC6G tools.glsl: a tube closes at another flow memory',
@@ -12951,7 +12951,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'const float CLOSED_BELOW = 0.01;',
     'const float CLOSED_BELOW = 0.0098;',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC7 flow.ts: the flow memory of the joined rules follows the flux as fast as before',
@@ -12983,7 +12983,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'stopped(a.pos, p, s, id)',
     'stopped(a.pos, a.pos + length(p - a.pos) * dir(a.heading), s, id)',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC10G agents.frag: the tube along the old heading is the one that counts',
@@ -12991,7 +12991,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'stopped(a.xy, p, uint(s), i)',
     'stopped(a.xy, a.xy + length(p - a.xy) * dir(a.z), uint(s), i)',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC11W agents.wgsl: the tube at the plain Step size is the one that counts',
@@ -12999,7 +12999,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'stopped(a.pos, p, s, id)',
     'stopped(a.pos, a.pos + P.stepSize[s] * dir(h), s, id)',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC11G agents.frag: the tube at the plain Step size is the one that counts',
@@ -13007,7 +13007,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'stopped(a.xy, p, uint(s), i)',
     'stopped(a.xy, a.xy + P.stepSize[s] * dir(h), uint(s), i)',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC12W agents.wgsl: a tube counts as standing only from a higher body on',
@@ -13015,7 +13015,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'there.y < F.c.z || here.x',
     'there.y < 1.15 * F.c.z || here.x',
     'joined rules on webgpu',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC12G agents.frag: a tube counts as standing only from a higher body on',
@@ -13023,7 +13023,7 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'there.y < F.c.z || here.x',
     'there.y < 1.15 * F.c.z || here.x',
     'joined rules on webgl2',
-    'src/engine/joined.gpu.test.ts',
+    JOINED_SPEC,
   ],
   [
     'EC13 params.ts: a link that grows on the trail without a Supply reach runs on Extended',
@@ -14833,7 +14833,7 @@ for (const [name, file, right, wrong, tests, spec = FLOW_SPEC] of MUTATIONS) {
       writeFileSync(path, text.replace(right, wrong));
       const project = spec.endsWith('.gpu.test.ts') ? 'gpu' : 'unit';
       const filter = tests === '' ? [] : ['-t', tests];
-      const run = spawnSync('npx', ['vitest', 'run', '--project', project, spec, ...filter], {
+      const run = spawnSync('npx', ['vitest', 'run', '--project', project, ...spec.split(' '), ...filter], {
         cwd: ROOT,
         encoding: 'utf8',
         timeout: 900_000,
