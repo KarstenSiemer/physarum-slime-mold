@@ -114,7 +114,10 @@ const [STORED_STREAM, STORED_STREAM_GL] = ['webgpu .*stream of the stored flux',
 const FLUX_GLSL = 'src/engine/gl/glsl/flux.glsl';
 /** The wall of a tube (ADR 0143): one step of it, the look of the agents in it, and its picture. */
 const [WALL, WALL_GL] = ['on webgpu .*gives the wall of a tube', 'on webgl2 .*gives the wall of a tube'];
-const [LOOK, LOOK_GL] = ['on webgpu .*closes an empty tube to agents', 'on webgl2 .*closes an empty tube to agents'];
+const [LOOK, LOOK_GL] = [
+  'on webgpu .*asks the walls of the tubes where the step ends',
+  'on webgl2 .*asks the walls of the tubes where the step ends',
+];
 const [OLD_WALL, OLD_WALL_GL] = ['webgpu .*old wall as one with a young', 'webgl2 .*old wall as one with a young'];
 
 /** The light of the agents in the style Agents only (ADR 0117): its passes, its rule, and the tests on each backend. */
@@ -12244,16 +12247,16 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'JR7W agents.wgsl: growth on the trail without supply',
     'src/engine/shaders/agents.wgsl',
-    '  if (cutOff(m.w)) { return none; }\n',
-    '  if (cutOff(m.w) && textureLoad(trail, q, 0).x == 0.0) { return none; }\n',
+    '  if (outOf(m.w)) { return none; }\n',
+    '  if (outOf(m.w) && textureLoad(trail, q, 0).x == 0.0) { return none; }\n',
     'joined rules on webgpu',
     JOINED_SPEC,
   ],
   [
     'JR7G tools.glsl: growth on the trail without supply',
     'src/engine/gl/glsl/tools.glsl',
-    '  if (cutOff(m.w)) return none;\n',
-    '  if (cutOff(m.w) && texelFetch(trail, q, 0).x == 0.0) return none;\n',
+    '  if (outOf(m.w)) return none;\n',
+    '  if (outOf(m.w) && texelFetch(trail, q, 0).x == 0.0) return none;\n',
     'joined rules on webgl2',
     JOINED_SPEC,
   ],
