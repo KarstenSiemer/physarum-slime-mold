@@ -6,9 +6,10 @@ import { FLOW, packFlow, STEPS_PER_MINUTE } from './flow';
 import flowFrag from './gl/glsl/flow.frag?raw';
 import toolsGlsl from './gl/glsl/tools.glsl?raw';
 import { bodyOf, JOINED, joinedOn, wallAge } from './joined';
-import { closedTo, starves, type JoinedGround } from './joined-reference';
+import { closedTo, laysTrail, starves, stopped, wallAt, type JoinedGround } from './joined-reference';
 import { packParams } from './pack';
 import { shearOf, wallOf } from './flow-reference';
+import { SUPPLY } from './supply';
 import { territoryOn } from './territory';
 import agentsWgsl from './shaders/agents.wgsl?raw';
 import flowWgsl from './shaders/flow.wgsl?raw';
@@ -112,6 +113,10 @@ describe('the joined rules (ADR 0133)', () => {
       'CLOSED_BELOW',
       'WALL_TICKS',
       'WALL_ADD',
+      'HOLD_FROM',
+      'HOLD_SHARE',
+      'LEAVE',
+      'HOP_CELLS',
     ];
     expect(names.map(constant)).toEqual([
       JOINED.least,
@@ -122,6 +127,10 @@ describe('the joined rules (ADR 0133)', () => {
       JOINED.closed,
       JOINED.wallTicks,
       JOINED.wallAdd,
+      JOINED.holdFrom,
+      JOINED.holdShare,
+      JOINED.leave,
+      SUPPLY.hop,
     ]);
   });
 
@@ -210,6 +219,39 @@ describe('the joined rules (ADR 0133)', () => {
     expect(deaths(0.9, -1)).toBeCloseTo(JOINED.death, 2);
     expect(deaths(0.9, -1.5)).toBeLessThan(0.0005);
     expect(deaths(0, -1.5)).toBeCloseTo(JOINED.death, 2);
+  });
+
+  it('let plasm into a starved tube, lay its trail there and let it out of a thick one with their chances (ADR 0143)', () => {
+    const [W, H] = [8, 8];
+    const grid = { width: W, height: H, boundary: 'box' as const, env: new Uint8Array(W * H * 4) };
+    // An agent in column 3 looks at column 4. Each side: D, the thickness, and the lane of the body.
+    const shares = (here: [number, number, number], there: [number, number, number]) => {
+      const memory = Float32Array.from({ length: W * H * 4 }, (_, i) => {
+        const [d, h, y] = (i >> 2) % W < 4 ? here : there;
+        return [d, y, bodyOf(y) * (JOINED.base + d) * h, -1.5][i % 4] ?? 0;
+      });
+      const g: JoinedGround = { grid, settings: on, step: 5, memory: [memory], trail: new Float32Array(W * H * 4) };
+      const a = { x: 3.5, y: 3.5, heading: 0, bits: 4 };
+      const ids = Array.from({ length: 20000 }, (_, id) => id);
+      const share = (of: (id: number) => boolean) => ids.filter(of).length / ids.length;
+      return [
+        share((id) => !stopped(g, a, id, 4.5, 3.5)),
+        share((id) => laysTrail(g, a, id, 4.5, 3.5)),
+        wallAt(g, a, 4.5, 3.5),
+      ];
+    };
+    const near = (v: number) => expect.closeTo(v, 1.7) as number;
+    for (const d of [0.0025, 0.005, 0.0075])
+      expect(shares([0.2, 1, 1], [d, 1, 1])).toEqual([near(100 * d), near(100 * d), false]);
+    expect(shares([0.2, 1, 1], [0, 1, 1])).toEqual([0, 0, false]);
+    expect(shares([0.005, 1, 1], [0.005, 1, 1])).toEqual([1, near(0.5), false]);
+    // The wall holds from a thickness of 0.1 on, against a tube less than a quarter as thick, whatever its age.
+    for (const y of [1, 0.06, 1000.5]) {
+      expect(shares([0.2, 1, y], [0.2, 0.24, 1])).toEqual([near(JOINED.leave), 1, true]);
+      expect(shares([0.2, 1, y], [0.2, 0.26, 1])).toEqual([1, 1, false]);
+      expect(shares([0.2, 0.09, y], [0.2, 0.02, 1])).toEqual([1, 1, false]);
+    }
+    expect(shares([0.2, 1, 1], [0.2, 0.02, 0])).toEqual([1, 1, false]);
   });
 
   it('close a tube in the CPU copy only for plasm that comes from ground with flow', () => {

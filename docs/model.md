@@ -575,7 +575,7 @@ makes no move and no deposit in its step.
   claims counts n (`claim`, then `pay` in `agents.wgsl`; mode 1, paid.vert, then mode 3 in `agents.frag`), and a pass
   counts the respawns that win their cells (`reborn`; mode 2 and paid.vert). Each costs one from the budget.
 - **With the joined rules** a dead agent also comes to life on the trail of its strain, and one on its way back does so
-  where it is (8.9).
+  where it is, on a tube with flow or on food (8.9).
 
 ### 7.3 Sensing
 
@@ -621,6 +621,8 @@ both cells beside a corner that it passes within 0.001 cells (ADR 0019, ADR 0020
 - **Success**: the agent moves to p' and counts once in n_s of the target's cell, its deposit (section 6.2).
 - **Blocked**: the agent stays, takes a uniform random heading in place of the one it turned to, and deposits nothing
   (Jones 2010, p. 133).
+- **With the joined rules** the wall of a tube can stop a step as a wall of the grid does, and a step into a starved tube may leave no deposit
+  (8.9, rules 5 and 8).
 
 A move inside the agent's own cell succeeds unless that cell is a wall. An agent whose cell is a wall at the start of
 its step dies while growth runs (7.1), and else is placed off the wall instead of moving (7.2). It moves only if none
@@ -650,7 +652,7 @@ then u = (pcg(state) >> 8) / 2^24 (`shaders/common.wgsl`). The streams: steer 0,
 7.2), shrink 2, blocked heading 3, growth 4 to 6, start round k 7 + 65536 · k, respawn 8, starve 9, light stops growth
 10 (section 9), the push of the territory 11 + 65536 · s for strain s (6.10), which draws with the index of the
 cell in place of the id, the key of a paid birth 12 (9.1), the respawn that waits for the budget 13 (7.2) and the
-parent of Jones' rule that waits for it 14 (9.1), and the first direction of the way back 22 (8.9); the death in the
+parent of Jones' rule that waits for it 14 (9.1), the first direction of the way back 22 and of its hops 26, and three draws at the walls of the tubes, 23 to 25 (8.9); the death in the
 wound of a cut and under a wall (7.1) draws no number. So a run is the same for the same seed on one backend. For one
 agent and step the streams differ by construction, because pcg is a bijection. A start round's stream can equal another
 stream of an agent at a later step: for seeds 0 to 999, start rounds 0 to 64 and steps below 10^6, this happens at one
@@ -947,7 +949,7 @@ The app fits L_R to another grid of a scene: it grows with the long side, if the
 ### 8.9 The joined rules of the body
 
 ADR 0133, ADR 0143. The setting `trailGrowth` b_T, with the flow, with a Supply reach (8.8) and without one agent per cell, 0 = off by
-default. It turns on seven rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
+default. It turns on eight rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
 and `BACK` in `agents.frag` and `tools.glsl`, `update` in `flow.wgsl` and `flow.frag`, the numbers in `src/engine/joined.ts`,
 CPU copies in `src/engine/joined-reference.ts`, `flow-reference.ts` and `thick-reference.ts`. s is the strain of the agent, and D, B and R are
 those of s.
@@ -960,22 +962,30 @@ those of s.
 3. **The way back.** An agent that starves is dead and **on its way back**: its heading is −1. It
    lays no trail, and the picture does not draw it. In each step, in this order:
    - It comes to life where it is, with a random heading, if its cell is open, lies outside a held cut, has supply, holds
-     a tube (B ≥ 0.05) and has D ≥ 0.01.
+     a tube (B ≥ 0.05) and has D ≥ 0.01. **On food** it does so with any D (ADR 0143).
+   - Else, where its cell has no supply, it joins the other dead agents: heading 0.
    - Else it looks at the 8 cells that lie 6 cells away in 8 directions, from a random first one on. It goes to the one
      with the most supply, if that is more than here and the way is free as for a move (7.5, 7.9).
-   - Else, and where its cell has no supply, it joins the other dead agents: heading 0.
+   - Else it takes **a hop of the supply** (8.8): it looks at the 8 cells that lie 3 cells away along the axes and the diagonals, from another random
+     first one on, and goes to the one with the most supply, if that is more than here. The hop is open where the supply passes: its 3 cells are no
+     wall, and dark while light shuts the way. The walk of 7.5 asks more, since it starts at the place in the cell (ADR 0143).
+   - Else **it waits** (ADR 0143). So plasm that has supply is never lost.
 
 4. **Rest**: while no flux runs between foods (8.4), so while s covers fewer than two foods, a tube takes back the flow memory
    of fresh ground: D ← max(D, D + 0.0004 · (0.2 − D)). A starved tube has D ≥ 0.01 again after 127 steps. So the plasm of such a
    colony does not starve in its tubes, and when foods come back, the net thins as slowly as after a start. Without the
    rule the memory would stand still, and the weak tubes would go on starving.
-5. **Empty tubes close** (ADR 0143). An agent does not step from a cell with D ≥ 0.01 onto a cell with D < 0.01 that still holds a tube
-   (B ≥ 0.05). It does what it does at a wall: it stays, turns to a random heading and lays no trail. From a cell with D < 0.01
-   it steps as before, so plasm moves on in an empty tube and leaves it. Ground with D < 0.01 and without a tube is free. The
-   sensors do not know the rule. And the flow memory follows the flux at **0.0004 per step** in
+5. **Empty tubes close** (ADR 0143). A cell with D < 0.01 that still holds a tube (B ≥ 0.05) starves, and its tube contracts:
+   - **It lets less plasm in.** An agent steps onto it from a cell with D ≥ 0.01 only with the chance D / 0.01. Else it does what it does at a wall: it
+     stays, turns to a random heading and lays no trail. From a cell with D < 0.01 it steps as before, so plasm moves on in a starved tube and leaves it.
+   - **It holds less plasm.** An agent that steps onto it, from anywhere, lays its trail with the chance D / 0.01, with a draw of its own.
+
+   D of a tube is 1e-4 or more, so at least 1 % of the steps pass. Ground with D < 0.01 and without a tube is free. The
+   sensors do not know the rule. The straight line in D is a guess. And the flow memory follows the flux at **0.0004 per step** in
    place of 0.003 (8.4), so a tube without flux falls from D = 0.2 to 0.01 in 7,489 steps (4.2 h).
    The trail of a living tube spreads into the cells beside it and holds their B at 0.05 or more. Where D < 0.01 there, they stay closed, a skin of about 5
-   cells. No agent steps into it, and none is born in it. So a net that has thinned does not grow out to new food.
+   cells. Few agents step into it, and none is born in it. So a net that has thinned does not grow out to new food.
+
 6. **Every edge keeps its flux** (ADR 0143). This solver runs in place of the one of 8.3, always over 8 neighbours and with the base
    conductance g0 = **0.005** (`JOINED.base`). The flux q of an edge from a to b is a state in each lane. It follows the drop of
    the pressure with some inertia, and it holds the weight w of its edge:
@@ -1014,6 +1024,11 @@ those of s.
    The age lies in the lane of the tube body: the memory holds y = B + 2 · ticks. B is y − 2 · ⌊y / 2⌋, and y ≥ 0.05 tells whether a tube is there. At 500 ticks a
    float32 near y has steps of 6e-5, so B can come back a little below 0.05 in a cell with a tube. So every rule asks y for the tube, never B. And G takes the B
    that the memory holds, or h would drift.
+
+8. **The wall of a thick tube holds its plasm** (ADR 0143). h of a cell is G / (B · (0.005 + D)), at most 1 (rule 7). From a tube with h > 0.1 an agent steps into a tube
+   with less than ¼ of that h only with the chance 0.05. Else it does what it does at a wall. Ground without a tube is free. A tube on food conducts 4 B, so it counts as
+   thick. The code compares products and no quotients, since a graphics card does not round a quotient as the other does. The rule and its three numbers are an invention;
+   that a tube has a wall is not.
 
 - Supply rises toward the nearest covered food. So plasm of a dead end streams through its tube to the body, and the dead
   end empties from its tip.
@@ -1373,7 +1388,7 @@ All in `src/engine/sim.gpu.test.ts` on both backends unless another file is name
 | The CPU copy over 8 neighbours (8.1)    | `research/front/research.test.ts`: the pressure and Q of the prototype with `stencil=8 solver=app`, to float32                  |
 | Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 7 cases; bytes 127 and 128; under light; tools; births; the sensors       |
 | The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
-| The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; empty tubes; Rest; walls, light; both backends; `joined.test.ts`     |
+| The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; the walls of tubes; the way home; Rest; light; `joined.test.ts`      |
 | The solver of the joined rules (8.9)    | `joined.gpu.test.ts`: 60 steps against the CPU copy; Kirchhoff; blocks at rest; Reset; `flux.test.ts`; `tubes.gpu.test.ts`      |
 | The wall of a tube (8.9, rule 7)        | `joined.gpu.test.ts`: every kind of tube against the CPU copy; the look; `joined.test.ts`; its picture: `tubes.gpu.test.ts`     |
 | The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                |

@@ -158,12 +158,16 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   had no growth after the food came (row 5), so it does not say what the organism does in either case.
 - **Model, where agents share cells** ([ADR 0133](adr/0133-the-joined-rules-and-living-dish.md); `docs/model.md`, 8.9; the
   scene Living dish): starved plasm does not die in the dead end. It streams back through its tube toward the food and
-  lives again where flow passes, so the dead end empties from its tip. The organism does this: the wall contracts from
+  lives again where flow passes or on food, so the dead end empties from its tip. The organism does this: the wall contracts from
   the end on, and the plasm goes into the net (Schenz 2019, doctoral thesis, p. 10 to 11 [T]). Invented is the way that
   it finds, toward the nearest food; in the organism the pressure leads it.
-- **An empty tube is closed** ([ADR 0143](adr/0143-the-tubes-of-the-joined-model-have-walls.md)): plasm goes out of a tube without flow, and none comes in.
-  In the organism such tubes are closed and drawn back until they are gone (Schenz 2019, p. 10 to 11 [T]). That none comes in is our reading; the
-  thesis does not say it. The model closes a tube at one level of the flow memory; the real wall contracts bit by bit.
+- **An empty tube closes** ([ADR 0143](adr/0143-the-tubes-of-the-joined-model-have-walls.md)): plasm goes out of a tube without flow, and the less flow memory is left, the less plasm
+  comes in and the less of it the tube holds.
+  In the organism such tubes are closed and drawn back until they are gone (Schenz 2019, p. 10 to 11 [T]). That little comes in is our reading; the
+  thesis does not say it. The model starts to close a tube at one level of the flow memory, and the straight line from there on is a guess.
+- **Starved plasm is not lost** (ADR 0143): where no way leads on, it waits, and on a food it lives again without flow. With two foods and nothing else to eat,
+  "nearly the entire protoplasm" of the organism is on the foods (Nakagaki et al. 2007, p. 1 [T]). The model does not hold it there: it only lets it live.
+- **The wall of a thick tube holds its plasm** (ADR 0143). In this form it is an invention. No experiment that we read counts how much plasm leaves a tube through its wall.
 - **Measured with these rules**, on WebGPU, on grids of 0.077 mm per cell: the dead ends hold 0.000 of the route's trail in the Maze (start full,
   step 14,400, 2 seeds), in the Corn maze (the same, 2 seeds), in the Foraging maze (step 30,000, 1 seed) and in the Snail maze (step 45,000,
   1 seed, with a longer Supply reach). Before ADR 0143 they held 0.105 to 0.130 in the Maze. In the two foods of Shortest path one tube

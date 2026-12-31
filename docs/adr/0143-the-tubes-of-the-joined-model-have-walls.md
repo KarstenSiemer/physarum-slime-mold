@@ -39,7 +39,7 @@ This is the first step of the walls: a tube without flow closes. Option 5, a fif
 1. **An empty tube is closed.** An agent does not step from ground with a flow memory of 0.01 or more onto a cell with less that still holds a
    tube of its strain. It does what it does at a wall: it stays and turns to a random heading. Plasm inside an empty tube moves on, and
    out of it. Ground whose tube is gone is free. This part needs Supply reach, as the way back does. Both numbers, 0.01 and the
-   tube body of 0.05, were in the engine before.
+   tube body of 0.05, were in the engine before. **Changed in the fourth step** (below): plasm now gets in with a chance.
 2. **The flow memory follows the flux at 0.0004 per step**, not 0.003, also while the tubes recover without food. An unused
    tube starves after ln(0.2 / 0.01) / 0.0004 = 7,500 steps, 4.2 hours.
 3. **0.0008 and 0.0015 are out.** With 0.0015 the dish is a frame of straight beams at step 6,000 to 9,000, with 0.0008 at 9,000 to 12,000 (one seed each).
@@ -74,7 +74,7 @@ We found the skin after the owner's yes. What it does to new food is under Conse
 | -------------------------------------------- | ------------------------------------------------------- |
 | A tube without use closes and is drawn back  | It is closed from a flow memory of 0.01 on, all at once |
 | Living plasm stays, and the net gets thinner | The rate 0.0004. No source gives it; it is our choice   |
-|                                              | None comes in: our reading. And the skin (above)        |
+|                                              | Little comes in: our reading. And the skin (above)      |
 
 ## The counts
 
@@ -284,6 +284,46 @@ together. That was the supply, up to 76, so it let 8e-6 pass in the flow memory.
 back in each step, and the graphics card does not round a quotient as the CPU does.
 
 32 wrong rules (SW1W to SW15G, SW16 and SW17) each fail a test.
+
+## Plasm on its way (fourth step, 2026-12-31)
+
+Six rules of the set that the owner chose on 2026-12-30. They say where starved plasm goes and what a wall does to a step. An agent chose the form in the code.
+[model.md](../model.md), section 8.9, rules 3, 5 and 8, has them in full.
+
+| Rule                                                                              | Source                                                               | Fitted or invented                                      |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- |
+| Starved plasm that finds no way of 6 cells takes a hop of the supply, or it waits | the mass stays within 10 % over an hour (Marbach et al. 2023)        | the way itself is an invention (ADR 0133)               |
+| Such a hop is open where the supply passes, also past the end of a wall           | none: it repairs a fault of the model                                | none                                                    |
+| Plasm that comes home to a food lives again there, also without flow              | a starved plasmodium sits on its foods (Nakagaki et al. 2007, p. 1)  | none                                                    |
+| A starved tube lets plasm in with the chance D / 0.01, no longer never            | its wall contracts until the tube is gone (Schenz 2019, p. 10 to 11) | the straight line is a guess                            |
+| A step into a starved tube lays its trail with the same chance                    | the same                                                             | the same                                                |
+| The wall of a thick tube lets 5 % of the steps pass into one less than ¼ as thick | a tube has a wall. We read no source for how much passes through it  | **an invention**: the form and the numbers 0.1, ¼, 0.05 |
+
+**This replaces "none comes in" of the first step.** The skin around a living tube is now as closed as its flow memory is low. D of a tube never falls below 1e-4, so 1 % of the steps
+into the emptiest one still pass. Whether a net at rest now joins new food was not measured. The smell of food, the next step, is there for that.
+
+**Before**, starved plasm that found no more supply 6 cells away joined the reserve, also beside a food. From there it came back only by growth, anywhere in the
+colony. And a hop that passed the end of a wall was closed to plasm and open to supply, so some would now wait there for ever.
+
+**Changes against the study.**
+
+1. Each new draw has a random stream of its own (23 to 26). The study took them from the stream of the blocked heading, with the bits of its seed changed.
+2. The chances and the thickness are compared as products, each step marked, and not as quotients. A graphics card does not round a quotient as the next one does.
+3. An agent outside a closed dish, which a change of the boundary can leave there, asks no wall of a tube. The study read a cell outside the grid there.
+
+First the engine was run in the form of the study, with its draws and quotients: every bit of agents, trail, flow memory, pressure and flux is that of the study. Then changes 1 and 2 went into both, and every bit is equal again:
+Living dish (seeds 101 and 106), Maze and Shortest path at steps 1, 2, 3, 100, 500 and 2,000, and Living dish and Maze with a new food at step 600, at steps 700 and 2,000, and Maze and Shortest path at steps 9,000 and 12,000.
+WebGPU and WebGL2 give the same bits of Living dish at steps 500 and 9,000.
+Changes 1 and 2 together move the living agents by at most 0.32 % at these steps (one run per scene and seed): other draws, the same rules.
+
+**WebGL2 lays no trail by leaving out a bit.** There the deposits are points, one for each agent with the bit `MOVED`. An agent that moved into a starved tube and lays nothing goes without the bit. Growth reads it too, but never
+runs with these rules.
+
+**Memory**: none. **Time**: not measured.
+
+**No wrong rule holds the marks of the products** (`exactly()` in the agent pass). The equal bits of the two backends were tested with the marks on one graphics card. We did not try without them.
+
+41 wrong rules (WH1W to WH20G and WH21) each fail a test. 24 older ones got a new text and still fail (JR10, JR11, JR13, JR16, EC1 to EC5 and EC10 to EC12).
 
 ## Consequences
 

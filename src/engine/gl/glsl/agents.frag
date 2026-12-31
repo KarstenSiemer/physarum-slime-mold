@@ -359,26 +359,94 @@ float homeward(vec4 a, uint i) {
   return h;
 }
 
-// One step of a dead agent on its way back (goBack in agents.wgsl).
+// Whether a hop of the supply from the cell c along o is open (hopOpen in agents.wgsl).
+bool hopOpen(ivec2 c, ivec2 o) {
+  for (int j = 1; j <= HOP_CELLS; j++) {
+    ivec2 k = cellXY(c + j * o);
+    if (!habitable(k)) return false;
+#if SHUT
+    if (isShut(texelFetch(env, k, 0))) return false;
+#endif
+  }
+  return true;
+}
+
+// The hop of the supply that leads to the most supply, or none where no open hop leads to more than here (hopHome in
+// agents.wgsl, ADR 0143).
+vec2 hopHome(vec4 a, uint i) {
+  uint s = bitsOf(a) & 3u;
+  ivec2 c = ivec2(floor(a.xy));
+  float best = supplyOf(flowMemoryOf(s, cellXY(c)).w);
+  vec2 hop = vec2(0.0);
+  uint r = rngSeed(i, HOP);
+  uint first = uint(rand(r) * 9.0);
+  for (uint k = 0u; k < 9u; k++) {
+    int n = int((first + k) % 9u);
+    ivec2 o = ivec2(n % 3 - 1, n / 3 - 1);
+    ivec2 q = cellXY(ivec2(floor(a.xy + float(HOP_CELLS) * vec2(o))));
+    if (n == 4 || q.x < 0) continue;
+    float there = supplyOf(flowMemoryOf(s, q).w);
+    if (there > best && hopOpen(c, o)) {
+      best = there;
+      hop = float(HOP_CELLS) * vec2(o);
+    }
+  }
+  return hop;
+}
+
+// One step of a dead agent on its way back (goBack in agents.wgsl, ADR 0143).
 void goBack(inout vec4 a, uint i) {
   ivec2 q = cellXY(ivec2(floor(a.xy)));
-  float h = -1.0;
-  if (q.x >= 0 && !cutOff(flowMemoryOf(bitsOf(a) & 3u, q).w)) h = homeward(a, i);
-  if (h < 0.0) {
+  if (q.x < 0 || cutOff(flowMemoryOf(bitsOf(a) & 3u, q).w)) {
     a.z = 0.0;
+    return;
+  }
+  float h = homeward(a, i);
+  if (h < 0.0) {
+    a.xy = wrapPos(a.xy + hopHome(a, i));
     return;
   }
   a.xy = wrapPos(a.xy + AHEAD * dir(h));
 }
 
-// Whether the step from `at` to `p` leads from ground that is not starved into a tube of the strain s that starved
-// (closed in agents.wgsl, ADR 0143).
-bool closed(vec2 at, vec2 p, uint s) {
-  ivec2 here = cellXY(ivec2(floor(at)));
-  ivec2 there = cellXY(ivec2(floor(p)));
-  if (here.x < 0 || there.x < 0) return false;
-  vec4 m = flowMemoryOf(s, there);
-  return m.x < CLOSED_BELOW && m.y >= F.c.z && flowMemoryOf(s, here).x >= CLOSED_BELOW;
+// The number v as it is (exactly in agents.wgsl), and the tube body without the ticks of the wall.
+float exactly(float v) { return uintBitsToFloat(floatBitsToUint(v) ^ P.slime.w); }
+float bodyOf(float y) { return y - 2.0 * floor(y * 0.5); }
+
+// The walls of the tubes (ADR 0143): whether a tube that starves lets the plasm in, whether the wall of a thick tube holds it,
+// and whether one of them stops the step from `at` to `p` (letsIn, holds and stopped in agents.wgsl).
+bool letsIn(vec4 here, vec4 there, uint i) {
+  if (there.x >= CLOSED_BELOW || there.y < F.c.z || here.x < CLOSED_BELOW) return true;
+  uint r = rngSeed(i, LUMEN);
+  return rand(r) * CLOSED_BELOW < there.x;
+}
+
+bool holds(vec4 here, vec4 there, uint i) {
+  if (here.y < F.c.z || there.y < F.c.z) return false;
+  float full = exactly(bodyOf(here.y) * exactly(F.b.x + here.x));
+  float less = exactly(bodyOf(there.y) * exactly(F.b.x + there.x));
+  float g = min(here.z, full);
+  if (g <= exactly(HOLD_FROM * full) || exactly(there.z * full) >= exactly(HOLD_SHARE * exactly(g * less))) return false;
+  uint r = rngSeed(i, WALL);
+  return rand(r) >= LEAVE;
+}
+
+bool stopped(vec2 at, vec2 p, uint s, uint i) {
+  ivec2 start = cellXY(ivec2(floor(at)));
+  ivec2 end = cellXY(ivec2(floor(p)));
+  if (start.x < 0 || end.x < 0) return false;
+  vec4 here = flowMemoryOf(s, start);
+  vec4 there = flowMemoryOf(s, end);
+  return !letsIn(here, there, i) || holds(here, there, i);
+}
+
+// Whether a step into the cell q lays its trail (laysTrail in agents.wgsl, ADR 0143). points.vert draws the deposit of an agent
+// with the bit MOVED, and nothing else reads the bit here: growth never runs with these rules.
+bool laysTrail(ivec2 q, uint s, uint i) {
+  vec4 m = flowMemoryOf(s, q);
+  if (m.x >= CLOSED_BELOW || m.y < F.c.z) return true;
+  uint r = rngSeed(i, LAY);
+  return rand(r) * CLOSED_BELOW < m.x;
 }
 
 #endif
@@ -453,8 +521,8 @@ void main() {
 #endif
       ivec2 to = cellXY(ivec2(floor(p)));
 #if BACK
-      // A tube that closed is as a wall: no cell to go to (agents.wgsl, ADR 0143).
-      if (closed(a.xy, p, uint(s))) to = ivec2(-1);
+      // The wall of a tube that stops the step is as a wall of the grid: no cell to go to (agents.wgsl, ADR 0143).
+      if (stopped(a.xy, p, uint(s), i)) to = ivec2(-1);
 #endif
 #if SHUT
       if (openWay(a.xy, p, to, clear)) {
@@ -463,7 +531,11 @@ void main() {
 #endif
         a.xy = wrapPos(p);
         a.z = h;
+#if BACK
+        if (laysTrail(to, uint(s), i)) a.w += float(MOVED);
+#else
         a.w += float(MOVED);
+#endif
       } else {
         uint b = rngSeed(i, BLOCK);
         a.z = rand(b) * TAU;

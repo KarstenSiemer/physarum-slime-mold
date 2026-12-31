@@ -1,12 +1,12 @@
 // CPU mirror of the joined rules (agents.wgsl `//#if TRAIL` and `//#if BACK`; agents.frag and tools.glsl TRAIL and BACK;
-// ADR 0133), for tests only: joined.gpu.test.ts checks both backends against it. It covers a grid without walls and
-// without a tool: walls and tools have tests of what they do.
+// ADR 0133, ADR 0143), for tests only: joined.gpu.test.ts checks both backends against it. It covers a grid without a tool,
+// and walls and light only for the hops of the way back: the others have tests of what they do.
 import type { Settings } from '../model/params';
 import { FLOW, pcg } from './flow';
 import { openCell, type FlowGrid } from './flow-reference';
-import { JOINED } from './joined';
+import { bodyOf, JOINED } from './joined';
 import { plasmLevels } from './slime';
-import { supplyOf } from './supply';
+import { lightShutsOn, SUPPLY, supplyOf } from './supply';
 import { dirOf } from './thick-reference';
 import type { AgentState } from './types';
 
@@ -14,7 +14,7 @@ const f = Math.fround;
 const TAU = f(6.28318530717959);
 const ALIVE = 4;
 /** The random streams of agents.wgsl. */
-const [STARVE, RESPAWN, HOMEWARD, BLOCK] = [9, 8, 22, 3];
+const [STARVE, RESPAWN, HOMEWARD, BLOCK, LUMEN, WALL, LAY, HOP] = [9, 8, 22, 3, 23, 24, 25, 26];
 
 /** What the agents of a step read: the state before it. */
 export interface JoinedGround {
@@ -57,7 +57,8 @@ export function respawned(g: JoinedGround, a: AgentState, id: number): AgentStat
   if (a.heading < 0) {
     const c = cellAt(g, a.x, a.y);
     if (c < 0 || lane(g, a, c, 3) === -1 || lane(g, a, c, 1) < f(FLOW.bodyLow)) return undefined;
-    return lane(g, a, c, 0) < f(JOINED.alive) ? undefined : alive(a.x, a.y);
+    const food = (g.grid.env[c * 4 + 1] ?? 0) > 0;
+    return lane(g, a, c, 0) < f(JOINED.alive) && !food ? undefined : alive(a.x, a.y);
   }
   const [x, y] = [f(draw() * g.grid.width), f(draw() * g.grid.height)];
   const c = cellAt(g, x, y);
@@ -91,24 +92,43 @@ export function homeward(g: JoinedGround, a: AgentState, id: number): number {
   return heading;
 }
 
+/** The hop of the supply that leads to the most supply, or [0, 0] where no open one leads to more than here (hopHome(), ADR 0143). */
+export function hopHome(g: JoinedGround, a: AgentState, id: number): readonly [number, number] {
+  const [x, y] = [Math.floor(a.x), Math.floor(a.y)];
+  const open = (dx: number, dy: number) =>
+    [1, 2, SUPPLY.hop].every((j) => {
+      const c = openCell(g.grid, x + j * dx, y + j * dy);
+      return c >= 0 && !(lightShutsOn(g.settings) && (g.grid.env[c * 4 + 2] ?? 0) >= 128);
+    });
+  let best = supplyOf(lane(g, a, cellAt(g, a.x, a.y), 3));
+  let hop: readonly [number, number] = [0, 0];
+  const first = Math.floor(draws(g, id, HOP)() * 9);
+  for (let k = 0; k < 9; k++) {
+    const n = (first + k) % 9;
+    const [dx, dy] = [(n % 3) - 1, Math.floor(n / 3) - 1];
+    const c = cellAt(g, f(a.x + SUPPLY.hop * dx), f(a.y + SUPPLY.hop * dy));
+    if (n === 4 || c < 0) continue;
+    const there = supplyOf(lane(g, a, c, 3));
+    if (f(there) > f(best) && open(dx, dy)) [best, hop] = [there, [SUPPLY.hop * dx, SUPPLY.hop * dy]];
+  }
+  return hop;
+}
+
 const wrapped = (v: number, side: number) => f(v < 0 ? v + side : v >= side ? v - side : v);
 
-/** An agent that is dead after its respawn failed: one on its way back takes a step of it (goBack()). */
+/** An agent that is dead after its respawn failed: one on its way back takes a step of it, or waits (goBack()). */
 export function goneBack(g: JoinedGround, a: AgentState, id: number): AgentState {
   if (a.heading >= 0) return a;
   const c = cellAt(g, a.x, a.y);
-  const h = c < 0 || lane(g, a, c, 3) === -1 ? -1 : homeward(g, a, id);
-  if (h < 0) return { ...a, heading: 0 };
-  const [dx, dy] = dirOf(h);
+  if (c < 0 || lane(g, a, c, 3) === -1) return { ...a, heading: 0 };
+  const h = homeward(g, a, id);
+  const [dx, dy] = h < 0 ? hopHome(g, a, id) : dirOf(h);
+  const far = h < 0 ? 1 : JOINED.ahead;
   const { width, height } = g.grid;
-  return {
-    ...a,
-    x: wrapped(f(a.x + f(JOINED.ahead * dx)), width),
-    y: wrapped(f(a.y + f(JOINED.ahead * dy)), height),
-  };
+  return { ...a, x: wrapped(f(a.x + f(far * dx)), width), y: wrapped(f(a.y + f(far * dy)), height) };
 }
 
-/** Whether the tube of its strain at (x, y) has closed for the agent (closed(), ADR 0143). */
+/** Whether the agent would step into a tube of its strain at (x, y) that starves, from ground that does not (letsIn(), ADR 0143). */
 export function closedTo(g: JoinedGround, a: AgentState, x: number, y: number): boolean {
   const [here, there] = [cellAt(g, a.x, a.y), cellAt(g, x, y)];
   if (here < 0 || there < 0) return false;
@@ -116,12 +136,40 @@ export function closedTo(g: JoinedGround, a: AgentState, x: number, y: number): 
   return lane(g, a, there, 0) < limit && lane(g, a, there, 1) >= f(FLOW.bodyLow) && lane(g, a, here, 0) >= limit;
 }
 
+/** Whether the step to (x, y) leads out of a thick tube into a much thinner one, whose wall lets few pass (holds(), ADR 0143). */
+export function wallAt(g: JoinedGround, a: AgentState, x: number, y: number): boolean {
+  const [here, there] = [cellAt(g, a.x, a.y), cellAt(g, x, y)];
+  const low = f(FLOW.bodyLow);
+  if (here < 0 || there < 0 || lane(g, a, here, 1) < low || lane(g, a, there, 1) < low) return false;
+  /** The conductivity of the tube at c with the full thickness. */
+  const most = (c: number) => f(bodyOf(lane(g, a, c, 1)) * f(f(JOINED.base) + lane(g, a, c, 0)));
+  const [full, less] = [most(here), most(there)];
+  const held = Math.min(lane(g, a, here, 2), full);
+  return held > f(f(JOINED.holdFrom) * full) && f(lane(g, a, there, 2) * full) < f(JOINED.holdShare * f(held * less));
+}
+
+/** The chance D / `closed` of a tube that starves, with the draw of the agent in the stream `salt`. */
+const passes = (g: JoinedGround, a: AgentState, id: number, salt: number, c: number) =>
+  f(draws(g, id, salt)() * f(JOINED.closed)) < lane(g, a, c, 0);
+
+/** Whether the wall of a tube stops the step of the agent to (x, y) (stopped(), ADR 0143). */
+export const stopped = (g: JoinedGround, a: AgentState, id: number, x: number, y: number) =>
+  (closedTo(g, a, x, y) && !passes(g, a, id, LUMEN, cellAt(g, x, y))) ||
+  (wallAt(g, a, x, y) && draws(g, id, WALL)() >= f(JOINED.leave));
+
+/** Whether an agent that stepped to (x, y) lays its trail there (laysTrail(), ADR 0143). */
+export function laysTrail(g: JoinedGround, a: AgentState, id: number, x: number, y: number): boolean {
+  const c = cellAt(g, x, y);
+  if (lane(g, a, c, 0) >= f(JOINED.closed) || lane(g, a, c, 1) < f(FLOW.bodyLow)) return true;
+  return passes(g, a, id, LAY, c);
+}
+
 /**
- * A living agent that turned to `heading` and steps to (x, y) (advance()): there, or as at a wall where the grid ends or a
- * tube has closed.
+ * A living agent that turned to `heading` and steps to (x, y) (advance()): there, or as at a wall where the grid ends or the
+ * wall of a tube stops it.
  */
 export function arrived(g: JoinedGround, a: AgentState, id: number, heading: number, x: number, y: number): AgentState {
-  if (cellAt(g, x, y) < 0 || closedTo(g, a, x, y)) return { ...a, heading: f(draws(g, id, BLOCK)() * TAU) };
+  if (cellAt(g, x, y) < 0 || stopped(g, a, id, x, y)) return { ...a, heading: f(draws(g, id, BLOCK)() * TAU) };
   return { ...a, heading, x: wrapped(x, g.grid.width), y: wrapped(y, g.grid.height) };
 }
 

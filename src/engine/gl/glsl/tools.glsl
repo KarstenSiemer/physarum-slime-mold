@@ -31,7 +31,15 @@ const float AHEAD = 6.0;
 const uint WAYS = 8u;
 const float ALIVE_FROM = 0.01;
 const uint HOMEWARD = 22u;
+const uint HOP = 26u;
+const int HOP_CELLS = 3;
 const float CLOSED_BELOW = 0.01; // Empty tubes close (ADR 0143)
+const uint LUMEN = 23u;
+const uint LAY = 25u;
+const float HOLD_FROM = 0.1; // The wall of a thick tube holds its plasm (ADR 0143)
+const float HOLD_SHARE = 0.25;
+const float LEAVE = 0.05;
+const uint WALL = 24u;
 const float WALL_TICKS = 500.0; // The wall of a tube (ADR 0143)
 const float WALL_ADD = 15.0;
 #endif
@@ -129,12 +137,14 @@ Spot respawn(vec4 a, uint i) {
   if ((bitsOf(a) & ALIVE) != 0u) return none;
   uint rng = rngSeed(i, RESPAWN);
 #if BACK
-  // On its way back an agent comes to life where it is (agents.wgsl, ADR 0133). Until then it draws no other cell.
+  // On its way back an agent comes to life where it is, on food in every tube (agents.wgsl, ADR 0133, ADR 0143). Until then it
+  // draws no other cell.
   if (a.z < 0.0) {
     ivec2 at = cellXY(ivec2(floor(a.xy)));
     if (!openCell(indexOf(at)) || (P.tool.w == 2.0 && toolDistance(a.xy, P.tool.xy) < P.tool.z)) return none;
     vec4 here = flowMemoryOf(bitsOf(a) & 3u, at);
-    if (cutOff(here.w) || here.y < F.c.z || here.x < ALIVE_FROM) return none;
+    if (cutOff(here.w) || here.y < F.c.z) return none;
+    if (here.x < ALIVE_FROM && texelFetch(env, at, 0).g <= 0.0) return none;
     return Spot(a.xy, rand(rng) * TAU, indexOf(at));
   }
 #endif
