@@ -63,12 +63,15 @@ way but one, no joined food was lost. In the Snail maze seed 115 had its two foo
 | Berlin               | 1,024 × 1,024 | small | 46,800     | 1     | 61 of 61, length 3.68, 128 loops                                                 |
 | London               | 1,024 × 1,024 | small | 46,800     | 1     | 61 of 61, length 3.65, 110 loops                                                 |
 | Paris                | 1,024 × 1,024 | small | 46,800     | 1     | 61 of 61, length 3.24, 100 loops                                                 |
-| The 5 other cities   | 1,024 × 1,024 | small | 6,000      | 1     | plasm at all foods, 67 or 55 of them; **no run to the end yet**                  |
+| Seoul                | 1,024 × 1,024 | small | 46,800     | 1     | 49 of 49, length 3.67, 103 loops                                                 |
+| Madrid               | 1,024 × 1,024 | small | 46,800     | 1     | 61 of 61, length 3.35, 116 loops                                                 |
+| Rome                 | 1,024 × 1,024 | small | 46,800     | 1     | 61 of 61, length 2.99, 93 loops                                                  |
+| Moscow               | 1,024 × 1,024 | small | 46,800     | 1     | 61 of 61, length 3.16, 98 loops                                                  |
+| Beijing              | 1,024 × 1,024 | small | 46,800     | 1     | 61 of 61, length 3.47, 121 loops                                                 |
 
 - **Basis**: "size" is the size of the experiment. "Twice": no size is known. "Small": the true size does not fit. The
   land of Tokyo is 0.29 times as wide as in the experiment, and the cities take the grid of Tokyo.
-- The runs are those of `research/one-model/` (`run.sh`, `measure.ts`), and for the seven cities the made versions of
-  `life.md`, which have the same values.
+- The runs are those of `research/one-model/` (`run.sh`, `measure.ts`).
 - **Lit ground** is ground at half brightness or more.
 - **Tokyo with light stays, because its runs do not show what it is for.** At step 46,800 5.1, 3.5 and 5.3 % of the tube
   cells lie on lit ground (seeds 111 to 113). In the runs of Tokyo without light 7.1, 5.3 and 4.2 % lie on the same
@@ -81,9 +84,9 @@ way but one, no joined food was lost. In the Snail maze seed 115 had its two foo
 - **On slime the colony needs 14 % more steps.** It crosses the dish of Slime everywhere in 3,703 steps in the mean, and in
   3,248 without slime. Reid et al. 2012 saw no change of the speed.
 - **The cities have 67 foods**, Seoul 55, and the flow knows 64. The measure counts foods that touch as one, so Berlin
-  has 61.
-- **Few seeds.** The plan asked for four of five seeds with all foods on one net. Only six of these rows have three
-  seeds or more. `TODO.md` lists what is still to run.
+  has 61 and Seoul 49.
+- **Few seeds.** The plan asked for four of five seeds with all foods on one net. Eleven rows have
+  three seeds or more, and each city has one. `TODO.md` lists what is still to run.
 - **What nobody compared.** Nobody laid the pictures of before and of now side by side for each scene, so the last
   point rests on a look at single pictures.
 
@@ -165,7 +168,9 @@ each other on Slime mold. Living dish in its place is the next change, so that a
   mold the colony is still a dense mesh then (the Maze at 4,000, Berlin at 6,000), so they get a
   new pace and a new end in `src/ui/show/show.ts`. Nobody judged these by eye. The small program of its tests (`TINY`)
   plays Tokyo and needs a small grid for it.
-- No WebGL2 run of a moved scene. The two backends give the same bits over short runs of Living dish (ADR 0143).
+- **Both backends give the same Maze** (seeds 101 and 102, steps 14,400 and 24,000, one graphics card): trail, tubes, flow
+  and agents are equal in every cell. The records hold one byte per value, so a smaller difference would not show. No
+  other scene that moved ran on WebGL2.
 - **Tests.** Each moved scene has the settings of its runs and a reach beyond its longest way
   (`research/one-model/way.test.ts`), and the settings of before are pinned. The wrong rules VM23 to VM29 of
   `research/flow/engine/mutate.ts` each fail a test.

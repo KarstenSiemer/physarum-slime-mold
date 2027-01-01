@@ -90,7 +90,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   below it, and FT above it. TL was 3.48 at step 24,000 (1 seed) and still falls. Here TL counts the tube body of the
   engine, and in the older numbers below the trail above 1.5. The land is 0.29 times as wide as in the experiment, since
   the true size needs 3,584 cells. In the study the same seed had 1.49 with the old pressure solver and 2.44 with the
-  new one (`TODO.md`), so most of the length comes from the solver. What the small map adds is not measured. CITYLINE
+  new one (`TODO.md`), so most of the length comes from the solver. What the small map adds is not measured. The eight cities (1 seed
+  each, same step and grid size) have all their foods on one net too, with a TL of 2.99 (Rome) to 3.68. We
+  have no TL of the organism for these cities.
 - **Model**: extended model, growth (Jones 2011) and the flow with a strength of 2.8 (1.4 before ADR 0054); 36 foods,
   measured on the 33 of Fig. 2.
 - **Measured** (ADR 0054, with its mark of starved ground and the strength of 2.8; WebGPU, 10 seeds): at step 48,000

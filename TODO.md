@@ -566,9 +566,8 @@ Also open for the owner:
     mechanism that holds the net from about 13 h on. Ideas: a flow that changes its direction and pattern, old walls that break down slower.
   - New food is joined within 0.1 to 1.2 h. The organism needs about 10 h for food that is far away. The pace of the smell (0.25 per step) is an
     invention, so do not tune it to hide the gap.
-- [ ] Few seeds behind the scenes on Slime mold (ADR 0147). Still to run: the two controls of the Y-maze (both arms with slime, 40 seeds; no slime, 40 seeds), Slime
-      everywhere without slime, and London, Paris, Madrid, Rome, Moscow, Seoul and Beijing to step 46,800 (they ran 6,000 steps). One seed each: Tokyo, Tokyo with light, Berlin, the Corn maze from
-      the food. Two: Food ring, Steiner tree, Shrinking plasmodium. Three: Fleeing light, Slime everywhere.
+- [ ] Few seeds behind the scenes on Slime mold (ADR 0147). One seed each: the eight cities. Two: Food ring, Steiner tree, Shrinking plasmodium. Three: Tokyo, Tokyo
+      with light, Fleeing light, Slime everywhere, Corn maze.
 - [ ] Not tried with the joined rules in the app: a Flow strength that fits every grid. The U-shaped trap of
       Reid et al. 2012 fails: before ADR 0143, 6 of 6 colonies came to the food over their slime (the organism 8 of 24).
 - [x] WebGL2 moves the agents that share cells, and gel too thin to show costs no light (ADR 0142, 2026-12-30).
@@ -639,7 +638,7 @@ mold" above).
 
 1. [ ] **Tokyo and other nets between many foods keep too many tubes.**
    - Measured: Food ring 2.32 and 2.62 times the shortest tree (limit 2.05), Shrinking plasmodium 2.46 and 2.72, Three foods 2.16 and 3.01 and Steiner tree 3.06 and 3.66
-     times the Steiner tree (2 seeds each). Tokyo 2.48 at step 46,800, with 33 loops, and Berlin 3.68 with 128 (1 seed each). Fleeing light 4.6 to 5.4 at step 24,000 (3 seeds). The organism has 1.75 ± 0.30 in Tokyo (Tero 2010). What the
+     times the Steiner tree (2 seeds each). Tokyo 2.42 to 2.48 at step 46,800, with 32 or 33 loops (3 seeds), and the eight cities 2.99 to 3.68 with 93 to 128 (1 seed each). Fleeing light 4.6 to 5.4 at step 24,000 (3 seeds). The organism has 1.75 ± 0.30 in Tokyo (Tero 2010). What the
      small map adds is not measured.
    - Cause: the new pressure solver. Same seed of Tokyo in the study: 1.49 with the old one, 2.44 with the new one. The old solver is no way back: it makes pressure out of nothing when a
      food is covered late. Guess: its jumps starved weak tubes, and the rates of the wall were chosen on that wrong flux.
