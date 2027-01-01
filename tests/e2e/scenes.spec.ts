@@ -675,7 +675,7 @@ test('Living dish grows on its trail and joins foods, and its two rules have a s
   expect(grown?.bare).toBe(0);
   expect(grown?.share).toBeGreaterThan(1.02);
 
-  // The slider ends above 0: without the growth it is another model. Extended turns it off.
+  // The slider ends above 0: without the growth it is another model. Extended brings a version of the scene without it.
   const slider = page.getByLabel('Growth on the trail value');
   await slider.fill('0');
   await slider.press('Enter');
@@ -684,6 +684,7 @@ test('Living dish grows on its trail and joins foods, and its two rules have a s
   await expect(slider).toHaveCount(0);
   await expect(card(page).getByText('Model: Extended', { exact: true })).toBeVisible();
   await expect(card(page).getByText('Growth on the trail', { exact: true })).toHaveCount(0);
-  await expect(card(page).getByText('changed', { exact: true })).toBeVisible();
+  await expect(card(page).getByText('Growth and shrinkage', { exact: true })).toBeVisible();
+  await expect(card(page).getByText('changed', { exact: true })).toBeHidden();
   expect(errors).toEqual([]);
 });

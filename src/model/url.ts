@@ -184,7 +184,7 @@ async function drawingPart(d: Drawing, room: number): Promise<string | undefined
 
 /**
  * The page address hash of a link: `s=<settings>`, `&e=<drawing>` for a scene or strokes, and `&v=<version>` for a scene
- * with earlier versions (ADR 0138). When the drawing does
+ * with earlier versions or on a model that is not its own (ADR 0138, ADR 0144). When the drawing does
  * not fit in MAX_HASH characters or the caps of link.ts, the link holds the settings and the scene as it loads, with
  * no part of the drawing, and `dropped` is true. `rules`: the mark of the link (encodeSettings()).
  */
@@ -230,7 +230,7 @@ export async function decodeLink(hash: string): Promise<Link | undefined> {
   if (drawing.scene && drawing.origins.length !== settings.strains.length)
     drawing.origins = Array.from({ length: settings.strains.length }, () => -1);
   const scene = presetById(drawing.scene);
-  if (scene?.earlier) {
+  if (scene) {
     const { stepOrder }: { stepOrder?: unknown } = held ?? {};
     const before = stepOrder === undefined ? oldestVersion(scene) : undefined;
     const rules = RULE_SETS.find((r) => r === parts.get('v')) ?? before;

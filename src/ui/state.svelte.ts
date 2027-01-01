@@ -23,13 +23,10 @@ import { drawingOf, kindsOf, type Drawing } from '../model/link';
 import {
   crownLevers,
   defaultSettings,
-  globalSpec,
-  growthHelp,
   JOINED_MODEL,
   JONES_DENSITY,
   longSide,
   MAX_STRAINS,
-  MEAN_WINDOW,
   PALETTE,
   reachOn,
   RESOLUTIONS,
@@ -37,9 +34,6 @@ import {
   ruleSet,
   sameLattice,
   strainLike,
-  strainSpec,
-  toJoined,
-  toJones,
   withoutRule,
   withRule,
   type Lattice,
@@ -57,11 +51,13 @@ import {
   shapeRevision,
   shapesAt,
   usesRule,
+  ownVersion,
   versionFor,
   versionOf,
   type Preset,
 } from '../model/presets';
-import { fmt, letter, list, modelChanged, sameBehaviour, signed } from '../model/scene';
+import { derive } from '../model/derive';
+import { fmt, letter, list, modelChanged, sameBehaviour } from '../model/scene';
 import {
   agentsOf,
   brought,
@@ -238,8 +234,8 @@ export interface AppState {
   settings: Settings;
   /** Id of the loaded preset; empty for settings from a link that names no scene this app can read (docs/adr/0021). */
   scene: string;
-  /** The earlier version of the scene that is loaded (Preset.earlier, ADR 0138); undefined for the scene of today. */
-  sceneVersion: Model | undefined;
+  /** The model of the version that is loaded (versionOf(), ADR 0138, ADR 0144); undefined for the scene of today. */
+  sceneVersion: RuleSet | undefined;
   /** The settings the scene loaded with, to tell whether a model parameter changed since. */
   sceneBase: Settings | undefined;
   /**
@@ -340,7 +336,7 @@ export interface AppState {
   canCollide: boolean;
   /**
    * The Agents per cell that a switch to the rule of one agent per cell replaced with Jones' value (setRule(),
-   * setModel(), ADR 0063): a switch back puts it back while Agents per cell is still Jones' value. Undefined after
+   * ADR 0063): a switch back puts it back while Agents per cell is still Jones' value. Undefined after
    * that switch back and after a new scene or a link.
    */
   densityBeforeRule: number | undefined;
@@ -464,10 +460,10 @@ function keepView(s: Settings, to: Preset | undefined) {
 
 /**
  * Makes `p` the current scene with fresh settings, capped to what this device runs (grid size, the
- * one-agent-per-cell rule). The caller hands the settings and the environment to the engine. `version`: an earlier
- * version of the scene, which it must have.
+ * one-agent-per-cell rule). The caller hands the settings and the environment to the engine. `version`: the scene on
+ * another model than its own (versionOf()).
  */
-export function setScene(p: Preset, version?: Model) {
+export function setScene(p: Preset, version?: RuleSet) {
   const scene = versionOf(p, version);
   let s = scene.settings();
   s.resolution = Math.min(s.resolution, app.maxResolution);
@@ -534,12 +530,12 @@ export function endFarewell() {
 export const leaving: { keep?: (() => void) | undefined } = {};
 
 /**
- * Loads a preset (capped to the device's grid size) with its food, light and walls. `version`: an earlier version of it
- * (Preset.earlier). An unknown scene or version changes nothing.
+ * Loads a preset (capped to the device's grid size) with its food, light and walls. `version`: the scene on
+ * another model (versionOf()). An unknown scene changes nothing.
  */
-export function loadPreset(id: string, version?: Model) {
+export function loadPreset(id: string, version?: RuleSet) {
   const p = presetById(id);
-  if (!p || (version && !p.earlier?.[version])) return;
+  if (!p) return;
   sayFarewell(p.name);
   leaving.keep?.();
   setScene(p, version);
@@ -688,7 +684,7 @@ export function sceneShapes() {
 
 /** The list holds shapes of the scene from before its newest ones. In an earlier version of the scene that is no change. */
 const oldShapes = (p: Preset | undefined) =>
-  p !== undefined && !app.sceneVersion && app.sceneRevision !== shapeRevision(p);
+  p !== undefined && !ownVersion(p, app.sceneVersion) && app.sceneRevision !== shapeRevision(p);
 
 /** What the app knows of a scene beside its drawing (keepScene()). */
 const KEPT = [
@@ -757,8 +753,8 @@ export function currentDrawing(): Drawing {
   const p = presetById(app.scene);
   const [scene, env, revision] = [p?.id ?? '', sceneShapes(), p ? app.sceneRevision : 0];
   const origins = $state.snapshot(app.strainOrigin);
-  // A link names its version once the scene has more than one: the settings do not always tell (ADR 0138).
-  const rules = p?.earlier && { rules: app.sceneVersion ?? ruleSet(p.settings()) };
+  // A link names its version where there is more than one: the settings do not always tell (ADR 0138).
+  const rules = p && (p.earlier ?? app.sceneVersion) && { rules: app.sceneVersion ?? ruleSet(p.settings()) };
   if (engine) return { ...drawingOf(engine.envList(), scene, env, sceneArena(), origins, revision), ...rules };
   const { shapes, strokes } = waiting();
   return {
@@ -962,18 +958,16 @@ export function setRules(on: boolean) {
 }
 
 /**
- * The version of a scene on a model (ADR 0138), as this device runs it: the scene of today (`version` is undefined then)
- * or an earlier one. Undefined for a scene that has no settings for the model.
+ * The version of a scene that runs on the model `to` on this device: undefined for the scene of today. Without one agent
+ * per cell the version on Jones runs on Extended. So the settings that the scene had before a move go before derived ones.
  */
-function versionOn(p: Preset, to: RuleSet): { version: Model | undefined } | undefined {
-  const runsOn = (version?: Model) => {
+function versionOn(p: Preset, to: RuleSet): RuleSet | undefined {
+  const runsOn = (version?: RuleSet) => {
     const s = versionOf(p, version).settings();
     return ruleSet(app.canCollide ? s : withoutRule(s)) === to;
   };
-  if (runsOn()) return { version: undefined };
-  // Without one agent per cell the version on Jones runs on Extended: the one made for Extended goes first.
-  const version = (['extended', 'jones'] as const).find((m) => p.earlier?.[m] && runsOn(m));
-  return version && { version };
+  if (runsOn()) return undefined;
+  return (['extended', 'jones'] as const).find((m) => ownVersion(p, m) && runsOn(m)) ?? to;
 }
 
 /** Said after leaving.keep() kept settings that a choice of the model replaces. */
@@ -983,10 +977,10 @@ const BACK_BRINGS = 'Back in the browser brings back the settings of before.';
  * Loads the scene in its version for a model (ADR 0138), as a new run. What the user drew stays: it lies in the frame of
  * its own arena, so another grid is no problem (ADR 0021). Without a drawing the version gets the newest shapes.
  */
-function changeVersion(p: Preset, version: Model | undefined, to: RuleSet) {
+function changeVersion(p: Preset, version: RuleSet | undefined, to: RuleSet) {
   const lost = leaving.keep !== undefined && sceneChanged();
   leaving.keep?.();
-  const [drawing, revision] = [currentDrawing(), app.sceneRevision];
+  const [drawing, revision, strainsBefore] = [currentDrawing(), app.sceneRevision, app.settings.strains.length];
   const own = !unchanged(p, drawing);
   setScene(p, version);
   if (own) app.sceneRevision = revision;
@@ -996,8 +990,10 @@ function changeVersion(p: Preset, version: Model | undefined, to: RuleSet) {
   app.envChanged = own || oldShapes(p);
   app.envVersion++;
   endFarewell();
+  const made = versionOf(p, version).derived === true;
   const text = [
-    `${p.name} runs on ${RULE_SET_NAME[to]} now, with the settings that the scene has for this model.`,
+    `${p.name} runs on ${RULE_SET_NAME[to]} now, with ${made ? 'settings that the app made for this model' : 'the settings that the scene has for this model'}.`,
+    ...(made && strainsBefore > app.settings.strains.length ? ['This model has one strain.'] : []),
     ...(own ? ['Your drawing stays.'] : []),
     ...(lost ? [BACK_BRINGS] : []),
   ].join(' ');
@@ -1006,76 +1002,46 @@ function changeVersion(p: Preset, version: Model | undefined, to: RuleSet) {
 }
 
 /**
- * The panel's choice of the model (ADR 0022, ADR 0138). A scene that moved to another model loads its version for the
- * choice, and so does every scene on the way to and from Slime mold: a mere change of the values gives a poor run there.
- *
- * A scene without settings for the choice keeps its own as far as the model allows. A switch to Jones keeps only what
- * Jones' model has (toJones()): strain A, one agent per cell, one diffusion pass, and the scent bound to the trail. A
- * switch to Slime mold sets the rules, the values and the agent of the model (toJoined()), and Back in the browser brings
- * back the settings that no scene has. A notice says what changed.
- * Extended takes the settings as they are, but Growth on the trail goes off, since that rule makes the joined model. With
- * a scent decay of 0.1 it then runs a scene of Jones as Jones does, until a setting of its own changes, a wall is drawn or
- * the Cut tool acts: its sensors check walls on their way, and its cut clears the chemicals.
+ * The panel's choice of the model (ADR 0022, ADR 0138, ADR 0144). It always brings a full set of values that runs on the
+ * model: a mere change of the rules gives a poor run, such as small grains for short steps in the Jones model.
+ * - A scene loads its version for the model: its own settings, those of before it moved, or derived ones.
+ * - Settings without a scene, as in a link, are derived from what runs now (derive()).
+ * What the user drew stays, and Back in the browser brings the settings of before back.
  */
 export function setModel(to: RuleSet) {
   const s = $state.snapshot(app.settings);
-  const from = ruleSet(s);
-  if (to === from) return;
+  if (to === ruleSet(s)) return;
   if (to === 'jones' && !app.canCollide) {
     showNotice('The Jones model needs one agent per cell, and this browser cannot run it.');
     return;
   }
   const p = presetById(app.scene);
-  const found = p && versionOn(p, to);
-  if (p && found && (p.earlier || from === 'joined' || to === 'joined')) {
-    changeVersion(p, found.version, to);
+  if (p) {
+    changeVersion(p, versionOn(p, to), to);
     return;
   }
-  if (to === 'joined') {
-    // The way back loads the scene: only Back has the user's own settings, or those of a link without a scene.
-    const lost = leaving.keep !== undefined && (!p || sceneChanged());
-    if (lost) leaving.keep?.();
-    const next = toJoined(s);
-    app.settings = next;
-    app.densityBeforeRule = undefined;
-    // The agents that a preset brought are agents of the model now.
-    app.strainBrought = next.strains.map(() => false);
-    app.wants = undefined;
-    forgetStrainNotice();
-    showLong(joinedNotice(s, next) + (lost ? ` ${BACK_BRINGS}` : ''));
-    return;
-  }
-  if (to === 'extended') {
-    app.settings.model = 'extended';
-    if (from === 'joined') {
-      app.settings.trailGrowth = 0;
-      showNotice(
-        'Extended has the other rules as switches. Growth on the trail is off, so the colony does not grow. Slime mold turns it on again.',
-        10_000,
-      );
-    }
-    // Only the Jones model has a mean window above 3 × 3 (ADR 0046): constrain() sets it back, and a notice says so.
-    if (s.meanWindow !== MEAN_WINDOW) {
-      app.settings.meanWindow = MEAN_WINDOW;
-      const side = String(s.meanWindow);
-      showNotice(`The extended model has only the 3 × 3 mean. It changed Mean window from ${side} to 3.`);
-    }
-    return;
-  }
-  const next = toJones({ ...s, density: densityUnderRule(s) });
-  // The switch turns the rule on: a switch of the rule back puts the Agents per cell of before back (setRule()).
-  if (!s.collisions && next.density !== s.density) app.densityBeforeRule = s.density;
+  const back = leaving.keep !== undefined;
+  leaving.keep?.();
+  const made = derive(s, to, kindsOf(currentDrawing()).has('food'));
+  const next = app.canCollide ? made : withoutRule(made);
+  next.resolution = Math.min(next.resolution, app.maxResolution);
+  keepView(next, undefined);
+  next.style = s.style;
   app.settings = next;
-  app.strainOrigin = app.strainOrigin.slice(0, 1);
-  app.strainBrought = app.strainBrought.slice(0, 1);
-  app.strainRelation = app.strainRelation.slice(0, 1);
-  app.strain = 0;
-  const step = next.strains[0]?.stepSize ?? 1;
-  const grains =
-    step < 1
-      ? ` The agents keep their steps of ${fmt(step)} cells. Steps shorter than a cell make only small grains here: load a scene of Jones to see his model.`
-      : '';
-  showLong(`The Jones model has only Jones’ rules.${drawnInJones()}${jonesChanges(s, next)}${grains}`);
+  app.densityBeforeRule = undefined;
+  app.strainOrigin = next.strains.map((_, i) => app.strainOrigin[i] ?? -1);
+  app.strainBrought = next.strains.map(() => false);
+  app.strainRelation = next.strains.map(() => undefined);
+  app.layoutBefore = undefined;
+  app.wants = undefined;
+  app.strain = Math.min(app.strain, next.strains.length - 1);
+  forgetStrainNotice();
+  const text = [
+    `${RULE_SET_NAME[to]} has values of its own, so the app set the grid, the agents and the rules for it.`,
+    ...(next.strains.length < s.strains.length ? ['This model has one strain.'] : []),
+    ...(back ? [BACK_BRINGS] : []),
+  ].join(' ');
+  showLong(text + (to === 'jones' ? drawnInJones() : ''));
 }
 
 /** A long notice: the time to read it, and 10 s at least. */
@@ -1094,93 +1060,6 @@ function drawnInJones(): string {
   // the other models.
   const slime = kinds.has('slime') ? ' The painted slime is gone until you leave the Jones model.' : '';
   return light + walls + slime;
-}
-
-/** The numbers of the flow: a notice skips them where the flow itself came or went. */
-const FLOW_NUMBERS = ['flowStrength', 'flowBase', 'flowFull', 'supplyReach', 'trailGrowth'];
-
-/** What toJoined() changed, for the notice of the switch to Slime mold (ADR 0138). */
-function joinedNotice(s: Settings, next: Settings): string {
-  const off = [
-    s.collisions && 'One agent per cell',
-    s.growth && growthHelp.label,
-    s.territory && 'Rules of the growth front',
-    s.coveredFood && 'Covered food releases less',
-  ].filter((v): v is string => typeof v === 'string');
-  // At 0 the supply is no number of the flow but a rule that is off (ADR 0132), and it starves plasm.
-  const supplied = s.flow && s.supplyReach > 0;
-  const on = [
-    !s.flow && 'Flow in the tubes',
-    !supplied && globalSpec.supplyReach.label,
-    globalSpec.trailGrowth.label,
-  ].filter((v) => typeof v === 'string');
-  const skip = s.flow ? ['trailGrowth', ...(supplied ? [] : ['supplyReach'])] : FLOW_NUMBERS;
-  const changed = numbersChanged(s, next, new Set(skip));
-  const order = s.stepOrder === next.stepOrder ? [] : ['Step order to Move first'];
-  const every = s.strains.length > 1 ? 'Every strain has' : 'The strain has';
-  return [
-    'This scene has no settings for Slime mold, so it got those of the model and can run worse than before.',
-    `${every} the agents of the model.`,
-    ...(off.length ? [`Off: ${list(off)}.`] : []),
-    `On: ${list(on)}.`,
-    ...(supplied ? [] : ['Plasm without a way to a food starves now.']),
-    ...(changed.length + order.length ? [`Changed: ${list([...order, ...changed])}.`] : []),
-  ].join(' ');
-}
-
-/** The numbers of a scene that differ, but for those in `skip`, by their names in the panel. */
-function numbersChanged(s: Settings, next: Settings, skip: ReadonlySet<string>): string[] {
-  const keys = (Object.keys(globalSpec) as (keyof typeof globalSpec)[]).filter((k) => !skip.has(k) && s[k] !== next[k]);
-  return keys.map((k) => {
-    const why = k === 'scentDecay' && next.model === 'jones' ? ' (the Decay of strain A)' : '';
-    return `${globalSpec[k].label} from ${fmt(s[k])} to ${fmt(next[k])}${why}`;
-  });
-}
-
-/** The settings that a notice of a switch to Jones skips with the flow or the rules (jonesChanges()). */
-const FLOW_OR_RULES = new Set<string>([...FLOW_NUMBERS, 'drift', 'frontFlux', 'slimeWeight', 'freshReach']);
-
-/**
- * The rules of strain A for agents that share a cell, which a switch to Jones turns off (jonesChanges()). Thick trail
- * and Look ahead are not in it: they mean nothing without Extra sensor distance and Extra step.
- */
-const SHARED_CELL_RULES = ['sensorAdd', 'stepAdd', 'stepNoise', 'crowdLimit'] as const;
-
-/**
- * What toJones() changed, for the notice of the switch (ADR 0022, decision 28): the strains and the agents that share
- * a cell it removed, and every number it changed, from the difference of the settings, so that the notice cannot miss
- * one. The population share of strain A is not in it: one strain has no share.
- */
-function jonesChanges(s: Settings, next: Settings): string {
-  const n = s.strains.length;
-  const removed = [
-    n > 1 && (n === 2 ? 'strain B' : `strains B to ${letter(n - 1)}`),
-    !s.collisions && 'agents that share a cell',
-    // The Jones model never has the flow (ADR 0029); its strength then means nothing, so the list of changes skips it.
-    s.flow && 'the flow in the tubes',
-    ruleSet(s) === 'joined' && 'the growth on the trail',
-    // Nor the rules of the growth front (ADR 0068), which the panel switches since ADR 0087.
-    s.territory && 'the rules of the growth front',
-    // Nor the light that shuts the way (ADR 0132). The supply goes with the flow.
-    s.lightShuts && 'the rule Light shuts the way',
-  ].filter((v): v is string => typeof v === 'string');
-  // The strength and the base conductance of the flow (ADR 0086) mean nothing without the flow, and the drift, the
-  // flux to the front, the weight on slime and the reach to fresh ground nothing without the rules (ADR 0070, ADR
-  // 0086, ADR 0088), as said above.
-  const changed = numbersChanged(s, next, FLOW_OR_RULES);
-  const [a, b] = [s.strains[0], next.strains[0]];
-  if (a && b) {
-    const [from, to] = [a.attraction[0] ?? 0, b.attraction[0] ?? 0];
-    if (from !== to) changed.push(`the weight of strain A on its own trail from ${signed(from)} to ${signed(to)}`);
-    for (const k of ['food', 'light'] as const)
-      if (a[k] !== b[k]) changed.push(`${strainSpec[k].label} from ${signed(a[k])} to ${signed(b[k])}`);
-    for (const k of SHARED_CELL_RULES)
-      if (a[k] !== b[k]) changed.push(`${strainSpec[k].label} from ${fmt(a[k])} to ${fmt(b[k])}`);
-  }
-  return [
-    removed.length ? ` It removed ${list(removed)}.` : '',
-    changed.length ? ` It changed ${list(changed)}.` : '',
-  ].join('');
 }
 
 /**
@@ -1519,7 +1398,7 @@ export function useSceneLattice() {
  */
 function fitReach(before: number, s = app.settings) {
   const scene = sceneNow()?.settings();
-  // A switch to Slime mold gives a scene without settings for it the reach of the model (toJoined()).
+  // A link from before ADR 0144 can hold Slime mold in a scene of another model, with the reach of toJoined().
   const switched = ruleSet(s) === 'joined' && !(scene && ruleSet(scene) === 'joined');
   const reach = switched ? JOINED_MODEL.start.supplyReach : scene?.supplyReach;
   if (!reach) return;
@@ -1569,17 +1448,30 @@ export function sceneChanged(): boolean {
  * for the scene of today without a change. A shared link can hold other settings than the scene: until the receiver
  * changes something, the link did it.
  */
-export function sceneNote(): { text: string; button: string; version: Model | undefined } | undefined {
-  const [changed, version] = [sceneChanged(), app.sceneVersion];
+export function sceneNote(): { text: string; button: string; version: RuleSet | undefined } | undefined {
+  const [changed, version, p] = [sceneChanged(), app.sceneVersion, presetById(app.scene)];
   const byLink = app.envVersion >= 0 && linkUnchanged();
-  if (version && (byLink || !changed)) {
+  if (p && version && (byLink || !changed)) {
     // The model that the version was made for: another one can run, on a device without one agent per cell for example.
-    const model = version === 'jones' ? 'Jones' : 'extended';
-    const text = `${byLink ? 'This link runs' : 'This is'} an earlier version of the scene, made for the ${model} model${changed ? ', with changes' : ''}. The texts here are about the scene of today.`;
-    return { text, button: 'Load the scene of today', version: undefined };
+    const what = ownVersion(p, version)
+      ? `an earlier version of the scene, made for the ${version === 'jones' ? 'Jones' : 'extended'} model${changed ? ', with changes' : ''}. The texts here are about the scene of today.`
+      : `the scene on the model ${RULE_SET_NAME[version]}${changed ? ', with changes' : ''}. The app made its settings from those of the scene, and no run was compared with an experiment. The texts here are about the scene on ${RULE_SET_NAME[ruleSet(p.settings())]}.`;
+    return {
+      text: `${byLink ? 'This link runs' : 'This is'} ${what}`,
+      button: 'Load the scene of today',
+      version: undefined,
+    };
   }
   if (!changed) return undefined;
   return { text: byLink ? 'This link changes the scene.' : 'You changed the scene.', button: 'Reload scene', version };
+}
+
+/** What the label on the canvas says behind the name of the scene, if it is not the scene of today. */
+export function sceneTag(): string | undefined {
+  const [p, version] = [presetById(app.scene), app.sceneVersion];
+  if (sceneChanged()) return 'changed';
+  if (!p || !version) return undefined;
+  return ownVersion(p, version) ? 'earlier version' : RULE_SET_NAME[version];
 }
 
 export function openLearn(tab: LearnTab) {

@@ -1,12 +1,12 @@
 import { dishRadius } from '../engine/brush';
 import {
-  defaultSettings,
   defaultStrain,
+  JOINED_LOOK,
   JOINED_MODEL,
   MAX_STRAINS,
   MODELS,
+  RIM_LOOK,
   ruleSet,
-  strainLike,
   type Lattice,
   type Model,
   type RuleSet,
@@ -14,7 +14,9 @@ import {
   type StepOrder,
   type Strain,
 } from './params';
+import { forager, jones, jones2010, settings, strains } from './bodies';
 import { CIRCUITS, circuitShapes, planOf, startShapes, type CircuitId } from './circuits';
+import { derive } from './derive';
 import { GATE, gateShapes } from './gate';
 import { type MapData, mapShapes } from './maps';
 import { MAP as BEIJING } from './maps/city-beijing';
@@ -107,6 +109,8 @@ export interface Preset {
    * unchanged. A link of that time runs in this version (versionFor()). A scene that never moved has none.
    */
   earlier?: { jones?: () => Settings; extended?: () => Settings };
+  /** Set by versionOf() on a version that the app made from the settings on another model (ADR 0144). No scene sets it. */
+  derived?: true;
   /** The scene's food, light and walls: its newest revision (shapeRevision()). */
   env?: EnvShape[];
   /**
@@ -241,14 +245,6 @@ export const START = 'three-networks';
 
 const deg = (rad: number) => (rad * 180) / Math.PI;
 
-function strains(list: Partial<Strain>[]): Strain[] {
-  return list.map((p, i) => ({ ...defaultStrain(i), ...p }));
-}
-
-function settings(patch: Partial<Settings>): Settings {
-  return { ...defaultSettings(), seed: (Math.random() * 2 ** 32) >>> 0, ...patch };
-}
-
 /** Matrix row for Fogleman's old `RepulsionFactor r`: self +1, every other strain −r. */
 function repulsion(i: number, r: number) {
   return Array.from({ length: MAX_STRAINS }, (_, j) => (j === i ? 1 : -r));
@@ -278,28 +274,6 @@ function fogleman(rows: number[][], perStrainDensity: number, look: Partial<Sett
   });
 }
 
-// Jones' model: Table 1 (p. 134), 15 % of cells with an agent as in Fig. 4 and 5, and his rule of one agent per
-// cell (p. 133). Sensor offset and step size are in cells, so the grid sets the scale of the model. The scenes of
-// Jones' papers run on the lattice of their figure (ADR 0026) and on the Jones model, which weighs food and a
-// repellent as the strain's own trail (ADR 0022, ADR 0044). The app's scenes with these agents set the extended model and a grid of 512 cells on
-// the long side, shaped like the screen; so does a scene of Jones on a device that cannot hold its lattice.
-const jones = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
-  settings({
-    resolution: 512,
-    density: 0.15,
-    collisions: true,
-    model: 'jones',
-    strains: strains([{ food: patch.attraction?.[0] ?? 1, light: patch.attraction?.[0] ?? 1, ...patch }]),
-    ...extra,
-  });
-
-// The scenes of Jones 2010 move first, as his scheduler does there (p. 133), and so do Closed rim, whose values were
-// found in that order (ADR 0110), and Siege and Living dish, made from it (ADR 0112, ADR 0133). Every other scene and the
-// default settings sense first, as Jones 2011 (p. 1350) and his later papers, Fogleman and the code before do (owner,
-// 2026-11-12; ADR 0027).
-const jones2010 = (patch: Partial<Strain>, extra: Partial<Settings> = {}) =>
-  jones(patch, { stepOrder: 'move-first', ...extra });
-
 /**
  * The lattices of Jones 2010 (ADR 0026): 200 × 200 cells for Fig. 4, 5, 10, 16 and 18 to 20, 300 × 300 for Fig. 11,
  * 12, 15 and 21 to 23 (500 × 500 for Fig. 13 and 14). A new array for each scene's settings.
@@ -320,31 +294,6 @@ const wall = (x1: number, y1: number, x2: number, y2: number): EnvShape => ({
   to: [x2, y2],
   r: 0.008,
 });
-
-/**
- * A colony that forages with the flow in the tubes (ADR 0032): Jones' foraging agent of 2011 with growth and
- * shrinkage, a start on food, the Maze's sensor distance and food weight, and the flow. `rivals`: so many strains like
- * it, each with a colony on a food of its own; each strain flees the trail of the others.
- */
-const forager = (extra: Partial<Settings>, rivals = 1): Settings => {
-  const s = jones(
-    { sensorAngle: 22.5, rotationAngle: 45, sensorOffset: 7 },
-    {
-      model: 'extended',
-      density: 0.01,
-      capacity: 0.25,
-      layout: 'food',
-      boundary: 'dish',
-      foodStrength: 0.03,
-      growth: true,
-      flow: true,
-      ...extra,
-    },
-  );
-  const [first] = s.strains;
-  if (!first) return s;
-  return { ...s, strains: Array.from({ length: rivals }, (_, i) => (i === 0 ? first : strainLike(first, i))) };
-};
 
 /** The lattice of Baumgarten, Jones and Hauser 2015 (p. 1204; ADR 0045). */
 const L400 = (): Lattice => [400, 400];
@@ -442,12 +391,6 @@ const L896 = (): Lattice => [896, 896];
 const L1536 = (): Lattice => [1536, 1536];
 /** The strain of the scenes Closed rim (ADR 0110) and Living dish (ADR 0133). */
 const RIM: Partial<Strain> = JOINED_MODEL.agent;
-/**
- * The look of both (ADR 0113): in clear gel the thick tubes and the crown stand out from the thin sheet around them, and
- * the net in the holes is open. A weak bloom keeps the holes dark in the glow. The finest lines of the net show as lines
- * and not as little balls, and the tubes look round (ADR 0116).
- */
-const RIM_LOOK = { clearGel: 1, fineTraces: 1, relief: 1, bloom: 0.3 };
 /**
  * The nine foods of the scene Living dish (ADR 0133): one beside the drop, and the others at uneven distances around it. No
  * three neighbours lie in a line, since a net over rows of foods looks like the streets of a town.
@@ -1536,11 +1479,7 @@ SCENES.push(
         // The body (ADR 0133) and the slime that repels (ADR 0134).
         ...JOINED_MODEL.fixed,
         ...JOINED_MODEL.start,
-        // The picture does not show the slime: its film turns the holes grey (ADR 0110).
-        showSlime: false,
-        showTubes: false,
-        speed: 60,
-        ...RIM_LOOK,
+        ...JOINED_LOOK,
         strains: strains([RIM]),
       }),
     env: DISH_FOODS.map(([x, y]) => food(x, y)),
@@ -1950,11 +1889,23 @@ export const PRESETS: Preset[] = GROUPS.flatMap((g) => SCENES.filter((p) => p.gr
 
 export const presetById = (id: string) => PRESETS.find((p) => p.id === id);
 
-/** The scene with the settings of an earlier version (Preset.earlier), or as it is today without `version`. */
-export function versionOf(p: Preset, version: Model | undefined): Preset {
-  const settings = version && p.earlier?.[version];
-  return settings ? { ...p, settings } : p;
+/**
+ * The scene with the settings for a model (ADR 0138, ADR 0144): its own, those of before it moved to another model
+ * (Preset.earlier), or derived ones (derive()). The scene of today without `version`.
+ */
+export function versionOf(p: Preset, version: RuleSet | undefined): Preset {
+  if (!version || version === ruleSet(p.settings())) return p;
+  const settings = ownVersion(p, version);
+  if (settings) return { ...p, settings };
+  // A scene that moved from Jones has the same values on Extended, and one that moved from Extended the same scene on Jones.
+  const from = p.earlier?.[version === 'extended' ? 'jones' : 'extended'] ?? p.settings;
+  const hasFood = shapesAt(p, shapeRevision(p))?.some((e) => e.kind === 'food') ?? false;
+  return { ...p, settings: () => derive(from(), version, hasFood), derived: true };
 }
+
+/** The settings that the scene had on a model before it moved to another one. */
+export const ownVersion = (p: Preset, version: RuleSet | undefined) =>
+  version && version !== 'joined' ? p.earlier?.[version] : undefined;
 
 /** The strains of a scene, in the version that has the most: a link names a strain by its number in its own version. */
 export const mostStrains = (p: Preset) =>
@@ -1965,13 +1916,15 @@ export const oldestVersion = (p: Preset): Model | undefined => MODELS.find((m) =
 
 /**
  * The version of its scene that a link with these settings belongs to (ADR 0138), or undefined for the scene of today.
- * `rules`: the version that the link names (Drawing.rules). A link from before the scene moved names none, and its
- * settings tell. The user can have changed the model before the scene moved: without a version on the model of the link,
- * it is the version that there is.
+ * `rules`: the version that the link names (Drawing.rules). A link that names none is from before the scene moved, or its
+ * scene has one version: the settings tell, and only the versions of before count. The user can have changed the model
+ * before the scene moved: without a version on the model of the link, it is the version that there is.
  */
-export function versionFor(p: Preset, s: Settings, rules: RuleSet = ruleSet(s)): Model | undefined {
-  if (rules === 'joined' || rules === ruleSet(p.settings())) return undefined;
-  return [rules, ...MODELS].find((m) => p.earlier?.[m]);
+export function versionFor(p: Preset, s: Settings, rules?: RuleSet): RuleSet | undefined {
+  const model = rules ?? ruleSet(s);
+  if (model === ruleSet(p.settings())) return undefined;
+  if (rules) return rules;
+  return model === 'joined' ? undefined : [model, ...MODELS].find((m) => p.earlier?.[m]);
 }
 
 /**
@@ -2014,7 +1967,8 @@ export const gridText = (s: Pick<Settings, 'lattice' | 'resolution'>) =>
  * has a grid of its own: this app's choice, or the lattice of another paper. The texts about the grid name Jones and
  * his figure only for a scene of the first kind (ADR 0064).
  */
-export const figureLattice = (p: Preset | undefined): boolean => p !== undefined && sourceKind(p) === 'jones';
+export const figureLattice = (p: Preset | undefined): boolean =>
+  p !== undefined && !p.derived && sourceKind(p) === 'jones';
 
 /** What the grid choice writes behind the lattice of the scene: `figure` as figureLattice() gives it. */
 export const latticeOrigin = (figure: boolean) => (figure ? ', as in the paper' : ', the scene’s grid');

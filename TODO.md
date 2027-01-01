@@ -566,7 +566,7 @@ Also open for the owner:
     mechanism that holds the net from about 13 h on. Ideas: a flow that changes its direction and pattern, old walls that break down slower.
   - New food is joined within 0.1 to 1.2 h. The organism needs about 10 h for food that is far away. The pace of the smell (0.25 per step) is an
     invention, so do not tune it to hide the gap.
-- [ ] Not run with the whole set of ADR 0143 in the engine: Tokyo, the cities, Snail maze (it needs a longer Supply reach), Light, Slime everywhere and Coarsening network. The other
+- [ ] Not run with the whole set of ADR 0143 in the engine: Tokyo, the cities, Snail maze (one seed with a longer Supply reach did not join its foods in 50,000 steps), Light, Slime everywhere and Coarsening network. The other
       experiments had 1 to 8 seeds, the Y-maze 40.
 - [ ] Not tried with the joined rules in the app: a Flow strength that fits every grid. The U-shaped trap of
       Reid et al. 2012 fails: before ADR 0143, 6 of 6 colonies came to the food over their slime (the organism 8 of 24).
@@ -577,7 +577,8 @@ Also open for the owner:
 - [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
 - [ ] The next step: the joined rules as the rules of the other scenes. Each scene needs its own campaign. A scene that
       moves keeps its settings of before in `earlier` (ADR 0138).
-- [ ] Living dish on Jones makes only small grains. It needs a version of its own for Jones, or an agent of Jones (ADR 0138).
+- [x] Every scene has a full set of settings for every model, so Living dish on Jones is a net and not small grains (ADR 0144,
+      2027-01-01).
 - [ ] The research goes on, in this order (ADR 0119). First the Flow strength. We set 24 in the mazes and 90 in a dish of
       1,536 cells, where 24 is too weak. The mazes also hold at 48 (one seed each). Try one value from 48 to 90 in all
       scenes; if none holds, find a rule that follows the open ground. Second the trace of the grid in the outline: flat

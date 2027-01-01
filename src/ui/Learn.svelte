@@ -242,7 +242,8 @@
         the nets of two strains lie on each other. <strong>Extended</strong> has every other rule as a switch, to try
         things: Jones’ rules and the additions of this app. <strong>Jones</strong> has only the rules that Jeff Jones published.
         The scenes from Jones’ papers start with Jones, and all other scenes start with Extended. You can change the model
-        in every scene. A scene has settings for its own model. On another one it can run worse, and a notice says what changed.
+        in every scene. All settings then change with it, so that the scene runs on the model: the app makes them from those
+        of the scene. Such a version can show less than the scene was made for, and the card of the scene says so.
       </p>
       <p>
         In the Jones model, one strain follows its own trail, or flees it as in Jones’ Turing patterns. One agent fits

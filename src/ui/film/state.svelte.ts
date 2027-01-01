@@ -2,7 +2,16 @@
 import { capacityCount, gridSize } from '../../engine/sizing';
 import { RESOLUTIONS, ruleSet, sameLattice, type Lattice } from '../../model/params';
 import { figureLattice, presetById } from '../../model/presets';
-import { app, getEngine, latticeValue, pickGrid, sceneChanged, sceneShapes, showControls } from '../state.svelte';
+import {
+  app,
+  getEngine,
+  latticeValue,
+  pickGrid,
+  sceneChanged,
+  sceneNow,
+  sceneShapes,
+  showControls,
+} from '../state.svelte';
 import { creditOf } from '../rails';
 import { stayAwake } from '../awake';
 import {
@@ -214,7 +223,7 @@ function finerGrid(fullPower: boolean, agents: number): { text: string; lattice:
  * plain that repeats, such as Closed rim. The lattice of a figure, a maze, a dish or a circuit belongs to its scene.
  */
 function anyShape(): boolean {
-  const scene = presetById(app.scene);
+  const scene = sceneNow();
   if (!app.sceneBase?.lattice) return true;
   const { boundary } = app.sceneBase;
   return (

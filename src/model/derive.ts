@@ -1,0 +1,81 @@
+// The settings of a scene for a model that it has no settings for (ADR 0144). The scene gives the experiment: the arena, the
+// start, the strains with their colours, shares and weights on each other. The model gives the body: the agents, their number,
+// the growth, the flow and the scale of the grid.
+import { forager, jones2010 } from './bodies';
+import {
+  constrain,
+  defaultSettings,
+  JOINED_LOOK,
+  longSide,
+  ruleSet,
+  sharesCells,
+  toJoined,
+  toJones,
+  type Lattice,
+  type RuleSet,
+  type Settings,
+} from './params';
+
+/** The grids of Slime mold: the shortest long side, as in the scenes that the runs measured, and the longest by strains. */
+const JOINED_SIDES = { min: 768, max: [1024, 880, 768, 704] } as const;
+/** How much finer the grid of Slime mold is than one with one agent per cell: twice along each side (ADR 0133). */
+const FINER = 2;
+/** The longest side for Jones' own agent: more cells show more meshes of the same size, not a better picture. */
+const JONES_SIDE = 512;
+
+/** The grid with `to` cells on the long side, in the same shape. A grid shaped like the screen takes a size of the panel. */
+function withSide(s: Settings, to: number): Pick<Settings, 'lattice' | 'resolution'> {
+  if (!s.lattice) return { lattice: null, resolution: to };
+  const side = longSide(s);
+  const cells = (n: number) => Math.max(8, Math.round((n * to) / side / 8) * 8);
+  const lattice: Lattice = [cells(s.lattice[0]), cells(s.lattice[1])];
+  return { lattice, resolution: s.resolution };
+}
+
+/** What a scene gives, whatever model runs it. */
+const experiment = ({ boundary, layout, lightShuts, seed }: Settings) => ({ boundary, layout, lightShuts, seed });
+
+/** The strains of `s` with the behaviour of the body: their colours, shares and weights stay. */
+const inBody = (s: Settings, body: Settings): Settings['strains'] =>
+  s.strains.flatMap((st) => {
+    const agent = body.strains[0];
+    return agent ? [{ ...agent, color: st.color, share: st.share, attraction: [...st.attraction] }] : [];
+  });
+
+/** Slime mold: its rules, agents and look, on a finer grid. */
+function onJoined(s: Settings): Settings {
+  const { min, max } = JOINED_SIDES;
+  const most = max[Math.min(s.strains.length, max.length) - 1] ?? min;
+  // A grid shaped like the screen has the sizes of the panel, and 768 is the one that fits every number of strains.
+  const grid = withSide(s, s.lattice ? Math.min(most, Math.max(min, FINER * longSide(s))) : min);
+  // Nothing else of the scene: the runs that measured the model took all its values from Living dish (research/one-model).
+  return toJoined({ ...defaultSettings(), ...JOINED_LOOK, ...grid, ...experiment(s), strains: s.strains });
+}
+
+/** Extended for settings of Slime mold: the colony with one agent per cell, growth and flow (ADR 0032). */
+function asForager(s: Settings, hasFood: boolean): Settings {
+  const grid = withSide(s, Math.max(256, longSide(s) / FINER));
+  const body = forager({ ...grid, ...experiment(s), ...(hasFood && { layout: 'food' }) });
+  return { ...body, strains: inBody(s, body) };
+}
+
+/** Jones for agents that share cells: a colony where there is food, else the agent of his networks. */
+function onJones(s: Settings, hasFood: boolean): Settings {
+  if (!sharesCells(s)) return toJones(s);
+  if (hasFood) return toJones(asForager(s, true));
+  const body = jones2010({}, { ...withSide(s, Math.min(JONES_SIDE, longSide(s))), ...experiment(s) });
+  return toJones({ ...body, strains: inBody(s, body) });
+}
+
+/**
+ * Settings that run well on the model `to`, made from those of another model. `hasFood`: the scene or the drawing has food,
+ * so a colony can start on it. Settings that are on the model already come back as they are.
+ */
+export function derive(s: Settings, to: RuleSet, hasFood: boolean): Settings {
+  const from = ruleSet(s);
+  if (from === to) return s;
+  if (to === 'joined') return onJoined(s);
+  if (to === 'jones') return constrain(onJones(s, hasFood));
+  // Extended runs the values of Jones as Jones does. constrain() sets a larger mean window back to 3 (ADR 0046).
+  return constrain(from === 'joined' ? asForager(s, hasFood) : { ...s, model: 'extended' });
+}
