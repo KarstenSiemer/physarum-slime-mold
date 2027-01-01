@@ -2,7 +2,7 @@
 // joined.body.gpu.test.ts compares the passes with both.
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, defaultStrain, type Settings } from '../model/params';
-import { packFlow } from './flow';
+import { FLOW_EIGHT, packFlow } from './flow';
 import { blocksAtWork, flowCarry, type FlowGrid } from './flow-reference';
 import { packedCells, packedFlux, roundFlux, unpackedCells, unpackedFlux } from './flux';
 import { NO_SITES } from './sites';
@@ -110,5 +110,53 @@ describe('the solver in the CPU copy', () => {
     late.fill(1, (15 * w + 23) * 16);
     const gone = flowCarry({ width: w, height: h, boundary: 'box', env }, u, memory, high, late, ports);
     expect(Math.max(...gone.pressure.map(Math.abs), ...gone.flux.map(Math.abs))).toBe(0);
+  });
+
+  it('comes to rest at weight × conductance × drop on every edge, in thin and in thick tubes', () => {
+    const [w, h] = [12, 8];
+    const s: Settings = {
+      ...{ ...defaultSettings(), model: 'extended', flow: true, collisions: false, trailGrowth: 0.01 },
+      ...{ supplyReach: 200, strains: [defaultStrain(0)] },
+    };
+    const u = new Float32Array(packFlow(s, NO_SITES));
+    const ghost = u[6] ?? 0;
+    const memory = new Float32Array(w * h * 4);
+    // A tube that runs east, then south-east, then south. Its conductivity goes up and down between 0.05 and 10.
+    const path = Array.from({ length: 10 }, (_, i) => [1 + Math.min(i, 7), 1 + Math.max(0, i - 4)] as const);
+    for (const [i, [x, y]] of path.entries()) memory[(y * w + x) * 4 + 2] = 0.05 * 200 ** Math.abs(Math.sin(i * 0.8));
+    // The first cell gives in all four lanes, and the last one takes (roleSigns()).
+    const ports = new Int32Array(128).fill(-1);
+    u[15] = 2;
+    for (const [i, code] of [40, 80].entries()) {
+      const [x, y] = path[i * (path.length - 1)] ?? [0, 0];
+      ports[i * 2] = y * w + x;
+      memory[(y * w + x) * 4 + 3] = code;
+    }
+    const grid: FlowGrid = { width: w, height: h, boundary: 'box', env: new Uint8Array(w * h * 4) };
+    let now: ReturnType<typeof flowCarry> = {
+      pressure: new Float32Array(w * h * 4),
+      flux: new Float32Array(w * h * 16),
+    };
+    for (let i = 0; i < 1500; i++) now = flowCarry(grid, u, memory, now.pressure, now.flux, ports);
+    const { pressure, flux } = now;
+    const steps = [
+      [1, 0, FLOW_EIGHT.axis],
+      [0, 1, FLOW_EIGHT.axis],
+      [1, 1, FLOW_EIGHT.diag],
+      [-1, 1, FLOW_EIGHT.diag],
+    ] as const;
+    let [edges, worst] = [0, 0];
+    for (const [x, y] of path)
+      for (const [e, [dx, dy, weight]] of steps.entries()) {
+        const [a, b] = [y * w + x, (y + dy) * w + x + dx];
+        const [ga, gb] = [(memory[a * 4 + 2] ?? 0) + ghost, (memory[b * 4 + 2] ?? 0) + ghost];
+        if (gb === ghost) continue;
+        const law = ((weight * 2 * ga * gb) / (ga + gb)) * ((pressure[a * 4] ?? 0) - (pressure[b * 4] ?? 0));
+        worst = Math.max(worst, Math.abs((flux[(a * 4 + e) * 4] ?? 0) - law));
+        edges++;
+      }
+    expect(edges).toBeGreaterThanOrEqual(path.length - 1);
+    // The rounding of the store leaves a noise of about 1 % in the small drops of the thick edges. A wrong gain gives 70 % and more.
+    expect(worst / s.flowStrength).toBeLessThan(0.05);
   });
 });

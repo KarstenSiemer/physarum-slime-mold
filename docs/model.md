@@ -1014,12 +1014,13 @@ those of s.
    conductance g0 = **0.005** (`JOINED.base`). The flux q of an edge from a to b is a state in each lane. It follows the drop of
    the pressure with some inertia, and it holds the weight w of its edge:
    - s = √Ĝ⁰, the root of the edge conductance without its weight, H(G_a + 1e-5, G_b + 1e-5) (8.1), as a half float;
-   - α = s / (s + 0.002);
-   - q ← α · q + α · s · 0.002 · w · (P_a − P_b);
-   - P_c ← P_c − (Σ out q − Σ in q − σ_c I0 h_c) / (0.56 · 0.002 · Σ_n w_n s_n), with the P_c and the h_c of a site solved
+   - k = s + s², and α = s / (s + 0.001 · (1 + s));
+   - q ← α · q + α · k · 0.001 · w · (P_a − P_b);
+   - P_c ← P_c − (Σ out q − Σ in q − σ_c I0 h_c) / (0.56 · 0.001 · Σ_n w_n k_n), with the P_c and the h_c of a site solved
      together.
 
-   At rest q = w · Ĝ⁰ · (P_a − P_b), so the solution is that of 8.3. Only the way to it differs. The solver of 8.3
+   At rest q = w · Ĝ⁰ · (P_a − P_b), so the solution is that of 8.3. Only the way to it differs. The 1 + s in α
+   damps the swing of the flux in a thick tube, and the s² in k keeps the flux at rest as it is (ADR 0151). The solver of 8.3
    keeps the drop of the pressure from step to step. A tube whose conductance grows then multiplies its flux, and beside new food the flux
    ran up to a thousand times what a food gives. Here a change of a tube changes only its friction. Each cell stores the flux of its 4
    own edges (east, south, south-east, south-west). The 4 lanes of an edge lie in 96 bits: 22 bits per lane and one exponent. The
@@ -1028,7 +1029,7 @@ those of s.
    The solver works on blocks of 8 × 8 cells. A block works while a tube lies in it, or in the quarter beside it of one of the 8
    blocks around it (on a periodic grid: anywhere in one of them). A block at rest costs nothing. **A block at rest and a cell without an
    edge hold no pressure and no flux.** So a food has a role (8.2) only while its port still conducts after the step: a food whose
-   tube vanishes in the step has none. The 16 iterations of a step run two at a time. P̄ of the sites is taken once for both,
+   tube vanishes in the step has none. A step has **12 iterations**, and they run two at a time. P̄ of the sites is taken once for both,
    and the first pass of a step takes the pressure of the zero point off every cell.
 
 7. **The wall of a tube** (ADR 0143). It has four parts. The first three are in the update (8.4), the last one is in 7.8.

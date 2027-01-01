@@ -4,6 +4,7 @@
   choice of an agent under the owner's delegation of 2026-11-12.
 - Date: 2027-01-01
 - Extends [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (the solver of the joined rules).
+- Extended by [ADR 0151](0151-twelve-iterations-with-another-inertia.md) (2027-01-01): 12 iterations with another inertia.
 
 ## Context
 

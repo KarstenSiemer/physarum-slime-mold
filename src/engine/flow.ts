@@ -88,7 +88,7 @@ export const flowEight = (s: Pick<Settings, 'flowEdges'> & Parameters<typeof joi
  */
 export const FLOW_EIGHT = { axis: Math.SQRT2 - 1, diag: 1 - Math.SQRT1_2 } as const;
 
-/** Pressure iterations per step, the pressure fields that run side by side, and the steps that a field keeps its roles. */
+/** Pressure iterations per step without the joined rules (they have JOINED.iterations), the pressure fields that run side by side, and the steps that a field keeps its roles. */
 export const FLOW_ITERATIONS = 16;
 export const FLOW_LANES = 4;
 export const FLOW_HOLD = 300;

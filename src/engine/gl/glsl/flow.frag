@@ -893,6 +893,10 @@ void main() {
 const vec4 WEIGHTS = vec4(AXIS, AXIS, DIAG, DIAG);
 const vec4 SPEEDS = CARRY * WEIGHTS;
 
+// gainOf and keepOf in flow.wgsl: what a drop adds to the flux of an edge, and the share of its flux that the edge keeps.
+vec4 gainOf(vec4 s) { return exact(s + exact(DAMP * exact(s * s))); }
+vec4 keepOf(vec4 s) { return s / exact(s + exact(CARRY * exact(1.0 + exact(DAMP * s)))); }
+
 // The sum of 4 roots with the weights of their edges.
 float weighted(vec4 v) {
   vec4 w = exact(v * WEIGHTS);
@@ -960,13 +964,15 @@ void main() {
   ivec2 qnw = lo;
   ivec2 qne = ivec2(hi.x, lo.y);
   vec4 t = vec4(rootsOf(qw).x, rootsOf(qn).y, rootsOf(qnw).z, rootsOf(qne).w);
-  float sum = weighted(s) + weighted(t);
+  vec4 gs = gainOf(s);
+  vec4 gt = gainOf(t);
+  float sum = weighted(gs) + weighted(gt);
   // A cell without an edge holds no pressure and no flux.
   if (sum == 0.0) return;
   vec4 start = first == 1 ? texelFetch(levels, ivec2(1, 0), 0) : vec4(0.0);
   Cell here = cellAt(p, start);
-  vec4 a = s / (s + CARRY);
-  vec4 g = exact(exact(a * s) * SPEEDS);
+  vec4 a = keepOf(s);
+  vec4 g = exact(exact(a * gs) * SPEEDS);
   uvec4 was0 = texelFetch(fluxIn, ivec3(p, 0), 0);
   uvec4 was1 = texelFetch(fluxIn, ivec3(p, 1), 0);
   uvec4 was2 = texelFetch(fluxIn, ivec3(p, 2), 0);
@@ -974,8 +980,8 @@ void main() {
   vec4 south = fluxAfter(a.y, g.y, was1.xyz, here, cellAt(ivec2(p.x, hi.y), start));
   vec4 southEast = fluxAfter(a.z, g.z, was2.xyz, here, cellAt(hi, start));
   vec4 southWest = fluxAfter(a.w, g.w, uvec3(was0.w, was1.w, was2.w), here, cellAt(ivec2(lo.x, hi.y), start));
-  vec4 b = t / (t + CARRY);
-  vec4 h = exact(exact(b * t) * SPEEDS);
+  vec4 b = keepOf(t);
+  vec4 h = exact(exact(b * gt) * SPEEDS);
   vec4 west = fluxAfter(b.x, h.x, fluxWords(fluxIn, qw, 0), cellAt(qw, start), here);
   vec4 north = fluxAfter(b.y, h.y, fluxWords(fluxIn, qn, 1), cellAt(qn, start), here);
   vec4 northWest = fluxAfter(b.z, h.z, fluxWords(fluxIn, qnw, 2), cellAt(qnw, start), here);

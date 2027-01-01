@@ -215,10 +215,10 @@ these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
    lines of the flow in `agents.wgsl` and `growth.wgsl` stand between `//#if FLOW` markers; a pass without the flow
    compiles from the source without them (`shaders/variant.ts`), so it keeps its bytes.
    With the joined rules (model.md, section 8.9; ADR 0143) WebGPU runs another solver after `update`, per strain: `reset`, `find`
-   and `gather` list the blocks of 8 × 8 cells at work, `links` writes the roots of the conductances, and 8 passes of `solve` run
+   and `gather` list the blocks of 8 × 8 cells at work, `links` writes the roots of the conductances, and 6 passes of `solve` run
    two iterations each. A group loads its block and a border of 2 cells. The last two passes are indirect, so a block at rest costs
    nothing. The lines stand between `//#if JOINED` markers. WebGL2 (`gl/sim.ts` `encodeSolver()`) draws PASS 6 to 11 of `flow.frag`:
-   the quarters with a tube, the blocks at work, the roots, the levels of the pressure, and 8 pairs of iterations (ADR 0150). The roots and the
+   the quarters with a tube, the blocks at work, the roots, the levels of the pressure, and 6 pairs of iterations (ADR 0150, ADR 0151). The roots and the
    iterations draw one square per block (`blocks.vert`), and an empty one for a block at rest. The first iteration of a pair writes only its pressure, into the
    flow memory of the step before. The second works out the flux of both and writes the pressure and the three layers of the flux at once, 64 B per pixel, so the device needs 4 attachments, the least that WebGL2 allows.
 8. **The territory passes**, only while the rules of stage 4 run (model.md, section 6.10; ADR 0068): after the growth

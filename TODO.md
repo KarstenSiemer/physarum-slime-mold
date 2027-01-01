@@ -562,6 +562,8 @@ Also open for the owner:
   - The open dish loses its veins at the end faster than one real colony: 0.71 mm of vein per mm² at 6.7 h and 0.20 to 0.23 at 16.7 h (3 seeds). That colony has
     0.36 at 13 h and still 0.31 at 26 h (Nakagaki 2004, Fig. 2, 3 foods in another arena). First ask if this is a fault: in the
     same paper about 50 colonies end between 1.0 and 3.4 times the shortest tree, and the colony of the figure is among the longest.
+    A more exact solver thins the dish faster: tube cells at step 33,000 are 101.6 thousand with 16 iterations, 92.8 with 12 and 68.5 with 48 (1 seed, ADR 0151).
+    So this fault grows when point 1 below gets its repair.
   - A slower wall is no repair (study). With the rate 0.0003 the same course only takes longer, and the Maze keeps 6 to 12 loops. The organism needs a
     mechanism that holds the net from about 13 h on. Ideas: a flow that changes its direction and pattern, old walls that break down slower.
   - New food is joined within 0.1 to 1.2 h. The organism needs about 10 h for food that is far away. The pace of the smell (0.25 per step) is an
@@ -575,6 +577,7 @@ Also open for the owner:
 - [ ] Work of the graphics card gets lost now and then on the M3 Pro, seen twice on 2027-01-01. On WebGL2 the test "act from the next step on after a move of a slider" of
       `thick.gpu.test.ts` read an agent that had not moved, in 1 of 3 runs of the whole suite. About 780 repeats of it alone, in 4 browsers at once, passed. On WebGPU one run
       stopped after a second with "Agent ids are not a permutation (slot 1, id 0)", and the next one passed. The cause is open.
+      On 2027-01-01 the browser closed in 2 of 24 research runs, without a message (Shrinking plasmodium and a Y-maze). Both passed when they ran again.
 - [ ] A sort every 16 steps on WebGL2 saves about 4 % more of a step of Living dish. It was measured only with two other
       changes that are not in the app (ADR 0142).
 - [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
@@ -642,32 +645,31 @@ The owner decided on 2026-12-30: the new rules are close enough, so they go into
 **The owner's order**: first the performance (points 9 and 10), then the width of new arms (point 6), then the other points. The pace comes last (see "The pace of the slime
 mold" above).
 
-1. [ ] **Tokyo and other nets between many foods keep too many tubes.**
-   - Measured: Food ring 2.32 and 2.62 times the shortest tree (limit 2.05), Shrinking plasmodium 2.46 and 2.72, Three foods 2.16 and 3.01 (2 seeds each), and Steiner tree 2.26 to 3.66
-     times the Steiner tree (4 seeds). Tokyo 2.42 to 2.48 at step 46,800, with 32 or 33 loops (3 seeds), and the eight cities 2.99 to 3.68 with 93 to 128 (1 seed each). Fleeing light 4.6 to 5.4 at step 24,000 (3 seeds). The organism has 1.75 ± 0.30 in Tokyo (Tero 2010). What the
-     small map adds is not measured.
-   - Cause: the new pressure solver. Same seed of Tokyo in the study: 1.49 with the old one, 2.44 with the new one. The old solver is no way back: it makes pressure out of nothing when a
-     food is covered late. Guess: its jumps starved weak tubes, and the rates of the wall were chosen on that wrong flux.
-   - Repair: first choose the rates of the wall again on the right flux, by the pace of the organism and not by Tokyo. If the loops stay, build the contest of veins: a vein
-     lasts only if its resistance is below that of the net around it (Marbach 2023), so loops go one by one.
+1. [ ] **Tokyo and other nets between many foods keep too many tubes, because the solver is not exact.**
+   - Measured with the 12 iterations of ADR 0151, as times the shortest tree: Tokyo 2.10 and 2.10, with 21 and 22 loops (organism 1.75 ± 0.30, Tero 2010), Berlin 2.86 and 2.94, Food ring 1.69 and 1.80
+     (limit 2.05), Shrinking plasmodium 2.05, Steiner tree 1.96 and 2.16 times the Steiner tree, and Fleeing light 3.9 to 5.1 at step 24,000. With 16 iterations all of them were longer (ADR 0147). What the small map adds is not measured.
+   - Cause: the numerics. With 48 iterations the flux is almost exact, and the same rules give Tokyo 1.60, Berlin 2.18 and Food ring 1.49 (1 seed each). Tokyo then meets the organism in its
+     length, its mean distance and its fault tolerance. So nothing in Tokyo speaks against the rates of the wall or for a new rule. One seed is little: run two more.
+   - Repair: a solver that comes closer to the exact flux in the same time. Ideas: a coarse grid that carries the pressure over long ways (a first form was very exact, but its flux grew without end in three settings, ADR 0151), a better start from the steps before, or more iterations only
+     in the blocks where the flux still changes. Test each with `research/solver/playback.c` first, then Tokyo against the run with 48 iterations.
 2. [ ] **Foraging maze: the way is too long.**
    - Measured at step 30,000: 1.07 to 1.44 times the shortest way, 1.32 in the mean, 1 of 8 seeds within 1.10. Dead ends hold 0 to 0.27, 3 of 8 within 0.10.
    - Cause (guess): the search ends as soon as one arm has the food, and this arm need not be on the short way. Then no other way competes.
    - Repair: measure when each way reaches the food, and the flux in each. If the guess holds, let the other fronts go on until the signal of
      the joined food has run through the tubes to them.
 3. [ ] **The Maze keeps loops.**
-   - Measured at 13 h: 3 to 8 loops, length 1.38 to 2.45 times the shortest way, no dead ends (4 seeds). About 6 of 19 real mazes kept a double way too.
+   - Measured at 13 h: 3 to 6 loops, length 1.80 to 2.17 times the shortest way, no dead ends (4 seeds, ADR 0151). About 6 of 19 real mazes kept a double way too.
    - Cause: the main way is thick, and thin side ways beside it carry just enough flux to live.
-   - Repair: the contest of veins of point 1. Then count the share of runs with a second way over 20 seeds, and not only the dead ends.
+   - Repair: first the solver of point 1. If the loops stay, build the contest of veins: a vein lasts only if its resistance is below that of the net around it (Marbach 2023), so loops go one by one. Then count the share of runs with a second way over 20 seeds, and not only the dead ends.
 4. [ ] **Nets of several strains lie on top of each other.**
    - Measured: in Two networks 9.9 % of the tube cells hold both strains at step 24,000 (1 seed; limit 5 %), and a thick clump stays at one rim. Study: three strains share about half at step 12,000.
    - Cause: the tube of one strain is no obstacle for another one. Real plasmodia that do not fuse turn away when they touch, and often before.
    - Repair: the prototype `apart` (a tube body of another strain is closed ground) brought the overlap of the trails to 0 and that of the
      bodies to 10 to 13 %. Build it, then test two drops: strangers turn away in 38 of 40 runs, one strain fuses in 38 of 40. Until then the scenes with several strains stay on their model.
 5. [ ] **Shortest path keeps a curve that is a little too long.**
-   - Measured: one tube in 5 of 5 runs at step 55,000, length 1.09 to 1.13. That passes the limit of 1.20. It does not pass an older one of our own: each 1.10, median 1.05.
-   - Cause: two ways compete, and the longer one can win when it is thicker at the start. In 1 of 5 runs a second way still lived at step 40,000.
-   - Repair: the contest of veins of point 1 weighs resistance, so length counts in it. Then a run over 20 seeds.
+   - Measured: one tube in 5 of 5 runs at step 55,000, length 1.07 to 1.27 (ADR 0151). One of the five is above the limit of 1.20. With 16 iterations they had 1.09 to 1.13. The exact flux does not repair it: 1.01, 1.18 and 1.25 with 48.
+   - Cause: two ways compete, and the longer one can win when it is thicker at the start. No second way was left at step 40,000.
+   - Repair: the contest of veins of point 3 weighs resistance, so length counts in it. Then a run over 20 seeds.
 6. [ ] **New arms in Shortest path are too thick.**
    - Measured: 0.73 to 0.88 mm at half height, the old limbs 0.61 to 0.73 (organism 0.3 to 0.7; 8 runs). The edge of the arm is still a little rough 10,000 steps after the food. In the dish the arms are right: 0.35 to 0.65 mm.
    - Cause: too much plasm in the tube. No plasm gets lost, and the foods hold little of it, so it stays in the few tubes that are left. Tested on 2027-01-01 with less plasm (Density and Capacity 1.2 and
@@ -687,12 +689,14 @@ mold" above).
      is taken away after 20 minutes left a lump in 3 of 6 cases; the two that we followed were gone after 16,000 and 24,000 steps more.
    - Cause: a tube without flow starves by a clock of 4 hours that is the same for a thin and a thick tube, and its plasm then goes home slowly.
    - Repair: the plasm streams by pressure (point 7), so a contracting arm pushes its plasm out.
-9. [ ] **WebGL2 is slow on Living dish**: about 19.5 ms per step at step 6,000 (M3 Pro), before ADR 0150 about 22. 60 steps per second need 16.7. WebGPU takes 12.5 ms, and 9.5 at step 18,000.
-   - Cause: the 16 iterations of the solver take most of a step. Each pair of them writes 48 B of flux per cell once and reads it twice.
-   - Tried without a gain (ADR 0143, ADR 0150): the foods that smell found once per step, the roots of the edges stored beside the cell, and blocks at rest. Almost no block is calm, and scattered blocks at rest save no time.
-   - Repair: 12 iterations in place of 16, with c = 0.001 and a stiffness of c (s + s²). In a prototype the step took 16.2 to 16.5 ms. The flux at the walls was a little closer to the exact solution than today. A small
-     thick net comes to rest about twice as slowly. It gives every scene on Slime mold new bits, so measure the scenes first.
-   - A step is not a frame: nobody has measured a whole frame with its picture. And WebGPU lost 1.9 ms at step 18,000 with the rules of the wall and of the way home; the cause is open.
+9. [ ] **WebGL2 misses 60 frames per second on Living dish**: a frame takes 20.7 ms at step 6,000 and 17.1 at step 18,000 (M3 Pro, ADR 0151), and it needs 16.7. WebGPU takes 13.4
+       and 10.1 ms.
+   - The step alone takes 16.6 and 14.2 ms. Before ADR 0150 and ADR 0151 it took about 22 at step 6,000.
+   - Cause: the picture costs 3 to 4 ms more. The size of the canvas does not change that, so the time goes into the passes over the grid that
+     prepare the gel. Nobody has measured them one by one.
+   - Tried without a gain (ADR 0143, ADR 0150): the foods that smell found once per step, the roots of the edges stored beside the cell, and blocks at rest.
+   - Repair: measure each pass of the picture. Then draw the picture only every second step on a slow device, or make the dearest pass cheaper. In reserve: no edges on bare ground saves 0.2 to
+     0.5 ms of a step, but two runs had fewer living tubes.
 10. [ ] **The new rules need more memory**: 184 bytes per cell and strain for the flow against 80, so the largest grid shrinks.
     - Repair: keep the smell only while a food is open (16 bytes), and store the flux only for blocks that hold a tube (96 bytes).
 11. [ ] **Numbers that we invented**: 0.05 (a wall holds its plasm), 15 cells (a tube with an old wall looks less far; its 50 minutes have a source,

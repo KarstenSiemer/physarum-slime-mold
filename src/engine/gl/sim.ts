@@ -6,7 +6,7 @@ import { at } from '../at';
 import { outlineRects, paintSegments, PendingOutlines, scissorRects, unionRects, type Rect } from '../brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from '../flow';
 import { FLUX_WORDS, packedCells, unpackedCells } from '../flux';
-import { joinedOn } from '../joined';
+import { JOINED, joinedOn } from '../joined';
 import { NO_CELL, NO_SITES, SITE_BLOCK, type FlowSites } from '../sites';
 import { agentRules } from '../agent-rules';
 import { repelsOn } from '../repel';
@@ -2916,7 +2916,7 @@ export class GlSim implements Sim {
     const smellIn = smell[next].texture;
     this.pass(k.links, roots, { env, memory, blocks, smellIn }, { stopping: 1 }, undefined, {}, count);
     const mid = memories[m];
-    for (let pair = 0; pair < FLOW_ITERATIONS / 2; pair++) {
+    for (let pair = 0; pair < JOINED.iterations / 2; pair++) {
       const [a, b] = pair % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const);
       const pressureIn = pressure[a].texture;
       const first = pair === 0 ? 1 : 0;

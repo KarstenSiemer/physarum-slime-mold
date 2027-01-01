@@ -197,7 +197,10 @@ describe('the joined rules (ADR 0133)', () => {
 
   it('have the same numbers in the solver of flow.wgsl (ADR 0143)', () => {
     const constant = (name: string) => Number(new RegExp(`\\bconst ${name} = ([\\d.]+);`).exec(flowWgsl)?.[1]);
-    expect([constant('CARRY'), constant('RELAX')]).toEqual([JOINED.carry, JOINED.relax]);
+    const held = [constant('CARRY'), constant('DAMP'), constant('RELAX')];
+    expect(held).toEqual([JOINED.carry, JOINED.damp, JOINED.relax]);
+    // A pass makes two iterations, and after an even number of passes the first copy holds the state.
+    expect(JOINED.iterations % 4).toBe(0);
   });
 
   // A scene that moved to them (ADR 0147) keeps its settings of before as a version, and that version has none of them.

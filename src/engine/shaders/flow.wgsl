@@ -750,18 +750,24 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
 
 //#if JOINED
 // The solver of the joined rules (ADR 0143). The flux of every edge is a state of its own. It follows the drop of the
-// pressure slowly, and at rest it is g times the drop, as in `pressure` below. So a loop does not swing, and the pressure
-// needs no momentum. Four passes run in place of `pressure`, for each strain:
+// pressure slowly, and at rest it is g times the drop, as in `pressure` below. So the flux
+// carries the momentum, and the pressure needs none. Four passes run in place of `pressure`, for each strain:
 // - `reset`, `find` and `gather`: the blocks of 8 × 8 cells that work, as two lists. A block at rest costs nothing.
 // - `links`: the roots of the conductances of the edges, which stay the same for all iterations of a step.
-// - `solve`: two iterations, FLOW_ITERATIONS / 2 times. A group loads its block and a border of 2 cells.
+// - `solve`: two iterations, JOINED.iterations / 2 times. A group loads its block and a border of 2 cells.
 // A cell without an edge, and a block at rest, hold no pressure and no flux.
 
-// flow.ts and joined.ts hold these numbers (JOINED.carry and JOINED.relax, joined.test.ts).
-const CARRY = 0.002;
+// flow.ts and joined.ts hold these numbers (JOINED.carry, JOINED.damp and JOINED.relax, joined.test.ts).
+const CARRY = 0.001;
+const DAMP = 1.0;
 const RELAX = 0.56;
 const WEIGHTS = vec4f(AXIS, AXIS, DIAG, DIAG);
 const SPEEDS = CARRY * WEIGHTS;
+
+// What a drop of the pressure adds to the flux of an edge with the root s, over CARRY, and the share of its flux that the edge
+// keeps in an iteration (ADR 0151). At rest the flux is s² times the drop with every CARRY and DAMP.
+fn gainOf(s: vec4f) -> vec4f { return exact(s + exact(DAMP * exact(s * s))); }
+fn keepOf(s: vec4f) -> vec4f { return s / exact(s + exact(CARRY * exact(1.0 + exact(DAMP * s)))); }
 
 // The value v as it is. The compiler of a graphics card may join a product and a sum into one operation, it may take the
 // factors of a product and the terms of a sum in another order, and it may divide through a product with the inverse. That
@@ -991,8 +997,8 @@ fn solve(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) lane
       if (turn == 0) { was = storedFlux(indexOf(inside(corner + vec2i(x, y)))); } else {
         for (var k = 0; k < 4; k++) { was[k] = unpackF(packF(tileFlux[i][k])); }
       }
-      let a = s / (s + CARRY);
-      let g = exact(exact(a * s) * SPEEDS);
+      let a = keepOf(s);
+      let g = exact(exact(a * gainOf(s)) * SPEEDS);
       let pc = tilePressure[i];
       var q: array<vec4f, 4>;
       if (x < turn + span) {
@@ -1012,7 +1018,7 @@ fn solve(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) lane
       let i = y * TILE + x;
       let near = vec4f(rootsAt(tileRoots[i - 1]).x, rootsAt(tileRoots[i - TILE]).y, rootsAt(tileRoots[i - TILE - 1]).z,
                        rootsAt(tileRoots[i - TILE + 1]).w);
-      let sum = weighted(rootsAt(tileRoots[i])) + weighted(near);
+      let sum = weighted(gainOf(rootsAt(tileRoots[i]))) + weighted(gainOf(near));
       if (sum == 0.0) {
         tilePressure[i] = vec4f(0.0);
         continue;

@@ -679,9 +679,9 @@ export function carriedFlux(grid: FlowGrid, memory: Float32Array, flux: Float32A
 }
 
 /**
- * The solver of the joined rules (flow.wgsl `find`, `gather`, `links` and `solve`, ADR 0143): the FLOW_ITERATIONS
+ * The solver of the joined rules (flow.wgsl `find`, `gather`, `links` and `solve`, ADR 0143): the JOINED.iterations
  * iterations of a step, in float32 and in the order of the pass. The flux q of an edge with the conductance g follows the
- * drop of the pressure slowly (JOINED.carry), and then the pressure of every cell moves by what is missing in it. A pass
+ * drop of the pressure slowly (JOINED.carry and JOINED.damp), and then the pressure of every cell moves by what is missing in it. A pass
  * runs two iterations, and both hold the pressure of a food against the mean level of the foods at the start of the pass.
  * The second one reads the flux as it is stored. The pressure moves by the flux before it is stored. A cell without an
  * edge, and a block at rest, hold no pressure and no flux. `pressure` and `flux`: those of the step before. `smell`: that of this
@@ -701,6 +701,10 @@ export function flowCarry(
   const [i0, ghost] = [u[0] ?? 0, u[6] ?? 0];
   const [limit, limitScale] = [u[25] ?? 0, u[26] ?? 0];
   const [carry, stiff] = [f(JOINED.carry), f(JOINED.relax * JOINED.carry)];
+  const damp = f(JOINED.damp);
+  /** What a drop adds to the flux of an edge with the root s, and the share of its flux that the edge keeps. */
+  const gainOf = (s: number) => f(s + f(damp * f(s * s)));
+  const keepOf = (s: number) => f(s / f(s + f(carry * f(1 + f(damp * s)))));
   const weights = [AXIS, AXIS, DIAG, DIAG];
   const work = blocksAtWork(grid, memory);
   const working = (c: number) => work[((c / w / BLOCK) | 0) * Math.ceil(w / BLOCK) + (((c % w) / BLOCK) | 0)] === 1;
@@ -737,13 +741,13 @@ export function flowCarry(
       let [mine, other] = [0, 0];
       for (let e = 0; e < 4; e++) {
         const [s, weight] = [roots[c * 4 + e] ?? 0, weights[e] ?? 0];
-        mine = f(mine + f(s * weight));
-        other = f(other + f((roots[(from[e] ?? 0) * 4 + e] ?? 0) * weight));
+        mine = f(mine + f(gainOf(s) * weight));
+        other = f(other + f(gainOf(roots[(from[e] ?? 0) * 4 + e] ?? 0) * weight));
         if (s === 0) continue;
         const [dx, dy] = OWN[e] ?? [0, 0];
-        const a = f(s / f(s + carry));
+        const a = keepOf(s);
         edges.push(c, e, wrapped(x + dx, y + dy));
-        parts.push(a, f(f(a * s) * f(carry * weight)));
+        parts.push(a, f(f(a * gainOf(s)) * f(carry * weight)));
       }
       const sum = f(mine + other);
       if (sum === 0) continue;
@@ -758,7 +762,7 @@ export function flowCarry(
   }
   const buffers = [new Float32Array(w * h * 4), new Float32Array(w * h * 4)] as const;
   let level = [0, 0, 0, 0];
-  for (let i = 0; i < FLOW_ITERATIONS; i++) {
+  for (let i = 0; i < JOINED.iterations; i++) {
     if (i % 2 === 0)
       level = level.map((_, k) =>
         f(acting.reduce((a, c) => f(a + (p[c * 4 + k] ?? 0)), 0) / Math.max(1, acting.length)),
