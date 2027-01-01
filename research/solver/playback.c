@@ -4,6 +4,7 @@
 //   ./playback exact <state> <cut: none|x,y,r,step> <frames> <every>      writes <state>/exact-<cut>.bin
 //   ./playback run   <state> <cut> <frames> <every> <name> key=value ...  one line of measures
 #include <dispatch/dispatch.h>
+#include <fcntl.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -23,7 +24,7 @@ static float I0, LIMIT, SCALE;
 static uint8_t *isopen, *work;
 static float *G;             // the conductivity of each cell in this frame
 static float (*gg)[4];       // conductance of the own edges, without the weight
-static f4 *P, *P2, *Q, *R;   // pressure, flux of own edges
+static f4 *P, *P2, *Q;   // pressure, flux of own edges
 static int *act; static int nact; static int bandAt[BANDS + 1];
 static const float WT[4] = {AXIS, AXIS, DIAG, DIAG};
 static int OFF[4];
@@ -32,6 +33,8 @@ static Site site[4096]; static int nsite; static int nrole;
 static int8_t *isSite;
 static FILE *fr; static uint32_t *buf; static size_t bufcap;
 static char dir[512];
+// A new file that only its owner can read.
+static FILE *create(const char *name) { int d = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0600); return d < 0 ? 0 : fdopen(d, "wb"); }
 
 static void *load(const char *name, size_t want) {
   char p[700]; snprintf(p, 700, "%s/%s", dir, name);
@@ -93,8 +96,8 @@ static int nextFrame(int t) {
 }
 
 // ---- the variants
-static int mix = 0, its = 16, its1 = -1, its1for = 0, skip = 1, packed = 0, coarse = 0, lanesPer = 4;
-static float cc = 0.002f, th = 0.56f, mm = 0, pw = 1, over = 1, visc = 0;
+static int mix = 0, its = 16, its1 = -1, its1for = 0, skip = 1, packed = 0, coarse = 0;
+static float cc = 0.002f, th = 0.56f, mm = 0, pw = 1, over = 1;
 static float (*al)[4], (*ga)[4]; static float *rr;
 static void weights(void) {
   PAR(b, BANDS) {
@@ -216,7 +219,7 @@ static void coarseStep(void) {
       double g = gg[c][k] * WT[k]; int q = b, e; // the coarse edge, owned by the block that lies before the other
       if (Y0 == 0) { e = 0; if (X0 < 0) q = b - 1; } else e = X0 == 0 ? 1 : X0 > 0 ? 2 : 3;
       cg4[q][e] += g; } }
-  for (int i = 0; i < nsite; i++) { int c = site[i].c, b = c / W / 8 * bx + c % W / 8; for (int k = 0; k < 4; k++) { float room = (LIMIT - site[i].sign[k] * (P[c][k] - lev[k])) * SCALE; room = room < 0 ? 0 : room > 1 ? 1 : room; cb[b][k] += site[i].sign[k] * site[i].much * room; } }
+  for (int i = 0; i < nsite; i++) { int c = site[i].c, b = c / W / 8 * bx + c % W / 8; for (int k = 0; k < 4; k++) { float room = (LIMIT - site[i].sign[k] * (P[c][k] - lev[k])) * SCALE; room = room < 0 ? 0 : room > 1 ? 1 : room; cb[b][k] += (double)site[i].sign[k] * site[i].much * room; } }
   int co[4] = {1, bx, bx + 1, bx - 1};
   for (int b = 0; b < n; b++) for (int k = 0; k < 4; k++) if (cg4[b][k] > 0) { cdg[b] += cg4[b][k]; cdg[b + co[k]] += cg4[b][k]; }
   d4 rz = 0; for (int b = 0; b < n; b++) { cr[b] = cb[b]; cd2[b] = cdg[b] > 0 ? cr[b] / cdg[b] : 0; rz += cr[b] * cd2[b]; }
@@ -232,7 +235,7 @@ static void coarseStep(void) {
     rz = nn; for (int b = 0; b < n; b++) cd2[b] = cz[b] + be * cd2[b];
   }
   for (int j = 0; j < nact; j++) { int c = act[j], x = c % W, y = c / W, b = y / 8 * bx + x / 8;
-    for (int k = 0; k < 4; k++) if (gg[c][k] > 0) { int b2 = (y + oy[k]) / 8 * bx + (x + ox[k]) / 8; if (b2 == b) continue; for (int l = 0; l < 4; l++) Q[c * 4 + k][l] += over * gg[c][k] * WT[k] * (cx[b][l] - cx[b2][l]); } }
+    for (int k = 0; k < 4; k++) if (gg[c][k] > 0) { int b2 = (y + oy[k]) / 8 * bx + (x + ox[k]) / 8; if (b2 == b) continue; for (int l = 0; l < 4; l++) Q[c * 4 + k][l] += (double)over * gg[c][k] * WT[k] * (cx[b][l] - cx[b2][l]); } }
   for (int j = 0; j < nact; j++) { int c = act[j], b = c / W / 8 * bx + c % W / 8; for (int l = 0; l < 4; l++) P[c][l] += over * cx[b][l]; }
 }
 
@@ -243,9 +246,9 @@ static void mixLanes(void) {
   int diff = 0;
   if (oldN == nrole) for (int k = 0; k < 4; k++) for (int i = 0; i < nrole; i++) if (oldSign[i][k] != site[i].sign[k]) diff |= 1 << k;
   if (diff) {
-    double M[4][4], A0[4][4]; for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { A0[i][j] = i == j ? 1e-3 : 0; for (int s = 0; s < nrole; s++) A0[i][j] += oldSign[s][i] * oldSign[s][j]; }
+    double M[4][4], A0[4][4]; for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { A0[i][j] = i == j ? 1e-3 : 0; for (int s = 0; s < nrole; s++) A0[i][j] += (double)oldSign[s][i] * oldSign[s][j]; }
     for (int k = 0; k < 4; k++) { for (int j = 0; j < 4; j++) M[k][j] = k == j; if (!(diff >> k & 1)) continue;
-      double a[4][5]; for (int i = 0; i < 4; i++) { for (int j = 0; j < 4; j++) a[i][j] = A0[i][j]; a[i][4] = 0; for (int s = 0; s < nrole; s++) a[i][4] += oldSign[s][i] * site[s].sign[k]; }
+      double a[4][5]; for (int i = 0; i < 4; i++) { for (int j = 0; j < 4; j++) a[i][j] = A0[i][j]; a[i][4] = 0; for (int s = 0; s < nrole; s++) a[i][4] += (double)oldSign[s][i] * site[s].sign[k]; }
       for (int i = 0; i < 4; i++) for (int r = 0; r < 4; r++) if (r != i) { double m = a[r][i] / a[i][i]; for (int j = 0; j < 5; j++) a[r][j] -= m * a[i][j]; }
       for (int j = 0; j < 4; j++) M[k][j] = mix == 2 ? 0 : a[j][4] / a[j][j]; if (getenv("MIX")) fprintf(stderr, "lane %d: %.2f %.2f %.2f %.2f\n", k, M[k][0], M[k][1], M[k][2], M[k][3]); }
     for (int j = 0; j < nact; j++) { int c = act[j]; f4 o, p = P[c]; for (int k = 0; k < 4; k++) o[k] = M[k][0] * p[0] + M[k][1] * p[1] + M[k][2] * p[2] + M[k][3] * p[3]; P[c] = o;
@@ -282,12 +285,12 @@ int main(int n, char **v) {
   char ex[700]; snprintf(ex, 700, "%s/exact-%s.bin", dir, cut);
   f4 *T, *Te, *qe; NEW(T, N); NEW(Te, N); NEW(qe, N * 4);
   if (exact) {
-    NEW(X, N); NEW(Rz, N); NEW(Z, N); NEW(D, N); NEW(A, N); NEW(dg, N); FILE *out = fopen(ex, "wb"); f4 *S; NEW(S, N);
+    NEW(X, N); NEW(Rz, N); NEW(Z, N); NEW(D, N); NEW(A, N); NEW(dg, N); FILE *out = create(ex); f4 *S; NEW(S, N);
     for (int t = 1; t <= frames; t++) { if (!nextFrame(t)) break; if (t != 1 && t % every) continue;
       int it = 0; double head = 0; double room[4096][4]; for (int i = 0; i < nsite; i++) for (int k = 0; k < 4; k++) room[i][k] = 1;
       // The limit of the foods: solve, take the head of each food, give less, and again (only if a food comes near its limit).
       for (int turn = 0; turn < 40; turn++) {
-        for (int i = 0; i < nsite; i++) for (int k = 0; k < 4; k++) srcOf[i][k] = site[i].sign[k] * site[i].much * room[i][k];
+        for (int i = 0; i < nsite; i++) for (int k = 0; k < 4; k++) srcOf[i][k] = (double)site[i].sign[k] * site[i].much * room[i][k];
         it += cg(1e-5); head = headOf(); if (head < LIMIT - 1 / SCALE) break;
         fprintf(stderr, "frame %d: a food is at its limit (%.0f), the exact solution here is not valid\n", t, head); break;
       }
@@ -302,9 +305,9 @@ int main(int n, char **v) {
     KEY("its", its) KEY("c", cc) KEY("th", th) KEY("m", mm) KEY("pw", pw) KEY("its1", its1) KEY("for", its1for) KEY("pack", packed) KEY("coarse", coarse) KEY("over", over) KEY("skip", skip) KEY("mix", mix) KEY("v", vcyc) KEY("nu", nu) KEY("deep", deep) KEY("every", nth) { fprintf(stderr, "what is %s\n", v[i]); return 1; } }
   if (coarse) { int m = bx * by; NEW(cx, m); NEW(cb, m); NEW(cr, m); NEW(cd2, m); NEW(ca, m); NEW(cz, m); NEW(cg4, m); NEW(cdg, m); }
   FILE *in = fopen(ex, "rb"); f4 *S; NEW(S, N);
-  double *m1, *m2; NEW(m1, N); NEW(m2, N); int *cnt; NEW(cnt, N); int samples = 0; double inst = 0, kirch = 0, kmax = 0, drop = 0, worst = 0, qmax = 0, pmax = 0; int lastRole[4] = {0}; uint32_t hash[4] = {0}; long itsum = 0;
+  double *m1, *m2; NEW(m1, N); NEW(m2, N); int *cnt; NEW(cnt, N); int samples = 0; double inst = 0, kirch = 0, kmax = 0, drop = 0, worst = 0, qmax = 0; int lastRole[4] = {0}; uint32_t hash[4] = {0}; long itsum = 0;
   char series[4000] = ""; int sl = 0; double *m3, vsnow = 0; NEW(m3, N);
-  FILE *sv = getenv("SAVE") ? fopen(getenv("SAVE"), "wb") : 0, *vs = getenv("VS") ? fopen(getenv("VS"), "rb") : 0;
+  FILE *sv = getenv("SAVE") ? create(getenv("SAVE")) : 0, *vs = getenv("VS") ? fopen(getenv("VS"), "rb") : 0;
   if (mix) { float *m = load("memory.f32", (size_t)N * 16); for (int c = 0; c < N; c++) if (m[c * 4 + 3] > 0) { int code = (int)m[c * 4 + 3]; for (int j = 0; j < 4; j++, code /= 3) oldSign[oldN][j] = code % 3 == 1 ? 1 : code % 3 == 2 ? -1 : 0; oldN++; } free(m); }
   for (int t = 1; t <= frames; t++) { if (!nextFrame(t)) break;
     for (int k = 0; k < 4; k++) { uint32_t hs = 17; for (int i = 0; i < nrole; i++) hs = hs * 31 + site[i].c * 3 + (int)site[i].sign[k] + 1; if (hs != hash[k]) { lastRole[k] = t; hash[k] = hs; } }
@@ -319,21 +322,21 @@ int main(int n, char **v) {
     for (int j = 0; j < nact; j++) { int c = act[j]; for (int k = 0; k < 4; k++) qe[c * 4 + k] = gg[c][k] > 0 ? gg[c][k] * WT[k] * (S[c] - S[c + OFF[k]]) : 0; }
     through(Q, T); through(qe, Te);
     if (sv) fwrite(T, 16, N, sv);
-    if (vs && fread(S, 16, N, vs) == (size_t)N) { double x = 0, y = 0; for (int c = 0; c < N; c++) for (int k = 0; k < 4; k++) { x += (T[c][k] - S[c][k]) * (T[c][k] - S[c][k]); y += S[c][k] * S[c][k]; m3[c] += S[c][k] * S[c][k] / 4; } vsnow += sqrt(x / y); }
+    if (vs && fread(S, 16, N, vs) == (size_t)N) { double x = 0, y = 0; for (int c = 0; c < N; c++) for (int k = 0; k < 4; k++) { double was = S[c][k], off = T[c][k] - was; x += off * off; y += was * was; m3[c] += was * was / 4; } vsnow += sqrt(x / y); }
     double e2 = 0, s2 = 0, k2 = 0, dr = 0, de = 0;
     for (int j = 0; j < nact; j++) { int c = act[j]; f4 d = offAt(Q, c); f4 de4 = offAt(qe, c);
       for (int k = 0; k < 4; k++) { double a = T[c][k], b = Te[c][k]; e2 += (a - b) * (a - b); s2 += b * b; m1[c] += a * a / 4; m2[c] += b * b / 4; double off = (d[k] - de4[k]) / I0; k2 += off * off; if (fabs(off) > kmax) kmax = fabs(off);
-        for (int e = 0; e < 4; e++) { dr += G[c] > 0 && G[c + OFF[e]] > 0 ? fabs(gg[c][e] * WT[e] * (P[c][k] - P[c + OFF[e]][k])) : 0; de += G[c] > 0 && G[c + OFF[e]] > 0 ? fabs(qe[c * 4 + e][k]) : 0; }
+        for (int e = 0; e < 4; e++) { dr += G[c] > 0 && G[c + OFF[e]] > 0 ? fabs((double)gg[c][e] * WT[e] * (P[c][k] - P[c + OFF[e]][k])) : 0; de += G[c] > 0 && G[c + OFF[e]] > 0 ? fabs(qe[c * 4 + e][k]) : 0; }
         if (T[c][k] > qmax) qmax = T[c][k]; }
       cnt[c]++; }
     double e = sqrt(e2 / s2); inst += e; if (e > worst) worst = e; kirch += sqrt(k2 / 4); drop += dr / de;
     if (sl < 3900) sl += snprintf(series + sl, 4000 - sl, "%.3f ", e);
   }
   // What the walls read: the mean of Q^2 over the samples and the lanes, per cell. A tube lives while D = (Q / 2)^(4/3) >= 0.01, so Q >= 0.0632.
-  double a = 0, b = 0, l1 = 0, q1 = 0, q2 = 0; long live = 0, dead = 0, wake = 0, kill = 0; double qdead = 0, qdeadE = 0;
+  double a = 0, b = 0, q1 = 0, q2 = 0; long live = 0, wake = 0, kill = 0; double qdead = 0, qdeadE = 0;
   for (int c = 0; c < N; c++) { if (cnt[c] < samples * 0.9 || !(G[c] > 0)) continue; double x = m1[c] / cnt[c], y = m2[c] / cnt[c];
-    a += (sqrt(x) - sqrt(y)) * (sqrt(x) - sqrt(y)); b += y; l1 += fabs(x - y); q1 += x; q2 += y;
-    int lx = x >= 0.004, ly = y >= 0.004; live += ly; dead += !ly; wake += lx && !ly; kill += !lx && ly; if (!ly) { qdead += sqrt(x); qdeadE += sqrt(y); } }
+    a += (sqrt(x) - sqrt(y)) * (sqrt(x) - sqrt(y)); b += y; q1 += x; q2 += y;
+    int lx = x >= 0.004, ly = y >= 0.004; live += ly; wake += lx && !ly; kill += !lx && ly; if (!ly) { qdead += sqrt(x); qdeadE += sqrt(y); } }
   printf("%-26s its/step %5.1f | wall: rms %.4f bias %+.4f | wrong live %.2f%% wrong dead %.2f%% quiet Q x%.3f | now: mean %.3f worst %.3f | kirchhoff %.4f max %.3f | g*drop x%.3f | Qmax %.1f\n", v[6], (double)itsum / frames,
     sqrt(a / b), q1 / q2 - 1, 100. * wake / live, 100. * kill / live, qdead / qdeadE, inst / samples, worst, kirch / samples, kmax, drop / samples, qmax);
   if (vs) { double x = 0, y = 0, p1 = 0; for (int c = 0; c < N; c++) { if (cnt[c] < samples * 0.9 || !(G[c] > 0)) continue; double d = sqrt(m1[c]) - sqrt(m3[c]); x += d * d; y += m3[c]; p1 += m1[c]; } printf("   against today's solver: wall rms %.4f bias %+.4f, now mean %.3f\n", sqrt(x / y), p1 / y - 1, vsnow / samples); }
