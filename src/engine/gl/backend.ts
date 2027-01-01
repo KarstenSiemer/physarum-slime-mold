@@ -795,7 +795,7 @@ export class WebGl2Backend implements Backend<GlSim> {
     const [w, h] = [sim.width + 2, sim.height + 2];
     if (this.heights?.width !== w || this.heights.height !== h) {
       if (this.heights) destroyTarget(this.gl, this.heights);
-      this.heights = target(this.gl, w, h, this.gl.R16F, true);
+      this.heights = target(this.gl, w, h, this.gl.RGBA16F, true);
     }
     return this.heights;
   }

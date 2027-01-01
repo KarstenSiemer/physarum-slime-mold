@@ -105,7 +105,7 @@ export const diffusePlanOf = (s: Pick<Settings, 'diffusion' | 'model' | 'meanWin
 /**
  * GPU bytes per grid cell: trail 32, scent 16, counts 16, environment 4, the renderer's outline
  * distances 4 for walls and food and 4 for the electrodes, collision buffers 12, the bloom chain about 2.7, the gel
- * height field about 2, the walls' clearance 0.125 (8 B per tile of 8 × 8 cells, ADR 0020), and the two coarse maps
+ * height field about 2 (8 since ADR 0145; the 6 more are not counted, since no grid shrinks for a look), the walls' clearance 0.125 (8 B per tile of 8 × 8 cells, ADR 0020), and the two coarse maps
  * of the view, 4 each: the trail's for a view zoomed out and the scent view's (16 B per texel, a quarter of a texel
  * per cell; render.ts, gl/backend.ts). The user zooms out or turns the scent view on without a new grid, so the fit
  * holds both maps from the start (ADR 0028). So with the outline distances of the electrodes (ADR 0058; sim.ts

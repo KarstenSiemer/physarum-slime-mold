@@ -9,6 +9,8 @@
 - Extends [ADR 0110](0110-the-scene-closed-rim.md) and [ADR 0112](0112-the-scene-siege.md): the scenes get display
   settings; their simulation keeps its bytes.
 - Extended by [ADR 0116](0116-fine-traces-and-light-and-shade.md) (2026-12-23): Fine traces and Light and shade.
+- Extended by [ADR 0145](0145-the-gel-and-the-glow-draw-the-whole-net.md) (2027-01-01): while agents share cells every line
+  shows and the gel is always clear.
 - Extends [ADR 0009](0009-rendering-pipeline.md) (the render pass, the gel and the bloom),
   [ADR 0107](0107-less-white-in-thin-gel.md) (how much of the ground thin gel hides) and
   [ADR 0090](0090-the-white-level-is-never-below-the-plasm.md) (the auto levels: a white level of each strain).

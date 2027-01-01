@@ -2309,9 +2309,10 @@ describe.each(Object.entries(BACKENDS))('the slime field on %s', (kind, create) 
     it.each(['glow', 'gel', 'paper'] as const)(
       'draws the food, the walls, the light, the electrodes and the trail on the film (%s)',
       async (style) => {
-        // The default life time: slime of the age 0 and 1 is at the full strength.
-        const s = pictured({ style, slimeLife: 144 });
-        const sim = await make(s, PW, PH);
+        // The default life time: slime of the age 0 and 1 is at the full strength. The view takes the levels of the
+        // frame, as with one agent per cell, so the light of a trail is the trail times the exposure (ADR 0145).
+        const s = pictured({ style, slimeLife: 144, collisions: true });
+        const sim = await make({ ...s, collisions: false }, PW, PH);
         // Slime everywhere; then a wall, which clears the slime of its cells, and food, light and an electrode.
         sim.paint([
           everywhere(sim),

@@ -48,13 +48,38 @@ float levelAt(ivec2 c) {
   return x * traceLift(c, x) * V.look.x;
 }
 
-// With Fine traces the glow reads the factor of each cell here, in place of a height (ADR 0116).
-float fieldAt(ivec2 c) { return V.style == 0u ? traceLift(c, sumAt(c)) : levelAt(c); }
+// ---- The whole net (ADR 0145, see render.wgsl) ----
+const vec2 NET_EDGE = vec2(1.0, 6.0); // a line begins and is whole at these numbers of marks
+const float NET_VALLEY = 2.0;         // how much deeper a cell below the mean of the 3 × 3 cells around it gets
+
+vec4 strandAt(ivec2 c) { return max(trailAt(c) * V.gains, vec4(0.0)); }
+
+// What the picture draws of each strain in cell c, times the exposure.
+vec4 netAt(ivec2 c) {
+  vec4 t = strandAt(c);
+  if (all(lessThanEqual(t * (1.0 + V.net.w), NET_EDGE.x * V.marks))) return vec4(0.0);
+  vec4 sum = t;
+  for (int k = 0; k < 9; k++) {
+    if (k != 4) sum += strandAt(c + ivec2(k % 3 - 1, k / 3 - 1));
+  }
+  vec4 d = t - sum / 9.0;
+  vec4 x = max(t + mix(vec4(V.net.w), vec4(NET_VALLEY), lessThan(d, vec4(0.0))) * d, vec4(0.0));
+  vec4 edge = smoothstep(vec4(NET_EDGE.x), vec4(NET_EDGE.y), x / V.marks);
+  vec4 y = edge * (V.net.z + (1.0 - V.net.z) * x / V.net.y) * V.net.y * V.exposure;
+  return y * y / max(y.x + y.y + y.z + y.w, 1e-6);
+}
+
+// With Fine traces the glow reads the factor of each cell here, in place of a height (ADR 0116). With the whole net the
+// field holds what the picture draws of each strain, and their sum is the height.
+vec4 fieldAt(ivec2 c) {
+  if (V.net.x != 0.0) return netAt(c) * (V.style == 1u ? V.look.x : 1.0);
+  return vec4(V.style == 0u ? traceLift(c, sumAt(c)) : levelAt(c), 0.0, 0.0, 0.0);
+}
 
 #if ENV
-float besideWall(ivec2 c, float y) {
+vec4 besideWall(ivec2 c, vec4 y) {
   for (int r = 1; r <= 2; r++) {
-    float sum = 0.0;
+    vec4 sum = vec4(0.0);
     float n = 0.0;
     for (int j = -r; j <= r; j++) {
       for (int i = -r; i <= r; i++) {
@@ -72,7 +97,7 @@ float besideWall(ivec2 c, float y) {
 
 void main() {
   ivec2 c = ivec2(floor(gl_FragCoord.xy)) - 1;
-  float y = fieldAt(c);
+  vec4 y = fieldAt(c);
 #if ENV
   if (V.frame.z != 0u) {
     vec4 own = shapeAt(c);
@@ -87,9 +112,9 @@ void main() {
           w += b[i] * b[j] * presenceWeight(cellXY(n), (shapeAt(n).g - 0.5) * 2.0 * SHAPE_RANGE);
         }
       }
-      y = mix(y, max(y, 0.0), w) + PRESENCE * w;
+      y.x = mix(y.x, max(y.x, 0.0), w) + PRESENCE * w;
     }
   }
 #endif
-  result = vec4(clamp(y, -6e4, 6e4), 0.0, 0.0, 1.0);
+  result = clamp(y, vec4(-6e4), vec4(6e4));
 }

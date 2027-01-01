@@ -76,7 +76,8 @@ export function traceLift(trail: Field, x: number, y: number, amount: number): n
  * the height of each cell (trail × exposure × lift × Gel depth). With Light and shade (`relief`, ADR 0116) the light
  * also takes the slope over two rings of 8 points, 6 and 13 cells away, and p is darker where the gel around it is
  * higher and where higher gel stands between it and the light. `beyond` is how far a point lies beyond the edge of the
- * arena or inside a wall: there is no gel, so the point counts as thick as p.
+ * arena or inside a wall: there is no gel, so the point counts as thick as p. `ends` are the heights between which clear
+ * gel ends.
  */
 export function gelPixel(
   height: Field,
@@ -84,7 +85,12 @@ export function gelPixel(
   color: Rgb,
   base: Rgb,
   gelFx: readonly [number, number],
-  { clearGel, relief, beyond }: { clearGel: number; relief: number; beyond: Field },
+  {
+    clearGel,
+    relief,
+    beyond,
+    ends,
+  }: { clearGel: number; relief: number; beyond: Field; ends?: readonly [number, number] },
 ): [number, number, number] {
   const h = splineAt(height, p);
   const at = (dx: number, dy: number) => thick(splineAt(height, [p[0] + dx, p[1] + dy]));
@@ -122,7 +128,7 @@ export function gelPixel(
     light *= 1 - relief * 0.55 * smoothstep(0, 0.45, over);
   }
   const slope = (k: number) => [rise[0] + k * relief * wide[0], rise[1] + k * relief * wide[1]] as const;
-  return gelColor(h, around, slope(3.5), slope(0.5), light, 0.9 - 0.3 * relief, color, base, gelFx, clearGel);
+  return gelColor(h, around, slope(3.5), slope(0.5), light, 0.9 - 0.3 * relief, color, base, gelFx, clearGel, ends);
 }
 
 /**
@@ -156,6 +162,7 @@ function gelColor(
   base: Rgb,
   [white, film]: readonly [number, number],
   clearGel: number,
+  ends: readonly [number, number] = [0.06, 0.2],
 ): [number, number, number] {
   const mix = (a: number, b: number, k = clearGel) => a + (b - a) * k;
   // The light, and the direction halfway between it and the view.
@@ -170,7 +177,7 @@ function gelColor(
   const shine = Math.max(lit(wet, half), 0);
   const full = smoothstep(0.05, 0.5, Math.max(thick(h), around));
   const hides = clearHides(thick(h));
-  const body = smoothstep(mix(0.02, 0.06), mix(0.14, 0.2), h);
+  const body = smoothstep(mix(0.02, ends[0]), mix(0.14, ends[1]), h);
   const cover = body * mix(mix(film, 1, full), hides);
   const spec = (gloss * shine ** 120 + 0.1 * shine ** 14) * body * mix(1, hides);
   return [0, 1, 2].map((k) => {

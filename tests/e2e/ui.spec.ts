@@ -446,6 +446,16 @@ test('the Slime tool paints slime, the picture shows it, the link holds it, and 
   const errors = watchErrors(page);
   // Paused, no step writes a stamp: a cell with the stamp of the next step is one that the tool painted.
   await page.getByRole('button', { name: 'Pause' }).click();
+  // At the start the agents lie in nearly every cell, and the picture draws them all, so their plasm hides the film
+  // (ADR 0145). After 80 steps the net is open. A slow runner pauses at step 9, so the test makes the steps itself.
+  await page.evaluate(async () => {
+    const sim = globalThis.physarum?.sim;
+    if (!sim) throw new Error('no engine');
+    while (sim.step < 120) {
+      sim.run(Math.min(10, 120 - sim.step));
+      await sim.finish();
+    }
+  });
   await page.keyboard.press('9');
   const slime = page.getByRole('radio', { name: 'Slime' });
   await expect(slime).toHaveAttribute('aria-checked', 'true');
@@ -480,8 +490,7 @@ test('the Slime tool paints slime, the picture shows it, the link holds it, and 
   // measure is the area that it changes: the pixels of the picture that the app draws with a channel 3 or more of 255
   // away from the same picture without the film. Both pictures have the same levels and the same dither. The levels
   // are measured now: the plasm hides the film (ADR 0060), and the levels say how much plasm the picture shows. The
-  // levels of the frames follow a new picture over about 60 frames. That is a minute on SwiftShader, and until then
-  // the haze of the start counts as plasm and hides the film everywhere.
+  // levels of the frames follow a new picture over about 60 frames. That is a minute on SwiftShader.
   const film = () =>
     page.evaluate(async () => {
       const e = globalThis.physarum;

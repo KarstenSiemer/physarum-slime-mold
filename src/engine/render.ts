@@ -2,6 +2,7 @@ import { hexToLinear } from '../model/color';
 import { BOUNDARIES, MAX_STRAINS, STYLES, type GelColor, type Settings } from '../model/params';
 import { AgentLight } from './agent-light';
 import { traceOn } from './exposure-trace';
+import { netOf, netOn } from './net';
 import { readPixels } from './readback';
 import { levelSize, scentLevel, scentLevelSize, scentSensors } from './scent';
 import renderWgsl from './shaders/render.wgsl?raw';
@@ -78,9 +79,9 @@ export const agentExposure = (s: Pick<Settings, 'collisions' | 'density'>) =>
 /** Whether a frame scales the strains by Balance strains (ADR 0113): it acts only on more than one strain. */
 export const balanced = (s: Pick<Settings, 'balance' | 'strains'>) => s.balance > 0 && s.strains.length > 1;
 
-export const VIEW_BYTES = 304;
+export const VIEW_BYTES = 336;
 /** Filterable everywhere, unlike 32-bit floats. */
-const HEIGHT_FORMAT: GPUTextureFormat = 'r16float';
+const HEIGHT_FORMAT: GPUTextureFormat = 'rgba16float'; // the parts of 4 strains with the whole net (ADR 0145)
 /** The scent view's coarse map: the scent of both layers times the share that holds scent, and that share. */
 const COARSE_FORMAT: GPUTextureFormat = 'rgba32float';
 /** The trail's coarse map: the trail of 4 strains, as the trail texture holds it. */
@@ -140,7 +141,10 @@ export function packView(
 ) {
   const fl = new Float32Array(data);
   const u = new Uint32Array(data);
-  fl.set([width, height, ...view.center, view.scale, exposure], 0);
+  const factors = gains && balanced(settings) ? [0, 1, 2, 3].map((i) => gains[i] ?? 1) : [1, 1, 1, 1];
+  // The whole net has no black level: the mark of an agent takes its place (ADR 0145).
+  const net = netOn(settings) ? netOf(settings, exposure, black, factors) : undefined;
+  fl.set([width, height, ...view.center, view.scale, net?.exposure ?? exposure], 0);
   u.set([STYLES.indexOf(settings.style), BOUNDARIES.indexOf(settings.boundary)], 6);
   const strains = settings.strains.slice(0, MAX_STRAINS); // 4 color slots; more would overwrite the next fields
   strains.forEach((s, i) => {
@@ -150,7 +154,7 @@ export function packView(
   u.set([frame, strains.length, overlays ? 1 : 0, occupancy ? 1 : 0], 28);
   // Copies of the grid around a periodic lattice show at this brightness (ADR 0026); 1 shows them as they are.
   const copies = settings.lattice && settings.boundary === 'wrap' ? LATTICE_COPIES : 1;
-  fl.set([settings.bloom, black, copies, trailLevel(view.scale)], 32);
+  fl.set([settings.bloom, net ? 0 : black, copies, trailLevel(view.scale)], 32);
   // The pattern of the grains starts again after STREAM.period steps, and the grains go back and forth once in
   // STREAM.swing steps.
   const phases = (step: number) => [(step % STREAM.period) / STREAM.period, (step % STREAM.swing) / STREAM.swing];
@@ -177,13 +181,18 @@ export function packView(
   fl.set([...hexToLinear(look.color), look.body], 60);
   fl.set([look.gloss, look.wide, SLIME_RELIEF, SLIME_BEAD], 64);
   // The looks of ADR 0113 and ADR 0116. Then the factor of each strain for Balance strains.
-  fl.set([settings.gelDepth, settings.clearGel, settings.fineTraces, settings.relief], 68);
-  fl.set(gains && balanced(settings) ? [0, 1, 2, 3].map((i) => gains[i] ?? 1) : [1, 1, 1, 1], 72);
+  // With the whole net the gel is always clear: a thin line shows as thin only when it hides less of the ground.
+  fl.set([settings.gelDepth, net ? 1 : settings.clearGel, net ? 0 : settings.fineTraces, settings.relief], 68);
+  fl.set(factors, 72);
+  fl.set(net ? [...net.marks, 1, net.white, net.lowest, net.ridge] : [1, 1, 1, 1, 0, 1, 0, 0], 76);
 }
 
-/** The height pass runs for the gel, and for the glow with Fine traces, which reads the lift of each line from it. */
+/**
+ * The height pass runs for the gel, for the glow with Fine traces, which reads the lift of each line from it, and for every
+ * style that draws the whole net (ADR 0145).
+ */
 export function readsHeights(settings: Settings): boolean {
-  return settings.style === 'gel' || (settings.style === 'glow' && settings.fineTraces > 0);
+  return settings.style === 'gel' || (settings.style === 'glow' && settings.fineTraces > 0) || netOn(settings);
 }
 
 /** How much of the scene the copies around a periodic lattice show (packView). */

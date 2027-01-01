@@ -1,8 +1,9 @@
 # The looks of the gel and the glow, and the style Agents
 
 This folder belongs to [ADR 0113](../../docs/adr/0113-looks-that-keep-the-detail-of-shared-cells.md),
-[ADR 0114](../../docs/adr/0114-the-agents-style-with-one-agent-per-cell.md) and
-[ADR 0116](../../docs/adr/0116-fine-traces-and-light-and-shade.md). The ADRs tell what was found and decided.
+[ADR 0114](../../docs/adr/0114-the-agents-style-with-one-agent-per-cell.md),
+[ADR 0116](../../docs/adr/0116-fine-traces-and-light-and-shade.md) and
+[ADR 0145](../../docs/adr/0145-the-gel-and-the-glow-draw-the-whole-net.md). The ADRs tell what was found and decided.
 This page says which script gives which number.
 
 Each script runs scenes in the real engine, seed 1, in a headless browser. Run it from the root of the repository:
@@ -11,14 +12,18 @@ Each script runs scenes in the real engine, seed 1, in a headless browser. Run i
 npx vitest run --config research/vitest.config.ts research/look/<script>.gpu.test.ts
 ```
 
-| Script    | What it measures                                                                  | Writes to `out/`          |
-| --------- | --------------------------------------------------------------------------------- | ------------------------- |
-| `detail`  | how much detail of Agents only the gel and the glow keep, before and now          | `detail.jsonl`, PNG files |
-| `veil`    | why the dropped setting Detail from agents drew a veil into the holes of a net    | `veil.jsonl`              |
-| `flicker` | the jitter of the gel and the glow while a scene runs, before and now             | `flicker.jsonl`           |
-| `gaps`    | how full the colonies with one agent per cell are                                 | `gaps.jsonl`              |
-| `time`    | the time of a frame, before and now; `VITE_LOOK_CASE=agents` for the style Agents | `time-<case>.jsonl`       |
+| Script    | What it measures                                                                   | Writes to `out/`          |
+| --------- | ---------------------------------------------------------------------------------- | ------------------------- |
+| `detail`  | how much detail of Agents only the gel and the glow keep, before and now           | `detail.jsonl`, PNG files |
+| `veil`    | why the dropped setting Detail from agents drew a veil into the holes of a net     | `veil.jsonl`              |
+| `flicker` | the jitter of the gel and the glow while a scene runs, before and now              | `flicker.jsonl`           |
+| `keep`    | pictures of Agents only, the gel and the glow of one state, in full and at 4 times | PNG files                 |
+| `gaps`    | how full the colonies with one agent per cell are                                  | `gaps.jsonl`              |
+| `time`    | the time of a frame, before and now; `VITE_LOOK_CASE=agents` for the style Agents  | `time-<case>.jsonl`       |
 
+- `keep` also knows the scene `rivals` (`run-rivals.ts`): four strains of Closed rim in a dish. At step 3,000 their nets
+  are the finest of all, so it shows best what a look loses. A picture with `collisions: true` in its look is the picture
+  of before ADR 0145.
 - `scene-pictures.mjs` makes the twelve pictures of the dialog Scenes ([ADR 0125](../../docs/adr/0125-a-choice-of-scenes-with-pictures.md)).
   Run it after a change of the look; its first lines say how.
 - `agents/time` measures the light of the agents of ADR 0117 against the tent of ADR 0114, and prints one line per case.
