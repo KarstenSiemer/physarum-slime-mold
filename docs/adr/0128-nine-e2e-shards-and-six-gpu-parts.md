@@ -5,6 +5,7 @@
 - Date: 2026-12-25
 - Extends [ADR 0061](0061-the-tests-of-ci-run-in-eight-jobs.md) and
   [ADR 0102](0102-six-e2e-shards-and-the-crown-test-apart.md).
+- Extended by [ADR 0146](0146-eight-gpu-parts.md) (a third shard of the GPU tests for each backend).
 
 ## Context
 
