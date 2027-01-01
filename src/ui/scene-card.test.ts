@@ -13,10 +13,18 @@ const sceneById = (id: string) => {
   return p;
 };
 
+/** The text of a piece of HTML: what stands outside its tags and the marks of Svelte. */
+const textOf = (html: string) =>
+  `>${html}`
+    .split('<')
+    .map((part) => part.slice(part.indexOf('>') + 1))
+    .join('')
+    .trim();
+
 /** The text of each strain on the card, without its letter. */
 function lines() {
   const list = /<ul[^>]*aria-label="Strains">(.*?)<\/ul>/s.exec(render(SceneCard).body)?.[1] ?? '';
-  return [...list.matchAll(/<\/strong>(.*?)<\/span>/gs)].map((m) => (m[1] ?? '').replace(/<!--.*?-->/g, '').trim());
+  return [...list.matchAll(/<\/strong>(.*?)<\/span>/gs)].map((m) => textOf(m[1] ?? ''));
 }
 const numbers = (i: number) => `${strainNumbers(app.settings, i, sceneById(app.scene).env)}.`;
 
