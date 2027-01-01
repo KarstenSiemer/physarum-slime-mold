@@ -62,9 +62,12 @@ it('measures the time of a frame', async () => {
               { name: 'gel before', patch: { ...before, style: 'gel' } },
               { name: 'gel plain', patch: { ...PLAIN, style: 'gel' } },
               { name: 'gel scene', patch: { style: 'gel' } },
+              // One agent per cell in the view alone: the levels of before the whole net (ADR 0145).
+              { name: 'gel levels', patch: { style: 'gel', collisions: true } },
               { name: 'glow before', patch: { ...before, style: 'glow' } },
               { name: 'glow plain', patch: { ...PLAIN, style: 'glow' } },
               { name: 'glow scene', patch: { style: 'glow' } },
+              { name: 'glow levels', patch: { style: 'glow', collisions: true } },
             ];
       const times = cases.map(() => ({ draw: [] as number[], step: [] as number[] }));
       for (let r = 0; r < ROUNDS; r++)

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { netOn } from '../engine/net';
   import { slimeSteps } from '../engine/slime';
   import {
     BOUNDARIES,
@@ -878,8 +879,8 @@
   {/if}
 
   <Section title="Look">
-    {#if s.style === 'gel'}
-      <!-- How pale and how clear thin gel is against thick gel (ADR 0009). -->
+    {#if s.style === 'gel' && !netOn(s)}
+      <!-- How pale and how clear thin gel is against thick gel (ADR 0009). The whole net (ADR 0145) is always clear. -->
       <label class="field">
         <span>Gel color</span>
         <select bind:value={s.gelColor}>
@@ -897,7 +898,7 @@
     {/if}
     {#if s.style === 'gel'}
       <Slider spec={globalSpec.gelDepth} bind:value={s.gelDepth} id="gel-depth" />
-      <Slider spec={globalSpec.clearGel} bind:value={s.clearGel} id="clear-gel" />
+      {#if !netOn(s)}<Slider spec={globalSpec.clearGel} bind:value={s.clearGel} id="clear-gel" />{/if}
       <Slider spec={globalSpec.relief} bind:value={s.relief} id="relief" />
     {/if}
     {#if s.style === 'gel' || s.style === 'glow'}

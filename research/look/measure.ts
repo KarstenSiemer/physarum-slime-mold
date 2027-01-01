@@ -118,6 +118,29 @@ export function detailOf(agents: Rgba, before: Rgba, picture: Rgba): Detail {
 }
 
 /**
+ * How much of the net of Agents only a picture keeps (ADR 0145): `lines` is the share of the pixels on and right beside
+ * agents that stand out from the ground by more than 8 of 255 in luma, and `open` the share of the pixels away from
+ * agents that do not. The ground is the 2nd percentile of the picture.
+ */
+export function keptOf(agents: Rgba, picture: Rgba): { lines: number; open: number } {
+  const a = gauss(luma(agents), 1).data;
+  const p = luma(picture).data;
+  const ground = Array.from(p).sort((x, y) => x - y)[Math.floor(p.length / 50)] ?? 0;
+  let [lines, shown, empty, open] = [0, 0, 0, 0];
+  a.forEach((v, i) => {
+    const stands = Math.abs((p[i] ?? 0) - ground) > 8;
+    if (v > 12) {
+      lines++;
+      if (stands) shown++;
+    } else if (v < 1) {
+      empty++;
+      if (!stands) open++;
+    }
+  });
+  return { lines: shown / lines, open: open / empty };
+}
+
+/**
  * The flicker of frames in a row, over the RGB channels, 0 to 255: `jitter` is the mean |f(t) − (f(t−1) + f(t+1)) / 2|,
  * and `change` the mean |f(t) − f(t−1)|. A steady motion has change but little jitter.
  */

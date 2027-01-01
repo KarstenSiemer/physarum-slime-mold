@@ -19,6 +19,7 @@
   and shade lights the gel by its form over 13 cells.
 - Extended by ADR 0139 (2026-12-30): the legend of the scent closes by a cross.
 - Extended by ADR 0142 (2026-12-30): gel too thin to show draws the ground, without slope and light.
+- Extended by ADR 0145 (2027-01-01): while agents share cells the picture has no black level and draws every line.
 
 ## Context
 

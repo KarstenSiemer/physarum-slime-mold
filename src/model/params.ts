@@ -536,14 +536,14 @@ export const globalSpec = {
   },
   clearGel: {
     label: 'Clear thin gel',
-    help: 'Display only, in the gel style. At 1 gel is as clear as it is thin, and holds no white: thick tubes stand out from the thin sheet around them, and the holes of a fine net stay open. At 0 almost all gel hides the ground, and the Gel color says how pale thin gel is.',
+    help: 'Display only, in the gel style. At 1 gel is as clear as it is thin, and holds no white: thick tubes stand out from the thin sheet around them, and the holes of a fine net stay open. At 0 almost all gel hides the ground, and the Gel color says how pale thin gel is. While agents share cells the gel is always clear.',
     min: 0,
     max: 1,
     step: 0.05,
   },
   fineTraces: {
     label: 'Fine traces',
-    help: 'Display only, in the gel and glow styles. Draws the thin lines that single agents walk higher and brighter, so that a fine net shows as lines and not as little balls. Thick tubes and single dots stay as they are. At 0 it is off.',
+    help: 'Display only, in the gel and glow styles. Draws the thin lines that single agents walk higher and brighter, so that they stand out from the thin gel around them. While agents share cells every line shows, also at 0. Then it makes the ridge of each line higher.',
     min: 0,
     max: 1,
     step: 0.05,

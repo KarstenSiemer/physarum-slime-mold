@@ -8,6 +8,8 @@
 - Extends [ADR 0113](0113-looks-that-keep-the-detail-of-shared-cells.md) by two display settings, and
   [ADR 0110](0110-the-scene-closed-rim.md): the scene Closed rim sets both. Its simulation keeps its bytes.
 - Extends [ADR 0009](0009-rendering-pipeline.md): the light of the gel, and the glow, which can now read the height field.
+- Extended by [ADR 0145](0145-the-gel-and-the-glow-draw-the-whole-net.md) (2027-01-01): while agents share cells Fine
+  traces lifts the ridge of each line, and no line needs it to show.
 - The scripts are in [research/look](../../research/look/README.md). The logs are in the research archive,
   `logs/engine/looks-0116/` ([research/flow/README.md](../../research/flow/README.md), The logs).
 

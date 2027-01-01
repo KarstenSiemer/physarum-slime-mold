@@ -274,7 +274,8 @@ per cell. Thick trail and Look ahead show only while one of the two extras is ab
 
 The section Look also holds the looks of ADR 0113 and ADR 0116, each shown in the styles that it changes: Balance
 strains (not in the agents style, and only with more than one strain), Gel depth, Clear thin gel and Light and shade
-(gel), and Fine traces (gel and glow).
+(gel), and Fine traces (gel and glow). While the picture draws the whole net (ADR 0145) the gel is always clear, so Gel
+color and Clear thin gel do not show.
 
 **The choice of a scene** (ADR 0125). The button Scenes, the button All scenes with pictures in the panel and the key G
 open a dialog over the page (`src/ui/Scenes.svelte`). It shows twelve pictures, one of each kind first, and below them
@@ -435,6 +436,14 @@ A scene whose coast or lakes come from OpenStreetMap has `osmMap` in `src/model/
   from frame to frame, and a measurement reaches the frames one frame late (ADR 0094). The fixed gain from the density
   is the gain of the frames until the first measurement, and no limit after it. WebGL2 reads the agents of the block of cells of each sample, so a small colony between its
   samples counts too, and its frames start from the fixed gain as those of WebGPU do.
+- The whole net (ADR 0145, `src/engine/net.ts`): while agents share cells, the gel, the glow and paper have no black
+  level. An agent leaves a known trail in its cell, its mark: the deposit, less the decay, times the share that the
+  diffusion leaves there. A line of a strain begins at one mark and is whole at 6 marks. It then has at least a tenth
+  of the height of white (a twentieth in the glow and on paper), and more trail makes it higher. A cell below the mean of
+  the 3 × 3 cells around it goes down by twice the difference, so the gap between two lines stays open. Where strains
+  meet, each shows by its own share, so the strongest one gives the colour. The height pass works this out once per cell
+  for each strain, and the height, the colour and the glow all read it. Agents only, one agent per cell and the picture of
+  the tubes keep the levels above.
 - White levels per strain (ADR 0113): while Balance strains is above 0 and a scene has more than one strain, each
   measurement also takes a white level of each strain, the trail of that strain alone that 1 % of all cells exceed (a
   histogram of each strain, `histogram.wgsl` `strains`; on WebGL2 a second read of the samples). They move as the
@@ -456,7 +465,8 @@ A scene whose coast or lakes come from OpenStreetMap has `osmMap` in `src/model/
   thickness, all of it from a thickness of 1.2 on, without white in thin gel and with an edge a little higher.
 - Fine traces (ADR 0116, off by default), in the gel and the glow: a thin line of trail that stands out from the ground
   on both sides, and goes on along both ends, is drawn up to 9 times as high or as bright. Dots and tubes stay. The
-  height pass finds the lines, one factor per cell; in the glow the height field holds that factor.
+  height pass finds the lines, one factor per cell; in the glow the height field holds that factor. With the whole net
+  (ADR 0145) it lifts each cell that lies above the mean of the cells around it, by up to the difference once more.
 - Light and shade (ADR 0116, off by default), in the gel: the light also takes the slope over 6 and 13 cells, the gel is
   darker where the gel around it is higher, and a tube throws a soft shadow of up to 21 cells away from the light.
 - Food and walls (ADR 0009): outlines rebuilt from distances with a smooth spline, one pixel of
