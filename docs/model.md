@@ -39,8 +39,8 @@ it out from the settings. The table `JOINED_MODEL` there holds what it fixes, an
   strength 24, Supply reach 2,200 cells on a grid of 896 (8.8), Growth on the trail 0.01, Slime life time 144 h, Slime
   repels 0.08, and the agent of the scene Closed rim.
 
-23 of the 53 scenes start on Slime mold (ADR 0147 lists them). 22 start on Extended: several strains, Tokyo with light,
-the Crown of veins, the countries, the circuits and the looks. 8 start on Jones: his patterns, the Coarsening network,
+25 of the 53 scenes start on Slime mold (ADR 0147 and ADR 0149 list them). 20 start on Extended: several strains, Tokyo with light,
+the Crown of veins, Japan, the circuits and the looks. 8 start on Jones: his patterns, the Coarsening network,
 the Voronoi diagram and Electrotaxis. A scene that moved keeps its settings of before in `earlier`. All numbers of this
 file about the Maze, Tokyo, Food ring and the Y-maze from before ADR 0143 are of these versions of before.
 

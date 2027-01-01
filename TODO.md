@@ -575,8 +575,8 @@ Also open for the owner:
 - [ ] A sort every 16 steps on WebGL2 saves about 4 % more of a step of Living dish. It was measured only with two other
       changes that are not in the app (ADR 0142).
 - [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
-- [x] The joined rules as the rules of the other scenes: 22 scenes moved, and each keeps its settings of before in `earlier` (ADR 0147,
-      2027-01-01).
+- [x] The joined rules as the rules of the other scenes: 24 scenes moved, and each keeps its settings of before in `earlier` (ADR 0147,
+      ADR 0149, 2027-01-01).
 - [ ] The scenes that stay on their model for now (ADR 0147), each with the run on Slime mold that would decide:
   - Tokyo with light: the light turns away no clear share of the tubes (point 14). Seeds 111 to 113 to 46,800: fewer than 2 % of the tube cells on lit ground.
   - Three strains, Two strains, Rival networks and Tokyo, two networks: the nets lie on each other (point 4). Rival networks, seeds 111 to 113 to 24,000: at most
@@ -587,7 +587,8 @@ Also open for the owner:
     stays free. First the strength of the repellent against the smell of the ring, then seeds 111 to 113.
   - Electrotaxis: the field moves nothing. The start fills the whole box, and at step 12,000 48.5 % of the agents stand on the side of the cathode (seed 111). First the
     start: a drop between the poles in place of a full box. If the colony still ignores the field, its effect on the agents is missing in the joined rules. Then seeds 111 to 113.
-  - Japan, Germany and USA: 131 to 151 foods against 64 sites of the flow. Germany on 1,024 × 1,024 to 46,800: 95 % of the places on one net.
+  - Japan: on 1,024 × 1,024 cells its land is too narrow. The tubes cover 80 % of it and melt into a sheet (ADR 0149). Seeds 111 to 113 on 1,536 × 1,536 to
+    70,200: the tubes cover less than half of the land, and 95 % of the places are on one net. The larger grid needs 2.25 times the memory.
   - Stair light and the three other lamps: `research/light-circuits/final.ts` on twice the grid: no lamp wrong for good, 90 % right 600 steps after a switch.
   - Slime gate: its rule needs Covered food, which Slime mold turns off. No run decides.
   - Transport network, Minimizing network, Turing spots, Turing stripes, Wound healing and the looks stay by the word of the owner.
@@ -690,7 +691,7 @@ mold" above).
 11. [ ] **Numbers that we invented**: 0.05 (a wall holds its plasm), 15 cells (a tube with an old wall looks less far; its 50 minutes have a source,
         Schenz 2018), 300 cells (reach of the smell), 0.25 (its pace), 0.3 (flux that a front takes), and the wall that only new arms have.
     - Repair: look for a measurement of each in the papers. Without one, test half and double the value: a rule whose value does not matter can lose it.
-12. [ ] **A slow device gets no smaller grid in a scene with a lattice** (ADR 0026). 23 scenes on Slime mold are such now (ADR 0147), also the Maze and the Foraging maze, which had none before. Proposal: in the joined model the check at the start may take the
+12. [ ] **A slow device gets no smaller grid in a scene with a lattice** (ADR 0026). 25 scenes on Slime mold are such now (ADR 0147, ADR 0149), also the Maze and the Foraging maze, which had none before. Proposal: in the joined model the check at the start may take the
         next smaller lattice of the same shape, as the memory does now (ADR 0143). A decision that ADR 0147 left open.
 
 13. [ ] **The veins of Living dish are too straight and too few.**

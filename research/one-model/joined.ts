@@ -77,11 +77,9 @@ export const GRIDS: Record<string, Grid> = {
     ['london', 'paris', 'berlin', 'madrid', 'rome', 'moscow', 'seoul', 'beijing'].map((c) => [`city-${c}`, CITY]),
   ),
   ...Object.fromEntries(
-    ['japan', 'germany', 'usa'].map((c) => [
-      `country-${c}`,
-      small(1536, 1536, 'the largest grid for a check; two places can lie 23 cells apart'),
-    ]),
+    ['germany', 'usa'].map((c) => [`country-${c}`, small(1024, 1024, 'the grid of today; 2,048 needs Full power')]),
   ),
+  'country-japan': small(1536, 1536, 'on 1,024 the tubes cover 80 % of the land'),
   'gate-or-and': twice(576, 224),
   'stair-light': twice(270, 100),
   'two-of-three': twice(270, 140),

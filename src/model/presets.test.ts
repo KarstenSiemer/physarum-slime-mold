@@ -93,6 +93,8 @@ const MOVED: Record<string, Moved> = {
   'city-moscow': CITY,
   'city-seoul': CITY,
   'city-beijing': CITY,
+  'country-germany': CITY,
+  'country-usa': CITY,
 };
 /** The scenes of Jones 2010 that moved: their versions of before have the values of his figures. */
 const MOVED_FROM_JONES = ['shortest-path', 'steiner', 'shrinking'];
@@ -255,13 +257,14 @@ describe('presets', () => {
     }
   });
 
-  // ADR 0147 (the owner's decision of 2026-12-30): 22 scenes moved to Slime mold. A moved scene has the values of Living
+  // ADR 0147 (the owner's decision of 2026-12-30): 22 scenes moved to Slime mold, and Germany
+  // and the USA with ADR 0149. A moved scene has the values of Living
   // dish. Its own are the arena, the start, the grid, the Supply reach and the speed. No scene has a value to pass.
   it('run on Slime mold with the values of Living dish where they moved, and keep what they were', () => {
     expect(PRESETS.filter((p) => p.earlier).map((p) => p.id)).toEqual(
       PRESETS.filter((p) => p.id in MOVED).map((p) => p.id),
     );
-    expect(Object.keys(MOVED)).toHaveLength(22);
+    expect(Object.keys(MOVED)).toHaveLength(24);
     expect(PRESETS.filter((p) => ruleSet(p.settings()) === 'joined').map((p) => p.id)).toEqual(
       PRESETS.filter((p) => p.id in MOVED || p.id === 'living-dish').map((p) => p.id),
     );
@@ -281,7 +284,7 @@ describe('presets', () => {
       expect(settingsOf(id).seed, id).not.toBe(s.seed);
       // The flux of a food before the move: 2.8 on the maps (ADR 0029, ADR 0104), 2 in the two dishes (ADR 0032, ADR
       // 0064), and else the default.
-      const flux = /^(tokyo|city)/.test(id) ? 2.8 : ['food-ring', 'light'].includes(id) ? 2 : 8;
+      const flux = /^(tokyo|city|country)/.test(id) ? 2.8 : ['food-ring', 'light'].includes(id) ? 2 : 8;
       expect(was.flowStrength, id).toBe(flux);
     }
   });

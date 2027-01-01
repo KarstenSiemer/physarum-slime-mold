@@ -1727,7 +1727,7 @@ describe('an earlier version of a scene', () => {
   });
 });
 
-// ADR 0147: 22 scenes run on Slime mold now, and each keeps its settings of before as a version.
+// ADR 0147, ADR 0149: 24 scenes run on Slime mold now, and each keeps its settings of before as a version.
 describe('a scene that moved to Slime mold', () => {
   const FROM_JONES = ['shortest-path', 'steiner', 'shrinking'];
   const FROM_EXTENDED = [
@@ -1742,7 +1742,7 @@ describe('a scene that moved to Slime mold', () => {
       'slime-everywhere',
     ],
     ...['food-ring', 'light', 'tokyo', 'city-london', 'city-paris', 'city-berlin', 'city-madrid'],
-    ...['city-rome', 'city-moscow', 'city-seoul', 'city-beijing'],
+    ...['city-rome', 'city-moscow', 'city-seoul', 'city-beijing', 'country-germany', 'country-usa'],
   ];
   const MOVED = [
     ...FROM_JONES.map((id) => ({ id, from: 'jones' as const })),
@@ -1756,10 +1756,10 @@ describe('a scene that moved to Slime mold', () => {
   /** The settings of before, with the seed of the run: each load draws a new one. */
   const before = (id: string, seed: number) => ({ ...beforeMove(id).settings(), seed });
 
-  it('is one of the 22 scenes below', () => {
+  it('is one of the 24 scenes below', () => {
     const moved = PRESETS.filter((p) => p.earlier && ruleSet(p.settings()) === 'joined').map((p) => p.id);
     expect(moved.sort()).toEqual(MOVED.map(({ id }) => id).sort());
-    expect(moved).toHaveLength(22);
+    expect(moved).toHaveLength(24);
   });
 
   // A link from before the move names no version. It holds the shapes that the scene had then, also the oldest ones.
