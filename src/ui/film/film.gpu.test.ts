@@ -1,7 +1,7 @@
 // The loop of an export on both backends (ADR 0123): the steps between its pictures, the state after it, and its ends.
 // The encoder here is made up, so the tests run in a browser without H.264 too. One test runs the real encoder where
 // there is one, and says which way it ran.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Engine } from '../../engine/engine';
 import { WebGl2Backend } from '../../engine/gl/backend';
 import type { Backend } from '../../engine/types';
@@ -478,12 +478,18 @@ describe.each(Object.keys(BACKENDS) as (keyof typeof BACKENDS)[])('a film on %s'
     await new Promise((done) => {
       video.onseeked = done;
     });
+    // The end of the seek can come before the decoder hands the picture over, and the canvas then stays empty (a slow runner of CI).
     const ctx = new OffscreenCanvas(320, 180).getContext('2d');
-    ctx?.drawImage(video, 0, 0);
-    const light = ctx
-      ?.getImageData(0, 0, 320, 180)
-      .data.reduce((most, v, i) => (i % 4 === 0 ? Math.max(most, v) : most), 0);
-    expect(light).toBeGreaterThan(100);
+    await vi.waitFor(
+      () => {
+        ctx?.drawImage(video, 0, 0);
+        const light = ctx
+          ?.getImageData(0, 0, 320, 180)
+          .data.reduce((most, v, i) => (i % 4 === 0 ? Math.max(most, v) : most), 0);
+        expect(light).toBeGreaterThan(100);
+      },
+      { timeout: 5_000 },
+    );
     URL.revokeObjectURL(video.src);
   });
 });
