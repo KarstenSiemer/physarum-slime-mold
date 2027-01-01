@@ -23,6 +23,8 @@ shortest tree between its foods. "Cover" is the share of the land under tubes.
 | Germany | 112  | 149 of 151 | 2.26   | 91    | 0.41  |
 | Germany | 113  | 150 of 151 | 2.15   | 86    | 0.41  |
 | USA     | 111  | 151 of 151 | 1.80   | 59    | 0.43  |
+| USA     | 112  | 151 of 151 | 2.08   | 77    | 0.47  |
+| USA     | 113  | 151 of 151 | 1.94   | 71    | 0.45  |
 | Japan   | 111  | 130 of 131 | 1.28   | 18    | 0.80  |
 
 - **The limit of 64 does no visible harm here.** At most 2 places of Germany have no tube at the end.
