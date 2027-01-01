@@ -1133,8 +1133,8 @@ describe('presets', () => {
     for (const f of foods) expect([...f.at.map(Math.abs), f.r * 200]).toEqual([0.15, 0.15, 2.7]);
     expect(p.watch).toMatch(/On the model Jones, the same foods end in a tree\./);
     // On Slime mold it ends as a net with loops, and every text about the result says so.
-    expect(p.watch).toMatch(/8 and 12 loops were left in two runs/);
-    expect(p.about).toMatch(/This net is more than three times as long/);
+    expect(p.watch).toMatch(/5 to 12 loops were left in four runs/);
+    expect(p.about).toMatch(/This net is 2\.3 to 3\.7 times as long/);
     expect(p.summary).toMatch(/It does not become a short tree\./);
     expect(p.why).toMatch(/this is an open fault of the model\./);
   });
