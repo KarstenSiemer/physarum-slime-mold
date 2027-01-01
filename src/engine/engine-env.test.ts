@@ -556,7 +556,7 @@ describe('food, light and walls on a new simulation', () => {
   it('are painted before the agents are placed when a preset loads', async () => {
     const paintedFirst = (calls: string[]) =>
       calls.lastIndexOf('paint') >= 0 && calls.lastIndexOf('paint') < calls.lastIndexOf('reset');
-    // From the 1536 grid of the start scene: a new simulation.
+    // From the grid of Three strains: a new simulation.
     const { engine, sim } = await engineWith(three.settings(), []);
     await engine.load(maze.settings(), mazeEnv);
     expect(paintedFirst(sim().calls)).toBe(true);

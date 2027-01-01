@@ -37,13 +37,13 @@ for (const viewport of [
   }) => {
     const errors = watchErrors(page);
     await page.setViewportSize(viewport);
-    // A small device memory: the device cannot hold the lattice of the start scene, three strains with a flow each
-    // (ADR 0064). The scene then runs on a grid shaped like the screen, and a notice says so.
+    // A small device memory: the device cannot hold the lattice of the start scene (ADR 0148). On Slime mold the
+    // scene then runs on a smaller grid of the same shape, and a notice says so.
     await page.addInitScript(() => {
       Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 0.25 });
     });
     await page.goto('/');
-    const label = page.getByRole('button', { name: /^Scene: Three strains/ });
+    const label = page.getByRole('button', { name: /^Scene: Living dish/ });
     await expect(label).toBeVisible();
     const notice = page.getByRole('status');
     await expect(notice).toContainText('This device cannot hold a lattice of 1024 × 1024 cells', { timeout: 60_000 });
@@ -290,7 +290,7 @@ test('a preset chosen while the engine starts is the one that runs', async ({ pa
     expect(await page.evaluate(() => globalThis.physarum === undefined), url).toBe(true);
     await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 5, undefined, { timeout: 120_000 });
     const s = await page.evaluate(() => globalThis.physarum?.settings);
-    // The start scene has the same density and rule, but three strains.
+    // The start scene shares cells in a dish.
     expect([s?.boundary, s?.density, s?.collisions, s?.strains.length], url).toEqual(['box', 0.01, true, 1]);
     expect((await environment(page))[0], `${url}: wall cells`).toBeGreaterThan(100);
     await expect(page.getByRole('button', { name: /^Scene: Crown of veins/ })).toBeVisible();

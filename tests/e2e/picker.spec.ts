@@ -184,13 +184,13 @@ test('Scenes shows twelve pictures and every scene by its name, and opens one by
 
   // The arrows go from picture to picture and down to the names.
   const focused = () => page.evaluate(() => document.activeElement?.textContent.trim() ?? '');
-  await expect.poll(focused).toContain('Three strains');
+  await expect.poll(focused).toContain('Living dish');
   await page.keyboard.press('ArrowRight');
-  expect(await focused()).toContain('Closed rim');
+  expect(await focused()).toContain('Three strains');
   await page.keyboard.press('ArrowDown');
-  expect(await focused()).toContain('Paris');
+  expect(await focused()).toContain('Wide weave');
   await page.keyboard.press('ArrowUp');
-  expect(await focused()).toContain('Closed rim');
+  expect(await focused()).toContain('Three strains');
   await page.keyboard.press('End');
   expect(await focused()).toBe('Dot grid');
   await page.keyboard.press('Escape');

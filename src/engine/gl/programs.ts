@@ -55,8 +55,8 @@ export const FLOW_BINDING = 2;
 /** The uniform block of the light of the agents (agent-light.vert; exposure-trace.ts packLight()). */
 export const LIGHT_BINDING = 3;
 /**
- * Side in cells of the tiles that order the agents and the point passes (order.frag, ADR 0028): 64 measured best among 8 to 128 in the
- * start scene.
+ * Side in cells of the tiles that order the agents and the point passes (order.frag, ADR 0028): 64 measured best among 8 to 128 in
+ * Three strains.
  */
 export const ORDER_TILE = 64;
 

@@ -155,6 +155,8 @@ describe('presets', () => {
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     expect(preset(START).group).toBe('start');
     expect(PRESETS[0]?.id).toBe(START);
+    // ADR 0148: a new user meets the default model first.
+    expect(ruleSet(preset(START).settings())).toBe('joined');
     for (const p of PRESETS.filter((x) => x.group === 'patterns')) expect(p.source).toMatch(/^Jones 2010, Fig\. /);
     for (const p of PRESETS.filter((x) => sourceKind(x) === 'fogleman')) expect(p.group, p.id).toBe('looks');
   });
@@ -162,7 +164,7 @@ describe('presets', () => {
   // ADR 0137: a group holds the scenes of one theme.
   it('sit in groups by theme', () => {
     const ids = (group: string) => PRESETS.filter((p) => p.group === group).map((p) => p.id);
-    expect(ids('start')).toEqual(['three-networks', 'two-networks', 'living-dish']);
+    expect(ids('start')).toEqual(['living-dish', 'three-networks', 'two-networks']);
     expect(ids('mazes')).toEqual(['maze', 'foraging-maze', 'snail-maze', 'corn-maze']);
     expect(ids('networks')).toEqual([
       'shortest-path',
@@ -784,8 +786,8 @@ describe('presets', () => {
     expect(defaultSettings().lattice).toBeNull();
     // Each call gives its own array: a change to the settings of one load cannot reach the next.
     for (const id of ['network', 'maze']) expect(settingsOf(id).lattice, id).not.toBe(settingsOf(id).lattice);
-    // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). The
-    // start scene gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
+    // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). Three
+    // strains gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
     // a grid shaped like the screen, and the largest that fits (ADR 0106). So do Closed rim, up to 1536 (ADR 0110), and
     // Siege and Wide weave, up to 2048 (ADR 0112, ADR 0124). The slime circuits have the 1536 of their studies; every device holds their small lattices.
     const larger: Record<string, number> = {

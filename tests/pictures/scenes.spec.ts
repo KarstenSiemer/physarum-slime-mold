@@ -1,4 +1,4 @@
-// The numbers and the pictures of ADR 0064: the two start scenes and Fleeing light with the rules of the organism.
+// The numbers and the pictures of ADR 0064: Three strains, Two strains and Fleeing light with the rules of the organism.
 // Not part of CI. It prints one line per reading: the agents of every strain, the foods that every strain covers, and
 // the share of the cells that hold trail. It writes PNG files to test-results/pictures/, which git ignores:
 //

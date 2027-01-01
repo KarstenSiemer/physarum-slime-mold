@@ -55,7 +55,7 @@ way but one, no joined food was lost. In the Snail maze seed 115 had its two foo
 | Y-maze without slime | 903 × 630     | size  | first food | 40    | left first in 23, right first in 17: no preference                               |
 | Slime everywhere     | 1,183 × 1,183 | size  | first food | 3     | 1 of 1 after 3,558 to 3,791 steps; without slime 3,233 to 3,263 (3 seeds)        |
 | Shortest path        | 416 × 416     | size  | 55,000     | 5     | 2 of 2, one tube, length 1.09 to 1.13                                            |
-| Steiner tree         | 416 × 416     | size  | 54,000     | 2     | 4 of 4, length 2.78 and 3.33, 8 and 12 loops: **no tree**                        |
+| Steiner tree         | 416 × 416     | size  | 54,000     | 4     | 4 of 4, length 2.06 to 3.33, 5 to 12 loops: **no tree**                          |
 | Shrinking plasmodium | 600 × 600     | twice | 48,000     | 2     | 19 of 19, length 2.46 and 2.72, 27 and 31 loops                                  |
 | Food ring            | 768 × 768     | twice | 54,000     | 2     | 9 of 9, length 2.32 and 2.62, 14 and 17 loops                                    |
 | Fleeing light        | 768 × 768     | twice | 24,000     | 3     | 6 of 6, length 4.6 to 5.4, 33 to 46 loops, no tube on lit ground (half light)    |
@@ -85,7 +85,7 @@ way but one, no joined food was lost. In the Snail maze seed 115 had its two foo
   3,248 without slime. Reid et al. 2012 saw no change of the speed.
 - **The cities have 67 foods**, Seoul 55, and the flow knows 64. The measure counts foods that touch as one, so Berlin
   has 61 and Seoul 49.
-- **Few seeds.** The plan asked for four of five seeds with all foods on one net. Eleven rows have
+- **Few seeds.** The plan asked for four of five seeds with all foods on one net. Twelve rows have
   three seeds or more, and each city has one. `TODO.md` lists what is still to run.
 - **What nobody compared.** Nobody laid the pictures of before and of now side by side for each scene, so the last
   point rests on a look at single pictures.
@@ -127,8 +127,8 @@ silence.
 
 ### The scene that the app opens with
 
-It does not change here: the app still opens with Three strains on Extended, since the nets of several strains lie on
-each other on Slime mold. Living dish in its place is the next change, so that a new user sees the default model first.
+It does not change here. [ADR 0148](0148-the-app-opens-with-living-dish.md) puts Living dish in the place of Three
+strains.
 
 ## Consequences
 

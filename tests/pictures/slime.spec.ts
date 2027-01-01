@@ -89,7 +89,7 @@ const CASES: Case[] = [
     ],
     shots: [...on(STYLES), ...zoomed(STYLES, 'zoom', [0.3, 0.42], 6)],
   },
-  // The start scene: slime everywhere.
+  // The start scene of the app (Living dish since ADR 0148).
   { id: 'start', scene: '', patch: { resolution: 512 }, steps: 600, shots: on(['glow']) },
 ];
 const only = process.env.SLIME?.split(',');

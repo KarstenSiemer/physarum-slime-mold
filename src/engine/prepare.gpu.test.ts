@@ -16,8 +16,8 @@ const BACKENDS = {
 };
 
 /**
- * The default settings (no scene, ''), the start of the app (three-networks, a scene of Jones that senses first) and
- * scenes with other passes: walls, the territories of stage 4, the slime field, growth and the joined rules. The Maze
+ * The default settings (no scene, ''), the start of the app (living-dish, the joined rules) and scenes with
+ * other passes: Three strains, which senses first, walls, the territories of stage 4, the slime field, growth and the joined rules with walls. The Maze
  * and Slime everywhere moved to Slime mold (ADR 0147), so `before` is their version on Extended, which has the passes
  * of this list. The Y-maze of today stands for the scenes that moved: the joined rules with walls and old slime.
  */
@@ -36,8 +36,8 @@ const SCENES: [name: string, scene: () => Preset | undefined][] = [
 const STEPS = 40;
 
 /**
- * A fresh device builds every pass of a scene. On SwiftShader in CI that is the whole time of a test: on WebGPU the
- * start scene took 112 s and the crown more than 120 s (2026-12-20), so the limit is 300 s.
+ * A fresh device builds every pass of a scene. On SwiftShader in CI that is the whole time of a test: on WebGPU
+ * Three strains took 112 s and the crown more than 120 s (2026-12-20), so the limit is 300 s.
  */
 const LIMIT = 300_000;
 
