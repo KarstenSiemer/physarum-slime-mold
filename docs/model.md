@@ -43,7 +43,7 @@ A link from before these three choices can hold other values of the fixed ones. 
 names them.
 
 Every scene runs on every model with a full set of values (ADR 0144). Where a scene has none for a model, `derive()` in
-`src/model/derive.ts` makes them: the scene gives the arena, the start and the strains, and the model gives all else.
+`src/model/derive.ts` makes them: the scene gives the arena, the start and the strains, and the model gives all else. Only between Jones and Extended the values of a scene with one agent per cell stay, but for the Mean window, which is always 3 on Extended.
 
 The two stored models differ in this. `jonesFits()`, `asJones()` and `constrain()` in
 `src/model/params.ts` and `packParams()` in `src/engine/pack.ts` hold the differences.

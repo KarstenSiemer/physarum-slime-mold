@@ -7,11 +7,13 @@ import {
   defaultSettings,
   JOINED_LOOK,
   longSide,
+  RESOLUTIONS,
   ruleSet,
   sharesCells,
   toJoined,
   toJones,
   type Lattice,
+  type Layout,
   type RuleSet,
   type Settings,
 } from './params';
@@ -23,9 +25,12 @@ const FINER = 2;
 /** The longest side for Jones' own agent: more cells show more meshes of the same size, not a better picture. */
 const JONES_SIDE = 512;
 
-/** The grid with `to` cells on the long side, in the same shape. A grid shaped like the screen takes a size of the panel. */
+/**
+ * The grid with `to` cells on the long side, in the same shape. A grid shaped like the screen takes the next size of the panel:
+ * the app and its links know no other.
+ */
 function withSide(s: Settings, to: number): Pick<Settings, 'lattice' | 'resolution'> {
-  if (!s.lattice) return { lattice: null, resolution: to };
+  if (!s.lattice) return { lattice: null, resolution: RESOLUTIONS.find((r) => r >= to) ?? to };
   const side = longSide(s);
   const cells = (n: number) => Math.max(8, Math.round((n * to) / side / 8) * 8);
   const lattice: Lattice = [cells(s.lattice[0]), cells(s.lattice[1])];
@@ -59,11 +64,18 @@ function asForager(s: Settings, hasFood: boolean): Settings {
   return { ...body, strains: inBody(s, body) };
 }
 
-/** Jones for agents that share cells: a colony where there is food, else the agent of his networks. */
+/** The starts on small places. They hold only a few agents when each needs a cell of its own. */
+const SMALL_STARTS: readonly Layout[] = ['center', 'colonies', 'ring'];
+
+/**
+ * Jones for agents that share cells: a colony where there is food, else the agent of his networks. His networks do not grow, so
+ * on a small start most of the agents would die at step 0. They start all over the arena, as his do.
+ */
 function onJones(s: Settings, hasFood: boolean): Settings {
   if (!sharesCells(s)) return toJones(s);
   if (hasFood) return toJones(asForager(s, true));
-  const body = jones2010({}, { ...withSide(s, Math.min(JONES_SIDE, longSide(s))), ...experiment(s) });
+  const start = SMALL_STARTS.includes(s.layout) && { layout: 'mixed' as const };
+  const body = jones2010({}, { ...withSide(s, Math.min(JONES_SIDE, longSide(s))), ...experiment(s), ...start });
   return toJones({ ...body, strains: inBody(s, body) });
 }
 

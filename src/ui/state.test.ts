@@ -3,8 +3,10 @@ import { CpuBackend } from '../engine/cpu-backend';
 import { Engine } from '../engine/engine';
 import type { EnvEdit } from '../engine/environment';
 import { decodeLink, encodeLink } from '../model/url';
-import { constrain, defaultSettings, ruleSet, type Boundary, type Settings } from '../model/params';
+import { circuitOf, keptAtStart, keptFor, rowOf } from '../model/circuits';
+import { constrain, defaultSettings, ruleSet, toJoined, type Boundary, type Settings } from '../model/params';
 import { presetById, PRESETS, shapeRevision, shapesAt, type EnvShape } from '../model/presets';
+import type { GridTuner } from './tune';
 
 // A fresh module per test: the app state and the once-per-page-load notice live in the module.
 async function fresh() {
@@ -1975,10 +1977,166 @@ describe('the model switch', () => {
     for (const to of ['joined', 'jones', 'extended'] as const) {
       setModel(to);
       expect([ruleSet(app.settings), app.settings.style, app.scene], to).toEqual([to, 'paper', '']);
+      // Slime mold has the film and the drawn tubes off, and the other models show what the user chose.
+      expect([app.settings.showSlime, app.settings.showTubes], to).toEqual([to !== 'joined', to !== 'joined']);
       expect(app.notice, to).toContain('has values of its own');
       expect(app.notice, to).toContain('Back in the browser');
     }
     expect(kept[0]?.kept.settings.density).toBe(0.2);
+  });
+
+  // A reload of the scene on a made version: the newest shapes, also after an old link (ADR 0027).
+  it('takes the newest shapes with Reload scene after an old link', async () => {
+    const { app, loadPreset, openLink, sceneChanged, sceneNote, setEngine, setModel, startScene } = await fresh();
+    const p = presetById('shrinking');
+    if (!p) throw new Error('no Shrinking plasmodium');
+    const wall: EnvEdit = { kind: 'wall', from: [9, 9], to: [9, 9], radius: 3, grid: [300, 300], boundary: 'dish' };
+    const shapes = (shapesAt(p, 0) ?? []).map(() => true);
+    openLink({
+      settings: p.settings(),
+      drawing: { scene: p.id, revision: 0, origins: [0], shapes, strokes: [wall] },
+    });
+    const real = await cpuEngine(structuredClone(app.settings));
+    setEngine(real);
+    await startScene(real);
+    setModel('joined');
+    await vi.waitFor(() => {
+      expect(real.envList()).toHaveLength(9);
+    });
+    expect([app.sceneRevision, sceneNote()?.version]).toEqual([0, 'joined']);
+    loadPreset('shrinking', 'joined');
+    await vi.waitFor(() => {
+      expect(real.envList()).toHaveLength(19);
+    });
+    expect([app.sceneRevision, sceneChanged()]).toEqual([1, false]);
+    setEngine(undefined);
+  });
+
+  it('keeps the switches of a circuit, also with the newest shapes in place of older ones', async () => {
+    const { app, openLink, sceneChanged, setModel, switches } = await fresh();
+    for (const id of ['stair-light', 'two-of-three', 'one-plus-one', 'adds-0-to-3']) {
+      const p = presetById(id);
+      const c = p?.circuit && circuitOf(p.circuit);
+      if (!p || !c) throw new Error(id);
+      const old = shapesAt(p, 0) ?? [];
+      const start = rowOf(c, keptAtStart(c)).row;
+      const row = start.replace(/[01]/g, (on) => (on === '1' ? '0' : '1'));
+      const shapes = keptFor(
+        c,
+        old.map(() => true),
+        row,
+      );
+      openLink({ settings: p.settings(), drawing: { scene: id, revision: 0, origins: [0], shapes, strokes: [] } });
+      expect(switches()?.row, id).toEqual(row);
+      setModel('joined');
+      expect([switches()?.row, app.sceneRevision, sceneChanged()], id).toEqual([row, shapeRevision(p), false]);
+    }
+  });
+
+  // The app lowers a grid in many places, and the Supply reach of Slime mold must follow it: else a larger grid that the user
+  // picks later keeps a reach that is too short.
+  it('on Slime mold keeps the Supply reach with the grid that the device allows', async () => {
+    const {
+      app,
+      autoTune,
+      deviceAdjusted,
+      keepScene,
+      loadPreset,
+      openLink,
+      pickGrid,
+      returnTo,
+      sceneChanged,
+      setModel,
+    } = await fresh();
+    const now = () => [app.settings.resolution, app.settings.supplyReach, sceneChanged()];
+    loadPreset('maze');
+    setModel('joined');
+    expect(now()).toEqual([768, 1900, false]);
+    const visit = keepScene();
+    deviceAdjusted('no room', 512);
+    expect(now()).toEqual([512, 1300, false]);
+    loadPreset('maze');
+    setModel('joined');
+    expect(now()).toEqual([512, 1300, false]);
+    pickGrid('1024');
+    expect(now()).toEqual([1024, 2550, true]);
+    void returnTo(visit);
+    expect(now()).toEqual([512, 1300, false]);
+    openLink({ settings: defaultSettings() });
+    setModel('joined');
+    expect(now().slice(0, 2)).toEqual([512, 1300]);
+
+    app.maxResolution = 4096;
+    loadPreset('maze');
+    setModel('joined');
+    const e = await cpuEngine(structuredClone(app.settings));
+    autoTune({ tick: () => 512 } as unknown as GridTuner, e, 0, true);
+    expect(now()).toEqual([512, 1300, false]);
+  });
+
+  it('gives the way back to the grid of before with the Supply reach of a made version', async () => {
+    const { app, autoTune, loadPreset, sceneChanged, setModel, undoLowering } = await fresh();
+    loadPreset('maze');
+    setModel('joined');
+    const e = await cpuEngine(structuredClone(app.settings));
+    autoTune({ tick: () => 512 } as unknown as GridTuner, e, 0, true);
+    loadPreset('maze', 'joined');
+    undoLowering();
+    expect([app.settings.resolution, app.settings.supplyReach, sceneChanged()]).toEqual([768, 1900, false]);
+  });
+
+  it('starts a colony as the scene does where the user took its food away', async () => {
+    const { app, clearEnvironment, loadPreset, sceneNote, setModel } = await fresh();
+    for (const to of ['extended', 'jones'] as const) {
+      loadPreset('living-dish');
+      setModel(to);
+      expect(app.settings.layout, to).toBe('food');
+      loadPreset('living-dish');
+      clearEnvironment();
+      setModel(to);
+      expect([app.settings.layout, app.sceneBase?.layout], to).toEqual(['center', 'center']);
+      loadPreset('living-dish', sceneNote()?.version); // Reload scene
+      expect(app.settings.layout, to).toBe('food');
+    }
+  });
+
+  it('says what a model loses in a browser without one agent per cell', async () => {
+    const { app, loadPreset, openLink, ruleUnavailable, setModel } = await fresh();
+    ruleUnavailable();
+    const lost = 'the scene runs without that rule, and the colony does not grow';
+    loadPreset('living-dish');
+    setModel('extended');
+    expect(app.notice).toContain(lost);
+    setModel('joined');
+    expect(app.notice).not.toContain('that rule');
+    openLink({ settings: structuredClone(app.settings) });
+    setModel('extended');
+    expect(app.notice).toContain(lost);
+  });
+
+  // Links from before ADR 0144 hold what the switch of that time made: the numbers of the model on the grid of the scene.
+  it('opens a link of the switch from before with its Supply reach and its agents', async () => {
+    const { addStrain, app, currentDrawing, deviceAdjusted, openLink, removeStrain } = await fresh();
+    const old = (id: string, patch: Partial<Settings> = {}) => {
+      const p = presetById(id);
+      if (!p) throw new Error(id);
+      const revision = shapeRevision(p);
+      const shapes = (shapesAt(p, revision) ?? []).map(() => true);
+      const settings = { ...toJoined(p.settings()), ...patch };
+      openLink({ settings, drawing: { scene: id, revision, origins: [0], shapes, strokes: [] } });
+    };
+    old('siege', { lattice: [2048, 2048], supplyReach: 5050 });
+    deviceAdjusted('no room', 1112, [2048, 2048], [1112, 1112]);
+    expect(app.settings.supplyReach).toBe(2750);
+
+    old('network', { trailGrowth: 0 });
+    addStrain();
+    const link = await decodeLink((await encodeLink(structuredClone(app.settings), currentDrawing())).hash);
+    if (!link) throw new Error('no link');
+    openLink(link);
+    expect(app.strainBrought).toEqual([false, false]);
+    removeStrain(1);
+    expect(app.settings.density).toBe(1.2);
   });
 
   // The page address is a link: the same agent as a preset does not mean that a preset brought it.

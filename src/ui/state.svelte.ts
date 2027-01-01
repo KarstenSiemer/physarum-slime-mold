@@ -23,6 +23,7 @@ import { drawingOf, kindsOf, type Drawing } from '../model/link';
 import {
   crownLevers,
   defaultSettings,
+  JOINED_LOOK,
   JOINED_MODEL,
   JONES_DENSITY,
   longSide,
@@ -442,7 +443,10 @@ export const sceneNow = () => sceneOf(app);
 
 /** The choices of the view that belong to the user, not to a scene: they stay in `s`, the settings of the scene `to`. */
 function keepView(s: Settings, to: Preset | undefined) {
-  const [now, next] = [sceneNow(), to].map((p) => p?.settings());
+  // Settings without a scene have the look of Slime mold on that model, as its scenes do (ADR 0144).
+  const look = (p: Preset | undefined, own: Settings) =>
+    p?.settings() ?? (ruleSet(own) === 'joined' ? JOINED_LOOK : undefined);
+  const [now, next] = [look(sceneNow(), app.settings), look(to, s)];
   // The scent view is the user's, not the scene's: it stays as it is, so two scenes compare (ADR 0009, 2026-11-11).
   s.showScent = app.settings.showScent;
   // So are the picture of the tubes (ADR 0034) and the film of the slime (ADR 0055, decision 8). While the scene of now has
@@ -466,18 +470,18 @@ function keepView(s: Settings, to: Preset | undefined) {
 export function setScene(p: Preset, version?: RuleSet) {
   const scene = versionOf(p, version);
   let s = scene.settings();
-  s.resolution = Math.min(s.resolution, app.maxResolution);
   keepView(s, scene);
   // Without the rule a scene of Jones runs on the extended model: the Jones model always has it (constrain()).
   if (!app.canCollide) s = withoutRule(s);
-  const base = structuredClone(s);
-  app.settings = s;
-  // Reload scene in an earlier version keeps the shapes that its link has: the newest ones never were in that version.
-  const again = version !== undefined && p.id === app.scene && version === app.sceneVersion;
+  // Reload scene in an earlier version keeps the shapes that its link has: the newest ones never were in that version. A
+  // version that the app made has the newest ones.
+  const again = ownVersion(p, version) !== undefined && p.id === app.scene && version === app.sceneVersion;
   if (!again) app.sceneRevision = shapeRevision(p);
   app.scene = p.id;
   app.sceneVersion = version;
-  app.sceneBase = base;
+  setGrid(s, { resolution: Math.min(s.resolution, app.maxResolution) }); // it asks for the scene of now
+  app.sceneBase = structuredClone(s);
+  app.settings = s;
   app.linkBase = undefined;
   // A new load tries the scene's lattice again (ADR 0026).
   app.lostLattice = null;
@@ -558,7 +562,7 @@ export function loadShown(p: Preset, patch: Partial<Settings>): Promise<void> | 
   app.notice = ''; // it was about another scene
   setScene(p);
   Object.assign(app.settings, patch);
-  app.settings.resolution = Math.min(app.settings.resolution, app.maxResolution);
+  setGrid(app.settings, { resolution: Math.min(app.settings.resolution, app.maxResolution) });
   return startPreset();
 }
 
@@ -628,8 +632,8 @@ function guessPresets(s: Settings, base: Settings) {
     if (!sameBehaviour(st, first)) return p === undefined;
     return p === undefined || Math.abs((agents[i] ?? 0) - p.agents) > 0.05 * p.agents;
   };
-  // The switch to Slime mold gives a strain the numbers of a preset, and no preset brought its agents (setModel()). The
-  // choice Extended keeps them. Only that switch and the scenes of the model have slime that repels.
+  // Before ADR 0144 the switch to Slime mold gave a strain the numbers of a preset, and no preset brought its agents. The
+  // choice Extended kept them. Only that switch and the scenes of the model have slime that repels.
   const byModel = (st: Strain) => s.slimeRepels > 0 && sameBehaviour(st, { ...st, ...JOINED_MODEL.agent });
   app.strainBrought = s.strains.map((st, i) => {
     const from = base.strains[app.strainOrigin[i] ?? -1];
@@ -656,8 +660,7 @@ let linkEnv = '';
 export function linkUnchanged(): boolean {
   const base = app.linkBase;
   if (!base) return false;
-  const capped = { ...base, resolution: Math.min(base.resolution, app.maxResolution) };
-  return !modelChanged(app.settings, capped) && JSON.stringify(currentDrawing()) === linkEnv;
+  return !modelChanged(app.settings, onDevice(base)) && JSON.stringify(currentDrawing()) === linkEnv;
 }
 
 /**
@@ -726,9 +729,10 @@ export function returnTo(visit: Visit): Promise<void> | undefined {
   const kept = structuredClone(visit.kept);
   keepView(kept.settings, sceneOf(kept));
   // What the app learned about this device since then still holds.
-  if (app.maxResolution < visit.most) kept.settings.resolution = Math.min(kept.settings.resolution, app.maxResolution);
   if (!app.canCollide) kept.settings = withoutRule(kept.settings);
   Object.assign(app, kept);
+  if (app.maxResolution < visit.most)
+    setGrid(app.settings, { resolution: Math.min(app.settings.resolution, app.maxResolution) });
   forgetStrainNotice();
   endFarewell();
   [linkEnv, linkDrawing, clearedBeforeStart] = [visit.linkEnv, visit.drawing, false];
@@ -970,6 +974,14 @@ function versionOn(p: Preset, to: RuleSet): RuleSet | undefined {
   return (['extended', 'jones'] as const).find((m) => ownVersion(p, m) && runsOn(m)) ?? to;
 }
 
+/** Said when the settings of a model need one agent per cell and this browser has no such rule (withoutRule()). */
+const withoutIt = ({ collisions, growth }: Settings) =>
+  app.canCollide || !collisions
+    ? []
+    : [
+        `This browser cannot run one agent per cell, so the scene runs without that rule${growth ? ', and the colony does not grow' : ''}.`,
+      ];
+
 /** Said after leaving.keep() kept settings that a choice of the model replaces. */
 const BACK_BRINGS = 'Back in the browser brings back the settings of before.';
 
@@ -986,14 +998,31 @@ function changeVersion(p: Preset, version: RuleSet | undefined, to: RuleSet) {
   if (own) app.sceneRevision = revision;
   const stays = own || revision === app.sceneRevision;
   clearedBeforeStart = false;
-  linkDrawing = stays ? drawing : undefined;
+  // The newest shapes of a circuit come with its switches as they are: their position is no change of the scene.
+  const c = circuitNow();
+  const turned = c && {
+    ...drawing,
+    revision: app.sceneRevision,
+    shapes: keptFor(
+      c,
+      sceneShapes().map(() => true),
+      rowOf(c, drawing.shapes).row,
+    ),
+  };
+  linkDrawing = stays ? drawing : turned;
   app.envChanged = own || oldShapes(p);
   app.envVersion++;
   endFarewell();
-  const made = versionOf(p, version).derived === true;
+  const scene = versionOf(p, version);
+  const made = scene.derived === true;
+  // A colony that the app made starts on a food. Where the user took the food away, it starts as the scene does.
+  const kinds = kindsOf(drawing);
+  if (made && own && app.settings.layout === 'food' && !kinds.has('food') && !kinds.has('start'))
+    for (const s of [app.settings, app.sceneBase]) if (s) s.layout = p.settings().layout;
   const text = [
     `${p.name} runs on ${RULE_SET_NAME[to]} now, with ${made ? 'settings that the app made for this model' : 'the settings that the scene has for this model'}.`,
     ...(made && strainsBefore > app.settings.strains.length ? ['This model has one strain.'] : []),
+    ...withoutIt(scene.settings()),
     ...(own ? ['Your drawing stays.'] : []),
     ...(lost ? [BACK_BRINGS] : []),
   ].join(' ');
@@ -1024,7 +1053,7 @@ export function setModel(to: RuleSet) {
   leaving.keep?.();
   const made = derive(s, to, kindsOf(currentDrawing()).has('food'));
   const next = app.canCollide ? made : withoutRule(made);
-  next.resolution = Math.min(next.resolution, app.maxResolution);
+  setGrid(next, { resolution: Math.min(next.resolution, app.maxResolution) });
   keepView(next, undefined);
   next.style = s.style;
   app.settings = next;
@@ -1039,6 +1068,7 @@ export function setModel(to: RuleSet) {
   const text = [
     `${RULE_SET_NAME[to]} has values of its own, so the app set the grid, the agents and the rules for it.`,
     ...(next.strains.length < s.strains.length ? ['This model has one strain.'] : []),
+    ...withoutIt(made),
     ...(back ? [BACK_BRINGS] : []),
   ].join(' ');
   showLong(text + (to === 'jones' ? drawnInJones() : ''));
@@ -1431,6 +1461,13 @@ export function pickGrid(value: string) {
 /** The value of a lattice in the panel's grid choice (pickGrid()). */
 export const latticeValue = ([w, h]: Lattice) => `${w}x${h}`;
 
+/** The settings of a scene or a link on the largest grid that this device runs, for a comparison with those that run. */
+function onDevice(base: Settings): Settings {
+  const copy = { ...base };
+  if (!base.lattice && base.resolution > app.maxResolution) setGrid(copy, { resolution: app.maxResolution });
+  return copy;
+}
+
 /**
  * True when a model parameter or the food, light and walls differ from the loaded scene. A grid the device lowered
  * (memory, startup check) is no change: the scene asks for at most `app.maxResolution`.
@@ -1438,9 +1475,7 @@ export const latticeValue = ([w, h]: Lattice) => `${w}x${h}`;
 export function sceneChanged(): boolean {
   const base = app.sceneBase;
   if (!base) return false;
-  return (
-    app.envChanged || modelChanged(app.settings, { ...base, resolution: Math.min(base.resolution, app.maxResolution) })
-  );
+  return app.envChanged || modelChanged(app.settings, onDevice(base));
 }
 
 /**
@@ -1638,8 +1673,7 @@ export function autoTune(tuner: GridTuner, e: Engine, now: number, visible: bool
     max: app.lowered?.max ?? maxResolution,
   };
   app.maxResolution = lower;
-  app.settings.lattice = null;
-  app.settings.resolution = lower;
+  setGrid(app.settings, { lattice: null, resolution: lower });
   showNotice(`Lowered the grid to ${lower} cells for smooth playback. Change it under Scene → Grid.`);
 }
 
@@ -1651,7 +1685,7 @@ export function undoLowering() {
   app.maxResolution = lowered.max;
   // A scene loaded after the lowering has the lowered grid: its own counts again.
   const own = sceneNow()?.settings().resolution;
-  if (own !== undefined && app.sceneBase?.resolution === lowered.to) app.sceneBase.resolution = own;
+  if (own !== undefined && app.sceneBase?.resolution === lowered.to) setGrid(app.sceneBase, { resolution: own });
   pickGrid(typeof lowered.from === 'number' ? String(lowered.from) : latticeValue(lowered.from));
 }
 

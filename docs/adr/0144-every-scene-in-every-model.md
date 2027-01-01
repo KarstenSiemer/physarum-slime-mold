@@ -21,14 +21,18 @@ Jones model and made only small grains, and a scene on Slime mold kept a grid th
    the strengths of food and light, and the scale of the grid come from the model:
    - **Slime mold**: its table `JOINED_MODEL` and its look. The grid has twice the cells along each side, 768 at least, and at most 1024, 880,
      768 or 704 for one to four strains. So it fits into 512 MiB.
-   - **Extended**, from Jones: the same values, since Extended runs them as Jones does. From Slime mold: the colony with one agent
+   - **Extended**, from Jones: the same values, since Extended runs them as Jones does. Only the Mean window of Voronoi diagram and
+     Electrotaxis goes back to 3, the one value of Extended (ADR 0046). From Slime mold: the colony with one agent
      per cell, growth and flow that the mazes of this app use, on half the grid.
    - **Jones**, from one agent per cell: strain A with the values that Jones has. From agents that share cells: the same colony
-     where the scene has food, else the agent of his networks on at most 512 cells.
+     where the scene has food, else the agent of his networks on at most 512 cells. His networks do
+     not grow. So they start all over the arena and not on the small disc of Closed rim or Siege, where 86 % of the agents found no cell.
+   - A colony starts on a food. Where the user took the food away, it starts as the scene does.
 3. **A choice of the model always loads the version**, also between Jones and Extended. The drawing of the user stays. Changes of the
    user go, the notice says so, and Back in the browser brings them back. Before, such changes stayed between Jones and
    Extended. One rule for all three is easier to understand, and values of one model can fail on another.
-4. **Settings without a scene** are made from those that run now, by the same rules.
+4. **Settings without a scene** are made from those that run now, by the same rules. A grid shaped like the screen always has a size of the
+   panel: a link with another size opens on 1,536 cells.
 5. **The app says what it made.** The card names the model, and it says that the app made the settings and that no run was compared with an
    experiment. The name on the picture has the model as its mark. Such a version does not count as a change of the scene.
 6. **A link names the version** with `&v=` when it is not the scene of today. A link from before names none, and it opens as it did:
@@ -43,5 +47,8 @@ Jones model and made only small grains, and a scene on Slime mold kept a grid th
 - No scene changed its own settings, its model or its look.
 - **Limit:** a made version lives and looks whole, but it can miss what the scene was made for. Turing spots on Slime mold is a net, and the
   slime circuits on Jones compute nothing.
+- **Limit:** Electrotaxis on Slime mold loses its line. The strip of the start is as wide as all agents need, and those of Slime mold fill
+  the whole box. So nothing moves to the cathode.
+- **Limit:** without one agent per cell (WebGL2 without `EXT_float_blend`) a colony on Extended does not grow. The notice says so.
 - **Limit:** a made version has no texts of its own. The card shows those of the scene of today and says so.
 - **Limit:** the Supply reach of Slime mold follows the grid and does not know the ways of a maze. In the Snail maze it is too short.

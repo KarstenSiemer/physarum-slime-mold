@@ -1,6 +1,6 @@
 // The state of the card Video and its export (ADR 0123).
 import { capacityCount, gridSize } from '../../engine/sizing';
-import { RESOLUTIONS, ruleSet, sameLattice, type Lattice } from '../../model/params';
+import { RESOLUTIONS, RULE_SET_NAME, ruleSet, sameLattice, type Lattice } from '../../model/params';
 import { figureLattice, presetById } from '../../model/presets';
 import {
   app,
@@ -270,9 +270,12 @@ export function youTubeText(): string {
   const kind = model && scene?.group !== 'looks' ? 'a simulation of' : 'made with a simulation inspired by';
   const source = scene?.source.replace(/^Made/, 'made');
   const credit = creditOf(scene, app.rails);
+  const made = sceneNow()?.derived
+    ? `, on the model ${RULE_SET_NAME[ruleSet(app.settings)]} with settings that the app made`
+    : '';
   return [
     `${scene?.name ?? 'Custom settings'}, ${kind} the slime mold Physarum polycephalum`,
-    ...(source ? [`Source of the scene: ${source}${sceneChanged() ? ', with changes' : ''}`] : []),
+    ...(source ? [`Source of the scene: ${source}${made}${sceneChanged() ? ', with changes' : ''}`] : []),
     `Seed ${app.settings.seed}, ${film.steps} step${film.steps === 1 ? '' : 's'} per picture, ${FPS} pictures per second`,
     location.href,
     ...(credit ? [credit] : []),

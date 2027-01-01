@@ -8,7 +8,17 @@ import {
   slimeBytesPerCell,
 } from '../engine/sizing';
 import { derive } from './derive';
-import { constrain, JOINED_MODEL, longSide, offJoined, ruleSet, RULE_SETS, runsAsJones, type Settings } from './params';
+import {
+  constrain,
+  JOINED_MODEL,
+  longSide,
+  offJoined,
+  RESOLUTIONS,
+  ruleSet,
+  RULE_SETS,
+  runsAsJones,
+  type Settings,
+} from './params';
 import {
   figureLattice,
   PRESETS,
@@ -52,7 +62,9 @@ describe('the version of a scene on each model (ADR 0144)', () => {
         s.strains.map((st) => st.color),
         at,
       ).toEqual(was.strains.slice(0, m === 'jones' ? 1 : undefined).map((st) => st.color));
-      expect(s.layout === was.layout || (s.layout === 'food' && ruleSet(was) === 'joined'), at).toBe(true);
+      // A colony starts on a food. Jones' networks do not grow, so they do not start on a small place.
+      const starts = [was.layout, ...(ruleSet(was) === 'joined' ? ['food'] : []), ...(m === 'jones' ? ['mixed'] : [])];
+      expect(starts, at).toContain(s.layout);
     }
   });
 
@@ -111,10 +123,29 @@ describe('the version of a scene on each model (ADR 0144)', () => {
       if (was.collisions || (m === 'extended' && ruleSet(was) === 'extended')) continue;
       expect([s.collisions, s.strains[0]?.stepSize], `${p.id} on ${m}`).toEqual([true, 1]);
     }
-    // A colony grows where there is food, and a full dish of agents makes a net without it.
+    // A colony grows where there is food. Without food the agents make a net: they need room for it from the start.
     expect(on('living-dish', 'jones')).toMatchObject({ growth: true, layout: 'food', lattice: [448, 448] });
     expect(on('living-dish', 'extended')).toMatchObject({ growth: true, flow: true, layout: 'food' });
-    expect(on('closed-rim', 'jones')).toMatchObject({ growth: false, density: 0.15, lattice: [512, 512] });
+    expect(on('closed-rim', 'jones')).toMatchObject({
+      growth: false,
+      density: 0.15,
+      layout: 'mixed',
+      lattice: [512, 512],
+    });
+  });
+
+  // The panel and the links know only the sizes of RESOLUTIONS: a link with another one opens on 1,536 cells.
+  it('takes a size of the panel for a grid shaped like the screen', () => {
+    const maze = presetById('maze')?.settings();
+    if (!maze) throw new Error('no Maze');
+    for (const from of RULE_SETS)
+      for (const resolution of RESOLUTIONS)
+        for (const to of RULE_SETS)
+          for (const food of [true, false]) {
+            const s = derive({ ...derive(maze, from, true), resolution }, to, food);
+            expect(RESOLUTIONS, `${from} ${resolution} to ${to}`).toContain(s.resolution);
+          }
+    expect(derive(derive(maze, 'joined', true), 'extended', true).resolution).toBe(512);
   });
 
   it('takes the settings of before a move first, and the nearest ones for the third model', () => {

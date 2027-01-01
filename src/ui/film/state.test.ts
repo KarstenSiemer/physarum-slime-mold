@@ -82,6 +82,16 @@ it('claims no slime mold for a look, and names its source', async () => {
   expect(youTubeText()).toContain('Source of the scene: Fogleman 2020, with changes\n');
 });
 
+// The source is a paper, and its authors did not choose the settings that the app made for another model (ADR 0144).
+it('says when the app made the settings of the scene', async () => {
+  const { app, loadPreset, youTubeText } = await fresh();
+  loadPreset('spots', 'joined');
+  const made = 'on the model Slime mold with settings that the app made';
+  expect(youTubeText()).toContain(`Fig. 16 (top), ${made}\n`);
+  app.settings.density /= 2;
+  expect(youTubeText()).toContain(`, ${made}, with changes\n`);
+});
+
 it('starts with the speed of the scene, and keeps the steps that the user chose for it', async () => {
   const { closeVideo, film, loadPreset, openVideo } = await fresh();
   loadPreset('closed-rim'); // 60 steps per second

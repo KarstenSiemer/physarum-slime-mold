@@ -102,8 +102,8 @@ and the Slime gate after 4,000. Several strains on Slime mold lie on each other 
 | Jones      | three-strains    | 512 × 320   | 24,576                             | 29 %              |            |
 | Jones      | wide-weave       | 512 × 288   | 22,118                             | 29 %              |            |
 | Jones      | two-strains      | 512 × 320   | 24,576                             | 31 %              |            |
-| Jones      | closed-rim       | 512 × 512   | 5,412                              | 10 %              |            |
-| Jones      | siege            | 512 × 512   | 5,412                              | 8 %               |            |
+| Jones      | closed-rim       | 512 × 512   | 39,322                             | 32 %              |            |
+| Jones      | siege            | 512 × 512   | 39,322                             | 26 %              |            |
 | Jones      | cyclones         | 512 × 320   | 24,576                             | 31 %              |            |
 | Jones      | dunes            | 512 × 320   | 24,576                             | 31 %              |            |
 | Jones      | dot-grid         | 512 × 320   | 24,576                             | 31 %              |            |

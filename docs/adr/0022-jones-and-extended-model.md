@@ -12,6 +12,7 @@
 - Extended by ADR 0109 (2026-12-21): rules of the extended model for agents that share cells.
 - Extended by ADR 0118 (2026-12-24): presets of single strains, in the extended model only.
 - Extended by [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (2026-12-27): a third model, worked out from the settings.
+- Extended by [ADR 0144](0144-every-scene-in-every-model.md) (2027-01-01): every scene has a full set of settings for every model.
 
 ## Context
 
