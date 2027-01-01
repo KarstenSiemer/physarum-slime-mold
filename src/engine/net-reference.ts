@@ -33,7 +33,7 @@ export function netCell(strains: readonly Field[], x: number, y: number, n: NetL
     for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) mean += Math.max(trail(x + dx, y + dy), 0) / 9;
     const above = here - mean;
     const level = Math.max(here + (above < 0 ? 2 : n.ridge) * above, 0);
-    const edge = smoothstep(0.5, 4, level / (n.marks[i] ?? 1));
+    const edge = smoothstep(1, 6, level / (n.marks[i] ?? 1));
     return edge * (n.lowest * n.white + (1 - n.lowest) * level) * n.exposure;
   });
   const total = lines.reduce((a, b) => a + b, 0);

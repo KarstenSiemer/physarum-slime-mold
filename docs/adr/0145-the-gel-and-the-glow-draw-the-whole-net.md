@@ -43,7 +43,7 @@ switch: a picture that leaves out plasm is a fault and no taste. For each cell a
    holds less.
 2. **The gaps.** A cell below the mean of the 3 × 3 cells around it goes down by twice the difference. Fine traces lifts a
    cell above that mean by up to the difference once more.
-3. **The height.** A line begins at 0.5 marks and is whole at 4. The thinnest has 0.1 of the height of white (0.05 in the
+3. **The height.** A line begins at 1 mark and is whole at 6. The thinnest has 0.1 of the height of white (0.05 in the
    glow and on paper), and the height grows with the trail from there. There is no black level.
 4. **Strains that meet** show by their own shares, h² / Σh. The strongest gives the colour, and it does not turn to mud.
 5. **The gel is always clear** (Clear thin gel at 1) and fades out between the heights 0.01 and 0.2, so a film of few agents is
@@ -63,20 +63,26 @@ out from the ground, "gaps" the share of the pixels away from agents that stay g
 
 | Scene         | Gel, lines before | now   | Gel, gaps before | now   | Glow, lines before | now   |
 | ------------- | ----------------- | ----- | ---------------- | ----- | ------------------ | ----- |
-| `rivals`      | 0.508             | 1.000 | 1.000            | 0.994 | 0.561              | 1.000 |
-| Living dish   | 0.643             | 0.997 | 1.000            | 0.990 | 0.860              | 1.000 |
-| Wide weave    | 0.720             | 0.962 | 0.999            | 0.995 | 0.957              | 0.999 |
-| Cyclones      | 0.537             | 0.821 | no measure       |       | 0.683              | 0.879 |
-| Three strains | 0.848             | 0.904 | 0.932            | 0.894 | 0.861              | 0.918 |
-| Siege         | 0.861             | 0.921 | 0.999            | 0.950 | 1.000              | 0.998 |
-| Closed rim    | 0.970             | 0.997 | 0.999            | 0.985 | 1.000              | 1.000 |
-| Two strains   | 0.969             | 0.998 | 0.979            | 0.971 | 0.998              | 1.000 |
+| `rivals`      | 0.508             | 0.999 | 1.000            | 0.998 | 0.561              | 1.000 |
+| Living dish   | 0.643             | 0.992 | 1.000            | 0.998 | 0.860              | 1.000 |
+| Wide weave    | 0.720             | 0.913 | 0.999            | 0.998 | 0.957              | 0.994 |
+| Cyclones      | 0.537             | 0.784 | no measure       |       | 0.683              | 0.851 |
+| Three strains | 0.848             | 0.920 | 0.932            | 0.927 | 0.861              | 0.904 |
+| Siege         | 0.861             | 0.891 | 0.999            | 0.959 | 1.000              | 0.990 |
+| Closed rim    | 0.970             | 0.994 | 0.999            | 0.996 | 1.000              | 1.000 |
+| Two strains   | 0.969             | 0.997 | 0.979            | 0.974 | 0.998              | 1.000 |
 
 What still does not show are mostly single agents that walk alone. The gaps of Cyclones have no number: the slime lights its
 ground unevenly.
 
-The jitter while a scene runs, of 255 per channel: Closed rim 1.8 before and 2.4 now, Living dish 2.7 and 3.3, Three
-strains 4.2 and 2.7 (gel). Agents only has 13 to 26.
+In the glow of `rivals` the few gaps are 1 to 2 cells wide, and the light of the lines beside them fills them (0.998 before,
+0.03 now). An edge from 0.5 to 4 marks kept a little more of single agents, but it drew crumbs and fat lines.
+
+The jitter while a scene runs, of 255 per channel, in the gel: Closed rim 1.9 before and 2.4 now, Living dish 2.8 and 3.2,
+Three strains 2.3 and 2.6. Agents only has 13 to 26 (`flicker`).
+
+The time of a frame at 1200 × 1200 on WebGPU (M3 Pro, in turns, beside other work on the GPU): the gel of Closed rim 5.4 ms
+before and 4.8 now, Living dish 6.0 and 6.2; WebGL2 7.2 and 6.1, and 5.3 and 5.8 (`time`).
 
 ## Consequences
 

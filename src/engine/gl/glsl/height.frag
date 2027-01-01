@@ -49,7 +49,7 @@ float levelAt(ivec2 c) {
 }
 
 // ---- The whole net (ADR 0145, see render.wgsl) ----
-const vec2 NET_EDGE = vec2(0.5, 4.0); // a line begins and is whole at these numbers of marks
+const vec2 NET_EDGE = vec2(1.0, 6.0); // a line begins and is whole at these numbers of marks
 const float NET_VALLEY = 2.0;         // how much deeper a cell below the mean of the 3 × 3 cells around it gets
 
 vec4 strandAt(ivec2 c) { return max(trailAt(c) * V.gains, vec4(0.0)); }

@@ -1,11 +1,11 @@
 // The flicker of the gel and the glow while the scene runs, with the looks of the scene and with those of before ADR
 // 0113 (measure.ts flicker()). The frames run and measure the levels as those of the app do. It writes out/flicker.jsonl.
-// Variables: VITE_LOOK_RUNS (a list of scene:steps per frame).
+// Variables: VITE_LOOK_RUNS (a list of scene:steps per frame), VITE_LOOK_TAG (the name of the file).
 import { it } from 'vitest';
 import type { View } from '../../src/engine/types';
 import type { Settings } from '../../src/model/params';
 import { flicker } from './measure';
-import { BEFORE, BLOOM_BEFORE, levelsOf, list, picture, PLAIN, round, saveRows, start } from './run';
+import { BEFORE, BLOOM_BEFORE, levelsOf, list, option, picture, PLAIN, round, saveRows, start } from './run';
 
 const RUNS = list('RUNS', 'closed-rim:1,closed-rim:4,siege:16,dot-grid:2,dunes:2');
 const WARM = 60;
@@ -29,6 +29,8 @@ it('measures the flicker of the looks', async () => {
         { style, look: 'before', patch: { ...before, style } },
         { style, look: 'plain', patch: { ...PLAIN, style } },
         { style, look: 'scene', patch: { style } },
+        // The levels of before the whole net (ADR 0145).
+        { style, look: 'levels', patch: { style, collisions: true } },
       ]),
     ];
     const shots = looks.map(() => [] as Uint8ClampedArray[]);
@@ -47,5 +49,5 @@ it('measures the flicker of the looks', async () => {
     }
     run.destroy();
   }
-  await saveRows('flicker', rows);
+  await saveRows(option('TAG', 'flicker'), rows);
 }, 3_600_000);

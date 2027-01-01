@@ -392,7 +392,7 @@ fn levelAt(c: vec2i) -> f32 {
 // While agents share cells, the gel, the glow and paper draw every line that Agents only shows. An agent leaves at least
 // V.marks of trail in its cell. So the level of the ground is that mark, for each strain alone, and not a share of the cells:
 // no cell with an agent lies below it. The thinnest line gets a height of its own, and a thicker one is higher.
-const NET_EDGE = vec2f(0.5, 4.0); // a line begins and is whole at these numbers of marks
+const NET_EDGE = vec2f(1.0, 6.0); // a line begins and is whole at these numbers of marks
 const NET_VALLEY = 2.0;           // how much deeper a cell below the mean of the 3 × 3 cells around it gets
 const NET_CLEAR = vec2f(0.01, 0.2); // the heights between which the gel ends: a soft edge, so a film of few agents is faint
 

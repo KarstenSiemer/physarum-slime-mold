@@ -429,7 +429,7 @@ A scene whose coast or lakes come from OpenStreetMap has `osmMap` in `src/model/
   samples counts too, and its frames start from the fixed gain as those of WebGPU do.
 - The whole net (ADR 0145, `src/engine/net.ts`): while agents share cells, the gel, the glow and paper have no black
   level. An agent leaves a known trail in its cell, its mark: the deposit, less the decay, times the share that the
-  diffusion leaves there. A line of a strain begins at half a mark and is whole at 4 marks. It then has at least a tenth
+  diffusion leaves there. A line of a strain begins at one mark and is whole at 6 marks. It then has at least a tenth
   of the height of white (a twentieth in the glow and on paper), and more trail makes it higher. A cell below the mean of
   the 3 × 3 cells around it goes down by twice the difference, so the gap between two lines stays open. Where strains
   meet, each shows by its own share, so the strongest one gives the colour. The height pass works this out once per cell
