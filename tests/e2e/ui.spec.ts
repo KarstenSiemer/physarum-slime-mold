@@ -107,14 +107,22 @@ test('Slime mold sets the values of the model, hides what it fixes, and Jones br
   const scene = page.getByRole('region', { name: 'Scene', exact: true });
   await expect(model.getByRole('option')).toHaveText([/^Slime mold /, /^Extended /, /^Jones /]);
   for (const name of ['Growth', 'Environment']) await page.locator('summary', { hasText: name }).click();
+  // The version on Slime mold has 768 × 768 cells: a step of it takes seconds with the software graphics of CI.
+  await page.evaluate(() => {
+    if (globalThis.physarum) globalThis.physarum.paused = true;
+  });
   await model.selectOption('joined');
-  await expect(page.getByRole('status')).toContainText('This scene has no settings for Slime mold');
+  await expect(page.getByRole('status')).toContainText('runs on Slime mold now, with settings that the app made');
   await page.waitForFunction(() => {
     const s = globalThis.physarum?.settings;
     return s?.trailGrowth === 0.01 && s.flow && !s.collisions && s.stepOrder === 'move-first';
   });
   await expect(model).toHaveValue('joined');
-  await expect(scene.getByText('changed', { exact: true })).toBeVisible();
+  // A version of the scene is no change: the card and the label on the canvas name its model.
+  await expect(scene.getByText('changed', { exact: true })).toBeHidden();
+  await expect(scene.getByText('This is the scene on the model Slime mold.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Scene: .*Slime mold$/ })).toBeVisible();
+  expect(await page.evaluate(() => globalThis.physarum?.settings.lattice)).toEqual([768, 768]);
   await page.locator('summary', { hasText: 'Flow' }).click();
   for (const name of ['Growth on the trail', 'Light stops growth', 'Capacity', 'Flow strength', 'Supply reach'])
     await expect(page.getByLabel(name, { exact: true })).toBeVisible();
@@ -198,6 +206,10 @@ test('Back brings back the settings that the choice Slime mold replaced', async 
   await field.press('Enter');
   await expect.poll(angle).toBe(61);
   const model = page.getByRole('combobox', { name: 'Model' });
+  // The version on Slime mold has 768 × 768 cells: a step of it takes seconds with the software graphics of CI.
+  await page.evaluate(() => {
+    if (globalThis.physarum) globalThis.physarum.paused = true;
+  });
   await model.selectOption('joined');
   await expect.poll(angle).toBe(37);
   await expect(page.getByRole('status')).toContainText('Back in the browser brings back the settings of before.');
@@ -231,7 +243,7 @@ test('a switch to Jones keeps strain A and says what went', async ({ page }) => 
   // The small scene: two strains without the rule, on the extended model.
   await expect(page.getByRole('combobox', { name: 'Model' })).toHaveValue('extended');
   await page.getByRole('combobox', { name: 'Model' }).selectOption('jones');
-  await expect(page.getByRole('status')).toContainText('It removed strain B and agents that share a cell.');
+  await expect(page.getByRole('status')).toContainText('This model has one strain.');
   await page.waitForFunction(() => {
     const s = globalThis.physarum?.settings;
     return s?.model === 'jones' && s.strains.length === 1 && s.collisions;

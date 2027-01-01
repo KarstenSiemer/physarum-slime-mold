@@ -48,7 +48,7 @@ export function forgetRuns() {
 }
 
 /** Whether the scene on this device is the one that the study measured. The inputs, the seed and the look are free. */
-const asMeasured = () => app.canCollide && app.lostLattice === null && !sceneChanged();
+const asMeasured = () => !app.sceneVersion && app.canCollide && app.lostLattice === null && !sceneChanged();
 
 /** Whether both inputs have a strain: with strain A or B removed, only one colony starts, and at the spot of x. */
 export const bothStrains = () => app.settings.strains.length > 1;

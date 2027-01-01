@@ -16,6 +16,7 @@ model and measure the result. They change nothing in `src/`.
 | `window.ts`               | Does a net without food get coarser, in the window of Baumgarten 2015?                                        |
 | `net.ts`, `maze.ts`       | The graph of the thick tubes, and the ways of a maze. `net.test.ts` checks the graph on drawn pictures        |
 | `dump.ts`                 | Reads the dumps of a run                                                                                      |
+| `life.sh`                 | Do the versions live that the app makes for a model (ADR 0144)? `life.md` has the result                      |
 
 ## How to run
 

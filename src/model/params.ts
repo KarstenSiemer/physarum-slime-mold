@@ -622,7 +622,7 @@ export const repellentSpec = {
 /** Help for the model choice (ADR 0022); Learn → Controls lists it with the sliders. */
 export const modelHelp = {
   label: 'Model',
-  help: 'Three models. Slime mold is this app’s own model of the organism, with one fixed set of rules: agents share cells, the colony grows, the flow in the tubes decides which of them stay, and the colony turns away from its own slime. That a colony grows on its own trail is an invention of this app: no paper gives such a rule. The model is new. It passes the experiment with the Y-maze: the colony takes the arm without slime first. Many experiments are not done with it yet, and most scenes still run on Extended or Jones. Extended has every other rule as a switch, to try things: Jones’ rules and those of this app, with one agent per cell or with agents that share a cell. Jones has only the rules that Jeff Jones published: one strain, one agent per cell, and food and repellents in the trail map. Your food, light and walls stay when you change the model. On the way to Slime mold and back, the settings that the scene has for the model load. If the scene has none for Slime mold, the app sets the values of the model, and the scene can then run worse than on its own model. Between Jones and Extended your settings stay, as far as the model has them. Only a scene with an earlier version for the model loads that version. With Scent decay 0.1, a strain decay of 0.1 and Trail saturation 0, Extended runs a scene of Jones exactly as Jones does, until you paint a wall or use the Cut tool. Every scene of Jones has a decay of 0.1.',
+  help: 'Three models. Slime mold is this app’s own model of the organism, with one fixed set of rules: agents share cells, the colony grows, the flow in the tubes decides which of them stay, and the colony turns away from its own slime. That a colony grows on its own trail is an invention of this app: no paper gives such a rule. The model is new. It passes the experiment with the Y-maze: the colony takes the arm without slime first. Many experiments are not done with it yet, and most scenes still run on Extended or Jones. Extended has every other rule as a switch, to try things: Jones’ rules and those of this app, with one agent per cell or with agents that share a cell. Jones has only the rules that Jeff Jones published: one strain, one agent per cell, and food and repellents in the trail map. Your food, light and walls stay when you change the model. All other settings change, so that the scene runs on the model: the scene loads its own settings for it, or the app makes them from those of the scene. Settings that the app made can show less than the scene was made for, and the card says so. Back in the browser brings your settings back. With Scent decay 0.1, a strain decay of 0.1 and Trail saturation 0, Extended runs a scene of Jones exactly as Jones does, until you paint a wall or use the Cut tool. Every scene of Jones has a decay of 0.1.',
   ref: 'Jones 2010; Adamatzky and Jones 2010; Jones and Adamatzky 2014; Jones and Adamatzky 2015',
 } as const;
 
@@ -863,7 +863,7 @@ export const ruleSet = (s: Settings): RuleSet => (joinedOn(s) ? 'joined' : s.mod
 export const RULE_SET_NAME: Record<RuleSet, string> = { joined: 'Slime mold', extended: 'Extended', jones: 'Jones' };
 
 /**
- * The joined model (ADR 0133, ADR 0134, ADR 0138): the scene Living dish and the switch to Slime mold (toJoined()) read
+ * The joined model (ADR 0133, ADR 0134, ADR 0138): the scene Living dish and the versions on Slime mold (toJoined(), derive.ts) read
  * this one table.
  * - `fixed`: what the model fixes. The panel offers no control for it under Slime mold.
  * - `start`: the values that the runs of the model chose. The panel shows a slider for each.
@@ -913,6 +913,24 @@ export const JOINED_MODEL = {
     deposit: 5,
   },
 } as const satisfies { fixed: Partial<Settings>; start: Partial<Settings>; side: number; agent: Partial<Strain> };
+
+/**
+ * The look of the scenes Closed rim and Living dish (ADR 0113): in clear gel the thick tubes and the crown stand out from the thin sheet around them, and
+ * the net in the holes is open. A weak bloom keeps the holes dark in the glow. The finest lines of the net show as lines
+ * and not as little balls, and the tubes look round (ADR 0116).
+ */
+export const RIM_LOOK = { clearGel: 1, fineTraces: 1, relief: 1, bloom: 0.3 };
+
+/**
+ * The view of the joined model. The picture does not show the slime: its film turns the holes grey (ADR 0110). Nor does it
+ * colour the tubes by their flow.
+ */
+export const JOINED_LOOK = {
+  ...RIM_LOOK,
+  showSlime: false,
+  showTubes: false,
+  speed: 60,
+} as const satisfies Partial<Settings>;
 
 /** The cells on the long side of the grid, or of its lattice. */
 export const longSide = ({ lattice, resolution }: Pick<Settings, 'lattice' | 'resolution'>) =>
@@ -1410,7 +1428,7 @@ export function withoutRule(s: Settings): Settings {
 
 /**
  * The settings in Jones' model: strain A alone, which follows or flees its own trail with weight 1, one agent per
- * cell (withRule()), one mean per step, and the bound values of asJones(). The panel's switch to Jones uses it.
+ * cell (withRule()), one mean per step, and the bound values of asJones(). derive.ts uses it for the version of a scene on Jones (ADR 0144).
  */
 export function toJones(s: Settings): Settings {
   const st = s.strains[0] ?? defaultStrain(0);
@@ -1422,7 +1440,7 @@ export function toJones(s: Settings): Settings {
 /**
  * The settings in the joined model (ADR 0138): its rules and its values (JOINED_MODEL), and its agent in every strain. A
  * strain keeps its color, its share of the agents and its weights on the other strains, and it follows its own trail.
- * The panel's switch to Slime mold uses it in a scene that has no settings of its own for the model.
+ * A scene without settings for the model gets them from derive.ts, which uses it (ADR 0144).
  */
 export function toJoined(s: Settings): Settings {
   const { fixed, start, side, agent } = JOINED_MODEL;
