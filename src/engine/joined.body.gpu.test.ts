@@ -743,7 +743,8 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
 
 // A net at rest has a closed skin around its tubes and slime beside them (ADR 0143). It must join a new food all the same.
 // Without the smell some plasm still comes through the skin by chance: over 12 seeds it reached the food after 80 to 880 steps, 460 in
-// the median, and with the smell after 60 or 80. So the test counts the runs that reach it within 100 steps.
+// the median, and with the smell after 60 or 80. A step costs up to a second on a slow runner of CI, so the test has one seed: both
+// backends give the same agents, and with the seeds 1 to 6 each gave 60 or 80 steps with the smell and none within 100 without it.
 it.each(Object.entries(BACKENDS))(
   'a net at rest on %s grows an arm to a new food 26 cells beside its tube',
   async (_kind, create) => {
@@ -758,7 +759,8 @@ it.each(Object.entries(BACKENDS))(
       [48, 46],
     ].map(([x = 0, y = 0]) => [{ kind: 'food', from: [x, y], to: [x, y], radius: 4 }]);
     const backend = await create(document.createElement('canvas'));
-    const run = async (smells: boolean, seed: number) => {
+    const seed = 1;
+    const run = async (smells: boolean) => {
       const sim = await backend.createSim({ ...s, seed }, w, h, 4000);
       sim.foodSites(flowSites(foods, w, h, 'box'));
       sim.paint(foods.flat());
@@ -781,10 +783,10 @@ it.each(Object.entries(BACKENDS))(
       sim.writeTrail(trail);
       const smell = new Float32Array(w * h * 2);
       for (let k = 0; k < 9; k++) smell[((45 + Math.floor(k / 3) - 1) * w + 47 + (k % 3) - 1) * 2] = JOINED.smell;
-      // Else the food starts to smell now. After 100 steps the smell is 25 at the food, so it reaches 6 cells far.
+      // Else the food starts to smell now. After 80 steps the smell is 20 at the food, so it reaches 6 cells far.
       if (smells) sim.writeSmell(smell);
       let covered = -1;
-      while (sim.step < 100 && covered < 0) {
+      while (sim.step < 80 && covered < 0) {
         sim.run(20);
         const flow = await sim.readFlow();
         const near = (c: number) => Math.hypot((c % w) - 47.5, Math.floor(c / w) - 45.5) < 3;
@@ -793,13 +795,9 @@ it.each(Object.entries(BACKENDS))(
       sim.destroy();
       return covered;
     };
-    const reached = [0, 0];
-    for (let seed = 1; seed <= 3; seed++)
-      for (const [i, smells] of [true, false].entries())
-        if ((await run(smells, seed)) > 0) reached[i] = (reached[i] ?? 0) + 1;
-    expect(reached[0]).toBe(3);
+    expect(await run(true)).toBeGreaterThan(0);
     // Without the smell its skin holds the net in for longer.
-    expect(reached[1]).toBeLessThan(2);
+    expect(await run(false)).toBe(-1);
     backend.destroy();
   },
   480_000,
@@ -810,7 +808,7 @@ it.each(Object.entries(BACKENDS))(
 // of the agents' layout holds 19 agents, so slots without an agent move too. The dish is small and the run short, since a runner of
 // CI needs four times as long for a step as a Mac with the same software graphics: 500 steps on 144 × 144 cells took half of a shard.
 it.each(Object.entries(BACKENDS))(
-  'the joined rules give the same state on %s after 200 steps, with the agents sorted and unsorted',
+  'the joined rules give the same state on %s after 80 steps, with the agents sorted and unsorted',
   async (_kind, create) => {
     const s = scene({
       boundary: 'dish',
@@ -833,7 +831,7 @@ it.each(Object.entries(BACKENDS))(
       sim.sortInterval = sortInterval;
       sim.foodSites(flowSites(foods, 96, 96, 'dish'));
       sim.paint(foods.flat());
-      sim.run(180);
+      sim.run(60);
       // Most of the net starves, so its plasm goes back.
       const flow = await sim.readFlow();
       for (let c = 0; c < 96 * 96; c++) if (Math.abs((c % 96) - 38) < 14) flow[c * 4] = 0.001;

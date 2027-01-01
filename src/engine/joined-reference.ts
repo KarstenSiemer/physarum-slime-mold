@@ -1,5 +1,5 @@
 // CPU mirror of the joined rules (agents.wgsl `//#if TRAIL` and `//#if BACK`; agents.frag and tools.glsl TRAIL and BACK;
-// ADR 0133, ADR 0143), for tests only: joined.gpu.test.ts checks both backends against it. It covers a grid without a tool,
+// ADR 0133, ADR 0143), for tests only: joined.body.gpu.test.ts checks both backends against it. It covers a grid without a tool,
 // and walls and light only for the hops of the way back: the others have tests of what they do.
 import type { Settings } from '../model/params';
 import { FLOW, pcg } from './flow';

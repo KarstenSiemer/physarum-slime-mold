@@ -100,7 +100,7 @@ const STARVED = 'no child be born onto starved ground';
 const [STARVED_GPU, STARVED_GL] = [`webgpu .*${STARVED}`, `webgl2 .*${STARVED}`];
 
 /** The joined rules and their solver (ADR 0143): the two files of their tests, with a space between them. */
-const JOINED_SPEC = 'src/engine/joined.gpu.test.ts src/engine/joined.solver.gpu.test.ts';
+const JOINED_SPEC = 'src/engine/joined.body.gpu.test.ts src/engine/joined.solver.gpu.test.ts';
 const JOINED_TS = 'src/engine/joined.ts';
 /** The tests of the smell of new food (ADR 0143): the solver, the plasm that follows it, and a reset. */
 const SMELL_W = 'solver of the joined rules on webgpu.*(smell|front|open food)';

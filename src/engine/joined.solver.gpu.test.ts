@@ -1,6 +1,6 @@
 // The solver of the joined rules (ADR 0143) on both backends, in Chromium with real GPU APIs (ADR 0010): the stored flux, the sleeping
 // blocks and the smell of new food. flow-reference.ts is the CPU copy that this file compares with. It is a file of its own, so
-// that CI can run it in another part than joined.gpu.test.ts: the two take more than half of a part together (ADR 0128).
+// that CI can run it in another part than joined.body.gpu.test.ts: the two take more than half of a part together (ADR 0128).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultStrain, type Settings } from '../model/params';
 import { program, readTarget, readUint4Target, target, textures, writeTarget } from './gl/gl';

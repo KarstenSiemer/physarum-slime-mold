@@ -1,4 +1,4 @@
-// What the GPU tests of the joined rules share (joined.gpu.test.ts and joined.solver.gpu.test.ts).
+// What the GPU tests of the joined rules share (joined.body.gpu.test.ts and joined.solver.gpu.test.ts).
 import { defaultSettings, defaultStrain, type Settings } from '../model/params';
 import { WebGl2Backend } from './gl/backend';
 import type { Backend } from './types';

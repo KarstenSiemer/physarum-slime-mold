@@ -1,5 +1,5 @@
 // The store of the flux with the joined rules (flux.ts, ADR 0143) and the CPU copy of their solver (flow-reference.ts).
-// joined.gpu.test.ts compares the passes with both.
+// joined.body.gpu.test.ts compares the passes with both.
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, defaultStrain, type Settings } from '../model/params';
 import { packFlow } from './flow';

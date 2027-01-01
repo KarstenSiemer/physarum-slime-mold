@@ -1370,65 +1370,65 @@ Only the test of this solver compares the bytes of the two backends; the ADRs qu
 
 All in `src/engine/sim.gpu.test.ts` on both backends unless another file is named.
 
-| Rule                                    | Test                                                                                                                            |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Order of a step, both orders, step 0    | "the order of a step" (four tests)                                                                                              |
-| Turning (7.4)                           | the agent rule: keeps, turns right, turns left, random turn, all sensors equal                                                  |
-| Moving and walls (7.5)                  | blocked by a wall; a step of 3 and of 8 cells; no slip through a corner                                                         |
-| Walls block sensors (7.3)               | "walls block sensors"; sensor wall check in the extended model only                                                             |
-| The 3 × 3 mean and the decay (6.1, 6.2) | "apply a periodic 3 × 3 mean, then × (1 − decay)"; rounding per order                                                           |
-| The mean window above 3 × 3 (6.1)       | "the mean window (ADR 0046)": windows 3, 5, 15 in wrap, box and dish with walls; `diffuse-reference.test.ts`                    |
-| Mass balance (6.2)                      | "balance mass with deposits"                                                                                                    |
-| Edges and walls in each model (6.3)     | "diffuse trail, food and light at the edges and walls as the CPU reference does"                                                |
-| Jones' one map (6.4)                    | "keep trail + scent − repellent equal to Jones' one trail map"                                                                  |
-| A repellent in the Jones model (6.4)    | "run a repellent in the Jones model as the extended model …"; "move the agents of the Jones model off a repellent source"       |
-| Electrodes (6.2, 6.4, 6.7, 10)          | "the electrode tool (ADR 0047)": the bytes, both lanes against the CPU reference, Tsuda's field, covered food, the line         |
-| Scent plateau and g (6.4)               | the plateau tests in each order; the scent against a CPU reference                                                              |
-| Covered food (6.5)                      | the covered food tests, also WebGL2 without float blending                                                                      |
-| Cut in the fields (6.6)                 | the cut clears the chemicals in the extended model only                                                                         |
-| K (6.8)                                 | turns with saturation against a CPU reference                                                                                   |
-| The slime field (6.9)                   | `slime.gpu.test.ts`: the stamps against the CPU copy; the life time; a reset; the Jones model; `slime-reference.test.ts`        |
-| The Slime tool (6.9)                    | `slime.gpu.test.ts`, "the brush": against the CPU copy; erase, wall and Clear; `engine-env.test.ts`: the repaint, the link      |
-| The amount of slime (6.9)               | `slime.gpu.test.ts`, "the amount of slime": against the CPU copy, step by step; the brush; a reset                              |
-| The film of the slime (design.md, 5)    | `slime.gpu.test.ts`, "the picture": against the CPU copy; no pixel changes with the film off; no byte of the simulation         |
-| The look of the electrodes (design.md)  | `electrode.gpu.test.ts`: the picture against the CPU copy; "of the electrode tool": the bytes of the outlines against it        |
-| One agent per cell (7.6)                | at most one agent per cell, none lost; determinism                                                                              |
-| Tools (7.2)                             | inoculate onto free cells; dead agents only; cut to free cells                                                                  |
-| The cut and a wall, extended (7.2)      | "bring the agents back into their colony": against `cut-reference.ts`; a moving cut; a cut and a wall over the whole colony     |
-| Under a wall, Jones model (7.2, 7.5)    | "agents under a painted wall": each one off the wall at its first open point, with its heading; outside a held cut; beside it   |
-| The cut and a wall with growth (7.1)    | "the cut and a painted wall while growth runs": the agents die, none lands in a closed room; placed with Gf 0 or growth off     |
-| Respawn and the cut (7.2)               | `flow.gpu.test.ts`, "respawn while the cut is held": no birth in the wound, with and without growth; outside it as before       |
-| Growth (9)                              | growth against the CPU copy in each arena; no child between two walls at a corner; intervals; one agent per cell                |
-| The territory (6.10, 7.2, 7.6, 9)       | `territory.gpu.test.ts`: moves, respawn and births only onto it, two strains; the owners and the push in each arena; the start  |
-| The corner of the push (6.10)           | `territory.gpu.test.ts`: no cell across a thin diagonal wall in 40 steps, both strains; `territory.test.ts`: the CPU copy       |
-| The sinks (6.11)                        | `sinks.gpu.test.ts`: rates, sums and state against the CPU copy in each arena with thin walls, the X of walls, births, a carry  |
-| The avoidance of slime (6.11)           | `sinks.gpu.test.ts`: the weights at a weight on slime of 0.3 and 1 and the reaches 2 and 4, against the CPU copy                |
-| The flow with the sinks (8.7)           | `flow-sinks.gpu.test.ts`: memory and pressure against the CPU copy, 2 strains in a dish with walls; a large R; the drift        |
-| The drift `take` (8.7)                  | `flow-sinks.gpu.test.ts`: the turns of 256 agents on and off the tubes against the CPU copy; a shift of the tubes moves no one  |
-| The paid births (9.1)                   | `paid.gpu.test.ts`: keys, rank, P, births, budget against the CPU copy, 2 strains, light; ties; a full budget on slime; below 1 |
-| The start territory (6.10, 10)          | `territory.gpu.test.ts`: the disc in each arena, with walls; `engine-env.test.ts`: the disc of each strain, the restart         |
-| No child onto starved ground (9)        | `flow.gpu.test.ts`: a growth step against the CPU copy with the memory of two strains, box and wrap; `growth-reference.test.ts` |
-| The mark of starved ground (8.4)        | `flow.gpu.test.ts`: a starved tube that vanishes leaves the floor, a fed one keeps its memory; ground recovers by the factor    |
-| The time of the mark (8.4)              | `flow.gpu.test.ts`: eight times the share at a Slime life time of 18 hours; `flow.test.ts`: the share of each life time         |
-| Flow (8)                                | `flow.gpu.test.ts`: both passes against the CPU copy, Kirchhoff, the dead end, the pressure limit, starvation and respawn rates |
-| The flow over 8 neighbours (8.1)        | `flow.gpu.test.ts`: both passes against the CPU copy, base 0.002; a diagonal vein over 8 and 4; no edge past a corner           |
-| Base and flux to the front (8.1, 8.7)   | `flow-sinks.gpu.test.ts`: the flow with the sinks, base 0.002 and k = 2, the drift at k = 2; `sinks.gpu.test.ts`: budget        |
-| The CPU copy over 8 neighbours (8.1)    | `research/front/research.test.ts`: the pressure and Q of the prototype with `stencil=8 solver=app`, to float32                  |
-| Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 7 cases; bytes 127 and 128; under light; tools; births; the sensors       |
-| The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
-| The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; the walls of tubes; the way home; Rest; light; `joined.test.ts`      |
-| The solver of the joined rules (8.9)    | `joined.solver.gpu.test.ts`: 20 steps against the CPU copy; Kirchhoff; blocks at rest; Reset; `flux.test.ts`                    |
-| The smell of new food (8.9, rule 9)     | `joined.solver.gpu.test.ts`: 30 steps and any state against the CPU copy; the reach; one front; `joined.gpu.test.ts`: the plasm |
-| The wall of a tube (8.9, rule 7)        | `joined.solver.gpu.test.ts`: every kind of tube against the CPU copy; `joined.test.ts`; its picture: `tubes.gpu.test.ts`        |
-| The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                |
-| Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link      |
-| The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                  |
-| A colony for each strain (10)           | `engine.gpu.test.ts`: three strains in the Foraging maze start two colonies on the two foods                                    |
-| A flow per strain (7.1, 7.2, 8, 9)      | `flow.gpu.test.ts`: no flux between two strains; starvation, respawn and growth by the memory of the own strain                 |
-| Thick trail, uneven steps (7.8)         | `thick.gpu.test.ts`: agents against the CPU copy; the look ahead over a seam and a wall; the limits of 64 and 8 cells           |
-| The limit of a crowd (6.12)             | `thick.gpu.test.ts`: the trail against the CPU copy in both orders, 0 to 2 passes, with and without covered food                |
-| The gate of shared cells (6.12, 7.8)    | `thick.gpu.test.ts`: no byte changes with one agent per cell or in the Jones model; `params.test.ts`, `pack.test.ts`            |
-| Scale grows with SO                     | the network scale test (Jones 2010, Fig. 10)                                                                                    |
+| Rule                                    | Test                                                                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Order of a step, both orders, step 0    | "the order of a step" (four tests)                                                                                               |
+| Turning (7.4)                           | the agent rule: keeps, turns right, turns left, random turn, all sensors equal                                                   |
+| Moving and walls (7.5)                  | blocked by a wall; a step of 3 and of 8 cells; no slip through a corner                                                          |
+| Walls block sensors (7.3)               | "walls block sensors"; sensor wall check in the extended model only                                                              |
+| The 3 × 3 mean and the decay (6.1, 6.2) | "apply a periodic 3 × 3 mean, then × (1 − decay)"; rounding per order                                                            |
+| The mean window above 3 × 3 (6.1)       | "the mean window (ADR 0046)": windows 3, 5, 15 in wrap, box and dish with walls; `diffuse-reference.test.ts`                     |
+| Mass balance (6.2)                      | "balance mass with deposits"                                                                                                     |
+| Edges and walls in each model (6.3)     | "diffuse trail, food and light at the edges and walls as the CPU reference does"                                                 |
+| Jones' one map (6.4)                    | "keep trail + scent − repellent equal to Jones' one trail map"                                                                   |
+| A repellent in the Jones model (6.4)    | "run a repellent in the Jones model as the extended model …"; "move the agents of the Jones model off a repellent source"        |
+| Electrodes (6.2, 6.4, 6.7, 10)          | "the electrode tool (ADR 0047)": the bytes, both lanes against the CPU reference, Tsuda's field, covered food, the line          |
+| Scent plateau and g (6.4)               | the plateau tests in each order; the scent against a CPU reference                                                               |
+| Covered food (6.5)                      | the covered food tests, also WebGL2 without float blending                                                                       |
+| Cut in the fields (6.6)                 | the cut clears the chemicals in the extended model only                                                                          |
+| K (6.8)                                 | turns with saturation against a CPU reference                                                                                    |
+| The slime field (6.9)                   | `slime.gpu.test.ts`: the stamps against the CPU copy; the life time; a reset; the Jones model; `slime-reference.test.ts`         |
+| The Slime tool (6.9)                    | `slime.gpu.test.ts`, "the brush": against the CPU copy; erase, wall and Clear; `engine-env.test.ts`: the repaint, the link       |
+| The amount of slime (6.9)               | `slime.gpu.test.ts`, "the amount of slime": against the CPU copy, step by step; the brush; a reset                               |
+| The film of the slime (design.md, 5)    | `slime.gpu.test.ts`, "the picture": against the CPU copy; no pixel changes with the film off; no byte of the simulation          |
+| The look of the electrodes (design.md)  | `electrode.gpu.test.ts`: the picture against the CPU copy; "of the electrode tool": the bytes of the outlines against it         |
+| One agent per cell (7.6)                | at most one agent per cell, none lost; determinism                                                                               |
+| Tools (7.2)                             | inoculate onto free cells; dead agents only; cut to free cells                                                                   |
+| The cut and a wall, extended (7.2)      | "bring the agents back into their colony": against `cut-reference.ts`; a moving cut; a cut and a wall over the whole colony      |
+| Under a wall, Jones model (7.2, 7.5)    | "agents under a painted wall": each one off the wall at its first open point, with its heading; outside a held cut; beside it    |
+| The cut and a wall with growth (7.1)    | "the cut and a painted wall while growth runs": the agents die, none lands in a closed room; placed with Gf 0 or growth off      |
+| Respawn and the cut (7.2)               | `flow.gpu.test.ts`, "respawn while the cut is held": no birth in the wound, with and without growth; outside it as before        |
+| Growth (9)                              | growth against the CPU copy in each arena; no child between two walls at a corner; intervals; one agent per cell                 |
+| The territory (6.10, 7.2, 7.6, 9)       | `territory.gpu.test.ts`: moves, respawn and births only onto it, two strains; the owners and the push in each arena; the start   |
+| The corner of the push (6.10)           | `territory.gpu.test.ts`: no cell across a thin diagonal wall in 40 steps, both strains; `territory.test.ts`: the CPU copy        |
+| The sinks (6.11)                        | `sinks.gpu.test.ts`: rates, sums and state against the CPU copy in each arena with thin walls, the X of walls, births, a carry   |
+| The avoidance of slime (6.11)           | `sinks.gpu.test.ts`: the weights at a weight on slime of 0.3 and 1 and the reaches 2 and 4, against the CPU copy                 |
+| The flow with the sinks (8.7)           | `flow-sinks.gpu.test.ts`: memory and pressure against the CPU copy, 2 strains in a dish with walls; a large R; the drift         |
+| The drift `take` (8.7)                  | `flow-sinks.gpu.test.ts`: the turns of 256 agents on and off the tubes against the CPU copy; a shift of the tubes moves no one   |
+| The paid births (9.1)                   | `paid.gpu.test.ts`: keys, rank, P, births, budget against the CPU copy, 2 strains, light; ties; a full budget on slime; below 1  |
+| The start territory (6.10, 10)          | `territory.gpu.test.ts`: the disc in each arena, with walls; `engine-env.test.ts`: the disc of each strain, the restart          |
+| No child onto starved ground (9)        | `flow.gpu.test.ts`: a growth step against the CPU copy with the memory of two strains, box and wrap; `growth-reference.test.ts`  |
+| The mark of starved ground (8.4)        | `flow.gpu.test.ts`: a starved tube that vanishes leaves the floor, a fed one keeps its memory; ground recovers by the factor     |
+| The time of the mark (8.4)              | `flow.gpu.test.ts`: eight times the share at a Slime life time of 18 hours; `flow.test.ts`: the share of each life time          |
+| Flow (8)                                | `flow.gpu.test.ts`: both passes against the CPU copy, Kirchhoff, the dead end, the pressure limit, starvation and respawn rates  |
+| The flow over 8 neighbours (8.1)        | `flow.gpu.test.ts`: both passes against the CPU copy, base 0.002; a diagonal vein over 8 and 4; no edge past a corner            |
+| Base and flux to the front (8.1, 8.7)   | `flow-sinks.gpu.test.ts`: the flow with the sinks, base 0.002 and k = 2, the drift at k = 2; `sinks.gpu.test.ts`: budget         |
+| The CPU copy over 8 neighbours (8.1)    | `research/front/research.test.ts`: the pressure and Q of the prototype with `stencil=8 solver=app`, to float32                   |
+| Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 7 cases; bytes 127 and 128; under light; tools; births; the sensors        |
+| The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`      |
+| The joined rules (8.9)                  | `joined.body.gpu.test.ts`: agent by agent against the CPU copy; the walls of tubes; the way home; Rest; light; `joined.test.ts`  |
+| The solver of the joined rules (8.9)    | `joined.solver.gpu.test.ts`: 20 steps against the CPU copy; Kirchhoff; blocks at rest; Reset; `flux.test.ts`                     |
+| The smell of new food (8.9, rule 9)     | `joined.solver.gpu.test.ts`: 30 steps and any state, as the CPU copy; the reach; one front; `joined.body.gpu.test.ts`: the plasm |
+| The wall of a tube (8.9, rule 7)        | `joined.solver.gpu.test.ts`: every kind of tube against the CPU copy; `joined.test.ts`; its picture: `tubes.gpu.test.ts`         |
+| The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                 |
+| Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link       |
+| The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                   |
+| A colony for each strain (10)           | `engine.gpu.test.ts`: three strains in the Foraging maze start two colonies on the two foods                                     |
+| A flow per strain (7.1, 7.2, 8, 9)      | `flow.gpu.test.ts`: no flux between two strains; starvation, respawn and growth by the memory of the own strain                  |
+| Thick trail, uneven steps (7.8)         | `thick.gpu.test.ts`: agents against the CPU copy; the look ahead over a seam and a wall; the limits of 64 and 8 cells            |
+| The limit of a crowd (6.12)             | `thick.gpu.test.ts`: the trail against the CPU copy in both orders, 0 to 2 passes, with and without covered food                 |
+| The gate of shared cells (6.12, 7.8)    | `thick.gpu.test.ts`: no byte changes with one agent per cell or in the Jones model; `params.test.ts`, `pack.test.ts`             |
+| Scale grows with SO                     | the network scale test (Jones 2010, Fig. 10)                                                                                     |
 
 `flow-sinks.gpu.test.ts` tests the flow with the rules of stage 4 (ADR 0070) on both backends: 5 steps of the memory
 and the pressure of two strains in a dish with walls against the CPU copy, one with a covered port and one whose tube
