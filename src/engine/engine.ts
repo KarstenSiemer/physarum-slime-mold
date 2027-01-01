@@ -171,7 +171,7 @@ export class Engine {
   draws = 0;
   /**
    * The sort of the agents takes the place of one step in its frame (ADR 0028): a frame whose steps hold the sort runs
-   * the sort and one step less. A step with the sort took 7.5 to 7.9 ms against 4.3 ms in the start scene, and its
+   * the sort and one step less. A step with the sort took 7.5 to 7.9 ms against 4.3 ms in Three strains, and its
    * frame ended after the next refresh of a 120 Hz display. False: the sort runs inside its step (measurements).
    */
   sortOwnTurn = true;

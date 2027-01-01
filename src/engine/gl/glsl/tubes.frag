@@ -98,7 +98,7 @@ void main() {
     strains > 3 && texelFetch(flowMemory3, p, 0).y >= BODY_LOW
   );
   if (!any(tube)) return;
-  // The 3 × 3 cells and their walls once for every strain. On WebGL2 that took 1 ms less in the start scene than a
+  // The 3 × 3 cells and their walls once for every strain. On WebGL2 that took 1 ms less in Three strains than a
   // look per strain; on WebGPU it took more, so tubes.wgsl looks per strain (ADR 0034, amendment of 2026-11-15).
   ivec2 near[9];
   for (int k = 0; k < 9; k++) near[k] = cellXY(p + ivec2(k % 3 - 1, k / 3 - 1));

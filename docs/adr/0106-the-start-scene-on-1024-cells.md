@@ -6,6 +6,7 @@
 - Extends [ADR 0032](0032-scenes-for-the-flow.md): its reason of cost for 384 × 384 cells no longer holds for the
   start scene. Extends [ADR 0064](0064-the-scenes-run-the-rules-of-the-organism.md), which made Three strains the
   start scene.
+- Extended by [ADR 0148](0148-the-app-opens-with-living-dish.md) (2027-01-01): Living dish is the start scene.
 - The measurements and their commands: [`research/start-scene/README.md`](../../research/start-scene/README.md).
 
 ## Context

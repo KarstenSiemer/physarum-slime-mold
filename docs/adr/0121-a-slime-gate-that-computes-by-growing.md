@@ -4,6 +4,8 @@
   paper is often wrong, and to improve them over time. An agent decided the rest under the owner's delegation of
   2026-11-12.
 - Date: 2026-12-24
+- Extended by [ADR 0148](0148-the-app-opens-with-living-dish.md) (2027-01-01): a lattice stands beside the
+  open panel.
 - Extends [ADR 0064](0064-the-scenes-run-the-rules-of-the-organism.md) (the groups of the scenes),
   [ADR 0021](0021-links-carry-food-light-and-walls.md) (what a link holds) and
   [ADR 0037](0037-links-to-the-figures-of-the-papers.md) (links to figures).

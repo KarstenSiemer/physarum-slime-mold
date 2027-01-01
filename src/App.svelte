@@ -160,14 +160,15 @@
   const CIRCUIT_ROOM = { top: 90, bottom: 130, side: 24, name: 46 };
 
   /**
-   * The canvas pixels that the page covers in the slime gate and in a circuit: there the open panel hid the input y and
-   * the names of the outputs (ADR 0121). A circuit also has its result above it and its switches below it (ADR 0122).
-   * Every other scene keeps its place under the panel. On a phone the panel leaves no free side.
+   * The canvas pixels that the page covers. A lattice has a shape of its own, so it stands beside the open panel
+   * (ADR 0148), as the slime gate and the circuits did before (ADR 0121). A circuit also has its result above it and its
+   * switches below it (ADR 0122). A grid shaped like the screen fills the screen, below the panel too. On a phone the
+   * panel leaves no free side.
    */
   function covered() {
     const [scene, across] = [presetById(app.scene), laid?.width ?? canvas.clientWidth];
     const k = canvas.width / Math.max(1, across);
-    const open = (scene?.gate ?? scene?.circuit) && !app.hideUi && !app.video && panelWrap;
+    const open = app.settings.lattice && !app.hideUi && !app.video && panelWrap;
     const panel = open && !matchMedia('(max-width: 720px)').matches ? across - open.offsetLeft : 0;
     if (!scene?.circuit) return { left: 0, right: panel * k, top: 0, bottom: 0 };
     const side = Math.min(CIRCUIT_ROOM.side, 0.03 * across);
@@ -461,7 +462,7 @@
   // The panel opens or closes, or another scene loads on the same grid: the picture moves to the free part. It keeps its
   // place when the controls hide: a jump would be in the film (ADR 0123).
   $effect(() => {
-    const _free = [app.panel, app.scene, app.video, app.names];
+    const _free = [app.panel, app.scene, app.video, app.names, app.settings.lattice !== null];
     untrack(() => getEngine()?.refit());
   });
 

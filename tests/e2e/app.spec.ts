@@ -101,6 +101,6 @@ test('offers a fresh start without the shared settings after a failure', async (
   await alert.getByRole('button', { name: 'Start fresh' }).click();
   await reload;
   await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 5, undefined, { timeout: 120_000 });
-  // The start scene has three strains; the shared link had two.
-  expect(await page.evaluate(() => globalThis.physarum?.settings.strains.length)).toBe(3);
+  // The start scene has one strain; the shared link had two.
+  expect(await page.evaluate(() => globalThis.physarum?.settings.strains.length)).toBe(1);
 });

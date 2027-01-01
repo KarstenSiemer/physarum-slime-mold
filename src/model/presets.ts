@@ -240,8 +240,8 @@ export function shapesAt(p: Preset, revision: number): EnvShape[] | undefined {
   return p.circuit ? circuitShapes(CIRCUITS[p.circuit]) : (p.env ?? []);
 }
 
-/** The scene the app starts with. */
-export const START = 'three-networks';
+/** The scene the app starts with (ADR 0148): on Slime mold, and the first one of the list. */
+export const START = 'living-dish';
 
 const deg = (rad: number) => (rad * 180) / Math.PI;
 
@@ -381,7 +381,7 @@ function voronoiShapes(): EnvShape[] {
 /** The lattice of the dish scenes with the flow (ADR 0032): the same picture on every screen. */
 const L384 = (): Lattice => [384, 384];
 /**
- * The lattice of the start scene Three strains (the owner, 2026-12-20; ADR 0106): a finer network than on 384 × 384
+ * The lattice of the scene Three strains (the owner, 2026-12-20; ADR 0106): a finer network than on 384 × 384
  * cells, and still 512 MiB or less on both backends.
  */
 const L1024 = (): Lattice => [1024, 1024];
@@ -666,7 +666,7 @@ const SCENES: Preset[] = [
     watch:
       'Three small colonies grow from the foods in the middle. Their meshes meet after about 1,000 steps, fill the dish by about step 2,700 and push into each other. Then the flow thins each mesh. By step 9,000 each strain’s largest network reaches all twelve foods; small pieces break off and join again.',
     about:
-      'The start scene. Twelve food sources in a dish, and three strains that flee each other’s trail. Each strain is a slime mold of its own and has its own flow: its flux runs only through its own tubes, between the foods that it covers. So each strain keeps the tubes that it needs, and the three networks wind around each other.',
+      'Twelve food sources in a dish, and three strains that flee each other’s trail. Each strain is a slime mold of its own and has its own flow: its flux runs only through its own tubes, between the foods that it covers. So each strain keeps the tubes that it needs, and the three networks wind around each other.',
     strainRoles: [
       'Starts on the lower food of the three in the middle',
       'The same settings as A, starts at the upper left',
@@ -802,9 +802,9 @@ SCENES.push(
     source: 'Nakagaki et al. 2004',
     summary: 'Four foods in a dish: a net with loops joins them. It does not become a short tree.',
     watch:
-      'The dish starts full of plasm. At step 24,000 a net with about 15 loops joins the four foods. It thins slowly: at step 54,000, 30 hours, 8 and 12 loops were left in two runs. Some arms without a food still stand. On the model Jones, the same foods end in a tree.',
+      'The dish starts full of plasm. At step 24,000 a net with about 15 loops joins the four foods. It thins slowly: at step 54,000, 30 hours, 5 to 12 loops were left in four runs. Some arms without a food still stand. On the model Jones, the same foods end in a tree.',
     about:
-      'Four foods lie at the corners of a square, as in Fig. 19 of Jones 2010. A Steiner tree is the shortest network that connects a set of points, with extra junctions where three paths meet. This net is more than three times as long: 3.1 and 3.7 times in two runs. The real slime mold builds more than a tree too, and one run differs from the next.',
+      'Four foods lie at the corners of a square, as in Fig. 19 of Jones 2010. A Steiner tree is the shortest network that connects a set of points, with extra junctions where three paths meet. This net is 2.3 to 3.7 times as long, in four runs. The real slime mold builds more than a tree too, and one run differs from the next.',
     strainRoles: ['Runs in thick tubes, starves without flow'],
     why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. The grid has 416 × 416 cells, 13 cells to the millimetre. The net keeps too many tubes between its foods: this is an open fault of the model.',
     ...moved('jones', [416, 416], () =>
@@ -1919,8 +1919,10 @@ SCENES.push(
   }),
 );
 
-/** Every scene, in the order of the groups, and within a group in the order of the list above. */
-export const PRESETS: Preset[] = GROUPS.flatMap((g) => SCENES.filter((p) => p.group === g.id));
+/** Every scene: the start scene, then the order of the groups, and within a group the order of the list above. */
+export const PRESETS: Preset[] = GROUPS.flatMap((g) => SCENES.filter((p) => p.group === g.id)).sort(
+  (a, b) => Number(b.id === START) - Number(a.id === START),
+);
 
 export const presetById = (id: string) => PRESETS.find((p) => p.id === id);
 

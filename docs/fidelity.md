@@ -400,8 +400,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   tree into the minimum spanning tree).
 - **On Slime mold** (ADR 0147; WebGPU, both scenes on 416 × 416 cells, a dish of 30 mm): Shortest path ends with one
   tube in 5 of 5 seeds at step 55,000, 30.6 h, and it is 1.09 to 1.13 times as long as the straight line. At step 40,000
-  one of the five still had a loop. Steiner tree joins its 4 foods in 2 of 2 seeds, but it is no tree: at step 54,000 it
-  has 8 and 12 loops and is 3.06 and 3.66 times as long as the Steiner tree, and thick arms without a food stand. The
+  one of the five still had a loop. Steiner tree joins its 4 foods in 4 of 4 seeds, but it is no tree: at step 54,000 it
+  has 5 to 12 loops and is 2.26 to 3.66 times as long as the Steiner tree, and thick arms without a food stand. The
   version on Jones shows the tree.
 
 ### 10. The sheet shrinks onto the food

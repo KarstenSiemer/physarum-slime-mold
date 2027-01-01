@@ -2801,7 +2801,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       attraction: [0, 1, 2].map((j) => (j === i ? 1 : -0.7)),
     }));
 
-    // Three strains that flee each other, as in the start scene, and Jones' agents with one agent per cell. A wall check
+    // Three strains that flee each other, as in the scene of that name, and Jones' agents with one agent per cell. A wall check
     // that is built into the passes but never runs can change how the compiler rounds the sensor positions. On an M3
     // Pro the three strains then gave other agents by step 4 on both backends; on 96 × 64 cells, and in the other
     // scene, they did not within 64 steps. SwiftShader (CI) gave the same agents in both scenes.

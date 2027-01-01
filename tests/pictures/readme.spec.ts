@@ -66,7 +66,7 @@ const ring = (count: number, radius: number, turn: number): EnvShape[] =>
     return { kind: 'food', at: [at(Math.cos(a)), at(Math.sin(a))], r: 0.012 };
   });
 const DISH_FOOD = [...ring(4, 0.12, 45), ...ring(12, 0.34, 15)];
-/** The start scene with four strains on a dish of 1,024 × 1,024 cells. */
+/** Three strains with a fourth strain, on a dish of 1,024 × 1,024 cells. */
 const four = (s: Settings): Partial<Settings> => {
   const [first] = s.strains;
   if (!first) throw new Error('no strain');

@@ -95,9 +95,18 @@ for (const [backend, query] of [
       await openOn200(page, beforeMove('steiner'), query);
       const box = await page.locator('canvas').boundingBox();
       if (!box) throw new Error('no canvas');
-      // The lattice fills the canvas's short side, centred.
-      const px = Math.min(box.width, box.height) / 200;
-      const [left, top] = [box.x + (box.width - 200 * px) / 2, box.y + (box.height - 200 * px) / 2];
+      // The lattice fills the short side of the part that the open panel leaves free, in its middle (ADR 0148). On a phone
+      // the panel is closed, and the lattice has the whole canvas.
+      const wide = viewport.width > 720;
+      const place = async () => {
+        const settings = page.locator('#settings');
+        const panel = (await settings.count()) > 0 ? await settings.boundingBox() : null;
+        const free = panel ? panel.x - box.x : box.width;
+        const px = Math.min(free, box.height) / 200;
+        return { px, left: box.x + (free - 200 * px) / 2, top: box.y + (box.height - 200 * px) / 2, panel };
+      };
+      const { px, left, top, panel } = await place();
+      expect(panel !== null).toBe(wide);
       const edits = () => page.evaluate(() => globalThis.physarum?.envList().length);
       expect(await edits()).toBe(4);
       await page.getByRole('radio', { name: 'Food' }).click();
@@ -122,6 +131,16 @@ for (const [backend, query] of [
       await page.mouse.click(fx, fy);
       await page.waitForTimeout(300);
       expect(await edits()).toBe(5);
+      if (wide) {
+        // Without the panel the lattice moves to the middle of the window.
+        await page.getByRole('button', { name: 'Hide settings' }).click();
+        await expect(page.locator('#settings')).toHaveCount(0);
+        const middle = await place();
+        expect(middle.left).toBeGreaterThan(left + 50);
+        await page.mouse.click(middle.left + 130.5 * middle.px, middle.top + 120.5 * middle.px);
+        await expect.poll(edits).toBe(6);
+        await expect.poll(() => food(130, 120), { timeout: 60_000 }).toBeGreaterThan(0);
+      }
       expect(errors).toEqual([]);
     });
 }

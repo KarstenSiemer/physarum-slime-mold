@@ -20,6 +20,7 @@ const [WIDTH, HEIGHT, QUALITY] = [600, 350, 0.82];
 
 /** @type {{ id: string, steps?: number, zoom?: number, rails?: boolean, round?: boolean }[]} */
 const PICTURES = [
+  { id: 'living-dish', steps: 1500, zoom: 1.6 },
   { id: 'three-networks', steps: 1300, zoom: 1.3 },
   { id: 'closed-rim', steps: 1100, zoom: 1.75 },
   { id: 'two-of-three', steps: 2400 },
@@ -31,7 +32,6 @@ const PICTURES = [
   { id: 'rival-networks', steps: 1500, zoom: 1.1 },
   { id: 'cyclones', steps: 1000, zoom: 1.2 },
   { id: 'snail-maze', steps: 40_000, round: true },
-  { id: 'living-dish', steps: 1500, zoom: 1.6 },
 ];
 
 const only = process.argv.slice(2);

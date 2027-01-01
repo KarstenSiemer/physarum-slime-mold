@@ -1513,7 +1513,7 @@ stroke with all its cells now, and its port is the covered cell nearest its cent
 
 Closed on 2026-11-13: respawn (7.2) brought a dead agent of any strain to life, so with the flow a strain appeared that
 nobody had inoculated (found by the owner). Every strain has a flow of its own now (ADR 0031). And the flow did
-nothing for a strain whose trail stayed below 0.2 deposits, as in the start scene Three strains with one agent per
+nothing for a strain whose trail stayed below 0.2 deposits, as in the scene Three strains with one agent per
 cell. The levels follow the decay of the strain now (8.1, ADR 0032). A child of the growth rule could land between two
 wall cells that touch at a corner, where no move can go (9); it no longer can (ADR 0025, decision 35).
 
