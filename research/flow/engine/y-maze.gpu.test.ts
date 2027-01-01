@@ -2,7 +2,8 @@
 // stage 2b)? Not a test of the app: it runs only when asked, with the configuration research/vitest.config.ts. The
 // layout is src/model/y-maze.ts (ADR 0066); measure-y-maze.ts reads the records. WebGPU only.
 //
-// One run, with the settings of the scene Snail maze on the lattice of the layout and the start layout Empty:
+// One run, with the settings that the scene Snail maze had before it moved to Slime mold (ADR 0147), on the lattice of the
+// layout and with the start layout Empty:
 // 1. The engine paints the layout, with slime on the own part of the arms of the case. The slime is new at step 0.
 // 2. The run takes VITE_AGE steps without a colony, so the slime is that old when the colony comes.
 // 3. One step of the inoculate tool places about 50 agents on the middle of the base, as the start layout Food places
@@ -43,8 +44,8 @@ import { readBuffer } from '../../../src/engine/readback';
 import { plasmLevels, slimeSteps } from '../../../src/engine/slime';
 import type { Stroke } from '../../../src/engine/types';
 import { WebGpuBackend } from '../../../src/engine/webgpu';
+import { beforeMove } from '../../../src/model/before';
 import { constrain, FOOD_START } from '../../../src/model/params';
-import { presetById } from '../../../src/model/presets';
 import { RUN_RADIUS, SIDES, yMaze, type Side } from '../../../src/model/y-maze';
 
 const OUT = 'research/flow/out/engine/y-maze/';
@@ -123,8 +124,7 @@ function distanceTo(target: Uint8Array, w: number, h: number): Uint8Array {
 }
 
 it('runs the Y-maze for every seed and writes which arm each colony chose', async () => {
-  const preset = presetById('snail-maze');
-  if (!preset) throw new Error('no scene snail-maze');
+  const preset = beforeMove('snail-maze');
   const maze = yMaze(WIDTH);
   const { w, h } = maze;
   const lines: string[] = [];

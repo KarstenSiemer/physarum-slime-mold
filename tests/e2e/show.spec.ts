@@ -89,9 +89,12 @@ const kept = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem('physarum.show') ?? '{}') as Record<string, unknown>);
 const read = <T>(page: Page, what: (d: Diary) => T): Promise<T> =>
   page.evaluate<T>(`(${what.toString()})(globalThis.diary)`);
-/** Waits until these scenes came out of the dark, and no other one. */
+/**
+ * Waits until these scenes came out of the dark, and no other one. After a lost device the address changes a moment
+ * before the page loads again: a look in that moment fails and does not count.
+ */
 const came = async (page: Page, ...ids: string[]) => {
-  await expect.poll(() => read(page, (d) => d.came), LONG).toEqual(ids);
+  await expect.poll(() => read(page, (d) => d.came).catch(() => undefined), LONG).toEqual(ids);
 };
 
 test('#show plays one scene after another without a control, and keeps its address', async ({ page }) => {

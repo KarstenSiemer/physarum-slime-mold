@@ -3,9 +3,12 @@ import { CpuBackend } from '../engine/cpu-backend';
 import { Engine } from '../engine/engine';
 import type { EnvEdit } from '../engine/environment';
 import { decodeLink, encodeLink } from '../model/url';
+import { beforeMove } from '../model/before';
+import { derive } from '../model/derive';
 import { circuitOf, keptAtStart, keptFor, rowOf } from '../model/circuits';
 import { constrain, defaultSettings, ruleSet, toJoined, type Boundary, type Settings } from '../model/params';
 import { presetById, PRESETS, shapeRevision, shapesAt, type EnvShape } from '../model/presets';
+import { gridOf } from './show/show';
 import type { GridTuner } from './tune';
 
 // A fresh module per test: the app state and the once-per-page-load notice live in the module.
@@ -108,7 +111,7 @@ describe('the switch of the rule of one agent per cell', () => {
     setRule(false);
     expect(app.notice).toContain('Without one agent per cell, agents pile up');
     expect(app.notice).not.toContain('Growth and shrinkage');
-    loadPreset('foraging-maze');
+    loadPreset('foraging-maze', 'extended');
     expect(app.settings.growth).toBe(true);
     setRule(false);
     expect(app.notice).toContain('Without one agent per cell');
@@ -129,7 +132,7 @@ describe('the switch of the rule of one agent per cell', () => {
 describe('the switch of the rules of the growth front', () => {
   it('sets the levers of the Crown of veins when it turns the rules on', async () => {
     const { app, loadPreset, setRules } = await fresh();
-    loadPreset('food-ring');
+    loadPreset('food-ring', 'extended');
     const s = app.settings;
     expect([s.territory, s.flowEdges, s.flowBase, s.frontFlux, s.flowStrength]).toEqual([false, 4, 0.02, 1, 2]);
     setRules(true);
@@ -138,7 +141,7 @@ describe('the switch of the rules of the growth front', () => {
 
   it('keeps a Flow strength above 8', async () => {
     const { app, loadPreset, setRules } = await fresh();
-    loadPreset('food-ring');
+    loadPreset('food-ring', 'extended');
     app.settings.flowStrength = 16;
     setRules(true);
     expect(app.settings.flowStrength).toBe(16);
@@ -146,7 +149,7 @@ describe('the switch of the rules of the growth front', () => {
 
   it('changes no lever when it turns the rules off', async () => {
     const { app, loadPreset, setRules } = await fresh();
-    loadPreset('y-maze');
+    loadPreset('y-maze', 'extended');
     const s = app.settings;
     Object.assign(s, { flowEdges: 4, flowBase: 0.05, frontFlux: 3, flowStrength: 1 });
     setRules(false);
@@ -155,8 +158,9 @@ describe('the switch of the rules of the growth front', () => {
 
   it('changes nothing when the rules are as asked already', async () => {
     const { app, loadPreset, setRules } = await fresh();
-    loadPreset('y-maze');
+    loadPreset('y-maze', 'extended');
     const before = JSON.stringify(app.settings);
+    expect(app.settings.territory).toBe(true);
     setRules(true);
     expect(JSON.stringify(app.settings)).toBe(before);
   });
@@ -212,32 +216,32 @@ describe('the current scene', () => {
   // So is the picture of the tubes (ADR 0034): a switch of the view, not of a scene.
   it('keeps the picture of the tubes on a new scene, and does not count it as a change', async () => {
     const { app, loadPreset, sceneChanged } = await fresh();
-    loadPreset('maze');
+    loadPreset('crown');
     expect(app.settings.showTubes).toBe(true);
     app.settings.showTubes = false;
     expect(sceneChanged()).toBe(false);
-    loadPreset('tokyo');
+    loadPreset('two-networks');
     expect(app.settings.showTubes).toBe(false);
     expect(app.sceneBase?.showTubes).toBe(false);
     expect(sceneChanged()).toBe(false);
     app.settings.showTubes = true;
-    loadPreset('maze');
+    loadPreset('crown');
     expect(app.settings.showTubes).toBe(true);
   });
 
   // So is the film of the slime (ADR 0055, decision 8).
   it('keeps the film of the slime on a new scene, and does not count it as a change', async () => {
     const { app, loadPreset, sceneChanged } = await fresh();
-    loadPreset('snail-maze');
+    loadPreset('crown');
     expect(app.settings.showSlime).toBe(true);
     app.settings.showSlime = false;
     expect(sceneChanged()).toBe(false);
-    loadPreset('maze');
+    loadPreset('two-networks');
     expect(app.settings.showSlime).toBe(false);
     expect(app.sceneBase?.showSlime).toBe(false);
     expect(sceneChanged()).toBe(false);
     app.settings.showSlime = true;
-    loadPreset('snail-maze');
+    loadPreset('crown');
     expect(app.settings.showSlime).toBe(true);
   });
 
@@ -255,7 +259,7 @@ describe('the current scene', () => {
   // and the panel names the lattice with a way back (latticeLeft(), useSceneLattice()).
   it('counts another grid of a scene of Jones as a change, and its way back restores the lattice', async () => {
     const { app, latticeLeft, latticeValue, loadPreset, pickGrid, sceneChanged, useSceneLattice } = await fresh();
-    loadPreset('shrinking');
+    loadPreset('shrinking', 'jones');
     expect(app.settings.lattice).toEqual([300, 300]);
     expect([sceneChanged(), latticeLeft()]).toEqual([false, undefined]);
     // On its lattice the resolution sets nothing: no change.
@@ -282,8 +286,8 @@ describe('the current scene', () => {
     pickGrid('evil');
     pickGrid('0');
     expect([app.settings.lattice, app.settings.resolution]).toEqual([[300, 300], 512]);
-    // The app's scenes have no lattice, so no hint and nothing to restore.
-    loadPreset('maze');
+    // This scene has no lattice, so no hint and nothing to restore.
+    loadPreset('dunes');
     pickGrid('256');
     useSceneLattice();
     expect([app.settings.lattice, latticeLeft(), sceneChanged()]).toEqual([null, undefined, true]);
@@ -308,8 +312,8 @@ describe('the current scene', () => {
     app.settings.supplyReach = 1500;
     pickGrid('1024');
     expect(reach()).toBe(1500);
-    // Another scene keeps what it has.
-    loadPreset('maze');
+    // A scene without a Supply reach gets none.
+    loadPreset('crown');
     pickGrid('1024');
     expect(reach()).toBe(0);
   });
@@ -317,21 +321,21 @@ describe('the current scene', () => {
   it('opens Living dish without the film of the slime and the drawn tubes, and gives the next scene the view of the user (ADR 0133)', async () => {
     const { app, loadPreset, keepScene, returnTo } = await fresh();
     const view = () => [app.settings.showTubes, app.settings.showSlime];
-    loadPreset('maze');
+    loadPreset('crown');
     expect(view()).toEqual([true, true]);
     loadPreset('living-dish');
     expect(view()).toEqual([false, false]);
     loadPreset('living-dish');
-    loadPreset('maze');
+    loadPreset('crown');
     expect(view()).toEqual([true, true]);
     // A view that the user turned off stays off after the scene, also when it was on there for a while.
     app.settings.showSlime = false;
     loadPreset('living-dish');
-    loadPreset('maze');
+    loadPreset('crown');
     expect(view()).toEqual([true, false]);
     loadPreset('living-dish');
     app.settings.showSlime = true;
-    loadPreset('maze');
+    loadPreset('crown');
     expect(view()).toEqual([true, true]);
     // The way back takes the view of now too, not the one of then.
     app.settings.showTubes = false;
@@ -344,7 +348,7 @@ describe('the current scene', () => {
     loadPreset('living-dish');
     app.settings.showSlime = true;
     const dish = keepScene();
-    loadPreset('maze');
+    loadPreset('crown');
     void returnTo(dish);
     expect(view()).toEqual([false, true]);
     loadPreset('living-dish');
@@ -362,11 +366,20 @@ describe('the current scene', () => {
     expect(reach()).toBe(1300);
     useSceneLattice();
     expect([reach(), sceneChanged()]).toEqual([2200, false]);
+    // The ways of the Corn maze are longer than its grid, and so is its reach (ADR 0147).
+    loadPreset('corn-maze');
+    expect([app.settings.lattice, reach()]).toEqual([[960, 640], 4450]);
+    pickGrid('512');
+    expect(reach()).toBe(2400); // 4,450 · 512 / 960 = 2,373
+    pickGrid('2048');
+    expect(reach()).toBe(6000); // the end of the slider
+    useSceneLattice();
+    expect([reach(), sceneChanged()]).toEqual([4450, false]);
   });
 
   it('opens an old link of a scene of Jones as it was made, on the grid shaped like the screen', async () => {
     const { app, latticeLeft, linkUnchanged, loadPreset, openLink, sceneChanged, useSceneLattice } = await fresh();
-    const old = { ...(presetById('steiner')?.settings() ?? defaultSettings()), lattice: null, resolution: 256 };
+    const old = { ...beforeMove('steiner').settings(), lattice: null, resolution: 256 };
     const link = await decodeLink(
       (
         await encodeLink(old, {
@@ -388,13 +401,13 @@ describe('the current scene', () => {
     expect(linkUnchanged()).toBe(false);
     app.settings.density = 0.02;
     expect(linkUnchanged()).toBe(true);
-    // The way back is no change made by the link. The link holds revision 0 of the foods (ADR 0027), so the scene
-    // stays changed until Reload scene loads its foods of Fig. 19.
+    // The way back is no change made by the link. The link holds revision 0 of the foods (ADR 0027). In the version of
+    // before that is no change, and the scene of today has its foods of Fig. 19.
     useSceneLattice();
-    expect([sceneChanged(), linkUnchanged(), app.sceneRevision]).toEqual([true, false, 0]);
+    expect([sceneChanged(), linkUnchanged(), app.sceneRevision, app.sceneVersion]).toEqual([false, false, 0, 'jones']);
     loadPreset('steiner');
     expect(app.linkBase).toBeUndefined();
-    expect([sceneChanged(), app.sceneRevision]).toEqual([false, 1]);
+    expect([sceneChanged(), app.sceneRevision, app.settings.lattice]).toEqual([false, 1, [416, 416]]);
   });
 
   // ADR 0026: the scene's own lattice is no pick of a grid size, so the startup check goes on for later scenes.
@@ -416,7 +429,7 @@ describe('the current scene', () => {
   // ADR 0026: what the app does when the engine cannot hold a grid (Engine.onAdjust).
   it('drops a lattice the device cannot hold, and counts the scene’s own lattice as no change', async () => {
     const { app, deviceAdjusted, latticeLeft, loadPreset, sceneChanged } = await fresh();
-    loadPreset('shrinking');
+    loadPreset('wound');
     deviceAdjusted('no room', 256, [300, 300]);
     expect([app.settings.lattice, app.settings.resolution, app.maxResolution]).toEqual([null, 256, 4096]);
     expect([app.lostLattice, sceneChanged(), latticeLeft(), app.notice]).toEqual([
@@ -426,7 +439,7 @@ describe('the current scene', () => {
       'no room',
     ]);
     // A new load tries the lattice again.
-    loadPreset('shrinking');
+    loadPreset('wound');
     expect([app.settings.lattice, app.lostLattice]).toEqual([[300, 300], null]);
     // A lattice from a link that the device cannot hold: the scene's own lattice stays the way back.
     app.settings.lattice = [3000, 3000];
@@ -438,7 +451,7 @@ describe('the current scene', () => {
       [300, 300],
     ]);
     // A scene chosen meanwhile keeps its lattice.
-    loadPreset('steiner');
+    loadPreset('network');
     deviceAdjusted('no room', 256, [300, 300]);
     expect(app.settings.lattice).toEqual([200, 200]);
     // A grid shaped like the screen: the device's largest grid caps it and later scenes.
@@ -589,7 +602,7 @@ describe('the current scene', () => {
 
   it('gives the notice for a scene chosen before the engine found the rule missing', async () => {
     const { app, loadPreset, ruleUnavailable, sceneChanged } = await fresh();
-    loadPreset('maze'); // the panel works while the engine starts
+    loadPreset('crown'); // the panel works while the engine starts
     expect(app.settings.collisions).toBe(true);
     ruleUnavailable();
     expect(app.settings.collisions).toBe(false);
@@ -643,7 +656,7 @@ describe('food, light and walls of the scene', () => {
     engine.paint({ kind: 'erase', from: [100, 100], to: [100, 100], radius: 10 });
     expect(sceneChanged()).toBe(false);
     // Over a wall of the maze: the wall goes, and so does the scene.
-    engine.paint({ kind: 'erase', from: [128, 0], to: [128, 230], radius: 12 });
+    engine.paint({ kind: 'erase', from: [192, 0], to: [192, 345], radius: 18 });
     expect(sceneChanged()).toBe(true);
     loadPreset('maze');
     expect(sceneChanged()).toBe(false);
@@ -1237,7 +1250,7 @@ describe('presets of single strains', () => {
 
   it('says when a new strain has no food to start on', async () => {
     const { addStrain, app, loadPreset, setEngine, startScene } = await fresh();
-    loadPreset('light'); // one strain on food
+    loadPreset('light', 'extended'); // one strain on food
     const canvas = { width: 800, height: 800 } as HTMLCanvasElement;
     const engine = await Engine.create(canvas, structuredClone(app.settings), undefined, new CpuBackend());
     setEngine(engine);
@@ -1304,6 +1317,8 @@ describe('the start of the engine', () => {
 describe('a shared link', () => {
   const dab: EnvEdit = { kind: 'food', from: [100, 60], to: [100, 60], radius: 4, grid: [512, 320], boundary: 'box' };
   const mazeShapes = () => (presetById('maze')?.env ?? []).map(() => true);
+  /** A link of the Maze of today names its version, because the scene has an earlier one (ADR 0138). */
+  const maze = { rules: 'joined', scene: 'maze', revision: 0, origins: [0] } as const;
   const canvas = () => ({ width: 1600, height: 1000 }) as HTMLCanvasElement;
   const loads = () => {
     const calls: [number, number, (string | undefined)?][] = [];
@@ -1320,7 +1335,7 @@ describe('a shared link', () => {
     const { app, currentDrawing, openLink, sceneChanged, setEngine, startScene } = await fresh();
     const settings = presetById('maze')?.settings() ?? defaultSettings();
     const shapes = mazeShapes().map((_, i) => i !== 1);
-    const drawing = { scene: 'maze', revision: 0, origins: [0], shapes, strokes: [dab] };
+    const drawing = { ...maze, origins: [0], shapes, strokes: [dab] };
     openLink({ settings, drawing });
     expect(app.scene).toBe('maze');
     expect(app.strainOrigin).toEqual([0]);
@@ -1367,7 +1382,15 @@ describe('a shared link', () => {
     const p = presetById('shrinking');
     if (!p) throw new Error('no Shrinking plasmodium');
     const old = shapesAt(p, 0) ?? [];
-    const drawing = { scene: 'shrinking', revision: 0, origins: [0], shapes: old.map(() => true), strokes: [] };
+    // Such a link came from a choice of Slime mold before the scene moved (ADR 0144).
+    const drawing = {
+      rules: 'joined' as const,
+      scene: 'shrinking',
+      revision: 0,
+      origins: [0],
+      shapes: old.map(() => true),
+      strokes: [],
+    };
     // After the scene's newest shapes, the link's own revision.
     loadPreset('shrinking');
     expect(app.sceneRevision).toBe(1);
@@ -1453,7 +1476,7 @@ describe('a shared link', () => {
   it('loses its drawing to a preset or a Clear chosen before the engine starts', async () => {
     const { clearEnvironment, currentDrawing, loadPreset, openLink, startScene } = await fresh();
     const settings = presetById('maze')?.settings() ?? defaultSettings();
-    const drawing = { scene: 'maze', revision: 0, origins: [0], shapes: mazeShapes(), strokes: [dab] };
+    const drawing = { ...maze, origins: [0], shapes: mazeShapes(), strokes: [dab] };
     openLink({ settings, drawing });
     clearEnvironment();
     expect(currentDrawing()).toEqual({ ...drawing, shapes: mazeShapes().map(() => false), strokes: [] });
@@ -1489,12 +1512,9 @@ describe('an earlier version of a scene', () => {
     const state = await fresh();
     const presets = await import('../model/presets');
     const { decodeLink, encodeLink } = await import('../model/url');
-    const [before, today, extended] = [
-      more.from ?? 'shortest-path',
-      more.today ?? 'living-dish',
-      more.extended ?? '',
-    ].map((id) => presets.presetById(id));
-    if (!before || !today) throw new Error('a scene is gone');
+    // Each scene as it was before it moved itself: the made-up scene needs settings of Jones and of Extended.
+    const [before, today] = [beforeMove(more.from ?? 'shortest-path'), beforeMove(more.today ?? 'living-dish')];
+    const extended = more.extended ? beforeMove(more.extended) : undefined;
     const [was, joined] = [before.settings, () => ({ ...today.settings(), boundary: 'wrap' as const })];
     const env = [before.env ?? [], (before.env ?? []).slice(1)] as const;
     presets.PRESETS.push({
@@ -1594,8 +1614,8 @@ describe('an earlier version of a scene', () => {
     expect(o.sceneNote()?.text).toMatch(/^This is the scene on the model Extended\./);
     void o.returnTo(visit);
     expect([o.app.sceneVersion, o.app.settings.model, o.sceneChanged()]).toEqual(['jones', 'jones', false]);
-    o.loadPreset('maze');
-    expect([o.app.scene, o.app.sceneVersion, o.sceneNote()]).toEqual(['maze', undefined, undefined]);
+    o.loadPreset('living-dish');
+    expect([o.app.scene, o.app.sceneVersion, o.sceneNote()]).toEqual(['living-dish', undefined, undefined]);
   });
 
   // The settings do not always tell the version, so the page address names it.
@@ -1707,6 +1727,150 @@ describe('an earlier version of a scene', () => {
   });
 });
 
+// ADR 0147: 22 scenes run on Slime mold now, and each keeps its settings of before as a version.
+describe('a scene that moved to Slime mold', () => {
+  const FROM_JONES = ['shortest-path', 'steiner', 'shrinking'];
+  const FROM_EXTENDED = [
+    ...[
+      'maze',
+      'foraging-maze',
+      'snail-maze',
+      'corn-maze',
+      'y-maze',
+      'y-maze-both',
+      'y-maze-blank',
+      'slime-everywhere',
+    ],
+    ...['food-ring', 'light', 'tokyo', 'city-london', 'city-paris', 'city-berlin', 'city-madrid'],
+    ...['city-rome', 'city-moscow', 'city-seoul', 'city-beijing'],
+  ];
+  const MOVED = [
+    ...FROM_JONES.map((id) => ({ id, from: 'jones' as const })),
+    ...FROM_EXTENDED.map((id) => ({ id, from: 'extended' as const })),
+  ];
+  const sceneById = (id: string) => {
+    const p = presetById(id);
+    if (!p) throw new Error(`no scene ${id}`);
+    return p;
+  };
+  /** The settings of before, with the seed of the run: each load draws a new one. */
+  const before = (id: string, seed: number) => ({ ...beforeMove(id).settings(), seed });
+
+  it('is one of the 22 scenes below', () => {
+    const moved = PRESETS.filter((p) => p.earlier && ruleSet(p.settings()) === 'joined').map((p) => p.id);
+    expect(moved.sort()).toEqual(MOVED.map(({ id }) => id).sort());
+    expect(moved).toHaveLength(22);
+  });
+
+  // A link from before the move names no version. It holds the shapes that the scene had then, also the oldest ones.
+  it.each(MOVED)('opens an old link of $id in its version of before, unchanged', async ({ id, from }) => {
+    const p = sceneById(id);
+    for (let revision = 0; revision <= shapeRevision(p); revision++) {
+      const { app, openLink, sceneChanged, sceneNote, startScene } = await fresh();
+      const was = beforeMove(id).settings();
+      const shapes = (shapesAt(p, revision) ?? []).map(() => true);
+      const origins = was.strains.map((_, i) => i);
+      const { hash, dropped } = await encodeLink(was, { scene: id, revision, origins, shapes, strokes: [] });
+      expect([dropped, hash.includes('&v=')]).toEqual([false, false]);
+      const link = await decodeLink(hash);
+      if (!link) throw new Error('no link');
+      openLink(link);
+      expect([app.scene, app.sceneVersion, app.sceneRevision, sceneChanged()]).toEqual([id, from, revision, false]);
+      expect(app.settings).toEqual(was);
+      expect(sceneNote()).toEqual({
+        text: `This link runs an earlier version of the scene, made for the ${from === 'jones' ? 'Jones' : 'extended'} model. The texts here are about the scene of today.`,
+        button: 'Load the scene of today',
+        version: undefined,
+      });
+      // The engine gets the shapes of the link, in the arena of before.
+      const loads: unknown[] = [];
+      await startScene({ load: (_s, env, arena) => Promise.resolve(void loads.push([env, arena])) });
+      expect(loads).toEqual([[shapesAt(p, revision), was.boundary]]);
+    }
+  });
+
+  it.each(MOVED)('$id has its settings of before with the choice of their model', async ({ id, from }) => {
+    const { app, currentDrawing, loadPreset, sceneChanged, sceneNote, sceneTag, setModel } = await fresh();
+    const p = sceneById(id);
+    loadPreset(id);
+    expect([ruleSet(app.settings), app.sceneVersion, sceneNote()]).toEqual(['joined', undefined, undefined]);
+    setModel(from);
+    expect(app.settings).toEqual(before(id, app.settings.seed));
+    expect([app.sceneVersion, sceneChanged(), sceneTag()]).toEqual([from, false, 'earlier version']);
+    expect(app.notice).toContain(
+      `${p.name} runs on ${from === 'jones' ? 'Jones' : 'Extended'} now, with the settings that the scene has for this model.`,
+    );
+    expect(sceneNote()).toEqual({
+      text: `This is an earlier version of the scene, made for the ${from === 'jones' ? 'Jones' : 'extended'} model. The texts here are about the scene of today.`,
+      button: 'Load the scene of today',
+      version: undefined,
+    });
+    expect(currentDrawing().shapes).toEqual((p.env ?? []).map(() => true));
+
+    // The third model has no settings of its own here: the app makes them, from those of before and not from those of today.
+    const third = from === 'jones' ? 'extended' : 'jones';
+    setModel(third);
+    const made = derive(beforeMove(id).settings(), third, true);
+    expect(app.settings).toEqual({ ...made, seed: app.settings.seed });
+    expect([app.sceneVersion, sceneNote()?.version, sceneNote()?.button]).toEqual([
+      third,
+      undefined,
+      'Load the scene of today',
+    ]);
+
+    // The button of the card.
+    loadPreset(id, sceneNote()?.version);
+    expect(app.settings).toEqual({ ...p.settings(), seed: app.settings.seed });
+    expect([app.sceneVersion, sceneChanged(), sceneNote()]).toEqual([undefined, false, undefined]);
+  });
+
+  // The walls lie in the frame of the scene, so another shape of the grid would leave ground beside the maze. A Supply
+  // reach that does not follow the grid would leave the far end of the colony hungry (ADR 0143, ADR 0147).
+  const WALLED = MOVED.filter(({ id }) => presetById(id)?.env?.some((e) => e.kind === 'wall'));
+  it.each(WALLED)('$id keeps its shape and its reach on the smaller lattice of a small device', async ({ id }) => {
+    const { app, deviceAdjusted, latticeLeft, loadPreset, sceneChanged, setEngine, setFullPower, startScene } =
+      await fresh();
+    vi.stubGlobal('navigator', { deviceMemory: 1 });
+    const p = sceneById(id);
+    const own = p.settings();
+    const [w, h] = own.lattice ?? [0, 0];
+    loadPreset(id);
+    const engine = await cpuEngine(app.settings);
+    engine.onAdjust = deviceAdjusted;
+    setEngine(engine);
+    await startScene(engine);
+    const [x, y] = app.settings.lattice ?? [0, 0];
+    expect([engine.sim.width, engine.sim.height]).toEqual([x, y]);
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(w);
+    // The sides are multiples of 8 cells (fitLattice()), so the short one lies within 4 cells of the exact shape.
+    expect([x % 8, y % 8]).toEqual([0, 0]);
+    expect(Math.abs(y - (h * x) / w)).toBeLessThanOrEqual(4);
+    expect(app.settings.supplyReach).toBe(Math.ceil((own.supplyReach * x) / w / 50) * 50);
+    expect([app.lostLattice, latticeLeft(), sceneChanged()]).toEqual([[w, h], undefined, false]);
+    expect(engine.matches(p.env ?? [], own.boundary)).toBe(true);
+    await engine.apply(structuredClone(app.settings));
+    expect([engine.sim.width, engine.settings.supplyReach]).toEqual([x, app.settings.supplyReach]);
+    // With Full power the whole lattice and its reach come back.
+    setFullPower(true);
+    expect([app.settings.lattice, app.settings.supplyReach, sceneChanged()]).toEqual([[w, h], own.supplyReach, false]);
+    setEngine(undefined);
+  });
+
+  it('gives the two mazes these reaches on a smaller lattice', async () => {
+    const { app, deviceAdjusted, loadPreset } = await fresh();
+    const now = () => [app.settings.lattice, app.settings.supplyReach];
+    loadPreset('maze');
+    expect(now()).toEqual([[768, 480], 1900]);
+    deviceAdjusted('no room', 768, [768, 480], [640, 400]);
+    expect(now()).toEqual([[640, 400], 1600]); // 1,900 · 640 / 768 = 1,583, up to the next step of the slider
+    loadPreset('corn-maze');
+    expect(now()).toEqual([[960, 640], 4450]);
+    deviceAdjusted('no room', 768, [960, 640], [720, 480]);
+    expect(now()).toEqual([[720, 480], 3350]); // 4,450 · 720 / 960 = 3,338
+  });
+});
+
 // The inoculate tool uses only dead agents (ADR 0023). Whether one is left comes from the alive count of the stats,
 // and only from a count of the engine's current run. After the start layout Empty restarted a scene where every agent
 // lived, the count of the run before still said so for up to 500 ms, and the app said that no dead agent was left.
@@ -1730,22 +1894,27 @@ describe('growth and shrinkage (ADR 0025)', () => {
     }
   });
 
-  it('a link from before them opens every scene unchanged', async () => {
+  it('a link from before them opens without growth, and every scene that has none unchanged', async () => {
     const gone = (k: string) => /^(growth|shrink[A-Z])/.test(k) || k === 'capacity';
-    // The Coarsening network came after them (ADR 0045): no link to it is older, and without them it is another scene.
-    for (const p of PRESETS.filter((x) => x.id !== 'coarsening')) {
+    for (const { id } of PRESETS) {
+      const p = beforeMove(id); // a link of that day is older than every move of a scene (ADR 0147)
+      if (ruleSet(p.settings()) === 'joined') continue; // Living dish came after them
       const { app, openLink, sceneChanged } = await fresh();
       const old = Object.fromEntries(Object.entries(p.settings()).filter(([k]) => !gone(k)));
-      const drawing = {
-        scene: p.id,
-        revision: shapeRevision(p),
-        origins: p.settings().strains.map((_s, i) => i),
-        shapes: [] as boolean[],
-      };
-      const link = await decodeLink((await encodeLink(old as unknown as Settings, { ...drawing, strokes: [] })).hash);
-      if (!link) throw new Error(p.id);
+      const revision = shapeRevision(p);
+      const origins = p.settings().strains.map((_s, i) => i);
+      const shapes = (shapesAt(p, revision) ?? []).map(() => true);
+      const drawing = { scene: id, revision, origins, shapes, strokes: [] };
+      const link = await decodeLink((await encodeLink(old as unknown as Settings, drawing)).hash);
+      if (!link) throw new Error(id);
       openLink(link);
-      expect([app.settings.growth, app.settings.capacity, sceneChanged()], p.id).toEqual([false, 0, false]);
+      const { growth } = p.settings();
+      expect([app.scene, app.settings.growth, app.settings.capacity, sceneChanged()], id).toEqual([
+        id,
+        false,
+        0,
+        growth,
+      ]);
     }
   });
 });
@@ -1949,12 +2118,12 @@ describe('the model switch', () => {
   it('keeps the settings of the user for Back, and says so', async () => {
     const { app, keepScene, leaving, loadPreset, returnTo, setModel } = await fresh();
     const kept: ReturnType<typeof keepScene>[] = [];
-    loadPreset('maze');
+    loadPreset('crown');
     leaving.keep = () => kept.push(keepScene());
     setModel('joined');
     expect([kept.length, app.notice.includes('Back in the browser')]).toEqual([1, false]); // nothing of the user goes
 
-    loadPreset('maze');
+    loadPreset('crown');
     kept.length = 0;
     const [a] = app.settings.strains;
     if (!a) throw new Error('no strain');
@@ -1994,17 +2163,17 @@ describe('the model switch', () => {
     const shapes = (shapesAt(p, 0) ?? []).map(() => true);
     openLink({
       settings: p.settings(),
-      drawing: { scene: p.id, revision: 0, origins: [0], shapes, strokes: [wall] },
+      drawing: { rules: 'joined', scene: p.id, revision: 0, origins: [0], shapes, strokes: [wall] },
     });
     const real = await cpuEngine(structuredClone(app.settings));
     setEngine(real);
     await startScene(real);
-    setModel('joined');
+    setModel('extended');
     await vi.waitFor(() => {
       expect(real.envList()).toHaveLength(9);
     });
-    expect([app.sceneRevision, sceneNote()?.version]).toEqual([0, 'joined']);
-    loadPreset('shrinking', 'joined');
+    expect([app.sceneRevision, sceneNote()?.version]).toEqual([0, 'extended']);
+    loadPreset('shrinking', 'extended');
     await vi.waitFor(() => {
       expect(real.envList()).toHaveLength(19);
     });
@@ -2049,13 +2218,13 @@ describe('the model switch', () => {
       setModel,
     } = await fresh();
     const now = () => [app.settings.resolution, app.settings.supplyReach, sceneChanged()];
-    loadPreset('maze');
+    loadPreset('dunes');
     setModel('joined');
     expect(now()).toEqual([768, 1900, false]);
     const visit = keepScene();
     deviceAdjusted('no room', 512);
     expect(now()).toEqual([512, 1300, false]);
-    loadPreset('maze');
+    loadPreset('dunes');
     setModel('joined');
     expect(now()).toEqual([512, 1300, false]);
     pickGrid('1024');
@@ -2067,7 +2236,7 @@ describe('the model switch', () => {
     expect(now().slice(0, 2)).toEqual([512, 1300]);
 
     app.maxResolution = 4096;
-    loadPreset('maze');
+    loadPreset('dunes');
     setModel('joined');
     const e = await cpuEngine(structuredClone(app.settings));
     autoTune({ tick: () => 512 } as unknown as GridTuner, e, 0, true);
@@ -2076,11 +2245,11 @@ describe('the model switch', () => {
 
   it('gives the way back to the grid of before with the Supply reach of a made version', async () => {
     const { app, autoTune, loadPreset, sceneChanged, setModel, undoLowering } = await fresh();
-    loadPreset('maze');
+    loadPreset('dunes');
     setModel('joined');
     const e = await cpuEngine(structuredClone(app.settings));
     autoTune({ tick: () => 512 } as unknown as GridTuner, e, 0, true);
-    loadPreset('maze', 'joined');
+    loadPreset('dunes', 'joined');
     undoLowering();
     expect([app.settings.resolution, app.settings.supplyReach, sceneChanged()]).toEqual([768, 1900, false]);
   });
@@ -2207,7 +2376,7 @@ describe('the model switch', () => {
 
   it('to Slime mold works in a browser without one agent per cell, and brings a scene of Jones back as it runs there', async () => {
     const { app, loadPreset, ruleUnavailable, sceneChanged, setModel } = await fresh();
-    loadPreset('shortest-path');
+    loadPreset('network');
     ruleUnavailable();
     setModel('joined');
     expect(ruleSet(app.settings)).toBe('joined');
@@ -2217,7 +2386,7 @@ describe('the model switch', () => {
       'The Jones model needs one agent per cell, and this browser cannot run it.',
     ]);
     setModel('extended');
-    expect([ruleSet(app.settings), app.settings.density]).toEqual(['extended', 0.02]);
+    expect([ruleSet(app.settings), app.settings.density]).toEqual(['extended', 0.15]);
     expect(sceneChanged()).toBe(false);
   });
 
@@ -2339,7 +2508,8 @@ describe('a link and the model', () => {
   it('of every scene, from before the model switch, opens with the scene unchanged', async () => {
     // The Voronoi diagram came after the switch (ADR 0048), with a repellent and a mean window that a link of before
     // cannot hold: no link to it is older. The slime circuits came later too (ADR 0121, ADR 0122).
-    for (const p of PRESETS.filter((x) => x.id !== 'voronoi' && !x.gate && !x.circuit)) {
+    for (const { id } of PRESETS.filter((x) => x.id !== 'voronoi' && !x.gate && !x.circuit)) {
+      const p = beforeMove(id); // the switch is older than every move of a scene (ADR 0147)
       const { app, openLink, sceneChanged } = await fresh();
       const { model: _, coveredFood: __, coveredFoodFactor: ___, trailSaturation: ____, ...now } = p.settings();
       // Before the switch the scenes of Jones weighed food with +1, also the repelling ones (jones() in presets.ts).
@@ -2352,9 +2522,10 @@ describe('a link and the model', () => {
       const link = await decodeLink(hash.hash);
       if (!link) throw new Error(p.id);
       openLink(link);
-      // Its settings are the scene's; only a scene whose shapes changed since is changed, by those shapes.
-      const moved = shapeRevision(p) > 0;
-      expect([app.settings.model, sceneChanged(), app.envChanged], p.id).toEqual([p.settings().model, moved, moved]);
+      // Its settings are the scene's; only a scene whose shapes changed since is changed, by those shapes. The version of
+      // before a move keeps the shapes of its link.
+      const other = shapeRevision(p) > 0 && !p.earlier;
+      expect([app.settings.model, sceneChanged(), app.envChanged], p.id).toEqual([p.settings().model, other, other]);
     }
   });
 });
@@ -2689,4 +2860,18 @@ it('loads a scene for the show on a grid that this device holds, without the not
   app.maxResolution = 1024;
   void loadShown(cyclones, { resolution: 1536 });
   expect(app.settings.resolution).toBe(1024);
+});
+
+// The show keeps the grid that a scene ran on for its next turn (gridOf()). On Slime mold the Supply reach goes along:
+// loadShown() fits no reach to a lattice, so the scene would run with the reach of the larger one (ADR 0143, ADR 0147).
+it('a scene of the show on Slime mold comes back on the smaller lattice of its first turn, with its Supply reach', async () => {
+  const { app, deviceAdjusted, loadShown } = await fresh();
+  const paris = presetById('city-paris');
+  if (!paris) throw new Error('no scene');
+  void loadShown(paris, {});
+  deviceAdjusted('no room', 768, [1024, 1024], [800, 800]);
+  const ran = gridOf(app.settings);
+  expect([ran.lattice, ran.supplyReach]).toEqual([[800, 800], 2000]);
+  void loadShown(paris, ran);
+  expect([app.settings.lattice, app.settings.supplyReach]).toEqual([[800, 800], 2000]);
 });

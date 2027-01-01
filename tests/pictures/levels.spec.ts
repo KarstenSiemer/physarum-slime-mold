@@ -5,11 +5,12 @@
 //   npm run build && npx playwright test --project=pictures tests/pictures/levels.spec.ts
 //
 // A file is named levels-<case>-<step>-<before or after>.png. The seed is 1. `LEVELS=sheet,spots` makes those cases
-// only, and `BACKEND=webgl2` runs the app on WebGL2.
+// only, and `BACKEND=webgl2` runs the app on WebGL2. A scene that moved to the model Slime mold (ADR 0147) runs as it was
+// before, with one agent per cell.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from '@playwright/test';
+import { beforeMove } from '../../src/model/before';
 import type { Settings } from '../../src/model/params';
-import { PRESETS } from '../../src/model/presets';
 
 interface Case {
   id: string;
@@ -67,8 +68,7 @@ function before(bins: number[], cells: number) {
 for (const c of CASES.filter((x) => !only || only.includes(x.id))) {
   test(c.id, async ({ page }) => {
     test.setTimeout(600_000);
-    const preset = PRESETS.find((p) => p.id === c.scene);
-    if (!preset) throw new Error(`no scene ${c.scene}`);
+    const preset = beforeMove(c.scene);
     await page.goto(process.env.BACKEND === 'webgl2' ? '/?backend=webgl2' : '/');
     await page.waitForFunction(() => globalThis.physarum?.sim !== undefined);
     // Pause through the UI: the startup auto-tune runs only while playing, and it would apply the UI's settings.

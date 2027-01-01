@@ -1,9 +1,9 @@
 // Growth and shrinkage and Capacity (ADR 0025). Each test starts the app once, from its own link: two starts per test
 // took over a quarter of the time limit on SwiftShader (ADR 0010).
 import { expect, test, type Page } from '@playwright/test';
-import { presetById, shapeRevision } from '../../src/model/presets';
-import { decodeLink, encodeLink } from '../../src/model/url';
-import { smallScene, watchErrors } from './helpers';
+import { beforeMove } from '../../src/model/before';
+import { decodeLink } from '../../src/model/url';
+import { sceneLink, smallScene, watchErrors } from './helpers';
 
 // The start took 32 s on SwiftShader on an M3 Pro (review of 2026-11-11): 150 s keeps it under a quarter (ADR 0010).
 async function open(page: Page, url: string) {
@@ -110,23 +110,15 @@ test('a higher capacity gives the inoculate tool agents in a full scene', async 
   expect(errors).toEqual([]);
 });
 
-// The scene Foraging maze starts a small colony on its first food, and the colony grows (its start: engine.gpu.test.ts).
-// It opens from the scene's link: one start of the app. The colony grows with the steps, not with the seconds: with
-// seed 1, its 50 agents are 255 to 282 at step 30 on both backends (SwiftShader, 2026-11-12). A wait for a count in
-// seconds failed on GitHub, where one run made about 0.6 steps per second (PR #31, 272 agents after 60 s).
-test('the Foraging maze grows from a small colony on its food', async ({ page }) => {
+// The scene Foraging maze on the model Extended, its version of before ADR 0147: a small colony starts on the first food
+// and grows by its rule (its start: engine.gpu.test.ts). It opens from a link: one start of the app. The colony grows
+// with the steps, not with the seconds: with seed 1, its 50 agents are 255 to 282 at step 30 on both backends
+// (SwiftShader, 2026-11-12). A wait for a count in seconds failed on GitHub, where one run made about 0.6 steps per
+// second (PR #31, 272 agents after 60 s).
+test('the Foraging maze on Extended grows from a small colony on its food', async ({ page }) => {
   test.setTimeout(360_000); // ADR 0010: the wait below
   const errors = watchErrors(page);
-  const p = presetById('foraging-maze');
-  if (!p) throw new Error('no Foraging maze');
-  const { hash } = await encodeLink(p.settings(), {
-    scene: p.id,
-    revision: shapeRevision(p),
-    origins: [0],
-    shapes: p.env?.map(() => true) ?? [],
-    strokes: [],
-  });
-  await page.goto(`/#${hash}`);
+  await page.goto(await sceneLink(beforeMove('foraging-maze')));
   // The start and 30 steps: 22.6 s on SwiftShader on an M3 Pro, about 3 times that on GitHub (ADR 0010).
   await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) >= 30, undefined, { timeout: 300_000 });
   // The step and the count of one run of the engine, read together.
@@ -139,6 +131,7 @@ test('the Foraging maze grows from a small colony on its food', async ({ page })
   expect(count).toBeGreaterThan(150); // three times the start
   const card = page.getByRole('region', { name: 'Scene', exact: true });
   await card.getByText('About this scene').click();
-  await expect(card.getByText('Growth and shrinkage', { exact: true })).toBeVisible();
+  for (const chip of ['Model: Extended', 'One agent per cell', 'Growth and shrinkage'])
+    await expect(card.getByText(chip, { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

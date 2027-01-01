@@ -39,7 +39,11 @@ import {
   type Strain,
 } from './params';
 import { SINK_WINDOW, SINKS } from '../engine/sinks';
-import { presetById, PRESETS } from './presets';
+import { beforeMove } from './before';
+import { presetById, PRESETS, type Preset } from './presets';
+
+/** Every scene of today, and every scene that moved to Slime mold as it was before (ADR 0147). */
+const SCENES = PRESETS.flatMap((p) => (p.earlier ? [p, beforeMove(p.id)] : [p]));
 
 const inRange = (v: number, s: Spec) => v >= s.min && v <= s.max;
 
@@ -243,7 +247,9 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
     // Most scenes run the rules of the organism, with growth (ADR 0064): each starts
     // as a small colony on a food and grows from it (ADR 0025, 0029, 0031). The Coarsening network and the Voronoi
     // diagram have the growth and shrinkage of their papers (ADR 0045, ADR 0048). The slime circuits grow too (ADR 0121, ADR 0122).
-    // The Maze does not grow (ADR 0052). Living dish grows by another rule, on its trail (ADR 0133).
+    // The Maze does not grow (ADR 0052). The scenes on Slime mold do not have this rule: they grow
+    // by another one, on the trail (ADR 0133, ADR 0147). Those that moved there had it before, but for the Maze and
+    // three scenes of Jones.
     const grows = [
       'three-networks',
       'two-networks',
@@ -280,10 +286,12 @@ describe('growth and shrinkage (Jones 2011, ADR 0025)', () => {
       'country-germany',
       'country-usa',
     ];
-    for (const p of PRESETS) {
+    for (const p of SCENES) {
       const s = p.settings();
-      expect(s.growth, p.id).toBe(grows.includes(p.id));
-      if (!grows.includes(p.id)) expect(s.capacity, p.id).toBe(p.id === 'living-dish' ? 1.68 : 0);
+      const joined = ruleSet(s) === 'joined';
+      expect(s.growth, p.id).toBe(grows.includes(p.id) && !joined);
+      if (!s.growth) expect(s.capacity, p.id).toBe(joined ? 1.68 : 0);
+      expect(s.trailGrowth, p.id).toBe(joined ? 0.01 : 0);
       const old = Object.fromEntries(
         Object.entries(s).filter(([k]) => !k.startsWith('growth') && !k.startsWith('shrink') && k !== 'capacity'),
       );
@@ -399,7 +407,7 @@ describe('flow in the tubes (ADR 0029)', () => {
     expect(globalSpec.flowStrength).toMatchObject({ min: 0.1, max: 32, log: true });
   });
 
-  it('is on in every scene with the rules of the organism, in the Maze, in the light circuits and in Living dish (ADR 0029, 0064, 0104, 0132, 0133)', () => {
+  it('is on in every scene with the rules of the organism, in the Maze, in the light circuits and on Slime mold (ADR 0029, 0064, 0104, 0132, 0133, 0147)', () => {
     const flowing = [
       'three-networks',
       'two-networks',
@@ -434,9 +442,11 @@ describe('flow in the tubes (ADR 0029)', () => {
       'country-usa',
       'maze',
     ];
-    const flows = PRESETS.filter((p) => p.settings().flow).map((p) => p.id);
-    expect(flows.sort()).toEqual([...flowing, 'living-dish'].sort());
-    for (const p of PRESETS) if (p.settings().flow) expect(p.settings().model, p.id).toBe('extended');
+    const flows = (scenes: Preset[]) => scenes.filter((p) => p.settings().flow).map((p) => p.id);
+    expect(flows(PRESETS.map((p) => beforeMove(p.id))).sort()).toEqual([...flowing, 'living-dish'].sort());
+    // Three scenes of Jones moved to Slime mold, and there they have the flow too.
+    expect(flows(PRESETS).sort()).toEqual([...flowing, 'living-dish', 'shortest-path', 'steiner', 'shrinking'].sort());
+    for (const p of SCENES) if (p.settings().flow) expect(p.settings().model, p.id).toBe('extended');
   });
 
   it('takes the switch from a link only as true, and keeps the flux inside its range', () => {
@@ -450,7 +460,7 @@ describe('flow in the tubes (ADR 0029)', () => {
   });
 
   it('stays off for a link from before the flow, in both models', () => {
-    for (const p of PRESETS) {
+    for (const p of SCENES) {
       const { flow: _, flowStrength: __, ...before } = p.settings();
       const s = sanitize(before);
       expect(s.flow, p.id).toBe(false);
@@ -465,8 +475,7 @@ describe('flow in the tubes (ADR 0029)', () => {
     expect([s.flow, s.flowStrength]).toEqual([false, 8]);
     expect(constrain(s)).toBe(s);
     // The switch to Jones takes the flow off a scene that has it.
-    const maze = presetById('maze')?.settings();
-    if (!maze) throw new Error('no Maze');
+    const maze = beforeMove('maze').settings();
     expect(maze.flow).toBe(true);
     const t = toJones({ ...maze, flowStrength: 12 });
     expect([t.model, t.flow, t.flowStrength]).toEqual(['jones', false, 8]);
@@ -511,11 +520,11 @@ describe('Slime life time (ADR 0055)', () => {
       'one-plus-one',
       'adds-0-to-3',
     ];
-    for (const p of PRESETS) expect(p.settings().slimeLife, p.id).toBe(none.includes(p.id) ? 0 : 144);
+    for (const p of SCENES) expect(p.settings().slimeLife, p.id).toBe(none.includes(p.id) ? 0 : 144);
   });
 
   it('is 0 for a link from before the slime field, in the extended model', () => {
-    for (const p of PRESETS) {
+    for (const p of SCENES) {
       const { slimeLife: _, ...before } = p.settings();
       const s = sanitize(before);
       // The Jones model has no slime: it holds the default, which acts on nothing there.
@@ -536,8 +545,7 @@ describe('Slime life time (ADR 0055)', () => {
     expect([s.model, s.slimeLife]).toEqual(['jones', 144]);
     expect(constrain(s)).toBe(s);
     // The switch to Jones takes the life time of a scene back to the default.
-    const maze = presetById('maze')?.settings();
-    if (!maze) throw new Error('no Maze');
+    const maze = beforeMove('maze').settings();
     const t = toJones({ ...maze, slimeLife: 0 });
     expect([t.model, t.slimeLife]).toEqual(['jones', 144]);
     // A Jones model that becomes the extended model keeps what it holds.
@@ -593,7 +601,7 @@ describe('the Jones model', () => {
   it('stays the same through constrain() once bound, so the panel and the link agree', () => {
     const s = jonesLink({ trailSaturation: 30 });
     expect(constrain(s)).toBe(s);
-    for (const p of PRESETS) {
+    for (const p of SCENES) {
       const t = p.settings();
       expect(constrain(t), p.id).toBe(t);
     }
@@ -728,7 +736,7 @@ describe('the Jones model', () => {
   });
 
   it('switches to Jones from any settings, and a second switch changes nothing (toJones)', () => {
-    for (const p of PRESETS) {
+    for (const p of SCENES) {
       const scene = p.settings();
       const s = toJones(scene);
       expect(s.model, p.id).toBe('jones');
@@ -790,12 +798,16 @@ describe('the rules of shared cells', () => {
   });
   const shared = (s: Settings, i = 0) => Object.fromEntries(SHARED_CELL_KEYS.map((k) => [k, s.strains[i]?.[k]]));
 
-  it('are off by default, in every scene but Living dish, Closed rim and Siege and for a link without them', () => {
+  it('are off by default, in every scene but those on Slime mold, Closed rim and Siege and for a link without them', () => {
     expect([...SHARED_CELL_KEYS].sort()).toEqual(Object.keys(rules).sort());
     expect(shared(defaultSettings())).toEqual(off);
-    // Closed rim (ADR 0110), Siege (ADR 0112) and Living dish (ADR 0133) are the scenes of these rules; presets.test.ts
-    // holds their values.
-    for (const p of PRESETS.filter((x) => !['living-dish', 'closed-rim', 'siege'].includes(x.id)))
+    // Closed rim (ADR 0110), Siege (ADR 0112) and the scenes on Slime mold (ADR 0133, ADR 0147) are the scenes of these
+    // rules; presets.test.ts holds their values.
+    const rim = (p: Preset) => ['closed-rim', 'siege'].includes(p.id) || ruleSet(p.settings()) === 'joined';
+    const ids = (of: (p: Preset) => boolean) => PRESETS.filter(of).map((p) => p.id);
+    expect(ids((p) => thickOn(p.settings()) && crowdOn(p.settings()))).toEqual(ids(rim));
+    expect(ids(rim)).toHaveLength(25);
+    for (const p of SCENES.filter((x) => !rim(x)))
       for (const s of [p.settings(), sanitize(p.settings())]) {
         expect([thickOn(s), crowdOn(s)], p.id).toEqual([false, false]);
         s.strains.forEach((_, i) => {
@@ -863,7 +875,7 @@ describe('the rules of shared cells', () => {
     const dish = PRESETS.find((p) => p.id === 'living-dish')?.settings();
     expect(dish).toMatchObject({ ...rules, supplyReach: 2200 });
     const { color: _, share: __, attraction: ___, ...agent } = dish?.strains[0] ?? defaultStrain(0);
-    for (const p of PRESETS) {
+    for (const p of SCENES) {
       const s = p.settings();
       const t = toJoined(s);
       expect([ruleSet(t), offJoined(t)], p.id).toEqual(['joined', []]);
@@ -916,7 +928,7 @@ describe('the rules of shared cells', () => {
       const s: Settings = { ...link, ...patch };
       expect(constrain(s), JSON.stringify(patch)).toBe(s);
     }
-    for (const p of PRESETS) expect(constrain(p.settings()).supplyReach, p.id).toBe(p.settings().supplyReach);
+    for (const p of SCENES) expect(constrain(p.settings()).supplyReach, p.id).toBe(p.settings().supplyReach);
   });
 
   it('name what differs from the rules that the joined model fixes, and only there', () => {
@@ -1067,7 +1079,7 @@ describe('snap and fieldText (sliders and their number fields)', () => {
   });
 
   it('show every preset value on a log range within rounding to 3 digits', () => {
-    for (const p of PRESETS) {
+    for (const p of SCENES) {
       const s = p.settings();
       const pairs: [number, Spec][] = [
         [s.density, density],
@@ -1123,7 +1135,7 @@ describe('the mean window (ADR 0046)', () => {
     // Electrotaxis has the 15 × 15 mean of its paper (Tsuda et al. 2011, p. 10; ADR 0047), the Voronoi diagram the
     // 5 × 5 mean of its paper (Jones and Adamatzky 2015, p. 7; ADR 0048).
     const wide: Record<string, number> = { electrotaxis: 15, voronoi: 5 };
-    for (const p of PRESETS) expect(p.settings().meanWindow, p.id).toBe(wide[p.id] ?? 3);
+    for (const p of SCENES) expect(p.settings().meanWindow, p.id).toBe(wide[p.id] ?? 3);
   });
 
   it('is 3 × 3 for a link from before the setting, and an odd side from 3 to 15 otherwise', () => {
@@ -1160,12 +1172,15 @@ describe('the mean window (ADR 0046)', () => {
 });
 
 // ADR 0068: the rules of stage 4 are a setting of the extended model, off by default. The Crown of veins (ADR 0087)
-// and the scenes of Reid et al. 2012 (ADR 0088) have them.
+// has them, and so had the scenes of Reid et al. 2012 (ADR 0088) before they moved to Slime mold (ADR 0147).
 describe('the rules of stage 4 (ADR 0068)', () => {
-  it('are off by default, in every scene but the Crown of veins and those of Reid, and for a link without them', () => {
+  it('are off by default, in every scene but the Crown of veins and those of Reid before their move, and for a link without them', () => {
     expect(defaultSettings().territory).toBe(false);
     const rules = ['y-maze', 'y-maze-both', 'y-maze-blank', 'slime-everywhere', 'crown'];
-    for (const p of PRESETS) expect(p.settings().territory, p.id).toBe(rules.includes(p.id));
+    for (const p of PRESETS) {
+      expect(beforeMove(p.id).settings().territory, p.id).toBe(rules.includes(p.id));
+      expect(p.settings().territory, p.id).toBe(p.id === 'crown');
+    }
     expect(sanitize({ model: 'extended', territory: true }).territory).toBe(true);
     for (const v of [undefined, 1, 'true', null])
       expect(sanitize({ model: 'extended', territory: v }).territory).toBe(false);
@@ -1177,8 +1192,7 @@ describe('the rules of stage 4 (ADR 0068)', () => {
     expect(s.model).toBe('jones');
     expect(s.territory).toBe(false);
     expect(constrain(s)).toBe(s);
-    const maze = presetById('maze')?.settings();
-    if (!maze) throw new Error('no Maze');
+    const maze = beforeMove('maze').settings();
     expect(toJones({ ...maze, territory: true }).territory).toBe(false);
   });
 
@@ -1186,7 +1200,7 @@ describe('the rules of stage 4 (ADR 0068)', () => {
   // too (ADR 0087).
   it('have the drift 1.5 by default and in every scene, from 0 to 5, and its default in the Jones model', () => {
     expect(defaultSettings().drift).toBe(1.5);
-    for (const p of PRESETS) expect(p.settings().drift, p.id).toBe(1.5);
+    for (const p of SCENES) expect(p.settings().drift, p.id).toBe(1.5);
     expect(sanitize({ model: 'extended', drift: 7 }).drift).toBe(5);
     expect(sanitize({ model: 'extended', drift: -1 }).drift).toBe(0);
     expect(sanitize({ model: 'extended', drift: 'x' }).drift).toBe(1.5);
@@ -1201,7 +1215,7 @@ describe('the rules of stage 4 (ADR 0068)', () => {
   // but the Crown of veins, which has the k = 2 of the crown of ADR 0084 (ADR 0087).
   it('have the flux to the front 1 by default and in the scenes, from 0.25 to 16, and its default in Jones', () => {
     expect(defaultSettings().frontFlux).toBe(1);
-    for (const p of PRESETS) expect(p.settings().frontFlux, p.id).toBe(p.id === 'crown' ? 2 : 1);
+    for (const p of SCENES) expect(p.settings().frontFlux, p.id).toBe(p.id === 'crown' ? 2 : 1);
     expect(sanitize({ model: 'extended', frontFlux: 40 }).frontFlux).toBe(16);
     expect(sanitize({ model: 'extended', frontFlux: 0 }).frontFlux).toBe(0.25);
     expect(sanitize({ model: 'extended', frontFlux: 'x' }).frontFlux).toBe(1);
@@ -1218,7 +1232,7 @@ describe('the rules of stage 4 (ADR 0068)', () => {
   it('have the weight on slime 0.025 and the reach to fresh ground 6 in the scenes, and their defaults in Jones', () => {
     const d = defaultSettings();
     expect([d.slimeWeight, d.freshReach]).toEqual([0.025, 6]);
-    for (const p of PRESETS) expect([p.settings().slimeWeight, p.settings().freshReach], p.id).toEqual([0.025, 6]);
+    for (const p of SCENES) expect([p.settings().slimeWeight, p.settings().freshReach], p.id).toEqual([0.025, 6]);
     // A weight of 1 is the weight near fresh ground: the slime then changes no sink.
     expect(globalSpec.slimeWeight).toMatchObject({ label: 'Weight on slime', min: 0.001, max: 1, log: true });
     // Whole steps of a path, from the edge of the territory to the window of the passes (sinks.ts).
@@ -1257,16 +1271,17 @@ describe('the levers that the switch of the rules sets (ADR 0098)', () => {
 });
 
 // ADR 0086: the neighbours of a cell in the flow and the base conductance of a tube are settings of the flow, in force
-// in every scene with Flow in the tubes. Every scene but the Crown of veins has 4 neighbours and 0.02; the Crown has
-// the 8 and 0.002 of the crown of ADR 0084 (ADR 0087).
+// in every scene with Flow in the tubes. The Crown has the 8 neighbours and 0.002 of the crown of ADR 0084 (ADR 0087), the
+// scenes on Slime mold have the 8 and 0.02 of that model (ADR 0143), and every other scene has 4 and 0.02.
 describe('the neighbours and the base conductance of the flow (ADR 0086)', () => {
-  it('are 4 and 0.02 by default and in every scene but the Crown of veins and Living dish', () => {
+  it('are 4 and 0.02 by default and in every scene but the Crown of veins and those on Slime mold', () => {
     const d = defaultSettings();
     expect([d.flowEdges, d.flowBase]).toEqual([4, 0.02]);
-    for (const p of PRESETS)
-      expect([p.settings().flowEdges, p.settings().flowBase], p.id).toEqual(
-        { crown: [8, 0.002], 'living-dish': [8, 0.02] }[p.id] ?? [4, 0.02],
-      );
+    for (const p of SCENES) {
+      const s = p.settings();
+      const expected = p.id === 'crown' ? [8, 0.002] : [ruleSet(s) === 'joined' ? 8 : 4, 0.02];
+      expect([s.flowEdges, s.flowBase], p.id).toEqual(expected);
+    }
   });
 
   it('read 4 or 8 neighbours and a base from 0.001 to 0.1 from a link, and the defaults otherwise', () => {
@@ -1286,8 +1301,7 @@ describe('the neighbours and the base conductance of the flow (ADR 0086)', () =>
     const s = constrain({ ...jones, flowEdges: 8, flowBase: 0.002 });
     expect([s.model, s.flowEdges, s.flowBase]).toEqual(['jones', 4, 0.02]);
     expect(constrain(s)).toBe(s);
-    const maze = presetById('maze')?.settings();
-    if (!maze) throw new Error('no Maze');
+    const maze = beforeMove('maze').settings();
     expect(toJones({ ...maze, flowEdges: 8, flowBase: 0.002 })).toMatchObject({ flow: false, flowEdges: 4 });
     expect(toJones({ ...maze, flowEdges: 8, flowBase: 0.002 }).flowBase).toBe(0.02);
   });

@@ -39,6 +39,11 @@ it out from the settings. The table `JOINED_MODEL` there holds what it fixes, an
   strength 24, Supply reach 2,200 cells on a grid of 896 (8.8), Growth on the trail 0.01, Slime life time 144 h, Slime
   repels 0.08, and the agent of the scene Closed rim.
 
+23 of the 53 scenes start on Slime mold (ADR 0147 lists them). 22 start on Extended: several strains, Tokyo with light,
+the Crown of veins, the countries, the circuits and the looks. 8 start on Jones: his patterns, the Coarsening network,
+the Voronoi diagram and Electrotaxis. A scene that moved keeps its settings of before in `earlier`. All numbers of this
+file about the Maze, Tokyo, Food ring and the Y-maze from before ADR 0143 are of these versions of before.
+
 A link from before these three choices can hold other values of the fixed ones. They run as the link says, and the panel
 names them.
 
@@ -86,7 +91,12 @@ Jones model moves them to random points of the grid, and the extended model back
   figure (ADR 0026).
 - The flow defines a physical time: 30 steps are one minute, so a step is 2 s (ADR 0029, decision 10). The life time
   of the slime has the same scale, with the flow and without it (section 6.9). The other rules have no time scale.
-- Only the Tokyo scene defines a physical length: 0.537 mm per cell (17 cm on 316 cells, `src/model/tokyo.ts`).
+- On Extended a cell is 0.537 mm in the Tokyo scene (17 cm on 316 cells, `src/model/tokyo.ts`), and so in the Y-maze and
+  in Slime everywhere (`src/model/y-maze.ts`).
+- On Slime mold a cell is 0.077 mm: 13.04 cells are 1 mm (7 cells for each cell of Tokyo on Extended; ADR 0147). The
+  grid of a scene is the size of its experiment times this scale. Where the experiment has no size, the grid has twice
+  the cells of before along each side. The maps do not fit: the land of Tokyo is 0.29 times as wide as in the
+  experiment.
 - The trail and the scent are in units of deposit: an agent adds depT per successful move.
 
 ## 4. State
@@ -124,9 +134,10 @@ run when the number of strains changes (`apply()` in `src/engine/engine.ts`).
 
 ## 5. One step
 
-A scene from a paper runs the order of its paper (ADR 0027): the eight scenes of Jones 2010 **move first** (Jones 2010,
-p. 133). So do the scenes Closed rim, Siege and Living dish of this app (ADR 0110, ADR 0112, ADR 0133). Every other
-scene and the default settings **sense first** (Jones 2011, p. 1350; Fogleman 2020).
+A scene on Jones runs the order of its paper (ADR 0027): the five patterns of Jones 2010 **move first** (Jones 2010,
+p. 133), and so do his three other scenes in their version on Jones. Every scene on Slime mold moves first (ADR 0133),
+and so do Closed rim and Siege (ADR 0110, ADR 0112). Every other scene and the default settings **sense first** (Jones
+2011, p. 1350; Fogleman 2020).
 
 A step runs these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
 
@@ -376,7 +387,8 @@ ADR 0068, the rule set of ADR 0065 (decision 1) in the forms of ADR 0067 (decisi
 
 The territory is the first of the rules of stage 4. They run only while the setting `territory` is on, in the extended
 model with growth, and so with one agent per cell, and with the flow (`territoryOn()`). The scene Crown of veins
-(ADR 0087), the three scenes of the Y-maze and Slime everywhere (ADR 0088) turn them on; no other scene does.
+(ADR 0087) turns them on, and so do the three scenes of the Y-maze and Slime everywhere in their version on Extended
+(ADR 0088, ADR 0147); no other scene does.
 Without them no pass of this section runs, and every other pass has the source of the code before, character for
 character, so a scene keeps its bytes.
 
@@ -464,7 +476,7 @@ agents read them (8.7). Their weight on slime is the avoidance of slime (ADR 008
 ### 6.12 The limit of a crowd
 
 ADR 0109. Only in the extended model without one agent per cell (`sharesCells()` in `src/model/params.ts`). It is off
-in every scene but Closed rim, Siege and Living dish, which have 64 (ADR 0110, ADR 0112, ADR 0133).
+in every scene but those on Slime mold, Closed rim and Siege, which have 64 (ADR 0110, ADR 0112, ADR 0133).
 
 With the Crowd limit c_l ≥ 1 of strain l, the n = n_l^k(x) agents of the strain that moved into the cell x lay the
 deposit of q_l(n) agents: E_l^k(x) = 1_O(x) · depT_l · q_l(n), with
@@ -664,8 +676,8 @@ step in each of 134 (seed, round, stream) cases.
 
 ### 7.8 Thick trail and uneven steps
 
-ADR 0109. Only in the extended model without one agent per cell, and off in every scene but Closed rim, Siege and
-Living dish (ADR 0110, ADR 0112, ADR 0133). The rules run while some strain has an Extra sensor distance SO⁺, an Extra
+ADR 0109. Only in the extended model without one agent per cell, and off in every scene but those on
+Slime mold, Closed rim and Siege (ADR 0110, ADR 0112, ADR 0133). The rules run while some strain has an Extra sensor distance SO⁺, an Extra
 step SS⁺ or Uneven steps η above 0 (`thickOn()` in `src/model/params.ts`). Each strain has its own values.
 
 For an agent of strain s at p and a heading θ, T_s(q) is the trail of its own strain in the cell of the point q, and 0
@@ -951,6 +963,12 @@ The default 1 is the level of ADR 0029. With a lower level a wire of few agents 
 The app fits L_R to another grid of a scene: it grows with the long side, if the user has not set it
 (`fitReach()` in `src/ui/state.svelte.ts`). With the joined rules (8.9) a lattice that does not fit the memory becomes a smaller one of the
 same shape (`fitLattice()` in `src/engine/sizing.ts`, ADR 0143), and L_R follows that too.
+
+**The reach of a scene on Slime mold** (ADR 0147) is max(2,200 · s / 896, 1.35 · w), each rounded up to 50, and at most
+6,000. s is the long side of its grid, and w is the way in cells from its start to the farthest open cell, so also into
+the dead ends. Plasm starves beyond its reach. In two scenes the way decides: w = 3,266 on 960 cells in the Corn maze,
+and w = 3,263 on 936 in the Snail maze, so both have 4,450. A drawing without a scene and a version that the app makes
+get the first term alone, since nothing there knows the way.
 
 ### 8.9 The joined rules of the body
 

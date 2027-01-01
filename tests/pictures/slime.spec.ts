@@ -4,10 +4,12 @@
 //   npm run build && npx playwright test --project=pictures tests/pictures/slime.spec.ts
 //
 // A file is named slime-<case>-<style>-<off or on>.png. The seed is 1. `SLIME=snail,stroke` makes those cases only.
+// The Snail maze runs as it was for that record, with one agent per cell: it moved to the model Slime mold later
+// (ADR 0147).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { beforeMove } from '../../src/model/before';
 import type { Settings } from '../../src/model/params';
-import { PRESETS } from '../../src/model/presets';
 
 interface Shot {
   /** The name of the picture. */
@@ -99,7 +101,7 @@ test.use({ viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 });
 for (const c of CASES.filter((x) => !only || only.includes(x.id))) {
   test(c.id, async ({ page }) => {
     test.setTimeout(1_800_000); // a manual tool: 22,000 steps of the Snail maze take minutes on WebGL2
-    const preset = PRESETS.find((p) => p.id === c.scene);
+    const preset = c.scene ? beforeMove(c.scene) : undefined;
     await page.goto(c.backend ? `/?backend=${c.backend}` : '/');
     await page.waitForFunction(() => globalThis.physarum?.sim !== undefined);
     await page.keyboard.press('Space');

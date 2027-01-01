@@ -9,7 +9,10 @@
   agent under a new wall) and [ADR 0126](0126-the-show-without-end.md) (a switch of the show turns every 500 steps).
 - Extended by [ADR 0133](0133-the-joined-rules-and-living-dish.md) (2026-12-26): the way back follows the
   supply. Supply reach goes up to 6,000, and every scene that has one gets the reach that fits its grid.
-- Extended by [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (2026-12-31): the joined model needs a supply, and starved plasm takes its hops.
+- Extended by [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (2026-12-31): the joined model needs a
+  supply, and starved plasm takes its hops.
+- Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): one rule for the reach of a
+  scene on Slime mold.
 - The study and its counts: [research/switches](../../research/switches/README.md).
 
 ## Context

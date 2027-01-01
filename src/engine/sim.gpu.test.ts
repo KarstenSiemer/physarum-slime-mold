@@ -1,6 +1,7 @@
 // Runs in Chromium with real GPU APIs (Metal locally, SwiftShader in CI). See ADR 0010.
 // Every model test runs against both backends, so WGSL and GLSL cannot drift apart (ADR 0003).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeMove } from '../model/before';
 import { hexToLinear } from '../model/color';
 import {
   BOUNDARIES,
@@ -16,7 +17,6 @@ import {
   type Settings,
   type StepOrder,
 } from '../model/params';
-import { presetById } from '../model/presets';
 import { at } from './at';
 import { dishRadius, outlineBox, paintBox, paintsCell, paintSegments, type Rect } from './brush';
 import { landing, outsideCut, type Ground } from './cut-reference';
@@ -5117,8 +5117,8 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       }
     });
 
-    // Shrinking plasmodium: 0.71 agents per cell of Jones' dish (ADR 0027), and 0.5 % more agents than the dish has
-    // free cells for.
+    // Shrinking plasmodium on Jones: 0.71 agents per cell of his dish (ADR 0027), and 0.5 % more agents than the dish
+    // has free cells for.
     it('fills a dish to 71 % with every agent on a cell of its own, and starts the rest dead when it is full', async () => {
       const [w, h] = [64, 48];
       const cells = Array.from({ length: w * h }, (_, c) => [c % w, Math.floor(c / w)] as const).filter(
@@ -5133,12 +5133,12 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       expect(s.alive).toBeLessThanOrEqual(cells);
     });
 
-    // Jones places every agent on a free cell (p. 132). Shrinking plasmodium fills 0.71 of Jones' dish (ADR 0027): with
-    // 32 claim rounds seed 6 left 2 of its 45,000 agents dead on both backends, with 64 none (pack.ts START_ROUNDS).
+    // Jones places every agent on a free cell (p. 132). Shrinking plasmodium on Jones fills 0.71 of his dish (ADR
+    // 0027): with 32 claim rounds seed 6 left 2 of its 45,000 agents dead on both backends, with 64 none
+    // (pack.ts START_ROUNDS).
     it('places every agent of Shrinking plasmodium on a cell of its own in Jones’ dish', async () => {
-      const shrinking = presetById('shrinking')?.settings();
-      if (!shrinking) throw new Error('no Shrinking plasmodium');
-      const sim = await make({ ...shrinking, seed: 6 }, 300, 300, 45_000);
+      const jones = beforeMove('shrinking').settings(); // its version on Jones (ADR 0147)
+      const sim = await make({ ...jones, seed: 6 }, 300, 300, 45_000);
       expect(await starts(sim, 'dish')).toEqual({ alive: 45_000, shared: 0, blocked: 0 });
     });
 

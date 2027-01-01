@@ -13,7 +13,8 @@
 //   lightShuts only in the circuits: there light is the switch of the apparatus and no rule of the organism (ADR 0132)
 // FROM NEITHER:
 //   lattice      GRIDS below: the size of the dish in mm times one fixed scale
-//   supplyReach  2,200 cells on 896, fitted to the grid as the app does it (fitReach() in src/ui/state.svelte.ts)
+//   supplyReach  2,200 cells on 896, fitted to the grid as the app does it (fitReach() in src/ui/state.svelte.ts), and 1.35 times
+//                the longest way of the plan where that is more (WAYS, ADR 0147)
 // DROPPED, because they need one agent per cell or are the old way to the same end:
 //   collisions, growth and shrinkage, territory and front flux, Covered food, Mean window, Random shrinkage, Flow strength of
 //   the scene, Food strength and Light strength of the scene.
@@ -95,6 +96,10 @@ export function reachOn(side: number, own: Pick<Settings, 'supplyReach' | 'latti
   return Math.min(max, Math.max(min + step, Math.ceil((own.supplyReach * side) / before / step) * step));
 }
 
+/** The longest way from the start to an open cell, in cells, where the reach of the model is too short (way.test.ts). */
+export const WAYS: Record<string, number> = { 'snail-maze': 3263, 'corn-maze': 3266 };
+const spared = (way: number) => Math.ceil((1.35 * way) / 50) * 50;
+
 export interface Run {
   settings: Settings;
   env: EnvShape[];
@@ -107,11 +112,13 @@ function sceneOf(id: string): Run & { grid: Grid | undefined } {
   const extra = EXTRA[id];
   const preset = presetById(extra?.base ?? id);
   if (!preset) throw new Error(`no scene ${id}`);
-  const settings = { ...preset.settings(), ...extra?.patch };
+  // A scene that moved to the joined model has its settings of before as a version (ADR 0147).
+  const before = preset.earlier?.extended ?? preset.earlier?.jones ?? preset.settings;
+  const settings = { ...before(), ...extra?.patch };
   return { settings, env: extra?.env ?? preset.env ?? [], base: preset.id, grid: extra?.grid };
 }
 
-/** The scene as the app has it today. */
+/** The scene as the app had it before it moved to the joined model, or as it is. */
 export function today(id: string, patch: Partial<Settings> = {}): Run {
   const s = sceneOf(id);
   return { ...s, settings: constrain({ ...s.settings, ...patch }) };
@@ -143,7 +150,10 @@ export function joined(id: string, patch: Partial<Settings> = {}): Run {
     boundary: s.settings.boundary,
     layout: s.settings.layout,
     lightShuts: s.settings.lightShuts,
-    supplyReach: reachOn(Math.max(...lattice), model),
+    supplyReach: Math.max(
+      reachOn(Math.max(...lattice), model),
+      spared(((WAYS[id] ?? 0) * Math.max(...lattice)) / Math.max(...grid.lattice)),
+    ),
     strains,
     ...patch,
   });

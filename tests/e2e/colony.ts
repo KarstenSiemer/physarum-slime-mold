@@ -9,7 +9,8 @@ export async function open(page: Page, url: string) {
 }
 
 // The limit of a wait for steps. In the image of CI on 4 cores of an M3 Pro, the first 30 steps took 27 s in the Maze
-// and in Rival networks and 34 s on the Tokyo scene, and GitHub is about 3 times slower (ADR 0010).
+// and in Rival networks and 34 s on the Tokyo scene, each on the model Extended, and GitHub is about 3 times slower
+// (ADR 0010).
 export const WAIT = 300_000;
 // The limit of a test with such a wait: two starts of the app and the wait.
 export const LIMIT = 480_000;

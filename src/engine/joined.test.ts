@@ -200,16 +200,25 @@ describe('the joined rules (ADR 0133)', () => {
     expect([constant('CARRY'), constant('RELAX')]).toEqual([JOINED.carry, JOINED.relax]);
   });
 
-  it('are in no scene of before them', () => {
-    for (const p of PRESETS) {
-      const s = p.settings();
-      if (s.trailGrowth > 0 || s.slimeRepels > 0) continue;
+  // A scene that moved to them (ADR 0147) keeps its settings of before as a version, and that version has none of them.
+  it('are in no scene of before them, nor in the version of before of a scene that moved to them', () => {
+    const off = PRESETS.flatMap((p) => [
+      { id: p.id, s: p.settings() },
+      ...Object.entries(p.earlier ?? {}).map(([model, s]) => ({ id: `${p.id}, ${model}`, s: s() })),
+    ]).filter(({ s }) => s.trailGrowth === 0);
+    for (const { id, s } of off) {
+      if (s.slimeRepels > 0) continue;
       expect(
         agentRules(s).filter((r) => r !== 'SHUT' && r !== 'SUPPLY'),
-        p.id,
+        id,
       ).toEqual([]);
     }
-    expect(PRESETS.filter((p) => p.settings().trailGrowth === 0).length).toBeGreaterThan(50);
+    expect(new Set(off.map(({ id }) => id.split(',')[0])).size).toBeGreaterThan(50);
+    // Every other scene is of Slime mold, and has the rules.
+    const moved = PRESETS.filter((p) => p.settings().trailGrowth > 0);
+    expect(moved).toHaveLength(23);
+    for (const p of moved)
+      expect(agentRules(p.settings()), p.id).toEqual(expect.arrayContaining(['SUPPLY', 'TRAIL', 'BACK']));
   });
 
   it('starve plasm in the CPU copy with the full chance only without supply or flow', () => {

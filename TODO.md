@@ -167,7 +167,7 @@ Plan: [docs/design.md](docs/design.md). Decisions: [docs/adr/](docs/adr/). Sourc
 - [x] The owner's report of 2026-11-19: tubes tear as soon as they cover a certain share of the work surface, a scene forms no tubes after a switch to one agent per cell, and the tubes of Three strains show a bump for each agent. Three causes. The black level of the picture rose into the plasm above a cover of 35 %: it now stays below the plasm (ADR 0062). A switch to the rule gave a scene with several agents per cell one agent in every cell: it now gives Jones' 0.15 (ADR 0063). The start scenes had a trail made for several agents per cell and no food for the flow: the scenes of Start here and of Experiments now run the rules of the organism, with two new start scenes (ADR 0064).
 - [x] The groups of the scenes (ADR 0064): Start here, Experiments, Jones 2010, Paper experiments (the experiments of the papers on Jones' model and the Maze, as their papers set them) and Agents share cells (the two old start scenes and Fogleman's three).
 - [x] The texts about the grid of a scene named Jones and "the paper" also where the lattice is this app's choice, as in the Tokyo scenes (found with ADR 0064). They now do so only for a scene of Jones 2010.
-- [ ] A second scene with the rules of the organism for the experiments of the papers (ADR 0064, option 6): Shortest path and Steiner tree as a colony with two or four foods, as Food ring; the others need a layout and a run that nobody checked (owner decision)
+- [x] The experiments of the papers with the rules of the organism (ADR 0064, option 6): Shortest path, Steiner tree and Shrinking plasmodium run on Slime mold, and their version on Jones stays (ADR 0147). The others are in the list of the scenes that stay, below
 - [ ] The start scene Three strains loses its lattice of 1024 × 1024 cells on both backends with a memory hint of 2 GB or less: it needs 452.5 MiB on WebGPU and 458.6 MiB on WebGL2, and such a device has a budget of 256 MiB or less (ADR 0106, `research/start-scene/fit.ts`). It then runs on the largest grid shaped like the screen that fits, of up to 1024 cells on the long side. With a hint of 2 GB that is 768 or 1024 cells (512 on WebGL2 on a square canvas): a dish of 454 cells across on 16:10, more than the 363 of the lattice of 384 × 384 cells before. With a hint of 1 GB it is 512 cells (768 on a phone upright), and the dish (302 cells on 16:10) is smaller than before; with 0.5 GB 256 or 512 cells. That grid is no lattice of the scene, so the startup check may lower it (ADR 0026): on a weak GPU it will probably lower 768 or 1024 cells once or twice to 512 and start the run again each time (an estimate, ADR 0106 decision 4). A second, smaller lattice for such a device would keep the same picture on every screen (owner decision)
 - [ ] The start scene on a slow GPU (ADR 0106): the startup check never lowers a scene's own lattice (ADR 0026), so a GPU about 4 times slower than an M3 Pro runs it at about 8 steps per second (31 to 33 on the M3 Pro), and its meshes fill the dish after about 6 minutes. Not measured on such a device
 - [ ] Not measured (ADR 0062, ADR 0064): the time of a measurement of the levels with its third histogram; Two strains and Fleeing light with more than one seed in numbers, and on WebGL2 in numbers; Three strains on WebGL2 past step 1,500 (ADR 0106 ran 10 seeds on WebGPU, and 6 on WebGL2 to step 1,500); how far the tubes of Fleeing light keep from the lamp
@@ -566,8 +566,9 @@ Also open for the owner:
     mechanism that holds the net from about 13 h on. Ideas: a flow that changes its direction and pattern, old walls that break down slower.
   - New food is joined within 0.1 to 1.2 h. The organism needs about 10 h for food that is far away. The pace of the smell (0.25 per step) is an
     invention, so do not tune it to hide the gap.
-- [ ] Not run with the whole set of ADR 0143 in the engine: Tokyo, the cities, Snail maze (one seed with a longer Supply reach did not join its foods in 50,000 steps), Light, Slime everywhere and Coarsening network. The other
-      experiments had 1 to 8 seeds, the Y-maze 40.
+- [ ] Few seeds behind the scenes on Slime mold (ADR 0147). Still to run: the two controls of the Y-maze (both arms with slime, 40 seeds; no slime, 40 seeds), Slime
+      everywhere without slime, and London, Paris, Madrid, Rome, Moscow, Seoul and Beijing to step 46,800 (they ran 6,000 steps). One seed each: Tokyo, Tokyo with light, Berlin, the Corn maze from
+      the food. Two: Food ring, Steiner tree, Shrinking plasmodium. Three: Fleeing light, Slime everywhere.
 - [ ] Not tried with the joined rules in the app: a Flow strength that fits every grid. The U-shaped trap of
       Reid et al. 2012 fails: before ADR 0143, 6 of 6 colonies came to the food over their slime (the organism 8 of 24).
 - [x] WebGL2 moves the agents that share cells, and gel too thin to show costs no light (ADR 0142, 2026-12-30).
@@ -575,8 +576,20 @@ Also open for the owner:
 - [ ] A sort every 16 steps on WebGL2 saves about 4 % more of a step of Living dish. It was measured only with two other
       changes that are not in the app (ADR 0142).
 - [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
-- [ ] The next step: the joined rules as the rules of the other scenes. Each scene needs its own campaign. A scene that
-      moves keeps its settings of before in `earlier` (ADR 0138).
+- [x] The joined rules as the rules of the other scenes: 22 scenes moved, and each keeps its settings of before in `earlier` (ADR 0147,
+      2027-01-01).
+- [ ] The scenes that stay on their model for now (ADR 0147), each with the run on Slime mold that would decide:
+  - Tokyo with light: the light turns away no clear share of the tubes (point 14). Seeds 111 to 113 to 46,800: fewer than 2 % of the tube cells on lit ground.
+  - Three strains, Two strains, Rival networks and Tokyo, two networks: the nets lie on each other (point 4). Rival networks, seeds 111 to 113 to 24,000: at most
+    5 % of the tube cells hold two strains, and each strain joins its foods.
+  - Crown of veins: an even net without a trunk (1 seed). Seeds 111 to 113 to 12,000: more than half of the tips hang on one trunk.
+  - Coarsening network: the net does not get coarser (point 7). Seeds 111 to 113 to 50,000 with `window.ts`: veins and junctions fall as in the paper.
+  - Voronoi diagram: seeds 111 to 113 to 12,000, with the measure of `research/voronoi/measure.ts`.
+  - Electrotaxis: seeds 111 to 113 to 12,000, with `fields-measure.ts`: the colony goes to the cathode.
+  - Japan, Germany and USA: 131 to 151 foods against 64 sites of the flow. Germany on 1,024 × 1,024 to 46,800: 95 % of the places on one net.
+  - Stair light and the three other lamps: `research/light-circuits/final.ts` on twice the grid: no lamp wrong for good, 90 % right 600 steps after a switch.
+  - Slime gate: its rule needs Covered food, which Slime mold turns off. No run decides.
+  - Transport network, Minimizing network, Turing spots, Turing stripes, Wound healing and the looks stay by the word of the owner.
 - [x] Every scene has a full set of settings for every model, so Living dish on Jones is a net and not small grains (ADR 0144,
       2027-01-01).
 - [ ] The research goes on, in this order (ADR 0119). First the Flow strength. We set 24 in the mazes and 90 in a dish of
@@ -626,8 +639,8 @@ mold" above).
 
 1. [ ] **Tokyo and other nets between many foods keep too many tubes.**
    - Measured: Food ring 2.32 and 2.62 times the shortest tree (limit 2.05), Shrinking plasmodium 2.46 and 2.72, Three foods 2.16 and 3.01 and Steiner tree 3.06 and 3.66
-     times the Steiner tree (2 seeds each). Tokyo, study: 2.50 and 2.26 at step 46,800, with 31 and 25 loops. The organism has 1.75 ± 0.30 there (Tero 2010). The map is not the
-     cause: the number is a ratio over the same cities, and the Extended model has 1.72 on the same map.
+     times the Steiner tree (2 seeds each). Tokyo 2.48 at step 46,800, with 33 loops, and Berlin 3.68 with 128 (1 seed each). Fleeing light 4.6 to 5.4 at step 24,000 (3 seeds). The organism has 1.75 ± 0.30 in Tokyo (Tero 2010). What the
+     small map adds is not measured.
    - Cause: the new pressure solver. Same seed of Tokyo in the study: 1.49 with the old one, 2.44 with the new one. The old solver is no way back: it makes pressure out of nothing when a
      food is covered late. Guess: its jumps starved weak tubes, and the rates of the wall were chosen on that wrong flux.
    - Repair: first choose the rates of the wall again on the right flux, by the pace of the organism and not by Tokyo. If the loops stay, build the contest of veins: a vein
@@ -655,7 +668,7 @@ mold" above).
    - Cause: no plasm gets lost, and the foods hold little of it, so it stays in the few tubes that are left. Our foods are 1.6 mm wide, real ones 4 to 10 mm.
    - Repair: a food stores plasm by its area, and foods have their real size. Measure first how much plasm lies on a food in the organism.
 7. [ ] **A net without food does not get coarser** (Coarsening network, Slime everywhere). The app had this fault before.
-   - Measured, study: 387 thousand tube cells at step 6,000 and 386 thousand at step 24,000 (one seed). The number should fall.
+   - Measured: 386 thousand tube cells at step 6,000, 386 thousand at step 24,000 and 383 thousand at step 50,000 (one seed). The number should fall.
    - Cause: without two foods no flux runs, so no tube wins and none starves.
    - Repair: the plasm streams by pressure from the contracting tubes, also without food. This stream feeds thick tubes and empties thin ones. It is also needed
      for Crown of veins, Electrotaxis, Voronoi diagram and the U-shaped trap of Reid 2012.
@@ -676,14 +689,18 @@ mold" above).
 11. [ ] **Numbers that we invented**: 0.05 (a wall holds its plasm), 15 cells (a tube with an old wall looks less far; its 50 minutes have a source,
         Schenz 2018), 300 cells (reach of the smell), 0.25 (its pace), 0.3 (flux that a front takes), and the wall that only new arms have.
     - Repair: look for a measurement of each in the papers. Without one, test half and double the value: a rule whose value does not matter can lose it.
-12. [ ] **A slow device gets no smaller grid in a scene with a lattice** (ADR 0026). Living dish is one, and the scenes that move to this model will be more. Proposal: in the joined model the check at the start may take the
-        next smaller lattice of the same shape, as the memory does now (ADR 0143). A decision, with the move of the scenes.
+12. [ ] **A slow device gets no smaller grid in a scene with a lattice** (ADR 0026). 23 scenes on Slime mold are such now (ADR 0147), also the Maze and the Foraging maze, which had none before. Proposal: in the joined model the check at the start may take the
+        next smaller lattice of the same shape, as the memory does now (ADR 0143). A decision that ADR 0147 left open.
 
 13. [ ] **The veins of Living dish are too straight and too few.**
     - Measured at step 30,000 (3 seeds): over 3 mm a vein is 1.013, 1.017 and 1.016 times as long as the straight line (organism 1.02 to 1.09). The net has 0.20, 0.22 and 0.23 mm of vein per mm²; the one colony that we
       measured had about 0.30 at that hour, in another arena.
     - Cause: not looked for.
     - Repair: find first at which step the veins get straight, and which rule pulls them.
+14. [ ] **Tokyo with light crosses the light.** - Measured on Slime mold at step 46,800 (3 seeds each): 5.1, 3.5 and 5.3 % of the tube cells lie on lit ground, and 7.1, 5.3 and 4.2 % on the same ground without light. So the scene stays on Extended, which has about 1 %, by another count. Around the one
+        lamp of Fleeing light no tube is left on lit ground (3 seeds). Lit means half brightness or more.
+    - Cause: not looked for.
+      - Repair: find first at which step the tubes come onto the lit ground, and whether the first sheet leaves them there. Then copy the organism: light costs its plasm, so a tube in the light should lose plasm and conduct less.
 
 ## Presets of single strains (ADR 0118)
 

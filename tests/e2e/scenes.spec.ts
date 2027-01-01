@@ -1,9 +1,10 @@
 // Scene name, scene card, grouped presets, the one-agent-per-cell switch and Learn → Scenes.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { beforeMove } from '../../src/model/before';
 import { presetById, PRESETS } from '../../src/model/presets';
 import { encodeLink } from '../../src/model/url';
-import { openSmallScene, smallScene, watchErrors } from './helpers';
+import { openSmallScene, sceneLink, smallScene, watchErrors } from './helpers';
 
 const serious = async (page: Page, include?: string) => {
   const axe = new AxeBuilder({ page });
@@ -67,33 +68,52 @@ test('the scene card shows after choosing a preset', async ({ page }) => {
   await preset(page).selectOption('shortest-path');
   await expect(card(page).getByRole('heading', { name: 'Shortest path' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Scene: Shortest path/ })).toBeVisible();
-  await expect(card(page)).toContainText('the network contracts into one band between them');
+  await expect(card(page)).toContainText('the net thins until one way joins them');
   await expect(card(page)).toContainText('What to watch:');
   // About this scene is collapsed until opened (ADR 0125: it holds the chips too). Its strain line comes from the settings.
   const about = card(page).getByText('About this scene');
   await expect(card(page).getByText('Why these settings')).toBeHidden();
   await about.click();
   await expect(card(page).getByText('Why these settings')).toBeVisible();
-  // The source chip explains Jones 2010.
-  const chip = card(page).getByRole('button', { name: 'Jones 2010, Fig. 18' });
+  for (const text of ['Model: Slime mold', 'Growth on the trail', 'Flow in the tubes'])
+    await expect(card(page).getByText(text, { exact: true })).toBeVisible();
+  // The source chip explains the paper.
+  const chip = card(page).getByRole('button', { name: 'Nakagaki et al. 2007' });
   await chip.click();
   await expect(chip).toHaveAttribute('aria-expanded', 'true');
-  await expect(card(page)).toContainText('This scene uses the settings of Fig. 18 of the paper');
-  await expect(card(page).getByRole('list', { name: 'Strains' })).toContainText(
-    'sensor angle 45°, rotation 45°, sensor distance 9',
-  );
-  await page.waitForFunction(() => globalThis.physarum?.settings.foodStrength === 0.01);
+  await expect(card(page)).toContainText('Its settings are those of this app’s own model.');
+  const strains = card(page).getByRole('list', { name: 'Strains' });
+  const today = 'Runs in thick tubes, starves without flow: sensor angle 37°, rotation 35°, sensor distance 1';
+  await expect(strains).toContainText(`${today} (up to 31 on thick trail)`);
+  await page.waitForFunction(() => globalThis.physarum?.settings.foodStrength === 0.03);
   expect(await serious(page)).toEqual([]);
   // An edited model parameter marks the scene as changed, and the strain line follows it; Reload scene restores it.
   const angle = page.getByRole('spinbutton', { name: 'Sensor angle value' });
   await angle.fill('30');
   await angle.press('Enter');
   await expect(card(page).getByText('changed', { exact: true })).toBeVisible();
-  await expect(card(page).getByRole('list', { name: 'Strains' })).toContainText('sensor angle 30°');
+  await expect(strains).toContainText('sensor angle 30°');
   await page.waitForFunction(() => globalThis.physarum?.settings.strains[0]?.sensorAngle === 30);
   await card(page).getByRole('button', { name: 'Reload scene' }).click();
   await expect(card(page).getByText('changed', { exact: true })).toBeHidden();
-  await page.waitForFunction(() => globalThis.physarum?.settings.strains[0]?.sensorAngle === 45);
+  await page.waitForFunction(() => globalThis.physarum?.settings.strains[0]?.sensorAngle === 37);
+  // The model Jones brings the scene of before it moved (ADR 0147), with the values of Fig. 18 of Jones 2010.
+  await page.getByRole('combobox', { name: 'Model' }).selectOption('jones');
+  await expect(card(page)).toContainText('This is an earlier version of the scene, made for the Jones model.');
+  await expect(page.getByRole('button', { name: /^Scene: Shortest path.*earlier version/ })).toBeVisible();
+  await expect(card(page).getByText('changed', { exact: true })).toBeHidden();
+  await expect(card(page).getByText('Model: Jones', { exact: true })).toBeVisible();
+  await expect(card(page).getByText('Flow in the tubes', { exact: true })).toHaveCount(0);
+  // The role of the strain names rules of the scene of today: here the line starts with the numbers.
+  await expect(strains).toHaveText(/^\s*A\s*sensor angle 45°, rotation 45°, sensor distance 9, step 1/);
+  await page.waitForFunction(() => {
+    const s = globalThis.physarum?.settings;
+    return s?.foodStrength === 0.01 && s.density === 0.02 && s.lattice?.[0] === 200;
+  });
+  await card(page).getByRole('button', { name: 'Load the scene of today' }).click();
+  await expect(card(page)).not.toContainText('earlier version');
+  await expect(strains).toContainText(today);
+  await page.waitForFunction(() => globalThis.physarum?.settings.lattice?.[0] === 416);
   expect(errors).toEqual([]);
 });
 
@@ -114,7 +134,8 @@ test('Reload scene restores food, light and walls, and keeps the focus in the ca
   await openSmallScene(page);
   // Paused, a frame only draws: on SwiftShader in CI that keeps input and reads of the environment fast.
   await page.getByRole('button', { name: 'Pause' }).click();
-  await preset(page).selectOption('maze');
+  // Walls and food on a small grid.
+  await preset(page).selectOption('crown');
   // The engine takes the scene's settings first, builds the new grid and then paints the walls. On
   // SwiftShader in CI the build takes seconds, and reading the environment meanwhile found no walls.
   await page.waitForFunction(
@@ -142,7 +163,7 @@ test('Reload scene restores food, light and walls, and keeps the focus in the ca
   // By keyboard: the button goes away with the change, and the focus stays in the card.
   await card(page).getByRole('button', { name: 'Reload scene' }).focus();
   await page.keyboard.press('Enter');
-  await expect(card(page).getByRole('heading', { name: 'Maze' })).toBeFocused();
+  await expect(card(page).getByRole('heading', { name: 'Crown of veins' })).toBeFocused();
   await expect.poll(() => environment(page), { timeout: 30_000 }).toEqual(scene);
   await expect(changed).toBeHidden();
   // A Clear changes the scene too, and Reload scene brings its walls and food back.
@@ -157,13 +178,13 @@ test('Reload scene restores food, light and walls, and keeps the focus in the ca
 });
 
 // Owner report: load the Maze, change the grid, and the walls and the food were gone (ADR 0019). Grids 512 and 256
-// keep the scene small on SwiftShader in CI (ADR 0010).
+// keep the scene small on SwiftShader in CI (ADR 0010). The Maze of then had a grid shaped like the screen: it is the
+// version on the model Extended now (ADR 0147). lattice.spec.ts does the same with the grid of the Maze of today.
 test('the Maze keeps its walls and food when the grid changes, and gets them back unchanged', async ({ page }) => {
   const errors = watchErrors(page);
-  await openSmallScene(page);
-  // Paused, a frame only draws, and the startup check, which may lower the grid, waits.
+  await page.goto(await sceneLink(beforeMove('maze')));
+  // Paused, a frame only draws. The startup check lowers no grid of 512.
   await page.getByRole('button', { name: 'Pause' }).click();
-  await preset(page).selectOption('maze');
   const grid = (width: number) =>
     page.waitForFunction(
       (w) =>
@@ -196,9 +217,9 @@ test('the Maze keeps its walls and food when the grid changes, and gets them bac
 });
 
 test('the panel shows the density a scene runs, and a typed density is not rounded', async ({ page }) => {
-  await openSmallScene(page);
-  await preset(page).selectOption('steiner');
-  await page.waitForFunction(() => globalThis.physarum?.settings.density === 0.02);
+  // Steiner tree as Jones had it, with 800 agents: the scene of before ADR 0147.
+  await page.goto(await sceneLink(beforeMove('steiner')));
+  await page.waitForFunction(() => globalThis.physarum?.settings.density === 0.02, undefined, { timeout: 120_000 });
   const density = page.getByRole('spinbutton', { name: 'Agents per cell value' });
   await expect(density).toHaveValue('0.02');
   // The slider's step of 0.01 would make 0.01 of it: a log range keeps three significant digits.
@@ -222,6 +243,8 @@ test('More in Learn opens the topic for the source of the scene', async ({ page 
     ['spots', 'Jones 2010, Fig. 16 (top)', 'The model'],
     ['dunes', 'Fogleman 2020', 'About'],
     ['maze', 'Nakagaki et al. 2000', 'Physarum'],
+    ['shortest-path', 'Nakagaki et al. 2007', 'Physarum'],
+    ['steiner', 'Nakagaki et al. 2004', 'Physarum'],
     ['tokyo', 'Tero et al. 2010, Fig. 1', 'Physarum'],
     ['tokyo-light', 'Tero et al. 2010, Fig. 2B', 'Physarum'],
     ['y-maze', 'Reid et al. 2012', 'Physarum'],
@@ -231,6 +254,11 @@ test('More in Learn opens the topic for the source of the scene', async ({ page 
     await preset(page).selectOption(id);
     const chip = card(page).getByRole('button', { name: source, exact: true });
     if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click();
+    // The chip of a figure of Jones names the figure and its lattice. Shortest path did so before ADR 0147.
+    if (id === 'spots')
+      await expect(card(page)).toContainText(
+        'This scene uses the settings of Fig. 16 (top) of the paper, on its lattice of 200 × 200 cells on every screen.',
+      );
     const more = card(page).getByRole('button', { name: 'More in Learn' });
     await more.click();
     await expect(dialog.getByRole('tab', { name: tab, exact: true }), id).toHaveAttribute('aria-selected', 'true');
@@ -258,13 +286,14 @@ test('a preset chosen while the engine starts is the one that runs', async ({ pa
   // A shared link first: from its address, '/' is a new page load, not a jump within the page.
   for (const url of [await smallScene(), '/']) {
     await page.goto(url);
-    await preset(page).selectOption('maze');
+    await preset(page).selectOption('crown');
     expect(await page.evaluate(() => globalThis.physarum === undefined), url).toBe(true);
     await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 5, undefined, { timeout: 120_000 });
     const s = await page.evaluate(() => globalThis.physarum?.settings);
-    expect([s?.boundary, s?.density, s?.collisions], url).toEqual(['box', 0.12, true]);
+    // The start scene has the same density and rule, but three strains.
+    expect([s?.boundary, s?.density, s?.collisions, s?.strains.length], url).toEqual(['box', 0.01, true, 1]);
     expect((await environment(page))[0], `${url}: wall cells`).toBeGreaterThan(100);
-    await expect(page.getByRole('button', { name: /^Scene: Maze/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Scene: Crown of veins/ })).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -333,10 +362,10 @@ test('a boundary or a Clear chosen while the engine starts reaches the scene', a
   await ready('box');
   await expect.poll(() => environment(page), { timeout: 30_000 }).toEqual(started);
 
-  // The Maze, cleared before the engine exists: it starts without walls and food, and the card offers them back.
+  // The Crown of veins, cleared before the engine exists: it starts without walls and food, and the card offers them back.
   // From the shared link's address, '/' is a new page load, not a jump within the page.
   await page.goto('/');
-  await preset(page).selectOption('maze');
+  await preset(page).selectOption('crown');
   await page.locator('summary', { hasText: 'Environment' }).click();
   await page.getByRole('button', { name: 'Clear food, light, walls, electrodes and slime' }).click();
   expect(await page.evaluate(() => globalThis.physarum === undefined)).toBe(true);
@@ -444,8 +473,8 @@ test('without the rule in this browser, Jones scenes load with the switch off an
   await expect(rule).toBeDisabled();
   await expect(card(page).getByText('changed', { exact: true })).toBeHidden();
   await expect(page.getByRole('status')).toBeHidden({ timeout: 40_000 });
-  await preset(page).selectOption('shortest-path');
-  await expect(card(page).getByRole('heading', { name: 'Shortest path' })).toBeVisible();
+  await preset(page).selectOption('hexagons');
+  await expect(card(page).getByRole('heading', { name: 'Minimizing network' })).toBeVisible();
   await expect(rule).not.toBeChecked();
   await page.waitForTimeout(500);
   await expect(page.getByRole('status')).toBeHidden();
@@ -616,7 +645,7 @@ test.describe('on a 375 × 812 phone', () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await preset(page).selectOption('shortest-path');
     await card(page).getByText('About this scene').click();
-    await card(page).getByRole('button', { name: 'Jones 2010, Fig. 18' }).click();
+    await card(page).getByRole('button', { name: 'Nakagaki et al. 2007' }).click();
     await expect(card(page).getByText('Why these settings')).toBeVisible();
     await page.getByRole('button', { name: 'About Model' }).click();
     expect(await noSideways(page, '.panel')).toEqual({ page: true, inside: true, scroll: true });

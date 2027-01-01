@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EnvEdit } from '../engine/environment';
+import { beforeMove } from './before';
 import { packDrawing, unpackDrawing, type Drawing } from './link';
 import {
   constrain,
@@ -199,7 +200,7 @@ describe('URL settings', () => {
   // ADR 0026: a link holds the lattice, and a link made before lattices opens on the grid shaped like the screen of
   // its resolution, as it was made.
   it('round-trips the lattice, and opens a link without one on a grid shaped like the screen', async () => {
-    const shrinking = presetById('shrinking')?.settings() ?? defaultSettings();
+    const shrinking = beforeMove('shrinking').settings();
     expect(shrinking.lattice).toEqual([300, 300]);
     expect(await decodeSettings(await encodeSettings(shrinking))).toEqual(shrinking);
     const old: Record<string, unknown> = { ...shrinking };
@@ -323,7 +324,8 @@ describe('URL links with food, light and walls', () => {
       const link = await decodeLink(`s=${await hashPart(JSON.stringify(raw))}${e}`);
       return [link?.drawing?.scene ?? '', link?.settings.stepOrder];
     };
-    const scene = (id: string) => presetById(id)?.settings() ?? defaultSettings();
+    // A link without a step order is older than every move, so it holds the settings of before (ADR 0147).
+    const scene = (id: string) => beforeMove(id).settings();
     for (const id of ['network', 'shortest-path', 'steiner', 'wound', 'closed-rim', 'siege'])
       expect(await old(id, scene(id)), id).toEqual([id, 'move-first']);
     for (const id of ['three-strains', 'maze', 'foraging-maze', 'dunes'])
@@ -394,7 +396,7 @@ describe('URL links with food, light and walls', () => {
     const s = maze?.settings() ?? defaultSettings();
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const r = random(seed);
-      // Dabs and short drags at random places on the Maze's grid: a few characters each, far below the caps.
+      // Dabs and short drags at random places on a grid shaped like the screen: a few characters each, far below the caps.
       const strokes = Array.from({ length: 4096 }, (): EnvEdit => {
         const at: [number, number] = [Math.floor(r() * 512 * 16) / 16, Math.floor(r() * 288 * 16) / 16];
         const to: [number, number] = r() < 0.5 ? [at[0] + 3, at[1] + 1.5] : at;
@@ -548,9 +550,9 @@ describe('URL links and the model', () => {
     const extended = async (s: Settings, strokes: EnvEdit[] = [], scene = '') => (await open(s, strokes, scene)).model;
     // Walls: only the extended model's sensors check walls on their way (ADR 0020). The Maze has walls.
     expect(await extended(before(network), [wrap('wall')])).toBe('extended');
-    expect(await extended(before(presetById('maze')?.settings() ?? network), [], 'maze')).toBe('extended');
+    expect(await extended(before(beforeMove('maze').settings()), [], 'maze')).toBe('extended');
     // Light with an effect: Fleeing light, and light painted on a scene of Jones.
-    expect(await extended(before(presetById('light')?.settings() ?? network), [], 'light')).toBe('extended');
+    expect(await extended(before(beforeMove('light').settings()), [], 'light')).toBe('extended');
     expect(await extended(before(network), [wrap('light')], 'network')).toBe('extended');
     // Food with a scent decay of its own, or weighed other than the own trail.
     expect(await extended(before(network, { scentDecay: 0.01 }), [wrap('food')], 'network')).toBe('extended');
@@ -780,10 +782,11 @@ describe('the rules of thick trail and of crowds in a link', () => {
   };
 
   it('are not in the link of a scene without them, and its strains are those of before', async () => {
-    const without = PRESETS.map((p) => ({ id: p.id, s: p.settings() })).filter(({ s }) =>
+    // Most scenes on Slime mold were without them before they moved (ADR 0147).
+    const without = PRESETS.map(({ id }) => ({ id, s: beforeMove(id).settings() })).filter(({ s }) =>
       s.strains.every((st) => SHARED_CELL_KEYS.every((k) => st[k] === OFF[k])),
     );
-    expect(without.length).toBeGreaterThan(20);
+    expect(without.length).toBe(PRESETS.length - 3); // all but Living dish, Closed rim and Siege
     for (const { id, s } of without) {
       // As text, so that the order of the keys counts too: the link then has the same characters.
       expect(JSON.stringify((await heldBy(s)).strains), id).toBe(JSON.stringify(s.strains.map(withoutShared)));

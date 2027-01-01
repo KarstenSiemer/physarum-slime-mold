@@ -1,8 +1,9 @@
 // The dialog Scenes, the keys after a click with the mouse, the way back to the last scene and the line of help (ADR
-// 0125). The tests start on the small scene and pick scenes with a small grid: each needs a few steps only.
+// 0125). The tests start on the small scene and pick scenes with a small grid: each needs a few steps only. The Maze
+// runs Slime mold on a larger one (ADR 0147), so a test that needs just some scene takes Two strains.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { GROUPS, PRESETS } from '../../src/model/presets';
+import { GROUPS, presetById, PRESETS } from '../../src/model/presets';
 import { decodeLink } from '../../src/model/url';
 import { openSmallScene, smallScene, strokesPainted, watchErrors } from './helpers';
 
@@ -20,13 +21,14 @@ const foodIs = (page: Page, foodStrength: number) =>
     foodStrength,
     LONG,
   );
-const MAZE_FOOD = PRESETS.find((p) => p.id === 'maze')?.settings().foodStrength ?? 0;
+/** The scene `id` runs: its food strength, which the small scene and Turing spots do not have. */
+const runs = (page: Page, id: string) => foodIs(page, presetById(id)?.settings().foodStrength ?? NaN);
 
 test('keys go to the picture after the mouse, and stay in a list that the keyboard reached', async ({ page }) => {
   const errors = watchErrors(page);
   await openSmallScene(page);
-  await preset(page).selectOption('maze');
-  await foodIs(page, MAZE_FOOD);
+  await preset(page).selectOption('two-networks');
+  await runs(page, 'two-networks');
   // A click on the list, and Escape closes its choices. D is no shortcut: it must not pick Dunes. R starts the run again
   // and does not pick Rival networks.
   await preset(page).click();
@@ -34,10 +36,10 @@ test('keys go to the picture after the mouse, and stay in a list that the keyboa
   await expect.poll(() => preset(page).evaluate((list) => list.matches(':open'))).toBe(false);
   const before = await restarts(page);
   await page.keyboard.press('d');
-  await expect(preset(page)).toHaveValue('maze');
+  await expect(preset(page)).toHaveValue('two-networks');
   await page.keyboard.press('r');
   await expect.poll(() => restarts(page)).toBe(before + 1);
-  await expect(preset(page)).toHaveValue('maze');
+  await expect(preset(page)).toHaveValue('two-networks');
 
   // Space pauses after a click on a button, and does not press the button again.
   await page.getByRole('button', { name: 'Fit' }).click();
@@ -76,9 +78,11 @@ test('Back returns the scene before with its drawing, and Forward the one after'
   await page.mouse.click(360, 400);
   await strokesPainted(page);
 
-  await preset(page).selectOption('maze');
-  await expect(page.getByRole('status')).toHaveText('Maze is loaded. Back in the browser brings your drawing back.');
-  await foodIs(page, MAZE_FOOD);
+  await preset(page).selectOption('two-networks');
+  await expect(page.getByRole('status')).toHaveText(
+    'Two strains is loaded. Back in the browser brings your drawing back.',
+  );
+  await runs(page, 'two-networks');
   expect(await strokes(page)).toBe(0);
   await page.goBack();
   await expect(preset(page)).toHaveValue('spots');
@@ -88,14 +92,14 @@ test('Back returns the scene before with its drawing, and Forward the one after'
   await page.mouse.click(420, 400);
   await strokesPainted(page);
   await page.goForward();
-  await expect(preset(page)).toHaveValue('maze');
+  await expect(preset(page)).toHaveValue('two-networks');
   await expect.poll(() => strokes(page)).toBe(0);
 
   // After a reload the link of the entry must do.
   const entries = await page.evaluate(() => history.length);
-  await expect.poll(async () => (await linked())[0]).toBe('maze');
+  await expect.poll(async () => (await linked())[0]).toBe('two-networks');
   await page.reload();
-  await expect(preset(page)).toHaveValue('maze');
+  await expect(preset(page)).toHaveValue('two-networks');
   await page.goBack();
   await expect(preset(page)).toHaveValue('spots');
   await expect.poll(() => strokes(page), LONG).toBe(3);
@@ -198,7 +202,7 @@ test('Scenes shows twelve pictures and every scene by its name, and opens one by
   await page.keyboard.press('Enter');
   await expect(dialog(page)).toBeHidden();
   await expect(preset(page)).toHaveValue('maze');
-  await foodIs(page, MAZE_FOOD);
+  await runs(page, 'maze');
   expect(errors).toEqual([]);
 });
 
@@ -293,7 +297,7 @@ test('the line of help goes with the first stroke of a tool', async ({ page }) =
   // A circuit has switches, not tools.
   await preset(page).selectOption('stair-light');
   await expect(help).toBeHidden();
-  await preset(page).selectOption('maze');
+  await preset(page).selectOption('two-networks');
   await expect(help).toBeVisible();
   await page.getByRole('radio', { name: 'Food' }).click();
   await page.keyboard.press('v');

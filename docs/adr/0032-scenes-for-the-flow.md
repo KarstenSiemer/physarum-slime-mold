@@ -11,6 +11,7 @@
   a flow strength of 2.8 and not of 1.4, as the Tokyo rail network. The three scenes are measured again there.
 - Extended by [ADR 0066](0066-two-scenes-of-reid-and-the-start-spot.md) (2026-11-19): strain k starts at the k-th start
   spot of a scene, where the scene has one, and on its food where it has none.
+- Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): Food ring runs on Slime mold.
 - In short: three new scenes show the flow in the tubes (ADR 0029), two of them with rival strains
   that each build a network of their own (ADR 0031). For them, each strain starts on a food of its
   own. And the level of the trail from which a cell holds a tube now follows the decay of the

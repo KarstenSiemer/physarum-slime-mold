@@ -6,7 +6,8 @@
 //
 // A file is named amount-<scene>-<step>-<candidate>.png. White is the full amount. A cell that holds plasm at that
 // step is blue, so the slime beside the living colony stands out. `SCENE=corn-maze` takes another scene, and
-// `AT=6000,22000` other steps. The seed is 1.
+// `AT=6000,22000` other steps. The seed is 1. A scene that moved to the model Slime mold (ADR 0147) runs as it was
+// before, with one agent per cell.
 //
 // It also writes the table of ADR 0057 to amount-<scene>-<step>.txt, one line per candidate: over the cells that have
 // slime and hold no plasm at that step, the mean of the candidate, and the shares of these cells above 0.9 and below
@@ -22,7 +23,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from '@playwright/test';
 import { trailLevels } from '../../src/engine/flow';
 import { SLIME_FULL } from '../../src/engine/slime';
-import { PRESETS } from '../../src/model/presets';
+import { beforeMove } from '../../src/model/before';
 
 const out = 'test-results/pictures';
 mkdirSync(out, { recursive: true });
@@ -34,8 +35,7 @@ test.use({ viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 });
 
 test(`candidate amounts of slime in the scene ${SCENE}`, async ({ page }) => {
   test.setTimeout(1_800_000);
-  const preset = PRESETS.find((p) => p.id === SCENE);
-  if (!preset) throw new Error(`no scene ${SCENE}`);
+  const preset = beforeMove(SCENE);
   const settings = preset.settings();
   const strain = settings.strains[0];
   if (!strain) throw new Error('the scene has no strain');

@@ -4,6 +4,24 @@ import { presetById } from '../../src/model/presets';
 import { decodeLink, encodeLink } from '../../src/model/url';
 import { openSmallScene, smallScene, strokesPainted, watchErrors } from './helpers';
 
+/**
+ * Fleeing light in its version on the model Extended, as it was before ADR 0147: light, food and a quarter of the cells
+ * of today, which SwiftShader in CI runs faster. Its strength of the light is not the default. The engine builds a new
+ * simulation after it took the settings: this waits for the end of the build.
+ */
+async function fleeingLight(page: Page) {
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('light');
+  await page.getByRole('combobox', { name: 'Model' }).selectOption('extended');
+  await page.waitForFunction(
+    () => {
+      const e = globalThis.physarum;
+      return e?.settings.lightStrength === 0.2 && !e.busy && e.sim.width === 384;
+    },
+    undefined,
+    { timeout: 120_000 },
+  );
+}
+
 test.beforeEach(async ({ page }) => {
   await openSmallScene(page);
 });
@@ -299,15 +317,13 @@ test('the Jones model names light a repellent, and drawn light acts as a repelle
   const preset = page.getByRole('combobox', { name: 'Preset' });
   const light = page.getByRole('radio', { name: 'Light' });
   const repellent = page.getByRole('radio', { name: 'Repellent' });
-  await preset.selectOption('light');
   await light.click();
   await expect(repellent).toHaveCount(0);
   await preset.selectOption('network');
   await expect(light).toHaveCount(0);
   await expect(repellent).toHaveAttribute('aria-checked', 'true');
   await expect(repellent).toHaveAttribute('aria-description', /salt or a current source/);
-  await preset.selectOption('light');
-  await page.waitForFunction(() => globalThis.physarum?.settings.lightStrength === 0.2);
+  await fleeingLight(page);
   await expect(light).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('combobox', { name: 'Model' }).selectOption('jones');
   await expect(page.getByRole('status')).toContainText('The light acts as a repellent source in Jones’ trail map.');
@@ -810,10 +826,8 @@ test('the Scent switch and the S key show the scent with its legend, and go into
   await button.click();
   await expect(legend).toContainText('no food, no light and no electrode');
   await button.click();
-  await page.getByRole('combobox', { name: 'Preset' }).selectOption('light');
-  // The scene has another density than the small scene, so the engine builds a new simulation, and that restart comes
-  // after the settings: wait for it to end before counting restarts.
-  await page.waitForFunction(() => globalThis.physarum?.settings.lightStrength === 0.2 && !globalThis.physarum.busy);
+  // The wait for the end of its build comes before the count of the restarts.
+  await fleeingLight(page);
   const changed = page.getByRole('region', { name: 'Scene', exact: true }).getByText('changed', { exact: true });
   await expect(button).toHaveAttribute('aria-pressed', 'false');
   await expect(legend).toHaveCount(0);
@@ -881,7 +895,8 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
     if (await settings.isVisible()) await settings.click();
-    await page.getByRole('combobox', { name: 'Preset' }).selectOption('maze');
+    // A scene with food, without light, on a small grid.
+    await page.getByRole('combobox', { name: 'Preset' }).selectOption('two-networks');
     await page.waitForFunction(() => globalThis.physarum?.settings.foodStrength === 0.03);
     const button = page.getByRole('button', { name: 'Scent', exact: true });
     await button.click(); // scrolls the toolbar to it on a phone
@@ -893,7 +908,7 @@ for (const [width, height] of [
     }
     await expect(legend).toBeVisible();
     // What the line means, read after the bars (the review of 2026-11-11 heard "a strand" before "Food"). The row
-    // shows once the auto levels measured a strand of the Maze's own simulation (ScentLegend.svelte reads it every
+    // shows once the auto levels measured a strand of the scene's own simulation (ScentLegend.svelte reads it every
     // 500 ms): on SwiftShader on an M3 Pro 2.5 to 4.5 s after the switch, on GitHub's runners more (ADR 0010).
     await page.waitForFunction(
       () => {
@@ -961,9 +976,9 @@ for (const [name, query] of [
 // reaches the engine and the link, it changes no scene, and it stays when a scene loads.
 test('the gel color is a choice of the look in the gel style', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.getByRole('combobox', { name: 'Preset' }).selectOption('light');
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption('two-networks');
   // The engine builds a new simulation for this scene: wait for it to end before counting restarts.
-  await page.waitForFunction(() => globalThis.physarum?.settings.lightStrength === 0.2 && !globalThis.physarum.busy);
+  await page.waitForFunction(() => globalThis.physarum?.settings.flow === true && !globalThis.physarum.busy);
   const changed = page.getByRole('region', { name: 'Scene', exact: true }).getByText('changed', { exact: true });
   await page.locator('summary', { hasText: 'Look' }).click();
   const color = page.getByRole('combobox', { name: 'Gel color' });
@@ -983,7 +998,7 @@ test('the gel color is a choice of the look in the gel style', async ({ page }) 
   expect(await page.evaluate(() => globalThis.physarum?.restarts)).toBe(restarts);
   // A new scene brings its own style, and the color of the gel stays.
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('spots');
-  await page.waitForFunction(() => globalThis.physarum?.settings.collisions === true);
+  await page.waitForFunction(() => globalThis.physarum?.settings.model === 'jones');
   expect(await page.evaluate(() => globalThis.physarum?.settings.gelColor)).toBe('strong');
   expect(errors).toEqual([]);
 });
@@ -993,8 +1008,7 @@ test('the gel color is a choice of the look in the gel style', async ({ page }) 
 test('the scent legend keeps its text readable on the glass over a white canvas', async ({ page }) => {
   await page.locator('summary', { hasText: 'Look' }).click();
   await page.getByRole('combobox', { name: 'Style' }).selectOption('paper');
-  await page.getByRole('combobox', { name: 'Preset' }).selectOption('light');
-  await page.waitForFunction(() => globalThis.physarum?.settings.lightStrength === 0.2);
+  await fleeingLight(page);
   await page.getByRole('button', { name: 'Scent', exact: true }).click();
   const legend = page.getByRole('figure', { name: 'Scent per cell' });
   await expect(legend).toBeVisible();

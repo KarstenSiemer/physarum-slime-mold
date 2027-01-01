@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CIRCUITS, flipped } from '../../model/circuits';
-import { constrain } from '../../model/params';
+import { constrain, longSide, reachOn, ruleSet, type Settings } from '../../model/params';
+import { presetById } from '../../model/presets';
 import { presetOf } from '../../model/strain-presets';
 import { nebulaHash, parseNebula } from '../../nebula/address';
 import { KINDS, PALETTE_NAMES } from '../../nebula/kinds';
@@ -14,6 +15,7 @@ import {
   Faults,
   FADE_MS,
   flipsAt,
+  gridOf,
   inputOf,
   leftOut,
   LONGEST,
@@ -57,9 +59,32 @@ describe('the program', () => {
     const own = p.settings();
     const s = { ...own, ...changesOf(e, own) };
     expect(constrain(s)).toEqual(s);
+    // Another grid of a scene on Slime mold needs another Supply reach (ADR 0143).
+    if (ruleSet(s) === 'joined') expect(s.supplyReach).toBe(reachOn(own.supplyReach, longSide(own), longSide(s)));
     expect(titleOf(e)).not.toBe('');
     if (e.strain) expect(presetOf(s, 0)?.id).toBe(e.strain);
     if (e.rails) expect(p.rails).toBeDefined();
+  });
+
+  // The device took a smaller lattice in the first turn. The next turn starts on it, with the reach of that lattice.
+  it('keeps the Supply reach with the grid that a scene ran on', () => {
+    const own = presetById('city-paris')?.settings();
+    if (!own) throw new Error('no scene');
+    const ran: Settings = { ...own, lattice: [800, 800], supplyReach: reachOn(own.supplyReach, longSide(own), 800) };
+    expect(ran.supplyReach).toBeLessThan(own.supplyReach);
+    expect({ ...own, ...gridOf(ran) }).toEqual(ran);
+  });
+
+  // On Slime mold a colony stays a dense mesh for longer, so these two end later than before: at 3,300 and 6,000 (ADR 0147).
+  it('runs the two scenes on Slime mold for these steps', () => {
+    const joined = scenes(PROGRAM).filter((e) => {
+      const s = sceneOf(e)?.settings();
+      return s && ruleSet(s) === 'joined';
+    });
+    expect(joined.map((e) => [e.id, e.ends])).toEqual([
+      ['maze', 24_000],
+      ['city-paris', 12_000],
+    ]);
   });
 
   it('has each scene once, and a round of about ten minutes', () => {

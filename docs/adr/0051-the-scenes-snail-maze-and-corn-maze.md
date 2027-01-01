@@ -8,6 +8,7 @@
   the blind branches.
 - Extended by ADR 0054 (2026-11-17): the two scenes measured again with its mark of starved ground. The blind
   branches of the Snail maze empty; the numbers of this record are those of the mark before.
+- Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): both mazes run on Slime mold.
 
 ## Context
 

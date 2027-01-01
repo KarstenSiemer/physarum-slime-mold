@@ -78,7 +78,7 @@ describe.each(Object.entries(BACKENDS))('the auto levels on %s', (_kind, create)
   }
 
   it('stays at half the median trail under the agents where a sheet covers the grid', async () => {
-    // Half of the cells hold an agent: a sheet, as in the scene Shrinking plasmodium (Jones 2010, Fig. 21).
+    // Half of the cells hold an agent: a sheet, as in Shrinking plasmodium on Jones (Jones 2010, Fig. 21).
     const sim = await run(scene({ collisions: true, density: 0.5 }), 150);
     const { trail, bins, held, under } = await state(sim);
     const l = await backend.measured(sim);

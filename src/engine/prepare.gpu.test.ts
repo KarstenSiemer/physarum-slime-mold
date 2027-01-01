@@ -2,8 +2,9 @@
 // steps back until they are built. It asks for the picture first, and a frame shows the dish before the first step. The
 // steps and frames after that build nothing more. A build at the first use blocked a start of the app for seconds.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeMove } from '../model/before';
 import { defaultSettings } from '../model/params';
-import { presetById } from '../model/presets';
+import { presetById, type Preset } from '../model/presets';
 import { Engine } from './engine';
 import { WebGl2Backend } from './gl/backend';
 import type { Backend } from './types';
@@ -16,9 +17,20 @@ const BACKENDS = {
 
 /**
  * The default settings (no scene, ''), the start of the app (three-networks, a scene of Jones that senses first) and
- * scenes with other passes: walls, the territories of stage 4, the slime field, growth and the joined rules.
+ * scenes with other passes: walls, the territories of stage 4, the slime field, growth and the joined rules. The Maze
+ * and Slime everywhere moved to Slime mold (ADR 0147), so `before` is their version on Extended, which has the passes
+ * of this list. The Y-maze of today stands for the scenes that moved: the joined rules with walls and old slime.
  */
-const SCENES = ['', 'maze', 'rival-networks', 'slime-everywhere', 'crown', 'three-networks', 'living-dish'];
+const SCENES: [name: string, scene: () => Preset | undefined][] = [
+  ['', () => undefined],
+  ['maze before', () => beforeMove('maze')],
+  ['rival-networks', () => presetById('rival-networks')],
+  ['slime-everywhere before', () => beforeMove('slime-everywhere')],
+  ['crown', () => presetById('crown')],
+  ['three-networks', () => presetById('three-networks')],
+  ['living-dish', () => presetById('living-dish')],
+  ['y-maze', () => presetById('y-maze')],
+];
 
 /** Steps after the start: more than the 32 steps between two sorts of the agents and some growth and shrink rounds. */
 const STEPS = 40;
@@ -47,9 +59,9 @@ afterEach(() => {
 describe.each(Object.entries(BACKENDS))('%s: the passes before the first step', (kind, create) => {
   it.each(SCENES)(
     'a prepared start of %s builds nothing in its steps and frames (ADR 0105)',
-    async (id) => {
-      const p = id ? presetById(id) : undefined;
-      if (id && !p) throw new Error(`no preset ${id}`);
+    async (name, scene) => {
+      const p = scene();
+      if (name && !p) throw new Error(`no preset ${name}`);
       // A lattice ignores the resolution: without it every scene runs on a small grid shaped like the screen.
       const settings = { ...(p?.settings() ?? defaultSettings()), seed: 5, resolution: 256, lattice: null };
       const canvas = document.createElement('canvas');

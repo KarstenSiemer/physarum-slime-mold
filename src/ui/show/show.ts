@@ -67,7 +67,8 @@ export const PROGRAM: readonly Entry[] = [
     camera: 'out',
   },
   { kind: 'scene', id: 'siege', pace: 60, from: 60, best: [150, 2000], ends: 2400, camera: 'out' },
-  { kind: 'scene', id: 'maze', pace: 60, from: 100, best: [200, 2900], ends: 3300 },
+  // From step 8,000 on the tubes without flow close, and at the end the dead ends are empty. The steps come from the counts of 4 runs.
+  { kind: 'scene', id: 'maze', pace: 120, from: 1000, best: [8000, 23500], ends: 24000 },
   { kind: 'scene', id: 'three-networks', pace: 60, from: 60, best: [400, 3600], ends: 3800 },
   // The ball grows for 12 s, then the camera flies in.
   { kind: 'net', id: 'growing-net', pace: 30, from: 0, best: [60, 1950], ends: 1950 },
@@ -92,7 +93,7 @@ export const PROGRAM: readonly Entry[] = [
     ends: 5000,
     settings: { resolution: 1536, slimeLife: 0 },
   },
-  { kind: 'scene', id: 'city-paris', pace: 120, from: 250, best: [800, 6000], ends: 6000, rails: true },
+  { kind: 'scene', id: 'city-paris', pace: 120, from: 250, best: [2000, 12_000], ends: 12_000, rails: true },
   { kind: 'scene', id: 'wide-weave', pace: 60, from: 100, best: [150, 4000], ends: 4000, camera: 'in' },
   {
     kind: 'scene',
@@ -128,7 +129,16 @@ export const TINY: readonly Entry[] = [
     flips: { first: 10, every: 10 },
     most: 100, // and a switch must turn
   },
-  { kind: 'scene', id: 'tokyo', pace: 60, from: 5, best: [5, 60], ends: 1e6 },
+  {
+    kind: 'scene',
+    id: 'tokyo',
+    pace: 60,
+    from: 5,
+    best: [5, 60],
+    ends: 1e6,
+    // Its own grid of 1024 × 1024 is too slow for software graphics. The reach fits the small one.
+    settings: { lattice: [256, 256], supplyReach: 650 },
+  },
 ];
 /** `?show=net`: the growing net between two scenes with the same passes. Only the key N ends the last one. */
 export const TINY_NET: readonly Entry[] = [
@@ -203,6 +213,9 @@ export function changesOf(e: SceneEntry, s: Settings): Partial<Settings> {
   if (!p) return { ...e.settings };
   return { ...e.settings, density: p.agents, strains: takePreset(s, 0, p, LEVEL) };
 }
+
+/** The grid that a scene ran on, for its next turn. The Supply reach of Slime mold fits that grid, so it goes along. */
+export const gridOf = ({ lattice, resolution, supplyReach }: Settings) => ({ lattice, resolution, supplyReach });
 
 /** How long an entry shows at its speed, in seconds. */
 export const secondsOf = (e: Entry) => (e.ends - e.from) / e.pace;

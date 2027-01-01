@@ -5,10 +5,12 @@
 //   npm run build && npx playwright test --project=pictures tests/pictures/tubes.spec.ts
 //
 // A file is named <case>-<step>-<style>-<off or on>.png. The seed is 1. `TUBES=maze,tokyo` makes those cases only.
+// A scene that moved to the model Slime mold (ADR 0147) runs as it was when ADR 0034 was written, with one agent per cell.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from '@playwright/test';
+import { beforeMove } from '../../src/model/before';
 import type { Settings } from '../../src/model/params';
-import { PRESETS, type EnvShape } from '../../src/model/presets';
+import type { EnvShape } from '../../src/model/presets';
 
 interface Case {
   id: string;
@@ -48,8 +50,7 @@ test.use({ viewport: { width: 1100, height: 900 }, deviceScaleFactor: 1 });
 for (const c of CASES.filter((x) => !only || only.includes(x.id))) {
   test(c.id, async ({ page }) => {
     test.setTimeout(1_800_000); // a manual tool: 16,000 steps of the Tokyo scene take minutes
-    const preset = PRESETS.find((p) => p.id === c.scene);
-    if (!preset) throw new Error(`no scene ${c.scene}`);
+    const preset = beforeMove(c.scene);
     await page.goto('/');
     await page.waitForFunction(() => globalThis.physarum?.sim !== undefined);
     // Pause through the UI: the startup auto-tune runs only while playing, and it would apply the UI's settings.

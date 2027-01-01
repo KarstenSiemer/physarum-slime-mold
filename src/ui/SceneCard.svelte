@@ -29,9 +29,11 @@
   let sourceOpen = $state(false);
   let heading = $state<HTMLHeadingElement>();
 
-  // Each strain keeps the role it had in the scene, also after an earlier strain was removed.
+  // Each strain keeps the role it had in the scene, also after an earlier strain was removed. The role of a single strain
+  // names rules of the scene of today, so another version of the scene shows the numbers alone (ADR 0147).
   function role(i: number): string {
     const origin = app.strainOrigin[i] ?? -1;
+    if (origin >= 0 && app.sceneVersion && scene?.strainRoles.length === 1) return '';
     return (origin >= 0 ? scene?.strainRoles[origin] : undefined) ?? 'Added strain';
   }
 
@@ -48,7 +50,6 @@
     fogleman: 'About',
     nakagaki: 'Physarum',
     tero: 'Physarum',
-    later: 'The model',
     coarsening: 'The model',
     tsuda: 'Physarum',
     voronoi: 'The model',
@@ -133,7 +134,7 @@
             <span class="dot" style:--c={st.color} aria-hidden="true"></span>
             <span>
               <strong>{letter(i)}</strong>
-              {role(i)}: {strainNumbers(app.settings, i, scene.env)}.
+              {role(i) && `${role(i)}: `}{strainNumbers(app.settings, i, scene.env)}.
             </span>
           </li>
         {/each}

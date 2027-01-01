@@ -6,10 +6,12 @@
 //
 // maps-<scene>-<step>.png is the simulation alone, maps-<scene>-<step>-rails.png the page with the real rail network
 // over it. The seed is 1; `SEED=7` takes another one, `SCENES=city-london,country-japan` makes those scenes only, and
-// `STEPS=24000` runs longer than 12,000 steps.
+// `STEPS=24000` runs longer than 12,000 steps. The cities run as they were for that record, with one agent per cell:
+// they moved to the model Slime mold later (ADR 0147). `TODAY=1` runs them as the app shows them now.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from '@playwright/test';
-import { PRESETS } from '../../src/model/presets';
+import { beforeMove } from '../../src/model/before';
+import { PRESETS, presetById } from '../../src/model/presets';
 
 const SCENES = PRESETS.filter((p) => p.group === 'cities' || p.group === 'countries').map((p) => p.id);
 const LAST = Number(process.env.STEPS ?? 12_000);
@@ -29,7 +31,7 @@ test.use({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 1 });
 for (const id of SCENES.filter((x) => !only || only.includes(x))) {
   test(id, async ({ page }) => {
     test.setTimeout(3_600_000);
-    const preset = PRESETS.find((p) => p.id === id);
+    const preset = process.env.TODAY === '1' ? presetById(id) : beforeMove(id);
     if (!preset) throw new Error(`no scene ${id}`);
     await page.goto(process.env.BACKEND === 'webgl2' ? '/?backend=webgl2' : '/');
     await page.waitForFunction(() => globalThis.physarum?.sim !== undefined);

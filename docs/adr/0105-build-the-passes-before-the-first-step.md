@@ -117,23 +117,24 @@ a test ran beside (a few % of the CPU). So all times are higher than above:
   change of the boundary. On WebGL2 the programs of a paint (the brush of the slime, the shape of the poles) wait for
   the driver at their first use. The program of the coarse map of the trail waited too, at the first frame zoomed
   out; since decision 7 it is built beside the frames.
-- A GPU test (`src/engine/prepare.gpu.test.ts`) starts six scenes on a new device or context of each backend, on a
-  grid of 256 cells shaped like the screen (no lattice). It watches every build from before the engine on. It expects
-  that a frame draws the dish before the first step, that no build comes in the 40 steps and their frames after the
-  build, and on WebGPU that the render pass is asked for before the agent passes and that the start builds nothing
-  blocking but the passes of the paint above. It fails when `prepare()` builds nothing, when the renderer never gets
-  its render pass, when the steps are asked for before the picture, and when a paint of a wall builds the passes for
-  walls (each tried, 2026-12-20). Since decision 7 the frames during the build draw nothing in the test, as on a device
-  that builds the base of the picture last. The first frame after the build stands for a long interval, so the budget
-  gives it steps; the test expects that this frame draws the dish at step 0 and runs no step. Without the hold of
-  decision 7 the test fails for all six scenes on both backends (tried, 2026-12-21). The six scenes are the default
-  settings (no scene), `maze`, `rival-networks`, `slime-everywhere`, `crown` and `three-networks`, the start of the
-  app. A second test of the file zooms out by 8 right after it asks for an export, and expects the picture of the view
-  as it was asked. Without the copy of the view and without the new check of `Renderer.ready()`, the export threw on
-  WebGPU; without the copy alone, it showed the view zoomed out, on both backends (tried, 2026-12-21). On WebGL2 that
-  test finds the fault only while a program of the picture is still built. A third test asks for the export of the
-  button (`Engine.snapshot()`), which waits for the levels first, so a zoom right after the click always lands in the
-  wait. Without the copy in `Engine.snapshot()` it fails on both backends (tried, 2026-12-21).
+- A GPU test (`src/engine/prepare.gpu.test.ts`) starts six scenes on a new device or context of each backend, on a grid
+  of 256 cells shaped like the screen (no lattice). It watches every build from before the engine on. It expects that a
+  frame draws the dish before the first step, that no build comes in the 40 steps and their frames after the build, and
+  on WebGPU that the render pass is asked for before the agent passes and that the start builds nothing blocking but the
+  passes of the paint above. It fails when `prepare()` builds nothing, when the renderer never gets its render pass,
+  when the steps are asked for before the picture, and when a paint of a wall builds the passes for walls (each tried,
+  2026-12-20). Since decision 7 the frames during the build draw nothing in the test, as on a device that builds the
+  base of the picture last. The first frame after the build stands for a long interval, so the budget gives it steps;
+  the test expects that this frame draws the dish at step 0 and runs no step. Without the hold of decision 7 the test
+  fails for all six scenes on both backends (tried, 2026-12-21). The six scenes are the default settings (no scene),
+  `maze`, `rival-networks`, `slime-everywhere`, `crown` and `three-networks`, the start of the app. Later it got more
+  scenes; since ADR 0147 the Maze starts in its version on Extended there. A second test of the file zooms out by 8
+  right after it asks for an export, and expects the picture of the view as it was asked. Without the copy of the view
+  and without the new check of `Renderer.ready()`, the export threw on WebGPU; without the copy alone, it showed the
+  view zoomed out, on both backends (tried, 2026-12-21). On WebGL2 that test finds the fault only while a program of the
+  picture is still built. A third test asks for the export of the button (`Engine.snapshot()`), which waits for the
+  levels first, so a zoom right after the click always lands in the wait. Without the copy in `Engine.snapshot()` it
+  fails on both backends (tried, 2026-12-21).
 - The bytes of every scene stay: the digests of every scene after 500 steps on both backends equal those of `main`
   (68 of 68 runs, M3 Pro), also with the option `prepare` (a new switch `VITE_PREPARE=1` of
   `research/flow/engine/digest.gpu.test.ts`). With decision 6 they stay too: 68 of 68 without and 68 of 68 with

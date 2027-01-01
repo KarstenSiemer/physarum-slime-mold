@@ -1,8 +1,9 @@
 // The memory over many changes of the scene (ADR 0126): the show without end runs for hours, so each change must give back
 // what the scene before it took. WebGL2 has a count of its own (gl/sim.gpu.test.ts).
 import { afterEach, expect, it, vi } from 'vitest';
+import { beforeMove } from '../model/before';
 import type { Settings } from '../model/params';
-import { presetById } from '../model/presets';
+import { presetById, type Preset } from '../model/presets';
 import { Engine } from './engine';
 import { WebGpuBackend } from './webgpu';
 
@@ -42,12 +43,17 @@ function counted() {
   return held;
 }
 
-/** Scenes with different rules, grids and looks, each on a small grid. */
-const SCENES: [string, Partial<Settings>][] = [
-  ['closed-rim', { lattice: [160, 90] }],
-  ['siege', { lattice: [128, 128] }],
-  ['maze', { resolution: 256 }],
-  ['two-of-three', {}],
+/**
+ * Scenes with different rules, grids and looks, each on a small grid. The Maze runs twice: as before ADR 0147, with one
+ * agent per cell, and as the show plays it now, with the joined rules, which hold buffers of their own. The reach fits
+ * its small grid.
+ */
+const SCENES: [Preset | undefined, Partial<Settings>][] = [
+  [presetById('closed-rim'), { lattice: [160, 90] }],
+  [presetById('siege'), { lattice: [128, 128] }],
+  [beforeMove('maze'), { resolution: 256 }],
+  [presetById('maze'), { lattice: [256, 160], supplyReach: 650 }],
+  [presetById('two-of-three'), {}],
 ];
 
 it('holds the same buffers and textures after each round of scenes', async () => {
@@ -58,9 +64,8 @@ it('holds the same buffers and textures after each round of scenes', async () =>
   // The first round builds the passes. SwiftShader on CI needs minutes for those of the Maze and of the circuit.
   const scenes = /swiftshader/i.test(backend.description) ? SCENES.slice(0, 2) : SCENES;
   const scene = (i: number) => {
-    const [id, patch] = scenes[i % scenes.length] ?? ['maze', {}];
-    const p = presetById(id);
-    if (!p) throw new Error(`no scene ${id}`);
+    const [p, patch] = scenes[i % scenes.length] ?? [];
+    if (!p) throw new Error(`no scene ${String(i)}`);
     return [{ ...p.settings(), ...patch }, p.env ?? []] as const;
   };
   const engine = await Engine.create(canvas, scene(0)[0], undefined, backend);

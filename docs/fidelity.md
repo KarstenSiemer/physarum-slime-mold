@@ -14,6 +14,13 @@ here too (ADR 0030). The rules of the model are in
 
 This file keeps the two apart. Most of the app's measurements answer question 1. Few answer question 2.
 
+**Which model a number is of.** Since [ADR 0147](adr/0147-slime-mold-in-most-scenes.md) 23 of the 53 scenes start on
+Slime mold. A line that starts with "On Slime mold" has the numbers of these scenes as they are today, and so have the
+lines that name ADR 0133, ADR 0134 or ADR 0143. Every other number of the Maze, the Foraging maze, the Corn maze, Tokyo,
+Food ring, Fleeing light, the Y-maze and Slime everywhere is of their version on Extended, and every other number of
+Shortest path, Steiner tree and Shrinking plasmodium of their version on Jones. The panel still offers both. The summary
+judges the scenes as they start today.
+
 ## Status words
 
 | Status                 | Meaning                                                                                        |
@@ -37,29 +44,29 @@ project read.
 
 | #   | Behaviour of the organism                        | Status                                  | Scenes                                |
 | --- | ------------------------------------------------ | --------------------------------------- | ------------------------------------- |
-| 1   | Tokyo network: length, distance, fault tolerance | Matches in numbers (MD, FT); TL fitted  | Tokyo rail network                    |
-| 2   | Dead ends lose their tube                        | Partly                                  | Maze, Living dish                     |
+| 1   | Tokyo network: length, distance, fault tolerance | Partly: all joined, 1.4 times too long  | Tokyo rail network                    |
+| 2   | Dead ends lose their tube                        | Partly                                  | the mazes, Living dish                |
 | 3   | Tubes with much flow get thicker                 | Partly                                  | Maze, Tokyo rail network              |
 | 4   | Time scales of a tube                            | Fitted                                  | every scene with the flow             |
-| 5   | Shortest path through a maze                     | Partly                                  | Maze, Corn maze                       |
-| 6   | Growth front and its speed                       | Partly: 10 times too fast in Tokyo      | Tokyo, Foraging maze, Crown of veins  |
+| 5   | Shortest path through a maze                     | Partly                                  | the four mazes                        |
+| 6   | Growth front and its speed                       | Partly: up to 5 times too fast          | Y-maze, Tokyo, Crown of veins         |
 | 7   | Speed of the flow                                | Fitted with the time scale              | Tokyo rail network                    |
 | 8   | Network formation and coarsening                 | Partly: coverage, degree, β; not widths | Coarsening network, Transport network |
-| 9   | Shortest path and Steiner tree between foods     | Matches the model only                  | Shortest path, Steiner tree           |
-| 10  | The sheet shrinks onto the food                  | Matches the model only                  | Shrinking plasmodium                  |
+| 9   | Shortest path and Steiner tree between foods     | Partly: one tube, or loops with 4 foods | Shortest path, Steiner tree           |
+| 10  | The sheet shrinks onto the food                  | Partly: it shrinks, with many loops     | Shrinking plasmodium                  |
 | 11  | Wound healing                                    | Partly, against the model only          | Wound healing                         |
 | 12  | Chemotaxis toward food                           | Looks similar                           | every scene with food                 |
-| 13  | Avoidance of light                               | Partly: growth keeps off, no time scale | Fleeing light, Tokyo with light       |
-| 14  | Answer to new food within about 15 min           | Partly: one arm grows to the food       | Living dish                           |
+| 13  | Avoidance of light                               | Partly: off one lamp, unclear in Tokyo  | Fleeing light, Tokyo with light       |
+| 14  | Answer to new food within about 15 min           | Partly: one arm grows to the food       | Living dish, Shortest path            |
 | 15  | Memory in the tube network                       | Not measured                            | none                                  |
-| 16  | Tubes break and form again within hours          | Partly: they form again on one map only | every scene with the flow             |
+| 16  | Tubes break and form again within hours          | Partly: a cut tube is back within 4 h   | every scene with the flow             |
 | 17  | Shuttle streaming, a period of about 2 min       | Not modelled                            | none                                  |
 | 18  | Food is eaten                                    | Not modelled                            | none                                  |
 | 19  | Pattern classes after the life conditions        | Not measured                            | none                                  |
 | 20  | Two plasmodia that do not fuse stay two bodies   | Partly                                  | Rival networks, Tokyo, two networks   |
 | 21  | Growth toward the cathode of a current           | Partly: the direction only              | Electrotaxis                          |
 | 22  | A network around repellents: a Voronoi diagram   | Matches the model only                  | Voronoi diagram                       |
-| 23  | Avoidance of its own slime                       | Matches in the Y-maze and the dish      | the Y-maze scenes, Slime everywhere   |
+| 23  | Avoidance of its own slime                       | Y-maze: matches; dish: 14 % later       | the Y-maze scenes, Slime everywhere   |
 | 24  | Veins form a tree that follows Murray's law      | Not measured                            | Crown of veins                        |
 | 25  | Gates of channels and food: OR and AND           | Partly: the table only, tuned by hand   | Slime gate: OR and AND                |
 | 26  | A tube as a wire that breaks and heals           | Partly: light as the switch is not      | Stair light and three more circuits   |
@@ -77,6 +84,13 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   network: TL about 1.8, MD 0.85, FT 0.96. TL and MD are over the values of the minimum spanning tree; FT is
   1 − the share of single cuts that separate a part. The paper labels FT as normalised by the MST (p. 440), but its
   numbers are the plain FT: a tree has FT 0 (Fig. S1).
+- **On Slime mold** (ADR 0147; the Tokyo rail network on 1,024 × 1,024 cells, WebGPU, 3 seeds, 2027-01-01): at step
+  46,800, the 26 h of the experiment, all 33 foods are on one net. TL is 2.42 to 2.48, MD 0.78 to 0.82 and FT 0.94 to
+  0.96, with 32 or 33 loops. So the net is 1.4 times as long as that of the organism, outside its spread. MD is a little
+  below it, and FT above it. TL was 3.48 at step 24,000 (1 seed) and still falls. Here TL counts the tube body of the
+  engine, and in the older numbers below the trail above 1.5. The land is 0.29 times as wide as in the experiment, since
+  the true size needs 3,584 cells. In the study the same seed had 1.49 with the old pressure solver and 2.44 with the
+  new one (`TODO.md`), so most of the length comes from the solver. What the small map adds is not measured. CITYLINE
 - **Model**: extended model, growth (Jones 2011) and the flow with a strength of 2.8 (1.4 before ADR 0054); 36 foods,
   measured on the 33 of Fig. 2.
 - **Measured** (ADR 0054, with its mark of starved ground and the strength of 2.8; WebGPU, 10 seeds): at step 48,000
@@ -168,12 +182,14 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Starved plasm is not lost** (ADR 0143): where no way leads on, it waits, and on a food it lives again without flow. With two foods and nothing else to eat,
   "nearly the entire protoplasm" of the organism is on the foods (Nakagaki et al. 2007, p. 1 [T]). The model does not hold it there: it only lets it live.
 - **The wall of a thick tube holds its plasm** (ADR 0143). In this form it is an invention. No experiment that we read counts how much plasm leaves a tube through its wall.
-- **Measured with these rules** (2026-12-31), on WebGPU, on grids of 0.077 mm per cell: the dead ends hold 0.000 of the route's trail in the Maze
-  (start full, step 24,000, 4 seeds) and in the Corn maze (full, and from the food; 1 seed each). In the Foraging maze they hold 0 to 0.27, 0.14 in the mean
-  (step 30,000, 8 seeds). In the two foods of Shortest path one tube is left, 1.09 to 1.13 times the shortest way (step 55,000, 5 seeds). The scenes of the app
-  do not run these rules yet, only Living dish does.
+- **Measured with these rules** (2026-12-31), on WebGPU, on grids of 0.077 mm per cell: the dead ends hold 0.000 of the
+  route's trail in the Maze (start full, step 24,000, 4 seeds) and in the Corn maze (full to step 14,400, 1 seed; from
+  the food to step 40,000, 3 seeds). In the Foraging maze they hold 0 to 0.27, 0.14 in the mean (step 30,000, 8 seeds).
+  In the two foods of Shortest path one tube is left, 1.09 to 1.13 times the shortest way (step 55,000, 5 seeds). These
+  scenes start with these rules since ADR 0147. In the Snail maze (from the food, with a Supply reach of 4,450) 4 of 5
+  seeds joined the two foods by step 50,000, and the way through the tubes is then 1.04 to 1.13 times the shortest.
 - **Limits of that**: few seeds. Between three and more foods the net stays longer than that of the organism (ADR 0143, "What the built rules do"), and arms
-  without a food can stand for more than a day. Tokyo ran only in the study: TL 2.50 and 2.26 (2 seeds).
+  without a food can stand for more than a day. Tokyo is in row 1.
 
 ### 3. Tubes with much flow get thicker
 
@@ -192,7 +208,7 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Organism** [V] (Marbach et al. 2023): the flow changes within 1 to 2 min; a vein answers with a delay of 1 to 3 min;
   it adapts within 10 to 100 min; veins vanish in 15 to 40 min.
 - **Model**: 30 steps are one minute. The constants of the flow give 1.7 min for the body, 11 min for the adaptation
-  and 33 min for a tube without flux (ADR 0029, decision 10). Slime mold, the model of Living dish, adapts more slowly: 83 min, and 4.2 h for a
+  and 33 min for a tube without flux (ADR 0029, decision 10). Slime mold adapts more slowly: 83 min, and 4.2 h for a
   tube without flux ([ADR 0143](adr/0143-tubes-with-walls-and-the-smell-of-new-food.md)). That is too slow for one tube. It was chosen for a whole net, which thins over 6 to 13 h (Nakagaki et al. 2004).
 - **Limits**: the time scale, 30 steps per minute, was set so that these constants give the organism's times (ADR 0029,
   decision 10). No run measured the life of one tube as a result.
@@ -215,7 +231,23 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   the tube cuts the corners, and it often lies on a longer route. Ma et al. 2013 (Sec. 1): in a maze of the Towers
   of Hanoi only the shortest path was left after 12 h. How each source was read:
   [slime-mazes-and-the-front.md](knowledge-base/slime-mazes-and-the-front.md).
-- **Model**: the Maze with the flow. It follows the protocol of 2000. It starts filled: 12 % of the cells hold an
+- **On Slime mold** (ADR 0147; WebGPU): the Maze starts full, as the protocol of 2000 has it. Its grid has 768 × 480
+  cells, and the way between its foods is 85 mm long, where the routes of 2000 have 77 to 86 mm. At step 24,000, 13.3 h,
+  both foods are on one net in 4 of 4 seeds, no plasm is left in the dead ends, and the way through the tubes is 1.07 to
+  1.12 times the shortest. But 3 to 8 loops stay, and the net is 1.38 to 2.45 times as long as the shortest way. At step
+  14,400, 8 h, it has 21 to 30 loops, where the organism had chosen its path. About 6 of 19 colonies of 2000 kept a
+  double way too.
+- **The Foraging maze on Slime mold** (8 seeds, step 30,000): a colony from one food joins the other by step 8,000 to
+  15,000 in 8 of 8. The way through the tubes is 1.07 to 1.44 times the shortest, 1.32 in the mean, and 1 of 8 is within
+  1.10. So it often takes a detour and does not find the shortest way.
+- **The Snail maze on Slime mold** (5 seeds, 936 × 936 cells, with a Supply reach of 4,450): the one route is 3,111
+  cells long. Three seeds joined the foods at step 28,000 to 32,000 and had 2, 6 and 11 loops at step 50,000, and their
+  dead ends were empty. One of them had the foods apart once more, at step 34,000. One seed joined them at step 44,000.
+  It still had 23 loops and 12 % of the route’s trail in the dead ends. One never reached the food in the middle.
+- **The Corn maze on Slime mold** (3 seeds, with a Supply reach of 4,450): a colony from one food joins the other by
+  step 6,000. At step 40,000 the dead ends are empty, the way is 1.08 to 1.10 times the shortest, and 0, 1 and 3 loops
+  are left.
+- **Model, the version on Extended**: the Maze with the flow. It follows the protocol of 2000. It starts filled: 12 % of the cells hold an
   agent, spread evenly over the grid (the preset `maze` in `src/model/presets.ts` sets no start layout and no growth,
   and `defaultSettings()` in `src/model/params.ts` has the layout `mixed` and `growth: false`; `docs/model.md`, 10).
   It runs without growth (ADR 0029, "The Maze (flux 8)"), and food lies at both ends. The Snail maze and the Corn maze
@@ -231,8 +263,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   So the free space has one route only, and the scene shows how the dead ends die and the tube pulls tight. It does not
   show a choice between two routes. The maze of 2000 has four routes, and no scene has its layout, so the counts of
   Fig. 1d are compared with nothing. In a dead end of the Maze the agents die where the flux is missing
-  (`docs/model.md`, 8.5); the protoplasm of the organism moves to the foods. The Maze has no length, so its times
-  stand beside the 4 h and 8 h of the organism only loosely: its dead ends are below 2 % of the route's trail at step
+  (`docs/model.md`, 8.5); the protoplasm of the organism moves to the foods. On Extended the Maze has no length, so its
+  times stand beside the 4 h and 8 h of the organism only loosely: its dead ends are below 2 % of the route's trail at step
   2,500, 83 min of model time (ADR 0029, "The Maze (flux 8)").
 - **Measured, a choice between routes** (ADR 0051, and again with ADR 0053 and ADR 0054): the Corn maze has six
   routes between its two foods, the longest 1.47 times as long as the shortest, and a colony that grows from one food.
@@ -270,6 +302,11 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   [A]). Jones 2011 (p. 1346, cited there) describes the front as a fine, almost uniform mesh that gets coarser toward
   the origin. No source of the docs gives the widths of the zones behind a front in mm.
 - **Model**: growth and shrinkage of Jones 2011 (ADR 0025).
+- **On Slime mold** (ADR 0147; WebGPU) the colony grows on its trail (`docs/model.md`, 8.9). In the Y-maze with slime it
+  reaches the food at the end of an arm of 4 cm after a median of 1,434 steps, 48 min (40 seeds). At 1 to 3 cm/h the
+  organism needs 1.3 to 4 h, so the colony is 1.7 to 5 times too fast. It crosses the dish of Slime everywhere, 6.6 cm,
+  in 3,558 to 3,791 steps, about 2 h (3 seeds): 3.2 cm/h, where the version on Extended has 1 cm/h. On the small map of
+  Tokyo it has reached all foods at step 2,000, 1.1 h, the first step that was counted.
 - **Measured**: the Tokyo colony reaches all 36 foods by step 2,000, which is 1.1 h of model time, in 10 of 10 seeds
   (ADR 0029). So it grows about ten times as fast as the organism. Jones' growth rule has no speed of its own to set.
   In a Y-maze with arms of 4 cm a colony reaches the food of an arm 65 steps after its start, which are 2.2 min:
@@ -279,7 +316,7 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   without slime, 1.9 h (40 runs), and it crosses the dish Slime everywhere, 6.6 cm from the start to the glucose, in
   about 11,450 steps, 6.4 h: about 1 cm/h.
   The Foraging maze reaches its far food in 10 of 10 seeds, in a median of 3,151 to 4,601 steps sensing first (ADR
-  0027, Growth after the merge of ADR 0025); it has no length or time scale.
+  0027, Growth after the merge of ADR 0025); on Extended it has no length or time scale.
 - **Measured, the profile behind the front** (2026-12-22, [research/worlds](../research/worlds/README.md), table 1): in
   the Crown of veins the share of the ground with an agent peaks 5 to 10 cells behind the rim, at 0.53 to 0.54, and
   falls about 10 times, to 0.05 to 0.06 at 40 to 60 cells (step 16,000, 3 runs). At step 8,000 it falls about 7 times.
@@ -292,7 +329,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   cells.
 - **Limits**: without the rules of the growth front the model has no sheet at the front and no zones behind it. The
   front is the arms of full plasm that the growth rule makes, and no vein forms toward it, because the flux runs only
-  between foods (row 24). Five scenes run the rules (`docs/model.md`, 6.10). There the rim is a sink of the flow. In
+  between foods (row 24). The Crown of veins runs the rules, and so do the Y-maze and Slime everywhere in their version
+  on Extended (`docs/model.md`, 6.10). There the rim is a sink of the flow. In
   the Crown of veins a sheet of 12.5 to 13.9 cells lies behind the rim at step 16,000, 6.7 to 7.5 mm at 0.54 mm per
   cell (3 seeds, WebGPU, 2026-12-21). A few main veins fork toward the rim (ADR 0087), and 94 % of the ground behind
   the sheet holds no agent. But the sheet is thick and even, without the many fine veins of the organism, and its rim is
@@ -312,6 +350,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Organism** [V]: about 1 mm/s (Tero et al. 2007, Sec. 2).
 - **Model**: an agent moves one cell per step. On the Tokyo scene a cell is 0.54 mm and a step 2 s, so an agent moves
   0.27 mm/s (ADR 0029, decision 10). The flux of the model has no physical unit.
+- **On Slime mold** a cell is 0.077 mm, and an agent steps 0.3 cells on bare ground and up to 5 on thick trail. So on
+  the thickest trail it moves about 0.19 mm/s in the mean, a fifth of the speed of the flow.
 - **Limits**: decision 10 uses this very comparison to justify the time scale, so the row is not an independent check.
   It also compares the speed of an agent with the speed of the flow, and a blocked agent moves less than one cell per
   step.
@@ -335,6 +375,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Not reproduced**: the log-normal widths (every vein of the model has one width, in the paper's model too); the one
   rate of the organism; the end (the model's last ring closes to a spot, the plasmodium walks away).
 - **Not measured**: the distributions of the lengths and widths, WebGL2, and the extended model with the flow.
+- **On Slime mold the net does not get coarser** (2027-01-01, the plan of the Coarsening network on 800 × 800 cells, 1
+  seed): 386 thousand cells with a tube at step 6,000 and 383 thousand at step 50,000. Without food no flux runs, so no
+  tube wins. So the scene stays on Jones (ADR 0147).
 - **Measured against Jones** (ADR 0027, The scenes of Jones against their figures): the lacunae of the Transport
   network at steps 99, 512, 1,740 and 4,151 are 50.4, 24.5, 12.0 and 6.7 (Fig. 4: 56, 23, 12, 8). The Minimizing
   network ends with 1.6 to 2.0 lacunae at step 31,190 (Fig. 5: 1). The scale grows with SO (Fig. 10), a GPU test in
@@ -353,6 +396,11 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   gives a tree in 20 of 20 runs at step 12,000, with a bridge of 10 to 15 cells in 14 of 20, as in Fig. 19.
 - **Not measured**: the angles at the junctions (Plateau's 120°), and Fig. 20 (a high food weight turns the Steiner
   tree into the minimum spanning tree).
+- **On Slime mold** (ADR 0147; WebGPU, both scenes on 416 × 416 cells, a dish of 30 mm): Shortest path ends with one
+  tube in 5 of 5 seeds at step 55,000, 30.6 h, and it is 1.09 to 1.13 times as long as the straight line. At step 40,000
+  one of the five still had a loop. Steiner tree joins its 4 foods in 2 of 2 seeds, but it is no tree: at step 54,000 it
+  has 8 and 12 loops and is 3.06 and 3.66 times as long as the Steiner tree, and thick arms without a food stand. The
+  version on Jones shows the tree.
 
 ### 10. The sheet shrinks onto the food
 
@@ -362,6 +410,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   In the extended model the flow lets agents starve where no flux passes.
 - **Measured against Jones** (ADR 0027): the sheet tears in 0 of 31 runs by step 2,800, and the network is nearly the
   same in each run (IoU 0.84 to 0.85 at step 10,000).
+- **On Slime mold** (ADR 0147; WebGPU, 600 × 600 cells, 2 seeds) the flow does it, and no agent dies by chance: the
+  sheet thins to a net that joins 19 of 19 foods at every count. It covers 0.26 to 0.27 of the dish at step 24,000 and
+  0.21 to 0.23 at step 48,000. It keeps 27 and 31 loops and is 2.46 and 2.72 times as long as the shortest tree.
 
 ### 11. Wound healing
 
@@ -414,8 +465,17 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   Jones' one map with a source below 0 (GPU tests, ADR 0044). Fleeing light has one seed: a colony with growth and the
   flow covers the six foods around the lamp by step 2,001, and in pictures no tube crosses the lit disc at step 8,000
   (ADR 0064). No number says how far its tubes keep from the lamp. With Light stops
-  growth at 1 (ADR 0050, 10 seeds, on the first map with 53 lit cells) the network holds 3.3 % of its cells on lit ground at step
-  2,000 (2.7 to 4.4) and 1.3 % from step 16,000 on (0.9 to 1.9). At 0.5 it holds 13.0 % at step 2,000 (3 seeds).
+  growth at 1 (ADR 0050, 10 seeds, on the first map with 53 lit cells) the network holds 3.3 % of its cells on lit
+  ground at step 2,000 (2.7 to 4.4) and 1.3 % from step 16,000 on (0.9 to 1.9). At 0.5 it holds 13.0 % at step 2,000 (3
+  seeds).
+- **On Slime mold** (ADR 0147; Fleeing light on 768 × 768 cells, WebGPU, 3 seeds, 2027-01-01): all six foods are on one
+  net from step 4,000 on. At the steps 12,000 and 24,000 less than 0.1 % of the tubes and of the agents are on ground
+  that is lit at half brightness or more. A ring of tubes stands around the lamp. The net is dense: at step 24,000 it
+  has 33 to 46 loops and is 4.6 to 5.4 times as long as the shortest tree.
+- **Tokyo with light on Slime mold** does not avoid the light in a clear way (seeds 111 to 113, 1,024 × 1,024 cells): at
+  step 46,800 5.1, 3.5 and 5.3 % of the tube cells lie on ground that is lit at half brightness or more, and 7.1, 5.3
+  and 4.2 % lie on the same ground in the runs without light. So the scene stays on Extended (ADR 0147), which has about
+  1 %, by another count (above). All 33 foods are on one net, with TL 2.61 to 2.70.
 - **Limits**: in a filled lit area the repellent is the same in every cell, so by the rule the light turns an agent
   only at the edge of the area (read in the rule, not measured). Light stops births, not moves: agents still walk
   onto lit ground. A food that light encloses stays out of reach, so the scene leaves a dark way to each food. The
@@ -465,6 +525,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Measured with ADR 0054** (the mark of 6 days and the flow strength of 2.8; seeds 1 to 3, WebGPU): where the foods
   of the four cities are away for 100 min and come back, the colony joins them again within 300 to 2,000 steps (10 to
   67 min). The test with the network taken off was not run again.
+- **On Slime mold** (ADR 0143; WebGPU, 4 seeds): after a wall across the one tube of Shortest path both foods are on one
+  net again after 2,500 to 7,000 steps, 1.4 to 3.9 h. The way around the wall comes with side arms that lead to no food,
+  and most of them still stand 10,000 steps later.
 
 ### 17. Shuttle streaming
 
@@ -617,7 +680,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   (ADR 0088, below). Since ADR 0054 the
   mark of starved ground keeps a colony with growth out of ground that it left: in the Snail maze the blind branches
   stay empty until the mark has faded (row 2). Agents still walk onto such ground.
-- **The scenes of Reid et al. 2012** (ADR 0066, ADR 0088) run the rules of the growth front. The
+- **The scenes of Reid et al. 2012** (ADR 0066, ADR 0088) run the rules of the growth front in their version on
+  Extended. The
   Y-maze with slime has the layout of ADR 0056 and slime on its left arm, and its colony starts on the base without
   food, as the plasmodium of the paper; Y-maze, both slimed and Y-maze without slime are the two controls of the paper.
   The dish Slime everywhere is 8.6 cm wide and coated with slime; its colony starts 1 cm inside the rim, and a well of
@@ -630,12 +694,17 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   and 11,387 without it (1.00 and 1.01 times; p 0.88 and 0.41), as the plasmodia of the paper (n = 13 and 16). The
   prototype of stage 4 gives the same numbers (ADR 0074). Not measured: the positions of the start and of the well in
   the dish of the paper, which this app chose; the trap of the paper; old slime, which the paper used.
-- **A second rule, for agents that share cells** ([ADR 0134](adr/0134-slime-repels.md); `docs/model.md`, 6.13; the scene Living
-  dish): every cell with slime gives off a repellent that spreads beyond the slime, and the sensors of every agent flee it. That a
+- **A second rule, for agents that share cells** ([ADR 0134](adr/0134-slime-repels.md); `docs/model.md`, 6.13; all
+  scenes on Slime mold): every cell with slime gives off a repellent that spreads beyond the slime, and the sensors of every agent flee it. That a
   substance spreads from slime is an invention; plasmodia on plain agar do turn away at a distance (Tröger et al. 2024).
   Measured in the same Y-maze, 7 times as fine, on WebGPU: with slime on one arm the blank arm is first in 40 of 40 runs
   (the organism: 39 of 40). With slime on both arms 42 right, 29 left and 9 at once (80 runs, p 0.15), and
   the first food comes 1.08 times as late as without slime.
+- **The scenes of Reid on Slime mold** (ADR 0147, with the rules of ADR 0143): with slime on one arm the blank arm is
+  again first in 40 of 40 runs, by 47 steps or more. With slime on both arms the left food was first in 23 of 40 runs,
+  and without slime too: no preference, as in the experiment. On slime the first food comes 8 % later. In the dish Slime
+  everywhere the colony reaches the glucose in 3 of 3 runs after 3,703 steps in the mean, and after 3,248 in the same
+  dish without slime (3 seeds). So it needs 14 % more steps on slime. Reid et al. saw no difference.
 
 ### 24. Veins form a tree that follows Murray's law
 
@@ -654,7 +723,7 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   veins main veins fork toward the rim of one sheet (row 6; ADR 0087). The thickness of a tube is a number of agents,
   and the picture draws a radius from the flow memory (row 3; ADR 0034). The rule has f(Q) = Q^1.8 / (1 + Q^1.8). By the relation n = 4/μ of Akita et al. (Eq. 7), a rule
   f = Q^μ gives Murray's law at μ = 4/3; an exponent of 1.8 gives n = 2.2 where the flux is small, and no fixed n
-  where f saturates. This is an inference of this project, not a measurement. Slime mold, the model of Living dish, has the
+  where f saturates. This is an inference of this project, not a measurement. Slime mold has the
   shear at the wall in place of f: at rest D goes with Q^(4/3), so by the same relation n = 3, Murray's law (`docs/model.md`, 8.9, rule 7; ADR 0143).
 - **Measured**: nothing. Nobody measured an exponent at the branchings of the app.
 
@@ -695,9 +764,12 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - No oscillation and no shuttle streaming (row 17).
 - Food is never eaten (row 18).
 - A length and a time scale exist only in part. Thirty steps are one minute for the rules of the flow only; the help of
-  Flow in the tubes states it (`flowHelp` in `src/model/params.ts`). A cell has a length only on the Tokyo scene (0.54
-  mm). The Maze, the Foraging maze and the scenes of Jones have no length, and the scenes of Jones have no time.
-- The growth of Jones 2011 has no speed to set: on the Tokyo scene the colony reaches the foods about ten times as fast
+  Flow in the tubes states it (`flowHelp` in `src/model/params.ts`). On Slime mold a cell is 0.077 mm. The Maze, the
+  Foraging maze, the Corn maze, the Y-maze, Slime everywhere, Shortest path and Steiner tree then have about the size of
+  their experiment. Fleeing light, Food ring and Shrinking plasmodium have none to compare, and the maps are smaller
+  than the real one (ADR 0147). On Extended the Tokyo scene, the Y-maze and Slime everywhere have 0.54 mm per cell. The
+  scenes on Jones have no length and no time.
+- The growth of Jones 2011 has no speed to set: on the Tokyo scene on Extended the colony reaches the foods about ten times as fast
   as the organism, and its network stands after 7 to 13 h of model time against 26 h (row 6).
 - The thickness of a tube is a count of agents, not a radius; the radius in the picture of the tubes is a drawing of
   the flow memory (ADR 0034). The flux runs on the grid cells, not on a graph of tubes, and all foods that a strain
@@ -711,8 +783,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - Without the rules of the growth front, the front has no sheet and no zones by age, and no vein forms toward it: the
   flux runs only between foods (rows 6 and 24). With the rules, the Crown of veins has a thick even sheet and a few main
   veins, not the many fine veins of the organism (row 6).
-- The slime acts through two rules (row 23): in the five scenes with the rules of the growth front, a part of the front with
-  only slime around it takes less flux, and in Living dish slime gives off a repellent that the sensors flee. No birth
+- The slime acts through two rules (row 23): with the rules of the growth front, a part of the front with
+  only slime around it takes less flux, and on Slime mold slime gives off a repellent that the sensors flee. No birth
   reads it.
 - In Living dish the living plasm stays: 99 % of its most lives at step 12,000 (6.7 h of model time) and 98 % at step 24,000 (2 seeds,
   [ADR 0143](adr/0143-tubes-with-walls-and-the-smell-of-new-food.md); before, half was gone at step 12,000). In the organism the mass read from pictures changes by
@@ -723,7 +795,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   leaves a place without food, or it shrinks. With two foods close together the full net stands for 3.6 h, and then
   57 and 59 % of its cells with a tube go within 1.4 h (2 seeds). The organism takes 6 to 13 h.
 - The rules of shared cells ([ADR 0109](adr/0109-rules-of-agents-that-share-cells.md)): sensors and steps that grow with
-  the trail, uneven steps and the limit of a crowd. Only the scenes Closed rim, Siege and Living dish run them, for their look: a net
+  the trail, uneven steps and the limit of a crowd. Slime mold always runs them. Closed rim and Siege run them for their
+  look: a net
   of thick tubes behind an almost closed rim ([ADR 0110](adr/0110-the-scene-closed-rim.md)), and four rival strains
   ([ADR 0112](adr/0112-the-scene-siege.md)). Nobody measured the rules against the organism. Row 6
   compares one thing of Closed rim, the profile behind its rim, and it does not match
@@ -732,8 +805,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   papers, weaker sensors on a lit agent, is not built (row 13). Dryness is not modelled.
 - Two strains never fuse: no flux passes between strains (row 20; [ADR 0031](adr/0031-a-flow-for-every-strain.md),
   decision 4).
-- The Jones model never runs the flow (ADR 0029, decision 1). Rows 1 to 7, 14 to 16 and 24 hold for the extended model
-  only.
+- The Jones model never runs the flow (ADR 0029, decision 1). Rows 1 to 7, 14 to 16 and 24 hold for Slime mold and
+  Extended only.
 - The app differs from Jones 2010 in one point: agents update in parallel, where Jones picks them in random order (ADR
   0008). Where Jones 2011 is silent, the app chose: a growth count includes the agent itself, and a child gets a random
   heading (ADR 0024, decision 6; ADR 0025).

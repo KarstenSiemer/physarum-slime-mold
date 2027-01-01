@@ -3,6 +3,7 @@
 // stroke recorded since the grid on screen last changed, both painted with paintReference.
 import { describe, expect, it } from 'vitest';
 import { toJones, type Boundary } from '../model/params';
+import { beforeMove } from '../model/before';
 import { presetById } from '../model/presets';
 import { dishRadius, paintsCell, SLACK } from './brush';
 import { CpuBackend, CpuSim, hold } from './cpu-backend';
@@ -506,8 +507,8 @@ describe('the engine with the sweep', () => {
       const [cw, ch] = pick(CANVASES);
       const canvas = { width: cw, height: ch } as HTMLCanvasElement;
       const backend = new CpuBackend();
-      const p = presetById(pick(['maze', 'shrinking', 'three-strains', 'steiner'] as const));
-      if (!p) throw new Error('no preset');
+      // The scenes from before their move (ADR 0147): two run on a grid shaped like the screen, and two on a lattice.
+      const p = beforeMove(pick(['maze', 'shrinking', 'three-strains', 'steiner'] as const));
       const start = { ...p.settings(), resolution: pick([256, 512] as const), seed: 7 };
       const engine = await Engine.create(canvas, start, undefined, backend);
       await engine.load(start, p.env ?? []);
@@ -574,8 +575,7 @@ describe('the engine with painted slime', () => {
       const [cw, ch] = pick(CANVASES);
       const canvas = { width: cw, height: ch } as HTMLCanvasElement;
       const backend = new CpuBackend();
-      const p = presetById(pick(['maze', 'three-strains', 'steiner'] as const));
-      if (!p) throw new Error('no preset');
+      const p = beforeMove(pick(['maze', 'three-strains', 'steiner'] as const));
       // A scene of Jones starts in the extended model here: it has slime from its start.
       const start = { ...p.settings(), model: 'extended' as const, lattice: null, resolution: 256, seed: 7 };
       const engine = await Engine.create(canvas, start, undefined, backend);

@@ -10,6 +10,8 @@
   (51 lit cells).
 - Changed by ADR 0054 (2026-11-17): the scene runs a flow strength of 2.8 and not of 1.4, as the Tokyo rail network,
   and it is measured again there.
+- Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): the scene stays on Extended, since the light
+  does not act clearly on Slime mold.
 - In short: [`research/flow/README.md`](../../research/flow/README.md), part 14, has the commands and the tables.
 
 ## Context
