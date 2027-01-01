@@ -244,16 +244,16 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
   ] as const;
 
   it.each([
-    ['box', 1, 64, 48],
-    ['box', 4, 64, 48],
-    ['wrap', 1, 60, 44],
+    ['box', 1, 20, 64, 48],
+    ['box', 4, 6, 64, 48],
+    ['wrap', 1, 10, 60, 44],
   ] as const)(
-    'follows the CPU copy for 20 steps in a %s with %i strains: the memory, the pressure and the flux',
-    async (boundary, strains, w, h) => {
+    'follows the CPU copy in a %s with %i strains for %i steps: the memory, the pressure and the flux',
+    async (boundary, strains, steps, w, h) => {
       const foods = corners(w, h);
       // A thin wall across the bridge, whose cells touch only at their corners: no edge goes through it.
       const walls: Stroke[] = [{ kind: 'wall', from: [8.5, 19.5], to: [16.5, 27.5], radius: 0.5 }];
-      const { most, nets } = await follow({ boundary, size: [w, h], strains, foods, walls, tube: ring(w, h) }, 20);
+      const { most, nets } = await follow({ boundary, size: [w, h], strains, foods, walls, tube: ring(w, h) }, steps);
       for (const { now } of nets) expect(top(fluxOf(now))).toBeGreaterThan(1);
       expect(most.memory).toBeLessThan(MEMORY);
       expect(most.pressure).toBeLessThan(3e-4);
@@ -264,7 +264,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
 
   it('follows the CPU copy in a dish', async () => {
     const net: Net = { boundary: 'dish', size: [64, 64], foods: roundFoods, tube: roundNet };
-    const { most, nets } = await follow(net, 20);
+    const { most, nets } = await follow(net, 10);
     for (const { now } of nets) expect(top(fluxOf(now))).toBeGreaterThan(1);
     expect(most.memory).toBeLessThan(MEMORY);
     expect(Math.max(most.pressure, most.flux)).toBeLessThan(3e-4);
@@ -538,13 +538,13 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
 
   // The smell of new food, its signal in the tubes and the fronts (ADR 0143).
   it.each([
-    ['box', 1],
-    ['wrap', 1],
-    ['box', 4],
+    ['box', 1, 30],
+    ['wrap', 1, 16],
+    ['box', 4, 8],
   ] as const)(
-    'spreads the smell of an open food as the CPU copy for 30 steps in a %s with %i strains, around a wall, and feeds a front',
-    async (boundary, strains) => {
-      const { most, nets, grid } = await follow(arena(boundary, strains, true), 30);
+    'spreads the smell of an open food as the CPU copy in a %s with %i strains for %i steps, around a wall, and feeds a front',
+    async (boundary, strains, steps) => {
+      const { most, nets, grid } = await follow(arena(boundary, strains, true), steps);
       expect(most.smell).toBeLessThan(2e-3);
       expect(most.whole).toBe(0);
       expect(most.supply).toBeLessThan(1e-3);
@@ -557,7 +557,8 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
           true,
           true,
         ]);
-        // The smell came through the whole box: the food lies 45 cells from the farthest corner.
+        // With enough hops of 3 cells the smell came through the whole box: the farthest corner lies 45 cells from the food.
+        if (steps < 16) continue;
         const open = Array.from({ length: smell.length / 2 }, (_, c) => c).filter((c) => (grid.env[c * 4] ?? 0) < 128);
         expect(open.filter((c) => (smell[c * 2] ?? 0) > 0).length).toBe(open.length);
       }
@@ -794,7 +795,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
 
     // With one covered food nothing takes, so the net knows of the open food and still has no front.
     const one = await dish({ boundary: 'box', size: [64, 48], foods: [foods[0], foods[3]], tube, reach: 2200 });
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 20; i++) {
       one.sim.writeTrail(one.trail());
       one.sim.run(1);
     }
@@ -842,7 +843,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
   }, 240_000);
 
   it('starts anew at a reset and when another model takes over', async () => {
-    const STEPS = 10;
+    const STEPS = 6;
     const net = arena('box', 2, true);
     const d = await dish(net);
     const state = async (sim: Sim) => {

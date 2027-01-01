@@ -100,7 +100,7 @@ const STARVED = 'no child be born onto starved ground';
 const [STARVED_GPU, STARVED_GL] = [`webgpu .*${STARVED}`, `webgl2 .*${STARVED}`];
 
 /** The joined rules and their solver (ADR 0143): the two files of their tests, with a space between them. */
-const JOINED_SPEC = 'src/engine/joined.gpu.test.ts src/engine/joined.flux.gpu.test.ts';
+const JOINED_SPEC = 'src/engine/joined.gpu.test.ts src/engine/joined.solver.gpu.test.ts';
 const JOINED_TS = 'src/engine/joined.ts';
 /** The tests of the smell of new food (ADR 0143): the solver, the plasm that follows it, and a reset. */
 const SMELL_W = 'solver of the joined rules on webgpu.*(smell|front|open food)';
@@ -13864,16 +13864,16 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
   [
     'GS1W render.wgsl: gel that shows a little counts as too thin',
     RENDER_WGSL,
-    'if (here <= mix(0.02, CLEAR_EDGE.x, V.look.y)) { return base; }',
-    'if (here <= CLEAR_EDGE.x) { return base; }',
+    'if (here <= mix(0.02, ends.x, V.look.y)) { return base; }',
+    'if (here <= ends.x) { return base; }',
     'the looks on webgpu',
     'src/engine/looks.gpu.test.ts',
   ],
   [
     'GS1G render.frag: gel that shows a little counts as too thin',
     RENDER_FRAG,
-    'if (here <= mix(0.02, CLEAR_EDGE.x, V.look.y)) return base;',
-    'if (here <= CLEAR_EDGE.x) return base;',
+    'if (here <= mix(0.02, ends.x, V.look.y)) return base;',
+    'if (here <= ends.x) return base;',
     'the looks on webgl2',
     'src/engine/looks.gpu.test.ts',
   ],

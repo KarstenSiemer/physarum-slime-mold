@@ -116,9 +116,9 @@ the solver alone. We did not look for the cause.
 
 **Checks.** Each of 247 new wrong rules fails a test: 238 of the rules (EC, SM, SN, SW, WH and NF in `research/flow/engine/mutate.ts`) and 9 of the fit of the grid (LF). The digests of the 33 scenes with the flow after 3,000 steps, on both backends, are those of `main` (387c6bf2), but for Living dish.
 
-**The time of the tests on CI.** The tests of the solver are a file of their own, `joined.flux.gpu.test.ts`. In the first run on CI its WebGL2 half alone took more than 26 minutes, and the part of
-CI that held it ran into its limit of 30. So on 2027-01-01 an agent shortened the tests (20 to 30 steps in place of 60, 6 arenas in place of 12, a small grid for the reach of the smell), and the wrong rules ran
-against them again. The name of the file decides its part of CI, since Vitest sorts the files by a hash of their path: with this name it lies in the part that had more time left (ADR 0128).
+**The time of the tests on CI.** The tests of the solver are a file of their own, `joined.solver.gpu.test.ts`. With software graphics a step of the solver takes up to a second on WebGPU, and a runner of CI can be half as
+fast as another one. The first two runs on CI hit the limit of 30 minutes. So on 2027-01-01 an agent shortened the tests: 6 to 30 steps in place of 60, 6 arenas in place of 12, and a small grid for the reach of the smell. The wrong
+rules ran against them again. By the times of these runs each part now takes 12 to 17 minutes on a runner of usual speed.
 
 ## What the built rules do
 
