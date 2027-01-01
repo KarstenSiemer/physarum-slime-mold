@@ -90,6 +90,8 @@ before and 4.8 now, Living dish 6.0 and 6.2; WebGL2 7.2 and 6.1, and 5.3 and 5.8
   their values and act only with one agent per cell or with the picture of the tubes.
 - In Closed rim the thin film between the finest veins shows now, as in Agents only. The veins stand out less from it than
   they did from black.
+- In the first steps of a scene that starts with agents all over the ground, the gel is one sheet, as the agents are. It
+  hides the slime below it until the net opens, in the small scene of the e2e tests after about 80 steps.
 - Where the strains are so dense that agents walk in every cell, no gap can stay black. There "the whole net" means that each
   line shows in its colour.
 - The height field takes 8 B per cell and not 2. The fit of the grid does not count the 6 more, so no grid shrinks for a
