@@ -98,7 +98,7 @@ cells beside it, and they count as an empty tube. So a nearly closed skin of abo
 
 Together they move the living agents by at most 0.4 % at the steps compared (one run per scene and seed).
 
-**WebGL2 gives the bits of WebGPU**, over 60 steps in a box, in a dish and on a periodic grid with 1, 2 and 4 strains, and in Living dish at step 500. The compilers of a graphics card put sums and products
+**WebGL2 gives the bits of WebGPU**, over 60 steps in a box, in a dish and on a periodic grid with 1, 2 and 4 strains (the test that stays runs 24), and in Living dish at step 500. The compilers of a graphics card put sums and products
 in another order, so both shaders mark each step with `exact()`. The CPU copy keeps a bound, since a graphics card does not round a quotient and a root to the nearest number.
 
 **Memory.** 184 B per cell and strain for the flow, in place of 80: the memory (32), the pressure (32), the flux (96), its roots (8) and the smell (16). Living dish takes 318 MiB on WebGPU and 347 to 362 on
@@ -116,8 +116,9 @@ the solver alone. We did not look for the cause.
 
 **Checks.** Each of 247 new wrong rules fails a test: 238 of the rules (EC, SM, SN, SW, WH and NF in `research/flow/engine/mutate.ts`) and 9 of the fit of the grid (LF). The digests of the 33 scenes with the flow after 3,000 steps, on both backends, are those of `main` (387c6bf2), but for Living dish.
 
-**The time of the tests on CI.** The tests of the solver are a file of their own, `joined.solver.gpu.test.ts`. In one file with the tests of the joined rules, the part of CI that
-holds it would take about 2,000 seconds by our estimate, and its limit is 1,800. Apart, the two files fall into two parts (ADR 0128), and the longest part takes about 1,650 seconds. Three parts in place of two would bring that to about 1,350.
+**The time of the tests on CI.** The tests of the solver are a file of their own, `joined.flux.gpu.test.ts`. In the first run on CI its WebGL2 half alone took more than 26 minutes, and the part of
+CI that held it ran into its limit of 30. So on 2027-01-01 an agent shortened the tests (20 to 30 steps in place of 60, 6 arenas in place of 12, a small grid for the reach of the smell), and the wrong rules ran
+against them again. The name of the file decides its part of CI, since Vitest sorts the files by a hash of their path: with this name it lies in the part that had more time left (ADR 0128).
 
 ## What the built rules do
 

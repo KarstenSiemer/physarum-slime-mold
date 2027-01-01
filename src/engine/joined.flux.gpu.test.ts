@@ -245,16 +245,15 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
 
   it.each([
     ['box', 1, 64, 48],
-    ['box', 2, 64, 48],
     ['box', 4, 64, 48],
     ['wrap', 1, 60, 44],
   ] as const)(
-    'follows the CPU copy for 60 steps in a %s with %i strains: the memory, the pressure and the flux',
+    'follows the CPU copy for 20 steps in a %s with %i strains: the memory, the pressure and the flux',
     async (boundary, strains, w, h) => {
       const foods = corners(w, h);
       // A thin wall across the bridge, whose cells touch only at their corners: no edge goes through it.
       const walls: Stroke[] = [{ kind: 'wall', from: [8.5, 19.5], to: [16.5, 27.5], radius: 0.5 }];
-      const { most, nets } = await follow({ boundary, size: [w, h], strains, foods, walls, tube: ring(w, h) }, 60);
+      const { most, nets } = await follow({ boundary, size: [w, h], strains, foods, walls, tube: ring(w, h) }, 20);
       for (const { now } of nets) expect(top(fluxOf(now))).toBeGreaterThan(1);
       expect(most.memory).toBeLessThan(MEMORY);
       expect(most.pressure).toBeLessThan(3e-4);
@@ -265,7 +264,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
 
   it('follows the CPU copy in a dish', async () => {
     const net: Net = { boundary: 'dish', size: [64, 64], foods: roundFoods, tube: roundNet };
-    const { most, nets } = await follow(net, 60);
+    const { most, nets } = await follow(net, 20);
     for (const { now } of nets) expect(top(fluxOf(now))).toBeGreaterThan(1);
     expect(most.memory).toBeLessThan(MEMORY);
     expect(Math.max(most.pressure, most.flux)).toBeLessThan(3e-4);
@@ -302,9 +301,6 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     };
   };
   const arenas: [name: string, net: Net][] = [
-    ...([1, 2, 4] as const).flatMap((n) =>
-      (['box', 'wrap'] as const).map((b): [string, Net] => [`a ${b} with ${String(n)} strains`, arena(b, n)]),
-    ),
     ...([1, 4] as const).flatMap((n) =>
       (['box', 'wrap'] as const).map((b): [string, Net] => [
         `a ${b} with ${String(n)} strains and an open food`,
@@ -325,10 +321,10 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
   // The CPU copy above needs a bound, since a graphics card does not round a quotient and a root to the nearest number. With
   // both rounded so, and from the same memory, WebGPU gave every bit of its pressure and its flux (2026-12-31, ADR 0143).
   it.runIf(kind === 'webgl2').each(arenas)(
-    'gives every bit of WebGPU for 60 steps in %s, also when half of the net stops and wakes up',
+    'gives every bit of WebGPU for 24 steps in %s, also when half of the net stops and wakes up',
     async (_, net) => {
       const pair = [await dish(net, 3, other), await dish(net)] as const;
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 24; i++) {
         const [a, b] = [await lay(pair[0], i), await lay(pair[1], i)];
         // Counted, since a list of so many values is slow to compare and to print.
         const off = a.map((v, j) => (v.length === b[j]?.length ? v.filter((x, c) => x !== b[j]?.[c]).length : -1));
@@ -337,31 +333,31 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
           const smell = a[k * 4 + 3] ?? new Float32Array(0);
           const front = smell.some((v, j) => j % 2 === 1 && v < 0);
           // The foods that do not meet come to their limit, and then they smell too.
-          if (i === 29) expect(front, `strain ${String(k)} has a front`).toBe(net.foods.length > 4);
+          if (i === 14) expect(front, `strain ${String(k)} has a front`).toBe(net.foods.length > 4);
           const [memory, , flux] = a.slice(k * 4) as [Float32Array, Float32Array, Float32Array];
-          if (i === 29) expect(top(flux)).toBeGreaterThan(1);
+          if (i === 14) expect(top(flux)).toBeGreaterThan(1);
           // The right half holds a food that gives or takes, and while it stops nothing there conducts or has a role. Beside
           // the left half some cells keep a tube: the trail spreads into them.
           const right = Array.from({ length: memory.length / 4 }, (_, c) => c).filter((c) => c % net.size[0] >= 40);
           const count = (lane: number) => right.filter((c) => (memory[c * 4 + lane] ?? 0) > 0).length;
-          if (i === 29) expect(Math.min(count(2), count(3)), `strain ${String(k)}`).toBeGreaterThan(0);
-          if (i >= 30 && i < 40) expect([count(2), count(3)], `step ${String(i)}, strain ${String(k)}`).toEqual([0, 0]);
+          if (i === 14) expect(Math.min(count(2), count(3)), `strain ${String(k)}`).toBeGreaterThan(0);
+          if (i >= 15 && i < 19) expect([count(2), count(3)], `step ${String(i)}, strain ${String(k)}`).toEqual([0, 0]);
         }
       }
     },
     240_000,
   );
-  /** Step `i` of that test: the tubes of the right half vanish for ten steps. The state of each strain after it. */
+  /** Step `i` of that test: the tubes of the right half vanish for four steps. The state of each strain after it. */
   async function lay({ sim, grid, nets, trail }: Awaited<ReturnType<typeof dish>>, i: number) {
     const left = (x: number) => x < 32;
-    if (i === 30)
+    if (i === 15)
       for (const k of nets.keys()) {
         const memory = await sim.readFlow(k);
         fade(memory, grid.width, left);
         sim.writeFlow(memory, k);
       }
-    if (i === 40) for (const [k, net] of nets.entries()) sim.writeFlow(net.memory, k);
-    sim.writeTrail(trail(i >= 30 && i < 40 ? left : everywhere));
+    if (i === 19) for (const [k, net] of nets.entries()) sim.writeFlow(net.memory, k);
+    sim.writeTrail(trail(i >= 15 && i < 19 ? left : everywhere));
     sim.run(1);
     const state: Float32Array[] = [];
     for (const k of nets.keys())
@@ -546,9 +542,9 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     ['wrap', 1],
     ['box', 4],
   ] as const)(
-    'spreads the smell of an open food as the CPU copy for 60 steps in a %s with %i strains, around a wall, and feeds a front',
+    'spreads the smell of an open food as the CPU copy for 30 steps in a %s with %i strains, around a wall, and feeds a front',
     async (boundary, strains) => {
-      const { most, nets, grid } = await follow(arena(boundary, strains, true), 60);
+      const { most, nets, grid } = await follow(arena(boundary, strains, true), 30);
       expect(most.smell).toBeLessThan(2e-3);
       expect(most.whole).toBe(0);
       expect(most.supply).toBeLessThan(1e-3);
@@ -703,27 +699,27 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     240_000,
   );
 
-  it('carries the smell 300 cells far in every direction, and with the bits of WebGPU', async () => {
-    const size = [336, 336] as const;
+  it('carries the smell 3 cells far for each 10 of its strength, in every direction', async () => {
+    const size = [112, 112] as const;
     const [w, h] = size;
-    const net: Net = { boundary: 'box', size, foods: [[4, 4]], tube: () => false };
-    const fields: Float32Array[] = [];
-    for (const on of other ? [other, backend] : [backend]) {
-      const { sim } = await dish(net, 3, on);
-      // One hop of 3 cells per step.
-      sim.run(140);
-      const smell = await sim.readSmell();
-      fields.push(smell);
-      for (const degrees of [0, 27, 45, 63, 90]) {
-        const [dx, dy] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
-        let r = 0;
-        while (r < w && (smell[(Math.round(3 + r * dy) * w + Math.round(3 + r * dx)) * 2] ?? 0) > 0) r++;
-        expect(r, `at ${String(degrees)} degrees`).toBeGreaterThan(290);
-        expect(r, `at ${String(degrees)} degrees`).toBeLessThan(306);
-      }
-      expect(smell.length).toBe(w * h * 2);
+    const { sim, nets } = await dish({ boundary: 'box', size, foods: [[4, 4]], tube: () => false });
+    // A food of full strength, 1,000, smells 300 cells far. With 300 the same hops end at 90 cells, on a small grid.
+    const [net] = nets;
+    if (!net) throw new Error('no net');
+    const start = smellOn(net.now).map((v) => Math.min(v, 300));
+    expect(top(start)).toBe(300);
+    sim.writeSmell(start);
+    // One hop of 3 cells per step.
+    sim.run(40);
+    const smell = await sim.readSmell();
+    expect(smell.length).toBe(w * h * 2);
+    for (const degrees of [0, 27, 45, 63, 90]) {
+      const [dx, dy] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+      let r = 0;
+      while (r < w && (smell[(Math.round(3 + r * dy) * w + Math.round(3 + r * dx)) * 2] ?? 0) > 0) r++;
+      expect(r, `at ${String(degrees)} degrees`).toBeGreaterThan(86);
+      expect(r, `at ${String(degrees)} degrees`).toBeLessThan(94);
     }
-    if (fields[1]) expect(fields[1].filter((v, i) => v !== fields[0]?.[i]).length).toBe(0);
   }, 240_000);
 
   it('smells nothing while every food is held, in a wall that was painted over the smell, and at a food that is gone', async () => {
@@ -780,7 +776,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
       [33, 23],
     ] as const;
     const d = await dish({ boundary: 'box', size: [64, 48], foods, tube, reach: 2200 });
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 40; i++) {
       d.sim.writeTrail(d.trail());
       d.sim.run(1);
     }
@@ -798,7 +794,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
 
     // With one covered food nothing takes, so the net knows of the open food and still has no front.
     const one = await dish({ boundary: 'box', size: [64, 48], foods: [foods[0], foods[3]], tube, reach: 2200 });
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 40; i++) {
       one.sim.writeTrail(one.trail());
       one.sim.run(1);
     }
@@ -818,8 +814,12 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
       ((x === 4 || x === 43) && y >= 5 && y <= 34) ||
       ((y === 5 || y === 34) && x >= 4 && x <= 43) ||
       (x === 20 && y >= 5 && y <= 34);
-    const d = await dish({ boundary: 'box', size, foods, tube });
-    for (let i = 0; i < 400; i++) {
+    const d = await dish({ boundary: 'box', size, foods, tube, full: () => true });
+    // Equal tubes, so the flux comes to rest after about 240 steps. Tubes of every strength need 340.
+    d.sim.writeFlow(
+      (await d.sim.readFlow()).map((v, n) => (n % 4 === 0 && tube((n / 4) % w, Math.floor(n / 4 / w)) ? 1 : v)),
+    );
+    for (let i = 0; i < 240; i++) {
       d.sim.writeTrail(d.trail());
       d.sim.run(1);
     }
@@ -842,6 +842,7 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
   }, 240_000);
 
   it('starts anew at a reset and when another model takes over', async () => {
+    const STEPS = 10;
     const net = arena('box', 2, true);
     const d = await dish(net);
     const state = async (sim: Sim) => {
@@ -861,17 +862,17 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
       return state(sim);
     };
     d.sim.reset();
-    const first = await lay(d.sim, 40);
+    const first = await lay(d.sim, STEPS);
     for (const v of [...first.pressure, ...first.flux]) expect(top(v)).toBeGreaterThan(0.1);
     // An open food gets 0.25 stronger in each step.
-    for (const v of first.smell) expect(top(v)).toBe(40 * JOINED.smellGrow);
+    for (const v of first.smell) expect(top(v)).toBe(STEPS * JOINED.smellGrow);
     // After an odd number of steps too: the state has two copies.
     for (const more of [0, 1]) {
       await lay(d.sim, more);
       d.sim.reset();
       const empty = await state(d.sim);
       for (const v of [...empty.pressure, ...empty.flux, ...empty.smell]) expect(top(v)).toBe(0);
-      expect(await lay(d.sim, 40)).toEqual(first);
+      expect(await lay(d.sim, STEPS)).toEqual(first);
     }
     // The Extended model without the joined rules has no such flux, and it starts from fresh ground.
     d.sim.update({ ...d.s, trailGrowth: 0 });

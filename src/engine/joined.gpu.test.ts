@@ -856,7 +856,8 @@ it.each(Object.entries(BACKENDS))(
     expect(unsorted.agents.filter((v) => !alive(v)).length).toBeGreaterThan(20);
     // Some of them are on their way back.
     expect(unsorted.agents.filter((v) => !alive(v) && v.heading < 0).length).toBeGreaterThan(20);
-    for (const interval of [32, 7]) expect(await run(interval), `sort every ${interval} steps`).toEqual(unsorted);
+    // The app sorts every 32 steps. A sort every 7 steps comes at every phase of the other rules.
+    expect(await run(7)).toEqual(unsorted);
     backend.destroy();
   },
   600_000,
