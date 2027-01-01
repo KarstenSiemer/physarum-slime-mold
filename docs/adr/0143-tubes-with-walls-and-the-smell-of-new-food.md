@@ -15,6 +15,7 @@
 - Related: [ADR 0134](0134-slime-repels.md) (the ban on starved ground that the owner turned down).
 - Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): 22 scenes run these rules, with more runs.
 - Extended by [ADR 0150](0150-webgl2-writes-the-flux-every-second-iteration.md) (2027-01-01): the same bits in less time on WebGL2.
+- Extended by [ADR 0151](0151-twelve-iterations-with-another-inertia.md) (2027-01-01): 12 iterations with another inertia.
 - The equations: [model.md](../model.md), section 8.9. Against the organism: [fidelity.md](../fidelity.md), rows 2, 4 and 14.
 
 ## Context

@@ -71,12 +71,12 @@ const TUBE_DEFINES =
   `#define TILE ${String(TUBE_TILE)}\n#define WINDOW ${String(TUBE_WINDOW)}\n`;
 
 /**
- * The defines of the passes with the joined rules (ADR 0143), and the store of the flux: CARRY is JOINED.carry, and STIFF is
- * RELAX · CARRY of flow.wgsl.
+ * The defines of the passes with the joined rules (ADR 0143), and the store of the flux: CARRY is JOINED.carry, DAMP is
+ * JOINED.damp, and STIFF is RELAX · CARRY of flow.wgsl.
  */
 const JOINED_LINES =
   `#define EIGHT 1\n#define JOINED 1\n#define CARRY ${literal(JOINED.carry)}\n` +
-  `#define STIFF ${literal(JOINED.relax * JOINED.carry)}\n${fluxGlsl}`;
+  `#define DAMP ${literal(JOINED.damp)}\n#define STIFF ${literal(JOINED.relax * JOINED.carry)}\n${fluxGlsl}`;
 
 export interface Program {
   program: WebGLProgram;

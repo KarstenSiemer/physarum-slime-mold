@@ -6,7 +6,7 @@ import { at } from './at';
 import { outlineBox, ownHeldEverywhere, paintBox, paintSegments, type Rect } from './brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from './flow';
 import { FLUX_WORDS, packedCells, unpackedCells } from './flux';
-import { joinedOn } from './joined';
+import { JOINED, joinedOn } from './joined';
 import {
   CLEAR_TILE,
   growthOn,
@@ -2673,7 +2673,7 @@ export class Simulation implements Sim {
     set('Links', k.links, { ...block, ...links, 23: smell[next] });
     pass.dispatchWorkgroupsIndirect(order, 12);
     // The number of passes is even, so the first copy holds the state after the step.
-    for (let i = 0; i < FLOW_ITERATIONS / 2; i++) {
+    for (let i = 0; i < JOINED.iterations / 2; i++) {
       const [a, b] = i % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const);
       const copies = { 16: pressure[a], 17: pressure[b], 18: flux[a], 19: flux[b] };
       const pipeline = i === 0 ? k.solveFirst : k.solve;

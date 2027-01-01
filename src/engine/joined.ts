@@ -40,8 +40,10 @@ import { sharesCells, type Settings } from '../model/params';
  * - `base`: the conductivity of a tube without flow memory, in place of the setting Base conductance. The setting keeps its
  *   value, so no link and no text changes. The value was fitted.
  * - `carry`: how slowly a flux follows the pressure. In an iteration the flux q of an edge with the conductance g goes to
- *   (r q + carry g Δp) / (r + carry), r the root of g. At rest q = g Δp, as in the other models. `relax`: the pressure of a
- *   cell moves by the flux that is missing in it, over relax · carry · the sum of r over its edges. Both are numerics.
+ *   (r q + c g Δp) / (r + c), r the root of g and c = carry · (1 + damp · r). At rest q = g Δp, as in the other models. `damp`
+ *   lets the flux of a thick tube stop swinging soon (ADR 0151). `relax`: the pressure of a cell moves by the flux that is missing in
+ *   it, over relax · carry · the sum of r + damp · r² over its edges. `iterations`: so many in a step, a multiple of 4, since a pass
+ *   makes two and the first of the two copies holds the state after the step. All four are numerics.
  * - `shear`, `shearMost`: the flow memory D of a tube goes to Q² / (shear² √D), Q² the mean over the lanes, `shearMost` at
  *   most. A wall that grows with the square of the shear gives this form (Marbach et al. 2023, Eq. 1), and at rest D goes with
  *   Q^(4/3). The level `shear` was fitted. The limit is numerics: it keeps D in the range of the solver.
@@ -70,8 +72,10 @@ export const JOINED = {
   closed: 0.01,
   rate: 0.0004,
   base: 0.005,
-  carry: 0.002,
+  carry: 0.001,
+  damp: 1,
   relax: 0.56,
+  iterations: 12,
   shear: 2,
   shearMost: 10,
   thickTrail: 30,

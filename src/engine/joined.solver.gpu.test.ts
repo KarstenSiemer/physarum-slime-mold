@@ -816,11 +816,11 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
       ((y === 5 || y === 34) && x >= 4 && x <= 43) ||
       (x === 20 && y >= 5 && y <= 34);
     const d = await dish({ boundary: 'box', size, foods, tube, full: () => true });
-    // Equal tubes, so the flux comes to rest after about 240 steps. Tubes of every strength need 340.
+    // Equal tubes, so the flux comes to rest sooner. With 12 iterations in a step 480 steps leave 0.0008, and 600 leave 0.00016.
     d.sim.writeFlow(
       (await d.sim.readFlow()).map((v, n) => (n % 4 === 0 && tube((n / 4) % w, Math.floor(n / 4 / w)) ? 1 : v)),
     );
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 600; i++) {
       d.sim.writeTrail(d.trail());
       d.sim.run(1);
     }

@@ -84,15 +84,16 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   network: TL about 1.8, MD 0.85, FT 0.96. TL and MD are over the values of the minimum spanning tree; FT is
   1 − the share of single cuts that separate a part. The paper labels FT as normalised by the MST (p. 440), but its
   numbers are the plain FT: a tree has FT 0 (Fig. S1).
-- **On Slime mold** (ADR 0147; the Tokyo rail network on 1,024 × 1,024 cells, WebGPU, 3 seeds, 2027-01-01): at step
-  46,800, the 26 h of the experiment, all 33 foods are on one net. TL is 2.42 to 2.48, MD 0.78 to 0.82 and FT 0.94 to
-  0.96, with 32 or 33 loops. So the net is 1.4 times as long as that of the organism, outside its spread. MD is a little
-  below it, and FT above it. TL was 3.48 at step 24,000 (1 seed) and still falls. Here TL counts the tube body of the
-  engine, and in the older numbers below the trail above 1.5. The land is 0.29 times as wide as in the experiment, since
-  the true size needs 3,584 cells. In the study the same seed had 1.49 with the old pressure solver and 2.44 with the
-  new one (`TODO.md`), so most of the length comes from the solver. What the small map adds is not measured. The eight cities (1 seed
-  each, same step and grid size) have all their foods on one net too, with a TL of 2.99 (Rome) to 3.68. We
-  have no TL of the organism for these cities.
+- **On Slime mold** (ADR 0147, ADR 0151; the Tokyo rail network on 1,024 × 1,024 cells, WebGPU, 2 seeds, 2027-01-01): at
+  step 46,800, the 26 h of the experiment, all 33 foods are on one net. TL is 2.10 and 2.10, MD 0.77 and 0.80 and FT
+  0.95, with 21 and 22 loops. So the net is 1.2 times as long as that of the organism, just outside its spread. MD is a
+  little below it, and FT above it. Here TL counts the tube body of the engine, and in the older numbers below the trail
+  above 1.5. The land is 0.29 times as wide as in the experiment, since the true size needs 3,584 cells.
+- **The rules alone come closer** (ADR 0151, 1 seed): with 48 iterations of the solver per step in place of 12, the flux is
+  almost exact, and the same scene has a TL of 1.60, an MD of 0.85 and an FT of 0.83, with 9 loops. All three lie in or
+  at the spread of the organism. So the rest of the length comes from the numerics. With 16 iterations TL was 2.42 to 2.48
+  (3 seeds). The eight cities had all their foods on one net with a TL of 2.99 (Rome) to 3.68 then. Berlin now has 2.86
+  and 2.94, and 2.18 with 48 iterations. We have no TL of the organism for these cities.
 - **Model**: extended model, growth (Jones 2011) and the flow with a strength of 2.8 (1.4 before ADR 0054); 36 foods,
   measured on the 33 of Fig. 2.
 - **Measured** (ADR 0054, with its mark of starved ground and the strength of 2.8; WebGPU, 10 seeds): at step 48,000
@@ -187,8 +188,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Measured with these rules** (2026-12-31), on WebGPU, on grids of 0.077 mm per cell: the dead ends hold 0.000 of the
   route's trail in the Maze (start full, step 24,000, 4 seeds) and in the Corn maze (full to step 14,400, 1 seed; from
   the food to step 40,000, 3 seeds). In the Foraging maze they hold 0 to 0.27, 0.14 in the mean (step 30,000, 8 seeds).
-  In the two foods of Shortest path one tube is left, 1.09 to 1.13 times the shortest way (step 55,000, 5 seeds). These
-  scenes start with these rules since ADR 0147. In the Snail maze (from the food, with a Supply reach of 4,450) 4 of 5
+  In the two foods of Shortest path one tube is left, 1.07 to 1.27 times the shortest way (step 55,000, 5 seeds, ADR
+  0151). These scenes start with these rules since ADR 0147. In the Snail maze (from the food, with a Supply reach of 4,450) 4 of 5
   seeds joined the two foods by step 50,000, and the way through the tubes is then 1.04 to 1.13 times the shortest.
 - **Limits of that**: few seeds. Between three and more foods the net stays longer than that of the organism (ADR 0143, "What the built rules do"), and arms
   without a food can stand for more than a day. Tokyo is in row 1.
@@ -236,12 +237,13 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **On Slime mold** (ADR 0147; WebGPU): the Maze starts full, as the protocol of 2000 has it. Its grid has 768 × 480
   cells, and the way between its foods is 85 mm long, where the routes of 2000 have 77 to 86 mm. At step 24,000, 13.3 h,
   both foods are on one net in 4 of 4 seeds, no plasm is left in the dead ends, and the way through the tubes is 1.07 to
-  1.12 times the shortest. But 3 to 8 loops stay, and the net is 1.38 to 2.45 times as long as the shortest way. At step
-  14,400, 8 h, it has 21 to 30 loops, where the organism had chosen its path. About 6 of 19 colonies of 2000 kept a
+  1.14 times the shortest (ADR 0151). But 3 to 6 loops stay, and the net is 1.80 to 2.17 times as long as the shortest way.
+  At step 14,400, 8 h, it has 20 to 33 loops, where the organism had chosen its path. About 6 of 19 colonies of 2000 kept a
   double way too.
 - **The Foraging maze on Slime mold** (8 seeds, step 30,000): a colony from one food joins the other by step 8,000 to
   15,000 in 8 of 8. The way through the tubes is 1.07 to 1.44 times the shortest, 1.32 in the mean, and 1 of 8 is within
-  1.10. So it often takes a detour and does not find the shortest way.
+  1.10. So it often takes a detour and does not find the shortest way. With the 12 iterations of ADR 0151 it has 1.20 to
+  1.42 in 4 of the same seeds.
 - **The Snail maze on Slime mold** (5 seeds, 936 × 936 cells, with a Supply reach of 4,450): the one route is 3,111
   cells long. Three seeds joined the foods at step 28,000 to 32,000 and had 2, 6 and 11 loops at step 50,000, and their
   dead ends were empty. One of them had the foods apart once more, at step 34,000. One seed joined them at step 44,000.
@@ -399,9 +401,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Not measured**: the angles at the junctions (Plateau's 120°), and Fig. 20 (a high food weight turns the Steiner
   tree into the minimum spanning tree).
 - **On Slime mold** (ADR 0147; WebGPU, both scenes on 416 × 416 cells, a dish of 30 mm): Shortest path ends with one
-  tube in 5 of 5 seeds at step 55,000, 30.6 h, and it is 1.09 to 1.13 times as long as the straight line. At step 40,000
-  one of the five still had a loop. Steiner tree joins its 4 foods in 4 of 4 seeds, but it is no tree: at step 54,000 it
-  has 5 to 12 loops and is 2.26 to 3.66 times as long as the Steiner tree, and thick arms without a food stand. The
+  tube in 5 of 5 seeds at step 55,000, 30.6 h, and it is 1.07 to 1.27 times as long as the straight line (ADR 0151). At
+  step 40,000 no loop is left. Steiner tree joins its 4 foods in 2 of 2 seeds, but it is no tree: at step 54,000 it has 3
+  and 4 loops and is 1.96 and 2.16 times as long as the Steiner tree, and thick arms without a food stand. The
   version on Jones shows the tree.
 
 ### 10. The sheet shrinks onto the food
@@ -412,9 +414,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   In the extended model the flow lets agents starve where no flux passes.
 - **Measured against Jones** (ADR 0027): the sheet tears in 0 of 31 runs by step 2,800, and the network is nearly the
   same in each run (IoU 0.84 to 0.85 at step 10,000).
-- **On Slime mold** (ADR 0147; WebGPU, 600 × 600 cells, 2 seeds) the flow does it, and no agent dies by chance: the
-  sheet thins to a net that joins 19 of 19 foods at every count. It covers 0.26 to 0.27 of the dish at step 24,000 and
-  0.21 to 0.23 at step 48,000. It keeps 27 and 31 loops and is 2.46 and 2.72 times as long as the shortest tree.
+- **On Slime mold** (ADR 0147, ADR 0151; WebGPU, 600 × 600 cells, 1 seed) the flow does it, and no agent dies by chance:
+  the sheet thins to a net that joins 19 of 19 foods at every count. It covers 0.24 of the dish at step 24,000 and 0.18 at
+  step 48,000. It keeps 19 loops and is 2.05 times as long as the shortest tree.
 
 ### 11. Wound healing
 
