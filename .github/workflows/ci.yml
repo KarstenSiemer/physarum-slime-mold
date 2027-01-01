@@ -46,8 +46,8 @@ jobs:
   # 2026-11-18: four parts of each, ADR 0061).
   # The GPU tests split by the backend in their names: one half runs every test whose full name holds
   # "webgpu", the other every other test. Each half splits by the file again: src/engine/sim.gpu.test.ts,
-  # which takes a third of the time, and the other files (ADR 0061). Vitest shares the other files out to two shards
-  # (ADR 0128). So each test runs exactly once. In CI the files of the GPU project run one after the other
+  # which takes a third of the time, and the other files (ADR 0061). Vitest shares the other files out to three
+  # shards (ADR 0128, ADR 0146). So each test runs exactly once. In CI the files of the GPU project run one after the other
   # (vitest.config.ts). Lint, types and unit tests run in the shortest part.
   verify-gpu:
     name: verify-gpu (${{ matrix.part }})
@@ -63,22 +63,30 @@ jobs:
           - part: webgpu-rest-1
             tests: webgpu
             exclude: src/engine/sim.gpu.test.ts
-            shard: 1/2
+            shard: 1/3
           - part: webgpu-rest-2
             tests: webgpu
             exclude: src/engine/sim.gpu.test.ts
-            shard: 2/2
+            shard: 2/3
+          - part: webgpu-rest-3
+            tests: webgpu
+            exclude: src/engine/sim.gpu.test.ts
+            shard: 3/3
           - part: rest-sim
             tests: ^(?!.*webgpu)
             only: src/engine/sim.gpu.test.ts
           - part: rest-1
             tests: ^(?!.*webgpu)
             exclude: src/engine/sim.gpu.test.ts
-            shard: 1/2
+            shard: 1/3
           - part: rest-2
             tests: ^(?!.*webgpu)
             exclude: src/engine/sim.gpu.test.ts
-            shard: 2/2
+            shard: 2/3
+          - part: rest-3
+            tests: ^(?!.*webgpu)
+            exclude: src/engine/sim.gpu.test.ts
+            shard: 3/3
     # Chromium and its system packages come with the image, so a run needs no Ubuntu mirror (2026-11-11:
     # the runners could not resolve archive.ubuntu.com for 45 min). The image's Playwright version must
     # equal @playwright/test in package.json; Renovate updates both in one pull request (ADR 0014).
