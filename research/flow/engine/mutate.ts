@@ -14823,6 +14823,8 @@ process.on('SIGINT', () => {
 let survived = 0;
 for (const [name, file, right, wrong, tests, spec = FLOW_SPEC] of MUTATIONS) {
   if (only.length > 0 && !only.includes(name.split(' ')[0] ?? '')) continue;
+  // The tests of a wrong rule block this process, so a signal to stop is heard only here.
+  await new Promise((resolve) => setImmediate(resolve));
   const path = ROOT + file;
   const text = readFileSync(path, 'utf8');
   if (text.split(right).length !== 2) {
