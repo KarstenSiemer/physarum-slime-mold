@@ -162,7 +162,8 @@ export interface JoinedFlow {
   links: Program;
   /** PASS 9: the levels of the pressure. */
   levels: Program;
-  /** PASS 10, over the blocks: one iteration of the flux and of the pressure. */
+  /** PASS 10 and 11, over the blocks: the first of two iterations writes only the pressure, the second also the flux. */
+  half: Program;
   solve: Program;
 }
 
@@ -760,7 +761,8 @@ export function compile(gl: GL): Programs {
         blocks: sim(pass(7)),
         links: overBlocks(8),
         levels: sim(pass(9)),
-        solve: overBlocks(10),
+        half: overBlocks(10),
+        solve: overBlocks(11),
       }));
     }),
     tubes: keyed((joined: boolean) =>

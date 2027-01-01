@@ -572,6 +572,9 @@ Also open for the owner:
       Reid et al. 2012 fails: before ADR 0143, 6 of 6 colonies came to the food over their slime (the organism 8 of 24).
 - [x] WebGL2 moves the agents that share cells, and gel too thin to show costs no light (ADR 0142, 2026-12-30).
 - [x] The gel, the glow and paper draw every line of agents while agents share cells (ADR 0145, 2027-01-01).
+- [ ] Work of the graphics card gets lost now and then on the M3 Pro, seen twice on 2027-01-01. On WebGL2 the test "act from the next step on after a move of a slider" of
+      `thick.gpu.test.ts` read an agent that had not moved, in 1 of 3 runs of the whole suite. About 780 repeats of it alone, in 4 browsers at once, passed. On WebGPU one run
+      stopped after a second with "Agent ids are not a permutation (slot 1, id 0)", and the next one passed. The cause is open.
 - [ ] A sort every 16 steps on WebGL2 saves about 4 % more of a step of Living dish. It was measured only with two other
       changes that are not in the app (ADR 0142).
 - [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
@@ -667,8 +670,12 @@ mold" above).
    - Repair: the contest of veins of point 1 weighs resistance, so length counts in it. Then a run over 20 seeds.
 6. [ ] **New arms in Shortest path are too thick.**
    - Measured: 0.73 to 0.88 mm at half height, the old limbs 0.61 to 0.73 (organism 0.3 to 0.7; 8 runs). The edge of the arm is still a little rough 10,000 steps after the food. In the dish the arms are right: 0.35 to 0.65 mm.
-   - Cause: no plasm gets lost, and the foods hold little of it, so it stays in the few tubes that are left. Our foods are 1.6 mm wide, real ones 4 to 10 mm.
-   - Repair: a food stores plasm by its area, and foods have their real size. Measure first how much plasm lies on a food in the organism.
+   - Cause: too much plasm in the tube. No plasm gets lost, and the foods hold little of it, so it stays in the few tubes that are left. Tested on 2027-01-01 with less plasm (Density and Capacity 1.2 and
+     1.68 as today, then both 0.6, 0.3 and 0.12; seeds 122 to 125, a new food at step 40,000): at step 50,000 the new arm is 0.86, 0.70, 0.64 and 0.43 mm wide, with about 35, 14, 8 and 3 agents per tube cell.
+   - The organism keeps almost all of its plasm on the foods, and the amount goes with their area and strength (Nakagaki et al. 2007, two papers; the one with the area we know only from its abstract). No source
+     that we found gives a share in percent. Our foods are 1.6 mm wide. Foods of 4 mm with a layer of 0.2 to 0.3 mm would hold about 7 % of the plasm, and foods of 10 mm about 45 %.
+   - Repair: a food stores plasm by its area and strength, in every scene. Shortest path and Steiner tree get foods of the real size at the rim of the dish, as in Nakagaki et al. 2004. Less plasm in these scenes
+     alone would hide the fault. Checks: two large foods leave fewer ways than two small ones, and a sheet empties into a food within 6 to 15 h (Akita et al. 2017).
 7. [ ] **A net without food does not get coarser** (Coarsening network, Slime everywhere). The app had this fault before.
    - Measured: 386 thousand tube cells at step 6,000, 386 thousand at step 24,000 and 383 thousand at step 50,000 (one seed). The number should fall.
    - Cause: without two foods no flux runs, so no tube wins and none starves.
@@ -680,12 +687,12 @@ mold" above).
      is taken away after 20 minutes left a lump in 3 of 6 cases; the two that we followed were gone after 16,000 and 24,000 steps more.
    - Cause: a tube without flow starves by a clock of 4 hours that is the same for a thin and a thick tube, and its plasm then goes home slowly.
    - Repair: the plasm streams by pressure (point 7), so a contracting arm pushes its plasm out.
-9. [ ] **WebGL2 is slow on Living dish**: 21.8 ms per step at step 6,000, before the new rules 13.8 (M3 Pro). So it does not reach 60 steps per second. WebGPU takes 12.5 ms, before 11.0, and 9.5 at step 18,000.
-   - Cause: WebGL2 has no memory of a workgroup. So it computes each edge twice, once for each of its cells, and each of the 16 iterations is a draw of its own. Alone, in the study, the solver took 15.7 ms, the old one 8.2.
-   - Tried without a gain (ADR 0143): the foods that smell found once per step, and the roots of the edges stored beside the cell.
-   - Proposal: stop the iterations of a block once its pressure no longer changes, and let blocks far from a change rest. In a net at rest most blocks could then run 2 or 4 iterations in place of 16. First count on
-     the CPU copy how many blocks still change after each iteration at steps 6,000 and 18,000. If fewer than half do, build it on both backends with the same rule, so the bits stay equal. Then look for the 1.9 ms per
-     step that WebGPU lost at step 18,000 with the rules of the wall and of the way home.
+9. [ ] **WebGL2 is slow on Living dish**: about 19.5 ms per step at step 6,000 (M3 Pro), before ADR 0150 about 22. 60 steps per second need 16.7. WebGPU takes 12.5 ms, and 9.5 at step 18,000.
+   - Cause: the 16 iterations of the solver take most of a step. Each pair of them writes 48 B of flux per cell once and reads it twice.
+   - Tried without a gain (ADR 0143, ADR 0150): the foods that smell found once per step, the roots of the edges stored beside the cell, and blocks at rest. Almost no block is calm, and scattered blocks at rest save no time.
+   - Repair: 12 iterations in place of 16, with c = 0.001 and a stiffness of c (s + s²). In a prototype the step took 16.2 to 16.5 ms. The flux at the walls was a little closer to the exact solution than today. A small
+     thick net comes to rest about twice as slowly. It gives every scene on Slime mold new bits, so measure the scenes first.
+   - A step is not a frame: nobody has measured a whole frame with its picture. And WebGPU lost 1.9 ms at step 18,000 with the rules of the wall and of the way home; the cause is open.
 10. [ ] **The new rules need more memory**: 184 bytes per cell and strain for the flow against 80, so the largest grid shrinks.
     - Repair: keep the smell only while a food is open (16 bytes), and store the flux only for blocks that hold a tube (96 bytes).
 11. [ ] **Numbers that we invented**: 0.05 (a wall holds its plasm), 15 cells (a tube with an old wall looks less far; its 50 minutes have a source,

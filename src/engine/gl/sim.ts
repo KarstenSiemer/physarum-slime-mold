@@ -78,7 +78,12 @@ import {
 type Pair<T> = [T, T];
 type Bit = 0 | 1;
 const flip = (b: Bit): Bit => (b === 0 ? 1 : 0);
-/** The cells per side of a block of the solver of the joined rules (flow.frag PASS 6 to 10). */
+/** The place of value `i` of layer `k` of the flux (flux.glsl) in the words of packedCells(): 4 values for each cell. */
+const fluxWordAt = (k: number, i: number) => {
+  const [cell, lane] = [i >> 2, i & 3];
+  return cell * FLUX_WORDS + (lane < 3 ? k * 3 + lane : 9 + k);
+};
+/** The cells per side of a block of the solver of the joined rules (flow.frag PASS 6 to 11). */
 const FLOW_BLOCK = 8;
 const AGENT_ROW = 2048;
 /** Side of the alive tally target (points.vert kind 3): 128² pixels keep every pixel sum exact. */
@@ -132,7 +137,7 @@ interface GlGrowth {
 /**
  * The state of the solver of the joined rules (JOINED in flow.frag, ADR 0143; `SolverState` in ../sim.ts),
  * JOINED_FLOW_BYTES_PER_CELL of sizing.ts with the memory. Per strain two copies of the pressure (RGBA32F) and of the flux
- * of the 4 own edges (RGBA32UI, 3 layers, flux.glsl), the frame buffer of each two (`joint`), which an iteration writes at
+ * of the 4 own edges (RGBA32UI, 3 layers, flux.glsl), the frame buffer of each two (`joint`), which every second iteration writes at
  * once, the roots of the conductances (RG32UI), and the blocks at work in this step and in the one before (R8UI). The first
  * copy holds the state between two steps. And two targets of the smell of new food and its signal (RG32F), which the update writes
  * in turn, each at once with its memory (`written`). Once for all strains: the quarters with a tube, and the levels of the pressure.
@@ -1294,7 +1299,7 @@ export class GlSim implements Sim {
 
   /**
    * The pressure in work of a strain that the state of the flow and the settings hold. With the joined rules the first copy
-   * holds it between two steps: a step has an even number of iterations.
+   * holds it between two steps: a step has an even number of pairs of iterations.
    */
   private pressureTarget(strain: number): Target | undefined {
     if (!this.flow || strain >= flowStrains(this.settings)) return undefined;
@@ -1318,10 +1323,9 @@ export class GlSim implements Sim {
   readFlux(strain = 0): Promise<Float32Array> {
     const flux = strain < flowStrains(this.settings) ? this.flow?.solver?.strains[strain]?.flux[0] : undefined;
     if (!flux) return Promise.resolve(new Float32Array(0));
-    // Layer k holds word k of the 4 own edges of each cell (flux.glsl).
     const words = new Uint32Array(this.width * this.height * FLUX_WORDS);
     for (let k = 0; k < FLUX_WORDS / 4; k++)
-      readUint4Target(this.gl, flux, k).forEach((v, edge) => (words[edge * 3 + k] = v));
+      readUint4Target(this.gl, flux, k).forEach((v, i) => (words[fluxWordAt(k, i)] = v));
     return Promise.resolve(unpackedCells(words));
   }
 
@@ -1335,7 +1339,7 @@ export class GlSim implements Sim {
         this.gl,
         flux,
         k,
-        Uint32Array.from({ length: words.length / 3 }, (_, edge) => words[edge * 3 + k] ?? 0),
+        Uint32Array.from({ length: words.length / 3 }, (_, i) => words[fluxWordAt(k, i)] ?? 0),
       );
     this.changed();
     this.revision++;
@@ -2886,8 +2890,11 @@ export class GlSim implements Sim {
 
   /**
    * The flow of a strain in a step with the joined rules (JOINED in flow.frag, encodeSolver in ../sim.ts, ADR 0143): the
-   * update from the flux of the step before, the blocks at work, the roots of the conductances, then the iterations. The
-   * blocks that stop in this step take part in the first two, which leave nothing in both copies.
+   * update from the flux of the step before, the blocks at work, the roots of the conductances, then the iterations, two at
+   * a time (ADR 0150). The first of two writes only its pressure, into the memory of the step before: after the update nothing
+   * reads that memory any more, and the update of the next step writes all of it. The blocks that stop in this step take part
+   * in the second pass of the first two pairs, which leaves nothing in both copies. No edge leads to a block that does not work, so what
+   * `mid` holds there counts nowhere.
    */
   private encodeSolver(solver: GlSolver, k: JoinedFlow, memories: Pair<Target>, strain: number, ports: Target) {
     const env = this.env.texture;
@@ -2908,20 +2915,17 @@ export class GlSim implements Sim {
     const count = now.width * now.height;
     const smellIn = smell[next].texture;
     this.pass(k.links, roots, { env, memory, blocks, smellIn }, { stopping: 1 }, undefined, {}, count);
-    for (let i = 0; i < FLOW_ITERATIONS; i++) {
-      const [a, b] = i % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const);
+    const mid = memories[m];
+    for (let pair = 0; pair < FLOW_ITERATIONS / 2; pair++) {
+      const [a, b] = pair % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const);
       const pressureIn = pressure[a].texture;
-      const first = i === 0 ? 1 : 0;
-      if (i % 2 === 0) this.pass(k.levels, levels, { memory, blocks, ports: ports.texture, pressureIn }, { first });
-      this.pass(
-        k.solve,
-        joint[b],
-        { memory, blocks, roots: roots.texture, levels: levels.texture, pressureIn },
-        { first, stopping: i < 2 ? 1 : 0 },
-        undefined,
-        { fluxIn: flux[a].texture },
-        count,
-      );
+      const first = pair === 0 ? 1 : 0;
+      this.pass(k.levels, levels, { memory, blocks, ports: ports.texture, pressureIn }, { first });
+      const state = { memory, blocks, roots: roots.texture, levels: levels.texture, pressureIn };
+      const fluxIn = flux[a].texture;
+      this.pass(k.half, mid, state, { first, stopping: 0 }, undefined, { fluxIn }, count);
+      const both = { ...state, pressureMid: mid.texture };
+      this.pass(k.solve, joint[b], both, { first, stopping: pair < 2 ? 1 : 0 }, undefined, { fluxIn }, count);
     }
   }
 
