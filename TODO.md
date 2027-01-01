@@ -572,6 +572,9 @@ Also open for the owner:
       Reid et al. 2012 fails: before ADR 0143, 6 of 6 colonies came to the food over their slime (the organism 8 of 24).
 - [x] WebGL2 moves the agents that share cells, and gel too thin to show costs no light (ADR 0142, 2026-12-30).
 - [x] The gel, the glow and paper draw every line of agents while agents share cells (ADR 0145, 2027-01-01).
+- [ ] Work of the graphics card gets lost now and then on the M3 Pro, seen twice on 2027-01-01. On WebGL2 the test "act from the next step on after a move of a slider" of
+      `thick.gpu.test.ts` read an agent that had not moved, in 1 of 3 runs of the whole suite. About 780 repeats of it alone, in 4 browsers at once, passed. On WebGPU one run
+      stopped after a second with "Agent ids are not a permutation (slot 1, id 0)", and the next one passed. The cause is open.
 - [ ] A sort every 16 steps on WebGL2 saves about 4 % more of a step of Living dish. It was measured only with two other
       changes that are not in the app (ADR 0142).
 - [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
@@ -684,12 +687,12 @@ mold" above).
      is taken away after 20 minutes left a lump in 3 of 6 cases; the two that we followed were gone after 16,000 and 24,000 steps more.
    - Cause: a tube without flow starves by a clock of 4 hours that is the same for a thin and a thick tube, and its plasm then goes home slowly.
    - Repair: the plasm streams by pressure (point 7), so a contracting arm pushes its plasm out.
-9. [ ] **WebGL2 is slow on Living dish**: 21.8 ms per step at step 6,000, before the new rules 13.8 (M3 Pro). So it does not reach 60 steps per second. WebGPU takes 12.5 ms, before 11.0, and 9.5 at step 18,000.
-   - Cause: WebGL2 has no memory of a workgroup. So it computes each edge twice, once for each of its cells, and each of the 16 iterations is a draw of its own. Alone, in the study, the solver took 15.7 ms, the old one 8.2.
-   - Tried without a gain (ADR 0143): the foods that smell found once per step, and the roots of the edges stored beside the cell.
-   - Proposal: stop the iterations of a block once its pressure no longer changes, and let blocks far from a change rest. In a net at rest most blocks could then run 2 or 4 iterations in place of 16. First count on
-     the CPU copy how many blocks still change after each iteration at steps 6,000 and 18,000. If fewer than half do, build it on both backends with the same rule, so the bits stay equal. Then look for the 1.9 ms per
-     step that WebGPU lost at step 18,000 with the rules of the wall and of the way home.
+9. [ ] **WebGL2 is slow on Living dish**: about 19.5 ms per step at step 6,000 (M3 Pro), before ADR 0150 about 22. 60 steps per second need 16.7. WebGPU takes 12.5 ms, and 9.5 at step 18,000.
+   - Cause: the 16 iterations of the solver take most of a step. Each pair of them writes 48 B of flux per cell once and reads it twice.
+   - Tried without a gain (ADR 0143, ADR 0150): the foods that smell found once per step, the roots of the edges stored beside the cell, and blocks at rest. Almost no block is calm, and scattered blocks at rest save no time.
+   - Repair: 12 iterations in place of 16, with c = 0.001 and a stiffness of c (s + s²). In a prototype the step took 16.2 to 16.5 ms. The flux at the walls was a little closer to the exact solution than today. A small
+     thick net comes to rest about twice as slowly. It gives every scene on Slime mold new bits, so measure the scenes first.
+   - A step is not a frame: nobody has measured a whole frame with its picture. And WebGPU lost 1.9 ms at step 18,000 with the rules of the wall and of the way home; the cause is open.
 10. [ ] **The new rules need more memory**: 184 bytes per cell and strain for the flow against 80, so the largest grid shrinks.
     - Repair: keep the smell only while a food is open (16 bytes), and store the flux only for blocks that hold a tube (96 bytes).
 11. [ ] **Numbers that we invented**: 0.05 (a wall holds its plasm), 15 cells (a tube with an old wall looks less far; its 50 minutes have a source,

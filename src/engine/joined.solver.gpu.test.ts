@@ -842,6 +842,19 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     expect(worst / d.s.flowStrength).toBeLessThan(1e-3);
   }, 240_000);
 
+  it('reads the flux back that a test wrote, for each strain', async () => {
+    const [w, h] = [64, 48];
+    const d = await dish({ boundary: 'box', size: [w, h], tube: ring(w, h), foods: corners(w, h), strains: 2 });
+    const rnd = random(5);
+    const all = [0, 1].map(() => {
+      const flux = Float32Array.from({ length: w * h * 16 }, () => (rnd() - 0.5) * 10 ** (4 * rnd() - 2));
+      for (let i = 0; i < flux.length; i += 4) flux.set(unpackedFlux(packedFlux(flux.subarray(i, i + 4))), i);
+      return flux;
+    });
+    for (const [k, flux] of all.entries()) d.sim.writeFlux(flux, k);
+    for (const [k, flux] of all.entries()) expect(await d.sim.readFlux(k)).toEqual(flux);
+  }, 120_000);
+
   it('starts anew at a reset and when another model takes over', async () => {
     const STEPS = 6;
     const net = arena('box', 2, true);
@@ -963,4 +976,7 @@ it('stores the flux in GLSL with the bits of the CPU copy (ADR 0143)', () => {
   const words = readUint4Target(gl, run('uvec4', 'uvec4(words, 0u)', gl.RGBA32UI));
   expect(words).toEqual(Uint32Array.from(want.words.flatMap((v) => [...v, 0])));
   expect(readTarget(gl, run('vec4', 'unpackF(words)', gl.RGBA32F))).toEqual(want.back);
+  // The second pass of two iterations rounds the flux of the first in this way (ADR 0150).
+  const values = 'texelFetch(values, ivec2(gl_FragCoord.xy), 0)';
+  expect(readTarget(gl, run('vec4', `storedF(${values})`, gl.RGBA32F))).toEqual(want.back);
 }, 120_000);
