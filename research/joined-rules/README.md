@@ -34,7 +34,8 @@ colony, and one float32 for both lost the trail: on slime the colony ran twice a
 grains of the repellent for ever. Both are repaired. The table of the rules that lost is from before
 the repair, all other numbers are from after it.
 
-**What is not solved.** About half of the plasm is gone after 12,000 steps, and a real slime mold keeps it. Short bristles grow and
+**What is not solved.** About half of the plasm is gone after 12,000 steps, and a real slime mold keeps it. (Solved since
+[ADR 0143](../../docs/adr/0143-tubes-with-walls-and-the-smell-of-new-food.md): empty tubes close. The numbers on this page are from before it.) Short bristles grow and
 starve beside thick tubes. Small crumbs lie in the holes. WebGL2 is slow with these rules. `TODO.md` has the list.
 
 **What we made up:** growth on the trail, the way along the supply, the repellent as the means of the slime, and the tubes that recover without food. The

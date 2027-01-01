@@ -638,9 +638,9 @@ test('Living dish grows on its trail and joins foods, and its two rules have a s
   const dish = presetById('living-dish');
   if (!dish?.env) throw new Error('no scene');
   const drawing = { scene: dish.id, revision: 0, origins: [0], shapes: dish.env.map(() => true), strokes: [] };
-  const { hash } = await encodeLink({ ...dish.settings(), lattice: [160, 160] }, drawing);
+  const { hash } = await encodeLink({ ...dish.settings(), lattice: [96, 96] }, drawing);
   await page.goto(`/#${hash}`);
-  await page.waitForFunction(() => globalThis.physarum?.sim.width === 160, undefined, { timeout: 150_000 });
+  await page.waitForFunction(() => globalThis.physarum?.sim.width === 96, undefined, { timeout: 150_000 });
   await expect(card(page).getByRole('heading', { name: 'Living dish' })).toBeVisible();
   await card(page).getByText('About this scene').click();
   for (const chip of ['Model: Slime mold', 'Growth on the trail', 'Flow in the tubes'])

@@ -118,6 +118,12 @@ test('Slime mold sets the values of the model, hides what it fixes, and Jones br
   await page.locator('summary', { hasText: 'Flow' }).click();
   for (const name of ['Growth on the trail', 'Light stops growth', 'Capacity', 'Flow strength', 'Supply reach'])
     await expect(page.getByLabel(name, { exact: true })).toBeVisible();
+  // At 0 each of the two turns the rules of the model off, so its slider starts above it (ADR 0143).
+  for (const [name, least] of [
+    ['Growth on the trail', '0.001'],
+    ['Supply reach', '50'],
+  ] as const)
+    await expect(page.getByLabel(name, { exact: true })).toHaveAttribute('min', least);
   for (const name of ['Trail saturation', 'Diffusion passes', 'Random shrinkage', 'Base conductance', 'Mean window'])
     await expect(page.getByLabel(name, { exact: true })).toHaveCount(0);
   for (const name of [/^One agent per cell/, /^Growth and shrinkage/, /^Flow/, /^Covered food/])
@@ -138,19 +144,26 @@ test('a link with other rules than Slime mold keeps them, and the panel names th
   const dish = presetById('living-dish');
   if (!dish?.env) throw new Error('no scene');
   const drawing = { scene: dish.id, revision: 0, origins: [0], shapes: dish.env.map(() => true), strokes: [] };
-  const old = { ...dish.settings(), lattice: [160, 160] as [number, number], diffusion: 2, flowEdges: 4 as const };
+  const old = {
+    ...dish.settings(),
+    lattice: [160, 160] as [number, number],
+    diffusion: 2,
+    flowFull: 0.5,
+    flowEdges: 4 as const,
+  };
   await page.goto(`/#${(await encodeLink(old, drawing)).hash}`);
   await page.waitForFunction(() => globalThis.physarum?.sim.width === 160);
   const rules = () =>
     page.evaluate(() => {
       const s = globalThis.physarum?.settings;
-      return [s?.diffusion, s?.flowEdges, s?.trailGrowth];
+      return [s?.diffusion, s?.flowFull, s?.flowEdges, s?.trailGrowth];
     });
-  expect(await rules()).toEqual([2, 4, 0.01]);
-  await expect(page.getByText('here: Diffusion passes and Flow over 8 neighbours.')).toBeVisible();
+  expect(await rules()).toEqual([2, 0.5, 4, 0.01]);
+  // The neighbours of the flow are not named: Slime mold has 8 of its own and reads no setting (ADR 0143).
+  await expect(page.getByText('here: Diffusion passes and Trail of a full tube.')).toBeVisible();
   const fix = page.getByRole('button', { name: 'Use the rules of Slime mold' });
   await fix.click();
-  await expect.poll(rules).toEqual([1, 8, 0.01]);
+  await expect.poll(rules).toEqual([1, 1, 8, 0.01]);
   await expect(fix).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'Model' })).toBeFocused();
 });

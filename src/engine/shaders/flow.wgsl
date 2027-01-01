@@ -18,7 +18,8 @@
 // 1), y the tube body (the trail of the strain smoothed over time, 0 to 1), z the conductivity g, w the roles of a
 // site at its port while the site gives or takes in at least one lane, else 0. With a supply from the foods (`//#if
 // SUPPLY`, ADR 0132) w holds the supply of every other cell, as a number below 0 (common.wgsl supplyOf()). So a role is
-// a value above 0.
+// a value above 0. With the joined rules (`//#if JOINED`, ADR 0143) y holds the age of the wall too (bodyOf(), flux.wgsl), w
+// the smell of new food beside the supply (smellOf()), and D goes up to 10.
 //
 // A step runs `blocks` and `sites` once for all strains, then for each strain `update` once and `pressure`
 // FLOW_ITERATIONS times:
@@ -27,7 +28,8 @@
 //   Tero's adaptation dD/dt = f(Q) − D with f(Q) = Q^gamma / (1 + Q^gamma) (2007, Eq. 5; 2010), as a mean over the
 //   lanes; then the body from the trail, the new conductivity, and for a food site its roles.
 // - `pressure`: one damped Jacobi iteration of Kirchhoff's law with the acceleration of a second-order Richardson
-//   iteration (the pressure of the iteration before as momentum), from the pressure of the step before.
+//   iteration (the pressure of the iteration before as momentum), from the pressure of the step before. With the joined
+//   rules (`//#if JOINED`, ADR 0143) the solver at `solve` runs in its place, and `update` reads the flux that it keeps.
 // - `takes`, only with the rules of stage 4: what the sink of each cell takes over its conductivity, for the sensors of
 //   the next step (ADR 0075). sim.ts runs it at the start of that step, once per strain.
 //
@@ -74,7 +76,8 @@ override RECENTRE: u32 = 0u;
 // cells of two sites (sites.ts FlowSites).
 @group(0) @binding(9) var<storage, read> siteCells: array<u32>;
 // Per strain and site (64 per strain): x the port of the site in this step, y its port in the step before; −1 for
-// none. `sites` writes them; `update` and `pressure` read them.
+// none. `sites` writes them; `update` and `pressure` read them. With the joined rules 64 more follow after the strains: x where
+// each food smells (sourceOf()).
 @group(0) @binding(10) var<storage, read_write> ports: array<vec2i>;
 // Every layer of the memory before the step, for `blocks`.
 @group(0) @binding(11) var memories: texture_2d_array<f32>;
@@ -93,6 +96,29 @@ override RECENTRE: u32 = 0u;
 // What the sink of each cell takes over the conductivity of the cell, for the sensors (`takes`, ADR 0075): the layer of
 // the strain of the pass.
 @group(0) @binding(15) var takeOut: texture_storage_2d<r32float, write>;
+//#endif
+//#if JOINED
+
+// The solver of the joined rules (ADR 0143, `solve` below). The lines between `//#if JOINED` and `//#endif` are part of the
+// source only with the joined rules, with those of EIGHT and with flux.wgsl before them; without them the source is the one
+// of the code before, character for character. Each strain has buffers of its own. A pass reads one copy of the pressure
+// and of the flux and writes the other.
+@group(0) @binding(16) var<storage, read> presIn: array<vec4f>; // the pressure of each cell
+@group(0) @binding(17) var<storage, read_write> presOut: array<vec4f>;
+@group(0) @binding(18) var<storage, read> fluxIn: array<Edges>; // the flux of the own edges of each cell
+@group(0) @binding(19) var<storage, read_write> fluxOut: array<Edges>;
+// The roots of the conductances of the own edges of each cell, 4 half floats, 0 for no edge (GIVES).
+@group(0) @binding(20) var<storage, read_write> roots: array<vec2u>;
+// Per block of 8 × 8 cells the quarters with a tube, then per strain and block 1 while it works.
+@group(0) @binding(21) var<storage, read_write> marks: array<u32>;
+// The indirect size of `solve` (3 words) and of `links` (3), the blocks in the first and in the second list, then the lists:
+// the blocks at work, and the same with the ones that stop in this step. `make` while they are made.
+@group(0) @binding(22) var<storage, read_write> make: array<atomic<u32>>;
+@group(0) @binding(22) var<storage, read> order: array<u32>;
+// Per cell x the smell of new food, 0 to 1,000, and y the signal of it in the tubes, with a minus sign at a front (`smells`).
+// `update` reads the copy of the step before and writes the other one, and `links` reads that.
+@group(0) @binding(23) var smellIn: texture_2d<f32>;
+@group(0) @binding(24) var smellOut: texture_storage_2d<rg32float, write>;
 //#endif
 
 const SITE_BLOCK = 64u;
@@ -148,6 +174,51 @@ fn diagonalFlux(g: f32, pc: vec4f, q: vec2i) -> vec4f {
   let e = edge(g, conductivity(q));
   if (e <= 0.0) { return vec4f(0.0); }
   return abs(e * (pc - textureLoad(pressureIn, q, 0)));
+}
+//#endif
+//#if JOINED
+
+// The wall of a tube (ADR 0143). joined.ts names the source of each number and compares them (JOINED, joined.test.ts).
+const SHEAR = 2.0;
+const SHEAR_MOST = 10.0;
+const THICK_TRAIL = 30.0;
+const THICK_LEAST = 0.02;
+const THICK_LAG = 0.002;
+const WALL_TICKS = 500.0;
+const WALL_EVERY = 3u;
+// The smell of new food, its signal and the front (`smells`).
+const SMELL = 1000.0;
+const SMELL_LOSS = 10.0;
+const SMELL_GROW = 0.25;
+const FRONT_TAKES = 0.3;
+const CLOSED_BELOW = 0.01;
+
+// The lane w of the memory below 0 is -1 - R - 2 S: R the supply, 0 to 1, and S the smell as a whole number, 0 to 1,000 (ADR
+// 0143). `smellOf` gives S and `supplyIn` gives R, which is 1 for a role, as in common.wgsl supplyOf().
+fn smellOf(w: f32) -> f32 { return select(floor((-1.0 - w) * 0.5), 0.0, w >= 0.0); }
+fn supplyIn(w: f32) -> f32 { return select(-1.0 - w - 2.0 * smellOf(w), 1.0, w >= 0.0); }
+
+// The stored flux of the own edge k of the cell at q.
+fn fluxOf(q: vec2i, k: i32) -> vec4f { return unpackF(fluxIn[indexOf(q)].e[k]); }
+
+// The sum of the sizes of the fluxes over the edges of the cell p, whose conductivity is g, from the flux that the solver
+// keeps (ADR 0143). An edge counts while both of its cells conduct. The flux holds its weight AXIS or DIAG.
+fn carried(p: vec2i, g: f32, qe: vec2i, qw: vec2i, qs: vec2i, qn: vec2i) -> vec4f {
+  var f = vec4f(0.0);
+  if (g <= 0.0) { return f; }
+  let qse = diagonalXY(p, vec2i(1, 1), qe, qs);
+  let qnw = diagonalXY(p, vec2i(-1, -1), qw, qn);
+  let qsw = diagonalXY(p, vec2i(-1, 1), qw, qs);
+  let qne = diagonalXY(p, vec2i(1, -1), qe, qn);
+  if (conductivity(qe) > 0.0) { f += abs(fluxOf(p, 0)); }
+  if (conductivity(qs) > 0.0) { f += abs(fluxOf(p, 1)); }
+  if (conductivity(qse) > 0.0) { f += abs(fluxOf(p, 2)); }
+  if (conductivity(qsw) > 0.0) { f += abs(fluxOf(p, 3)); }
+  if (conductivity(qw) > 0.0) { f += abs(fluxOf(qw, 0)); }
+  if (conductivity(qn) > 0.0) { f += abs(fluxOf(qn, 1)); }
+  if (conductivity(qnw) > 0.0) { f += abs(fluxOf(qnw, 2)); }
+  if (conductivity(qne) > 0.0) { f += abs(fluxOf(qne, 3)); }
+  return f;
 }
 //#endif
 
@@ -325,18 +396,20 @@ fn referenceCell() -> vec2i {
 // cells of a large site that no tube covers one after the other, in every step; so the list is cut into blocks.
 //
 // `blocks`: one invocation per block of SITE_BLOCK entries and strain, the strain in gid.y. It finds the first entry of
-// the block that covers its site.
+// the block that covers its site. With the joined rules a row more runs after the strains, here and in `sites`, which asks for
+// no tube: it finds the open food nearest the centre, where a food smells (sourceOf(), ADR 0143).
 @compute @workgroup_size(64)
 fn blocks(@builtin(global_invocation_id) gid: vec3u) {
   let b = gid.x;
   let n = u32(U.f.w);
   if (b >= n) { return; }
+  let bare = gid.y == textureNumLayers(memories);
   var hit = -1;
   for (var o = 0u; o < SITE_BLOCK; o++) {
     let c = siteCells[b * SITE_BLOCK + o];
     if (c == NO_CELL) { break; }
     let e = env[c];
-    if (!isWall(e) && envOf(e).y > 0.0 && textureLoad(memories, cellCoord(c), gid.y, 0).y >= U.c.z) {
+    if (!isWall(e) && envOf(e).y > 0.0 && (bare || textureLoad(memories, cellCoord(c), gid.y, 0).y >= U.c.z)) {
       hit = i32(o);
       break;
     }
@@ -413,11 +486,118 @@ fn supply(p: vec2i, t: f32, fed: bool) -> f32 {
     if (k == 4 || q.x < 0) { continue; }
     var way = true;
     for (var j = 1; j < HOP; j++) { way = way && passXY(p + j * o).x >= 0; }
+//#if JOINED
+    if (way) { left = max(left, supplyIn(textureLoad(memory, q, 0).w)); }
+//#else
     if (way) { left = max(left, supplyOf(textureLoad(memory, q, 0).w)); }
+//#endif
   }
   let thin = t < THIN * (U.d.y + 1.0 / U.d.z);
+//#if JOINED
+  return max(0.0, exactly(left - select(P.electrode.z, THIN_LOSS, thin)));
+//#else
   return max(0.0, left - select(P.electrode.z, THIN_LOSS, thin));
+//#endif
 }
+//#if JOINED
+
+// Whether the cell q holds a tube before the step.
+fn tubeOn(q: vec2i) -> bool { return q.x >= 0 && textureLoad(memory, q, 0).y >= U.c.z; }
+
+// Where the food of site i smells: its open cell with food nearest the centre of the stroke, with a tube or without one, or −1. So
+// a food that lost its middle, or has a wall over it, smells from what is left of it.
+fn sourceOf(i: i32) -> i32 { return ports[i32(arrayLength(&ports)) - 64 + i].x; }
+
+// Whether the open cell p is a source of the smell of the food whose cell sourceOf() is at c. The hops of the smell are 3 cells long, so
+// the 3 x 3 cells around c start it, and the hops reach every cell. Where a wall or the border closes one of them, the cells at a
+// distance of 2 start it too, each if the cell between is open: else a third of the rows beside a wall would never smell.
+fn startsAt(p: vec2i, c: vec2i) -> bool {
+  var o = p - c;
+  let n = vec2i(P.grid.xy);
+  if (P.cfg.z == 0u) { o = (o + n + n / 2) % n - n / 2; }
+  let far = max(abs(o.x), abs(o.y));
+  if (far != 2) { return far < 2; }
+  if (openXY(c + select(o, o / 2, abs(o) == vec2i(2))).x < 0) { return false; }
+  for (var k = 0; k < 9; k++) {
+    if (openXY(c + vec2i(k % 3 - 1, k / 3 - 1)).x < 0) { return true; }
+  }
+  return false;
+}
+
+// The smell of new food and its signal at the open cell p after this step (ADR 0143). m: the memory of p, `food`: p holds food.
+//
+// A food smells while the strain does not hold it: no tube covers it, or its tube is not joined to the other foods, so its pressure
+// lies at its limit. The smell spreads through the open ground of the arena, one hop of HOP cells per step, and loses SMELL_LOSS with each
+// hop in every direction (the upwind step of |grad S| = loss, Rouy and Tourin 1992). At the food it grows by SMELL_GROW per step.
+// Plasm that smells it passes the news on through its tubes: the signal falls with the loss of the supply. Where living plasm smells
+// the food stronger than all news around it, it is a front: it takes flux (`pushed`), so a new arm grows there and nowhere else.
+fn smells(p: vec2i, m: vec4f, food: bool) -> vec2f {
+  let sites = i32(U.d.w);
+  var level = vec4f(0.0);
+  var held = 0.0;
+  for (var i = 0; i < sites; i++) {
+    if (covered(i)) {
+      level = exact(level + presIn[port(i)]);
+      held += 1.0;
+    }
+  }
+  level = exact(level / max(1.0, held));
+  var any = false;
+  var source = false;
+  for (var i = 0; i < sites; i++) {
+    if (covered(i)) {
+      if (held < 2.0) { continue; }
+      let off = abs(exact(presIn[port(i)] - level));
+      if (max(max(off.x, off.y), max(off.z, off.w)) < U.g.y - 1.0 / U.g.z) { continue; }
+    }
+    // A food of which no open cell is left has no smell.
+    let cell = sourceOf(i);
+    if (cell < 0) { continue; }
+    any = true;
+    source = source || startsAt(p, cellCoord(u32(cell)));
+  }
+  if (!any) { return vec2f(0.0); }
+  let tube = tubeOn(p);
+  var ns = 0.0;
+  var ew = 0.0;
+  var near = 0.0;
+  for (var k = 0; k < 9; k++) {
+    if (k == 4) { continue; }
+    let o = vec2i(k % 3 - 1, k / 3 - 1);
+    let n = openXY(p + o);
+    if (tubeOn(n)) { near = max(near, abs(textureLoad(smellIn, n, 0).y)); }
+    let q = openXY(p + HOP * o);
+    if (q.x < 0) { continue; }
+    var way = true;
+    var full = true;
+    for (var j = 1; j < HOP; j++) {
+      let b = openXY(p + j * o);
+      way = way && b.x >= 0;
+      full = full && tubeOn(b);
+    }
+    if (!way) { continue; }
+    let far = textureLoad(smellIn, q, 0).xy;
+    if (o.x == 0) { ns = max(ns, far.x); }
+    if (o.y == 0) { ew = max(ew, far.x); }
+    // A hop of the signal stays in the tube. Only ground without a tube hears it from every tube.
+    if ((full || !tube) && tubeOn(q)) { near = max(near, abs(far.y)); }
+  }
+  let was = textureLoad(smellIn, p, 0).x;
+  let gap = exactly(abs(ns - ew));
+  var s = max(ns, ew) - SMELL_LOSS;
+  if (gap < SMELL_LOSS) {
+    let root = exactly(sqrt(exactly(2.0 * SMELL_LOSS * SMELL_LOSS - exactly(gap * gap))));
+    s = exactly(0.5 * exactly(exactly(ns + ew) - root));
+  }
+  s = max(s, 0.0);
+  if (source) { s = max(s, min(exactly(was + SMELL_GROW), SMELL)); }
+  var signal = max(0.0, exactly(near - exactly(SMELL * P.electrode.z)));
+  let lives = tube && m.x >= CLOSED_BELOW;
+  if (lives) { signal = max(signal, s); }
+  let front = lives && !food && held >= 2.0 && was > near && signal > 0.0;
+  return vec2f(s, select(signal, -signal, front));
+}
+//#endif
 
 //#endif
 @compute @workgroup_size(8, 8)
@@ -428,6 +608,10 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
 //#if SUPPLY
     // A closed cell has no supply, also not in the step after its wall is erased.
     textureStore(memoryOut, p, vec4f(U.c.w, 0.0, 0.0, -1.0));
+//#if JOINED
+    // And no smell.
+    textureStore(smellOut, p, vec4f(0.0));
+//#endif
 //#else
     textureStore(memoryOut, p, vec4f(U.c.w, 0.0, 0.0, 0.0));
 //#endif
@@ -439,6 +623,9 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   let qs = openXY(p + vec2i(0, 1));
   let qn = openXY(p + vec2i(0, -1));
   // The flux through the cell per lane: half the sum of the absolute fluxes over its edges.
+//#if JOINED
+  var flux = carried(p, m.z, qe, qw, qs, qn);
+//#else
   let pc = textureLoad(pressureIn, p, 0);
   var flux = vec4f(0.0);
   let ge = edge(m.z, conductivity(qe));
@@ -457,11 +644,21 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
     + diagonalFlux(m.z, pc, diagonalXY(p, vec2i(1, -1), qe, qn));
   flux = AXIS * flux + DIAG * across;
 //#endif
+//#endif
   flux *= 0.5;
+//#if JOINED
+  // The wall grows with the square of the shear of the flow: what D goes to is the mean of Q² over the lanes, over SHEAR² √D
+  // (ADR 0143). exact() marks each step, for the bits of WebGL2.
+  let power = exact(flux * flux);
+  let root = exactly(sqrt(max(m.x, U.d.x)));
+  let most = exactly(sumOf(power.xxxx, power.yyyy, power.zzzz, power.wwww).x * (0.25 / (SHEAR * SHEAR)));
+  let mean = min(SHEAR_MOST, exactly(most * exactly(1.0 / root)));
+//#else
   // f(Q) per lane and its mean. pow(0, gamma) is 0 by hand: not every GPU gives it.
   let qg = select(pow(flux, vec4f(U.a.y)), vec4f(0.0), flux <= vec4f(0.0));
   let f = qg / (1.0 + qg);
   let mean = (f.x + f.y + f.z + f.w) * 0.25;
+//#endif
   // A cell that held a tube adapts while a flux runs between foods (Tero 2007, Eq. 5). Ground without a tube has at
   // most the memory of fresh ground: a larger memory falls to it at once. A smaller one stays, so starved ground stays
   // marked; the mark fades slowly, up to the memory of fresh ground. A starved tube that vanishes leaves its ground at
@@ -477,22 +674,369 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
   // The tube body follows the plasmodium of the strain, which the trail of the strain shows (ADR 0031).
   let t = textureLoad(trail, p, 0)[u32(U.f.z)];
   let presence = clamp((t - U.d.y) * U.d.z, 0.0, 1.0);
+//#if JOINED
+  let old = bodyOf(m.y);
+  let next = old + U.c.y * (presence - old);
+  let tube = next >= U.c.z;
+  // Each tube that goes leaves the mark, not only a starved one (ADR 0143).
+  if (m.y >= U.c.z && !tube) { d = U.d.x; }
+  // An arm that grows to new food takes marked ground as fresh ground (ADR 0143).
+  let led = smellOf(m.w) > 0.0;
+  if (m.y < U.c.z && tube && led) { d = max(d, U.c.w); }
+  // The wall of a tube gets a tick older every WALL_EVERY steps, up to WALL_TICKS. The tube of a new arm counts from WALL_TICKS + 1
+  // on, up to twice as far: so its wall is old at once, and agents.wgsl stopped() knows the arm.
+  var ticks = 0.0;
+  if (tube) {
+    let was = floor(m.y * 0.5);
+    let tick = select(0.0, 1.0, P.grid.w % WALL_EVERY == 0u);
+    if (led && was <= WALL_TICKS) { ticks = WALL_TICKS + 1.0; }
+    else { ticks = min(select(WALL_TICKS, 2.0 * WALL_TICKS + 1.0, was > WALL_TICKS), was + tick); }
+  }
+  let held = exactly(min(next, 1.0) + 2.0 * ticks);
+  // The body as the next step will read it, for the thickness below. `tube` tells whether a tube is here: the sum can round the
+  // body to just below the level.
+  let body = bodyOf(held);
+//#else
   let body = m.y + U.c.y * (presence - m.y);
   if (m.y >= U.c.z && body < U.c.z && d * d < U.e.y) { d = U.d.x; }
+//#endif
   // Only a cell with a tube conducts: food that the plasmodium does not cover is open ground, as any other. Else it
   // would hold a pressure of its own beside the network (ADR 0029, decision 6).
   let food = envOf(env[p.y * i32(W()) + p.x]).y > 0.0;
   var g = 0.0;
+//#if JOINED
+  if (tube) {
+    // The thickness h of the tube, from the plasm that it holds. A tube stands in g with its old h, and it follows slowly. A new
+    // tube starts with the h of its trail.
+    let share = min(1.0, exactly(t * (1.0 / THICK_TRAIL)));
+    let aim = max(THICK_LEAST, exactly(share * share));
+    var h = aim;
+    if (!food && m.y >= U.c.z && m.z > 0.0) {
+      let full = exactly(old * exactly(U.b.x + m.x));
+      h = clamp(exactly(m.z * exactly(1.0 / full)), 0.0, 1.0);
+      h = exactly(h + exactly(THICK_LAG * exactly(aim - h)));
+    }
+    g = body * select(exactly(exactly(U.b.x + d) * h), U.b.y, food);
+  }
+//#else
   if (body >= U.c.z) { g = body * select(U.b.x + d, U.b.y, food); }
+//#endif
   // The roles, if this cell is the port of a food site that the plasmodium covers (roleCode()).
   var code = 0.0;
+//#if JOINED
+  // A port whose tube vanishes in this step has no role. Its block can stop, and `links` clears only the copy of the
+  // pressure that the first pass of `solve` reads: the next pass would read an old pressure there (meanLevel()).
+  if (food && m.y >= U.c.z && g > 0.0) { code = roleCode(p); }
+//#else
   if (food && m.y >= U.c.z) { code = roleCode(p); }
+//#endif
 //#if SUPPLY
+//#if JOINED
+  let smell = smells(p, m, food);
+  // S counts only where the smell itself is as strong as the signal: on the way of the new arm, not in the whole net.
+  let nose = select(0.0, floor(smell.x), smell.x >= abs(smell.y));
+  if (code == 0.0) { code = exactly(exactly(-1.0 - supply(p, t, food && m.y >= U.c.z)) - 2.0 * nose); }
+  textureStore(smellOut, p, vec4f(smell, 0.0, 0.0));
+//#else
   if (code == 0.0) { code = -1.0 - supply(p, t, food && m.y >= U.c.z); }
 //#endif
+//#endif
+//#if JOINED
+  textureStore(memoryOut, p, vec4f(d, held, g, code));
+//#else
   textureStore(memoryOut, p, vec4f(d, body, g, code));
+//#endif
 }
 
+//#if JOINED
+// The solver of the joined rules (ADR 0143). The flux of every edge is a state of its own. It follows the drop of the
+// pressure slowly, and at rest it is g times the drop, as in `pressure` below. So a loop does not swing, and the pressure
+// needs no momentum. Four passes run in place of `pressure`, for each strain:
+// - `reset`, `find` and `gather`: the blocks of 8 × 8 cells that work, as two lists. A block at rest costs nothing.
+// - `links`: the roots of the conductances of the edges, which stay the same for all iterations of a step.
+// - `solve`: two iterations, FLOW_ITERATIONS / 2 times. A group loads its block and a border of 2 cells.
+// A cell without an edge, and a block at rest, hold no pressure and no flux.
+
+// flow.ts and joined.ts hold these numbers (JOINED.carry and JOINED.relax, joined.test.ts).
+const CARRY = 0.002;
+const RELAX = 0.56;
+const WEIGHTS = vec4f(AXIS, AXIS, DIAG, DIAG);
+const SPEEDS = CARRY * WEIGHTS;
+
+// The value v as it is. The compiler of a graphics card may join a product and a sum into one operation, it may take the
+// factors of a product and the terms of a sum in another order, and it may divide through a product with the inverse. That
+// moves the last bits, and in WGSL in another way than in GLSL, and after some hundred steps the agents of the two backends
+// part. It cannot see through P.slime.w, which is always 0. So the solver and the wall of a tube mark each step of their sums,
+// and flow.frag gives the same bits.
+fn exact(v: vec4f) -> vec4f { return bitcast<vec4f>(bitcast<vec4u>(v) ^ vec4u(P.slime.w)); }
+fn exactly(v: f32) -> f32 { return bitcast<f32>(bitcast<u32>(v) ^ P.slime.w); }
+fn sumOf(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> vec4f { return exact(exact(exact(a + b) + c) + d); }
+// The sum of 4 roots with the weights of their edges.
+fn weighted(v: vec4f) -> f32 {
+  let w = exact(v * WEIGHTS);
+  return sumOf(w.xxxx, w.yyyy, w.zzzz, w.wwww).x;
+}
+// The words of `make` before the lists, and the groups in a row of an indirect dispatch. One dimension may have 65,535
+// groups at most, and a grid of 2048 × 2048 cells has 65,536 blocks.
+const LISTS = 8u;
+const ROW = 256u;
+
+fn blocksWide() -> vec2i { return vec2i((P.grid.xy + 7u) / 8u); }
+
+@compute @workgroup_size(1)
+fn reset() {
+  // Two sizes of ROW × 0 × 1 groups, then the two counts.
+  for (var i = 0u; i < LISTS; i++) { atomicStore(&make[i], array<u32, 8>(ROW, 0u, 1u, ROW, 0u, 1u, 0u, 0u)[i]); }
+}
+
+var<workgroup> quarters: atomic<u32>;
+
+// The quarters of each block in which a cell conducts, as 4 bits: north-west, north-east, south-west, south-east.
+@compute @workgroup_size(8, 8)
+fn find(@builtin(global_invocation_id) gid: vec3u, @builtin(workgroup_id) wg: vec3u,
+        @builtin(local_invocation_index) lane: u32) {
+  let p = vec2i(gid.xy);
+  if (p.x < i32(W()) && p.y < i32(H()) && textureLoad(memory, p, 0).z > 0.0) {
+    atomicOr(&quarters, 1u << ((lane & 4u) / 4u + (lane & 32u) / 16u));
+  }
+  workgroupBarrier();
+  if (lane == 0u) { marks[wg.y * u32(blocksWide().x) + wg.x] = atomicLoad(&quarters); }
+}
+
+// The block at b, wrapped on the periodic grid, or −1.
+fn blockAt(b: vec2i) -> i32 {
+  let n = blocksWide();
+  var q = b;
+  if (P.cfg.z == 0u) { q = (b + n) % n; }
+  if (any(q < vec2i(0)) || any(q >= n)) { return -1; }
+  return q.y * n.x + q.x;
+}
+
+// Where `marks` holds whether the block works for the strain of the pass.
+fn workMark(block: i32) -> i32 {
+  let n = blocksWide();
+  return n.x * n.y * (1 + i32(U.f.z)) + block;
+}
+
+// One invocation per block. A block works while a cell conducts in it, or in the quarter of a block beside it that lies next
+// to it: so at least 4 cells of ground around each tube are in. On the periodic grid a whole block beside it counts: the
+// last block of a side that is no multiple of 8 is not full, so its quarters do not tell the distance. The second list also
+// holds the blocks that stop in this step: `links` clears them.
+@compute @workgroup_size(8, 8)
+fn gather(@builtin(global_invocation_id) gid: vec3u) {
+  let n = blocksWide();
+  let b = vec2i(gid.xy);
+  if (any(b >= n)) { return; }
+  // The quarters that lie next to the block, for the 3 × 3 blocks around it.
+  var near = array<u32, 9>(8u, 12u, 4u, 10u, 15u, 5u, 2u, 3u, 1u);
+  var on = false;
+  for (var k = 0; k < 9; k++) {
+    let q = blockAt(b + vec2i(k % 3 - 1, k / 3 - 1));
+    if (q >= 0) { on = on || (marks[q] & select(near[k], 15u, P.cfg.z == 0u)) != 0u; }
+  }
+  let me = workMark(b.y * n.x + b.x);
+  let was = marks[me] == 1u;
+  marks[me] = select(0u, 1u, on);
+  let word = u32(b.x) | (u32(b.y) << 16u);
+  if (on) {
+    let slot = atomicAdd(&make[6], 1u);
+    atomicStore(&make[LISTS + slot], word);
+    atomicMax(&make[1], slot / ROW + 1u);
+  }
+  if (on || was) {
+    let slot = atomicAdd(&make[7], 1u);
+    atomicStore(&make[LISTS + u32(n.x * n.y) + slot], word);
+    atomicMax(&make[4], slot / ROW + 1u);
+  }
+}
+
+fn working(q: vec2i) -> bool {
+  return marks[workMark((q.y / 8) * blocksWide().x + q.x / 8)] == 1u;
+}
+
+// The 4 roots as half floats. The rounding is by hand, to the nearest and to the even one of two: WGSL lets pack2x16float()
+// round either way. The roots are 0 or in the range of the normal half floats.
+fn packRoots(v: vec4f) -> vec2u {
+  let b = bitcast<vec4u>(v);
+  let r = bitcast<vec4f>((b + vec4u(0xfffu) + ((b >> vec4u(13u)) & vec4u(1u))) & vec4u(0xffffe000u));
+  return vec2u(pack2x16float(r.xy), pack2x16float(r.zw));
+}
+// The sign bit of the first half says that the cell gives or takes (GIVES): the port of a food, or a front.
+const GIVES = 0x8000u;
+fn rootsAt(w: vec2u) -> vec4f { return vec4f(unpack2x16float(w.x & ~GIVES), unpack2x16float(w.y)); }
+
+@compute @workgroup_size(8, 8)
+fn links(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) lid: vec3u) {
+  let slot = wg.y * ROW + wg.x;
+  if (slot >= order[7]) { return; }
+  let n = blocksWide();
+  let b = order[LISTS + u32(n.x * n.y) + slot];
+  let p = vec2i(vec2u(b & 0xffffu, b >> 16u) * 8u + lid.xy);
+  if (p.x >= i32(W()) || p.y >= i32(H())) { return; }
+  let c = indexOf(p);
+  if (!working(p)) {
+    roots[c] = vec2u(0u);
+    presOut[c] = vec4f(0.0);
+    fluxOut[c] = Edges();
+    return;
+  }
+  var s = vec4f(0.0);
+  let m = textureLoad(memory, p, 0);
+  if (openXY(p).x >= 0) {
+    let qe = openXY(p + vec2i(1, 0));
+    let qw = openXY(p + vec2i(-1, 0));
+    let qs = openXY(p + vec2i(0, 1));
+    var to = array<vec2i, 4>(qe, qs, diagonalXY(p, vec2i(1, 1), qe, qs), diagonalXY(p, vec2i(-1, 1), qw, qs));
+    for (var k = 0; k < 4; k++) {
+      if (to[k].x >= 0 && working(to[k])) { s[k] = sqrt(ghostEdge(m.z, to[k])); }
+    }
+  }
+  var word = packRoots(s);
+  if (m.w > 0.0 || textureLoad(smellIn, p, 0).y < 0.0) { word.x |= GIVES; }
+  roots[c] = word;
+}
+
+// The pressure of the reference cell at the start of the step. The first pass takes it off when it loads, off every
+// pressure that it reads.
+fn startLevel() -> vec4f {
+  if (RECENTRE == 1u) { return presIn[indexOf(referenceCell())]; }
+  return vec4f(0.0);
+}
+
+// The mean pressure of the sites that give or take, at the start of the pass: both iterations hold a food against it.
+fn meanLevel() -> vec4f {
+  var level = vec4f(0.0);
+  var count = 0.0;
+  for (var i = 0; i < i32(U.d.w); i++) {
+    let c = port(i);
+    if (c >= 0 && textureLoad(memory, cellCoord(u32(c)), 0).w > 0.0) {
+      level = exact(level + exact(presIn[c] - startLevel()));
+      count += 1.0;
+    }
+  }
+  return exact(level / max(1.0, count));
+}
+
+// The flux that a food gives, solved together with the pressure x of its cell: x = (acc + given(x)) / sum, and given(x) is
+// `much` times the share that its limit leaves at x, as headroom() has it. `inv`: 1 / sum.
+fn limitAt(level: vec4f, acc: vec4f, sum: f32, inv: f32, signs: vec4f, much: f32) -> vec4f {
+  let rest = signs * exact(exact(acc * inv) - level);
+  let most = exact(vec4f(much * inv));
+  let full = exact(rest + most);
+  let part = exact(rest + exact(exact(most * U.g.y) * U.g.z)) / exact(1.0 + exact(most * U.g.z));
+  let there = select(select(full, part, full > vec4f(U.g.y - 1.0 / U.g.z)), rest, rest >= vec4f(U.g.y));
+  return exact(signs * exact(there - rest) * sum);
+}
+
+// The new pressure of the cell p that gives or takes: pc before, `off` what leaves over its edges, `inv` 1 / r. A cell without a
+// role is a front of an arm to new food: it takes FRONT_TAKES of the flux of a food in every lane.
+fn pushed(p: vec2i, pc: vec4f, off: vec4f, r: f32, inv: f32) -> vec4f {
+  let acc = exact(exact(r * pc) - off);
+  let role = textureLoad(memory, p, 0).w;
+  var signs = vec4f(-1.0);
+  var much = exactly(FRONT_TAKES * U.a.x);
+  if (role > 0.0) {
+    signs = roleSigns(role);
+    much = U.a.x;
+  }
+  return exact(acc + limitAt(meanLevel(), acc, r, inv, signs, much)) * inv;
+}
+
+// The tile of a group: its block and a border of 2 cells on each side. 12,672 bytes of the 16,384 that every device has.
+const TILE = 12;
+var<workgroup> tilePressure: array<vec4f, 144>;
+var<workgroup> tileFlux: array<array<vec4f, 4>, 144>;
+var<workgroup> tileRoots: array<vec2u, 144>;
+
+// The cell at q on the periodic grid. On another grid no edge goes over the border, so it does not matter what lies there.
+fn inside(q: vec2i) -> vec2i {
+  let n = vec2i(P.grid.xy);
+  let a = select(q, q + n, q < vec2i(0));
+  return select(a, a - n, a >= n);
+}
+
+fn storedFlux(c: i32) -> array<vec4f, 4> {
+  let q = fluxIn[c];
+  return array<vec4f, 4>(unpackF(q.e[0]), unpackF(q.e[1]), unpackF(q.e[2]), unpackF(q.e[3]));
+}
+
+@compute @workgroup_size(8, 8)
+fn solve(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) lane: u32) {
+  let slot = wg.y * ROW + wg.x;
+  if (slot >= order[6]) { return; }
+  let b = order[LISTS + slot];
+  let corner = vec2i(vec2u(b & 0xffffu, b >> 16u) * 8u) - 2;
+  let start = startLevel();
+  for (var i = i32(lane); i < TILE * TILE; i += 64) {
+    let c = indexOf(inside(corner + vec2i(i % TILE, i / TILE)));
+    tileRoots[i] = roots[c];
+    tilePressure[i] = presIn[c] - start;
+  }
+  // Each iteration needs one ring of cells less.
+  for (var turn = 0; turn < 2; turn++) {
+    workgroupBarrier();
+    // The flux of the own edges. The last column needs only the edge to the south-west, and the first one all others.
+    let span = TILE - 1 - 2 * turn;
+    for (var j = i32(lane); j < (span + 1) * span; j += 64) {
+      let x = turn + j % (span + 1);
+      let y = turn + j / (span + 1);
+      let i = y * TILE + x;
+      let s = rootsAt(tileRoots[i]);
+      if (all(s == vec4f(0.0))) {
+        if (turn == 0) { tileFlux[i] = array<vec4f, 4>(); }
+        continue;
+      }
+      // Every iteration starts from the flux as it is stored, also the second one of a pass.
+      var was: array<vec4f, 4>;
+      if (turn == 0) { was = storedFlux(indexOf(inside(corner + vec2i(x, y)))); } else {
+        for (var k = 0; k < 4; k++) { was[k] = unpackF(packF(tileFlux[i][k])); }
+      }
+      let a = s / (s + CARRY);
+      let g = exact(exact(a * s) * SPEEDS);
+      let pc = tilePressure[i];
+      var q: array<vec4f, 4>;
+      if (x < turn + span) {
+        q[0] = exact(a.x * was[0]) + exact(g.x * (pc - tilePressure[i + 1]));
+        q[1] = exact(a.y * was[1]) + exact(g.y * (pc - tilePressure[i + TILE]));
+        q[2] = exact(a.z * was[2]) + exact(g.z * (pc - tilePressure[i + TILE + 1]));
+      }
+      if (x > 0) { q[3] = exact(a.w * was[3]) + exact(g.w * (pc - tilePressure[i + TILE - 1])); }
+      tileFlux[i] = q;
+    }
+    workgroupBarrier();
+    // The pressure moves by what leaves the cell, before the flux is stored.
+    let side = TILE - 2 - 2 * turn;
+    for (var j = i32(lane); j < side * side; j += 64) {
+      let x = turn + 1 + j % side;
+      let y = turn + 1 + j / side;
+      let i = y * TILE + x;
+      let near = vec4f(rootsAt(tileRoots[i - 1]).x, rootsAt(tileRoots[i - TILE]).y, rootsAt(tileRoots[i - TILE - 1]).z,
+                       rootsAt(tileRoots[i - TILE + 1]).w);
+      let sum = weighted(rootsAt(tileRoots[i])) + weighted(near);
+      if (sum == 0.0) {
+        tilePressure[i] = vec4f(0.0);
+        continue;
+      }
+      let r = exact(vec4f(RELAX * CARRY * sum)).x;
+      let inv = exact(vec4f(1.0 / r)).x;
+      let off = exact(sumOf(tileFlux[i][0], tileFlux[i][1], tileFlux[i][2], tileFlux[i][3])
+        - sumOf(tileFlux[i - 1][0], tileFlux[i - TILE][1], tileFlux[i - TILE - 1][2], tileFlux[i - TILE + 1][3]));
+      if ((tileRoots[i].x & GIVES) != 0u) {
+        tilePressure[i] = pushed(inside(corner + vec2i(x, y)), tilePressure[i], off, r, inv);
+      } else {
+        tilePressure[i] -= exact(off * inv);
+      }
+    }
+  }
+  workgroupBarrier();
+  let l = vec2i(vec2u(lane % 8u, lane / 8u)) + 2;
+  if (any(corner + l >= vec2i(P.grid.xy))) { return; }
+  let i = l.y * TILE + l.x;
+  let c = indexOf(corner + l);
+  presOut[c] = tilePressure[i];
+  fluxOut[c] = Edges(array(packF(tileFlux[i][0]), packF(tileFlux[i][1]), packF(tileFlux[i][2]), packF(tileFlux[i][3])));
+}
+//#else
 @compute @workgroup_size(8, 8)
 fn pressure(@builtin(global_invocation_id) gid: vec3u) {
   let p = vec2i(gid.xy);
@@ -565,6 +1109,7 @@ fn pressure(@builtin(global_invocation_id) gid: vec3u) {
   if (RECENTRE == 1u) { next -= textureLoad(pressureIn, referenceCell(), 0); }
   textureStore(pressureOut, p, next);
 }
+//#endif
 //#if TERRITORY
 
 // `takes`: what the sink of each cell takes over the conductivity G of the cell, take / G, for the sensors of the agent

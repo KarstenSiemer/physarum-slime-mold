@@ -237,11 +237,12 @@
         The setting Model chooses the rules. <strong>Slime mold</strong> is this app’s own model of the organism, with
         one fixed set of rules: agents share cells, the colony grows on its trail, flow in the tubes decides which of
         them stay, and the colony turns away from its own slime. The growth on the trail is an invention of this app.
-        The model is new: only the scene Living dish starts with it. It passes the experiment with the Y-maze, and many
-        others are not done with it yet. <strong>Extended</strong> has every other rule as a switch, to try things:
-        Jones’ rules and the additions of this app. <strong>Jones</strong> has only the rules that Jeff Jones published. The
-        scenes from Jones’ papers start with Jones, and all other scenes start with Extended. You can change the model in
-        every scene. A scene has settings for its own model. On another one it can run worse, and a notice says what changed.
+        The model is new: only the scene Living dish starts with it. It passes the experiment with the Y-maze, and it
+        joins new food. In the Foraging maze it often takes a detour, between many foods it keeps too many tubes, and
+        the nets of two strains lie on each other. <strong>Extended</strong> has every other rule as a switch, to try
+        things: Jones’ rules and the additions of this app. <strong>Jones</strong> has only the rules that Jeff Jones published.
+        The scenes from Jones’ papers start with Jones, and all other scenes start with Extended. You can change the model
+        in every scene. A scene has settings for its own model. On another one it can run worse, and a notice says what changed.
       </p>
       <p>
         In the Jones model, one strain follows its own trail, or flees it as in Jones’ Turing patterns. One agent fits
@@ -280,8 +281,10 @@
         In most scenes with a colony that grows, only one agent fits in a cell. The scene Living dish joins growth and
         shared cells. The setting Growth on the trail brings dead agents to life where the colony already has plasm. The
         flow in the tubes then chooses: a tube that carries no flow starves, and its plasm streams back through it
-        toward the food, so a dead end empties from its tip, as in the real slime mold. That plasm grows on its own
-        trail, and how starved plasm finds its way back, are inventions of this app.
+        toward the food, so a dead end empties from its tip, as in the real slime mold. Hardly any plasm goes into an
+        empty tube from outside. New food smells, and only the part of the net nearest to it grows out, as in a real
+        one. That smell, that plasm grows on its own trail, how starved plasm finds its way back, and the 4 hours after
+        which a tube without flow starves are inventions of this app.
       </p>
       <p>
         With Scent decay 0.1 the scent fades within a few cells, so an agent notices food only when a sensor comes

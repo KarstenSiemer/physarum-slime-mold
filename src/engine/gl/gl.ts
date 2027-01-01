@@ -62,6 +62,8 @@ export interface Target {
   width: number;
   height: number;
   format: number;
+  /** The layers of its texture, if that is an array (layeredTarget()). */
+  layers?: number;
   /** Depth and stencil buffer, if the target has one (stencilTarget()). */
   depthStencil?: WebGLRenderbuffer;
 }
@@ -73,6 +75,8 @@ const FORMATS: Record<number, [number, number]> = {
   [WebGL2RenderingContext.RGBA16F]: [WebGL2RenderingContext.RGBA, WebGL2RenderingContext.HALF_FLOAT],
   [WebGL2RenderingContext.RGBA8]: [WebGL2RenderingContext.RGBA, WebGL2RenderingContext.UNSIGNED_BYTE],
   [WebGL2RenderingContext.R32UI]: [WebGL2RenderingContext.RED_INTEGER, WebGL2RenderingContext.UNSIGNED_INT],
+  [WebGL2RenderingContext.RG32UI]: [WebGL2RenderingContext.RG_INTEGER, WebGL2RenderingContext.UNSIGNED_INT],
+  [WebGL2RenderingContext.RGBA32UI]: [WebGL2RenderingContext.RGBA_INTEGER, WebGL2RenderingContext.UNSIGNED_INT],
   [WebGL2RenderingContext.R8UI]: [WebGL2RenderingContext.RED_INTEGER, WebGL2RenderingContext.UNSIGNED_BYTE],
 };
 
@@ -101,6 +105,52 @@ export function target(gl: GL, width: number, height: number, format: number, li
     throw new Error(`Render target ${width}×${height} is incomplete (status 0x${status.toString(16)})`);
   }
   return { texture, fbo, width, height, format };
+}
+
+/** A target whose texture is an array: a pass writes its layers at once, layer k as the output at location k. */
+export function layeredTarget(gl: GL, width: number, height: number, format: number, layers: number): Target {
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, format, width, height, layers);
+  if (outOfMemory(gl)) {
+    gl.deleteTexture(texture);
+    throw new OutOfMemoryError(`Render target ${width}×${height}×${layers}: out of memory`);
+  }
+  for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.NEAREST);
+  for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE);
+  const t = { texture, width, height, format, layers };
+  try {
+    return { ...t, fbo: jointFramebuffer(gl, [t]) };
+  } catch (err) {
+    gl.deleteTexture(texture);
+    throw err;
+  }
+}
+
+/** A frame buffer over several targets of one size: a pass writes all their layers at once, in the order of the list. */
+export function jointFramebuffer(gl: GL, targets: readonly Omit<Target, 'fbo'>[]): WebGLFramebuffer {
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  const places: number[] = [];
+  for (const { texture, layers } of targets)
+    for (let layer = 0; layer < (layers ?? 1); layer++) {
+      const place = gl.COLOR_ATTACHMENT0 + places.length;
+      if (layers === undefined) gl.framebufferTexture2D(gl.FRAMEBUFFER, place, gl.TEXTURE_2D, texture, 0);
+      else gl.framebufferTextureLayer(gl.FRAMEBUFFER, place, texture, 0, layer);
+      places.push(place);
+    }
+  gl.drawBuffers(places);
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) {
+    gl.deleteFramebuffer(fbo);
+    throw new Error(
+      `This graphics card cannot write ${String(places.length)} textures in one pass, as the flow in the tubes needs ` +
+        `(status 0x${status.toString(16)})`,
+    );
+  }
+  return fbo;
 }
 
 /** A target with an 8-bit stencil (in a depth-stencil renderbuffer, the most widely supported kind). */
@@ -133,12 +183,12 @@ export function clear(gl: GL, t: Target) {
 }
 
 /**
- * Clears a target of unsigned integers (R32UI) to 0. clear() is for targets of floats and bytes: WebGL 2 clears no
- * integer buffer with it.
+ * Clears a target of unsigned integers (R32UI) to 0, with all its layers. clear() is for targets of floats and bytes:
+ * WebGL 2 clears no integer buffer with it.
  */
 export function clearUint(gl: GL, t: Target) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
-  gl.clearBufferuiv(gl.COLOR, 0, new Uint32Array(4));
+  for (let layer = 0; layer < (t.layers ?? 1); layer++) gl.clearBufferuiv(gl.COLOR, layer, new Uint32Array(4));
 }
 
 export function destroyTarget(gl: GL, t: Target) {
@@ -185,9 +235,13 @@ export function readUintTarget(gl: GL, t: Target): Uint32Array {
   return Uint32Array.from({ length: t.width * t.height }, (_, i) => rgba[i * 4] ?? 0);
 }
 
-/** Reads a whole target of unsigned integers with four channels (RGBA32UI), four values per texel, rows from y = 0. */
-export function readUint4Target(gl: GL, t: Target): Uint32Array {
+/**
+ * Reads a whole target of unsigned integers with four channels (RGBA32UI), or a layer of it, four values per texel, rows
+ * from y = 0.
+ */
+export function readUint4Target(gl: GL, t: Target, layer = 0): Uint32Array {
   gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+  gl.readBuffer(gl.COLOR_ATTACHMENT0 + layer);
   const rgba = new Uint32Array(t.width * t.height * 4);
   gl.readPixels(0, 0, t.width, t.height, gl.RGBA_INTEGER, gl.UNSIGNED_INT, rgba);
   return rgba;
@@ -262,6 +316,13 @@ export function writeTarget(gl: GL, t: Target, x: number, y: number, w: number, 
   gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, format, type, data);
 }
 
+/** Uploads a whole layer of a target with layers (layeredTarget(), rows from y = 0). */
+export function writeLayer(gl: GL, t: Target, layer: number, data: ArrayBufferView) {
+  const [format, type] = FORMATS[t.format] ?? [gl.RGBA, gl.FLOAT];
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, t.texture);
+  gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, t.width, t.height, 1, format, type, data);
+}
+
 /** Uniform block bound to a binding point, filled from the same packing as WebGPU (std140 = WGSL here). */
 export function uniformBlock(gl: GL, size: number, binding: number): WebGLBuffer {
   const buffer = gl.createBuffer();
@@ -276,11 +337,19 @@ export function bindBlock(gl: GL, p: WebGLProgram, name: string, binding: number
   if (i !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, i, binding);
 }
 
-/** Binds textures to units 0…n and sets the sampler uniforms of the same names. */
-export function textures(gl: GL, p: WebGLProgram, list: Record<string, WebGLTexture>) {
-  Object.entries(list).forEach(([name, tex], unit) => {
+/** Binds textures to units 0…n and sets the sampler uniforms of the same names. `arrays`: textures with layers. */
+export function textures(
+  gl: GL,
+  p: WebGLProgram,
+  list: Record<string, WebGLTexture>,
+  arrays: Record<string, WebGLTexture> = {},
+) {
+  const all = [list, arrays].flatMap((some, i) =>
+    Object.entries(some).map(([name, tex]) => [name, tex, i === 0 ? gl.TEXTURE_2D : gl.TEXTURE_2D_ARRAY] as const),
+  );
+  all.forEach(([name, tex, kind], unit) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.bindTexture(kind, tex);
     gl.uniform1i(gl.getUniformLocation(p, name), unit);
   });
 }

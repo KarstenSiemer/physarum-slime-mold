@@ -44,3 +44,9 @@ export const supplyLoss = (s: Pick<Settings, 'supplyReach' | 'flow' | 'model'>) 
 
 /** The supply of a cell from the lane w of its flow memory (common.wgsl supplyOf()): 1 for a role and for no value yet. */
 export const supplyOf = (w: number) => (w >= 0 ? 1 : -1 - w);
+/**
+ * With the joined rules (ADR 0143) the lane w below 0 is −1 − R − 2 S: R the supply, and S the smell of new food, a whole number
+ * from 0 to 1,000. smellOf() gives S and supplyIn() gives R (flow.wgsl). A float32 holds both: R in steps of 2^-13 beside S = 1,000.
+ */
+export const smellOf = (w: number) => (w >= 0 ? 0 : Math.floor((-1 - w) / 2));
+export const supplyIn = (w: number) => (w >= 0 ? 1 : -1 - w - 2 * smellOf(w));

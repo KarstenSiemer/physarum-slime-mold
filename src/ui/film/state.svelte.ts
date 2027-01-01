@@ -1,6 +1,6 @@
 // The state of the card Video and its export (ADR 0123).
 import { capacityCount, gridSize } from '../../engine/sizing';
-import { RESOLUTIONS, ruleSet, type Lattice } from '../../model/params';
+import { RESOLUTIONS, ruleSet, sameLattice, type Lattice } from '../../model/params';
 import { figureLattice, presetById } from '../../model/presets';
 import { app, getEngine, latticeValue, pickGrid, sceneChanged, sceneShapes, showControls } from '../state.svelte';
 import { creditOf } from '../rails';
@@ -202,7 +202,7 @@ function finerGrid(fullPower: boolean, agents: number): { text: string; lattice:
     if (r > most || r <= now) continue;
     const lattice: Lattice = gridSize(r, width / height);
     const s = { ...app.settings, lattice };
-    if (capacityCount(s, ...lattice) > agents || !e.fit(s, fullPower).lattice) continue;
+    if (capacityCount(s, ...lattice) > agents || !sameLattice(e.fit(s, fullPower).lattice, lattice)) continue;
     const word = fullPower && r >= goal ? 'sharpest' : r >= sharp && now < sharp ? 'sharp' : 'sharper';
     return { text: `New run, ${word} in ${short} (${cellsText(lattice)})`, lattice };
   }

@@ -130,6 +130,7 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
   // Slime gate adds 108 cases, and no grid changes in them. Since ADR 0122 it holds 51: the four circuits with light
   // add 432 cases, and no grid changes in them. Since ADR 0124 it holds 52: Wide weave adds 108 cases, and no grid
   // changes in them. Since ADR 0133 it holds 53: Living dish adds 108 cases, and no grid changes in them.
+  // Since ADR 0143 the flow of the joined rules holds 173 B per cell in place of 84, and one grid of Living dish changes; with the 189 B of its smell none does.
   it('changes five grids of 5,832 cases with the 4 B per cell of the outlines of the poles', async () => {
     const lines = await fitReport();
     const text = [ADR, './README.md'].map((file) => readFileSync(here(file), 'utf8').replace(/\s+/g, ' '));

@@ -6,7 +6,17 @@ import flowFrag from './gl/glsl/flow.frag?raw';
 import { packParams } from './pack';
 import flowWgsl from './shaders/flow.wgsl?raw';
 import { flowSites, type FoodStroke } from './sites';
-import { doorRules, lightShutsOn, SUPPLY, supplyLoss, supplyOf, supplyOn, supplyRules } from './supply';
+import {
+  doorRules,
+  lightShutsOn,
+  smellOf,
+  SUPPLY,
+  supplyIn,
+  supplyLoss,
+  supplyOf,
+  supplyOn,
+  supplyRules,
+} from './supply';
 
 const settings = (patch: Partial<Settings> = {}): Settings => ({
   ...defaultSettings(),
@@ -44,6 +54,27 @@ describe('the rules of the light switches (ADR 0132)', () => {
   ])('has the same numbers in %s', (_name, source) => {
     const constant = (name: string) => Number(new RegExp(`\\b${name} = ([\\d.]+);`).exec(source)?.[1]);
     expect(['HOP', 'THIN_LOSS', 'NO_PLASM', 'THIN'].map(constant)).toEqual(Object.values(SUPPLY));
+  });
+
+  // With the joined rules the lane holds the smell of new food too (ADR 0143).
+  it.each([2200, 6000])('leads home beside the strongest smell with a reach of %i', (supplyReach) => {
+    const f = Math.fround;
+    const loss = f(supplyLoss(settings({ supplyReach })));
+    const lane = (supply: number, smell: number) => f(f(-1 - supply) - 2 * smell);
+    for (const smell of [0, 1, 999, 1000]) {
+      expect([supplyIn(lane(0, smell)), supplyIn(lane(1, smell)), smellOf(lane(0, smell))]).toEqual([0, 1, smell]);
+      let [supply, hops] = [1, 0];
+      while (supply > 0) {
+        const next = supplyIn(lane(Math.max(0, f(supply - loss)), smell));
+        // Each hop away from the food holds less, so the way back goes up.
+        expect(next, `hop ${String(hops)} beside a smell of ${String(smell)}`).toBeLessThan(supply);
+        expect(smellOf(lane(next, smell))).toBe(smell);
+        [supply, hops] = [next, hops + 1];
+      }
+      // The steps of the lane beside the smell change the reach by a tenth at most.
+      expect(Math.abs((hops * SUPPLY.hop) / supplyReach - 1), `smell ${String(smell)}`).toBeLessThan(0.1);
+    }
+    expect([smellOf(0), smellOf(41), supplyIn(0), supplyIn(41)]).toEqual([0, 0, 1, 1]);
   });
 
   it('packs the full level of a tube from its setting, and with the default the level of before', () => {

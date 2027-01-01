@@ -324,6 +324,36 @@ describe.each(Object.entries(BACKENDS))('the picture of the tubes on %s', (kind,
     expect(backend.tubeMapBytesPerCell).toBe(kind === 'webgl2' ? TUBE_MAP_BYTES_PER_CELL_GL : 0);
   });
 
+  // The lane of the tube body holds the age of the wall too then (ADR 0143).
+  it('draws a tube with an old wall as one with a young wall with the joined rules', async () => {
+    const [w, h] = [40, 32];
+    const joined = { collisions: false, trailGrowth: 0.01, supplyReach: 200 };
+    const strains = [0, 1, 2, 3].map((i) => defaultStrain(i));
+    const sim = await make(flowing({ ...joined, strains }), w, h);
+    sim.writeTrail(Float32Array.from({ length: w * h * 4 }, (_, i) => (noise(i, 1) < 0.6 ? 20 * noise(i, 2) : 0)));
+    const drawn = async (ticks: (c: number, s: number) => number) => {
+      for (let s = 0; s < 4; s++)
+        sim.writeFlow(
+          memoryOf(w, h, (x, y) => {
+            const c = y * w + x;
+            // Bodies in steps of 1/64: a float32 holds them beside every age.
+            const body = Math.ceil(64 * noise(c, 50 + s)) / 64;
+            if (noise(c, 10 + s) < 0.3 || body < FLOW.bodyLow) return undefined;
+            return [10 ** (-4 * noise(c, 20 + s)), body + 2 * ticks(c, s)];
+          }),
+          s,
+        );
+      const want = await reference(sim, 'box', 4);
+      const [roots, picture] = [await sim.readTubeRoots(), await sim.readPicture()];
+      expect(worst(roots, want.roots), 'the factors of the radius').toBeLessThan(1e-5);
+      expect(worst(picture, want.picture, 1), 'the picture').toBeLessThan(1e-5);
+      return { roots, picture };
+    };
+    const young = await drawn(() => 0);
+    expect(young.roots.filter((v) => v > 0.05 && v < 0.95).length).toBeGreaterThan(500);
+    expect(await drawn((c, s) => Math.floor(501 * noise(c, 60 + s)))).toEqual(young);
+  }, 120_000);
+
   it('draws a tube as wide and as bright as the fourth root of its strength says', async () => {
     const [w, h] = [48, 40];
     const sim = await make(flowing(), w, h);
@@ -1187,6 +1217,68 @@ describe.each(Object.entries(BACKENDS))('the picture of the tubes on %s', (kind,
       expect(worst(got, want, 1)).toBeLessThan(1e-4);
       // The stream over 4 neighbours is another one: the test sees the diagonal edges.
       expect(worst(tubeStream(grid, memories, pressures), want, 1)).toBeGreaterThan(0.05);
+    },
+  );
+
+  // With the joined rules (ADR 0143) the stream reads the flux that the solver keeps, not the pressure.
+  it.each(['box', 'wrap', 'dish'] as const)(
+    'gives the stream of the stored flux with the joined rules on a %s grid with walls',
+    async (boundary) => {
+      const [w, h] = [40, 32];
+      const joined = { collisions: false, trailGrowth: 0.01, supplyReach: 200 };
+      const sim = await make(
+        flowing({ boundary, ...joined, strains: [0, 1, 2, 3].map((i) => defaultStrain(i)) }),
+        w,
+        h,
+      );
+      sim.paint([
+        { kind: 'wall', from: [6, 4], to: [20, 18], radius: 0.5 },
+        { kind: 'wall', from: [30.5, 2], to: [30.5, 28], radius: 0.5 },
+      ]);
+      const grid: TubeGrid = { width: w, height: h, boundary, shape: await sim.readShape() };
+      // Four strains, each with a flux of its own: the stream reads four buffers, and no two of them are the same.
+      const nets = [0, 1, 2, 3].map((s) => {
+        const [memory, flux, pressure] = [4, 16, 4].map((n) => new Float32Array(w * h * n)) as [
+          Float32Array,
+          Float32Array,
+          Float32Array,
+        ];
+        for (let c = 0; c < w * h; c++) {
+          const body = (grid.shape[c * 4] ?? 0) >= 128 || noise(c, 70 + s) < 0.2 ? 0 : noise(c, 80 + s);
+          const d = 10 ** (-4 * noise(c, 90 + s));
+          memory.set([d, body, body > 0 ? body * (0.02 + d) : 0, 0], c * 4);
+          for (let i = 0; i < 16; i++) flux[c * 16 + i] = 0.2 * (noise(c, 100 + 16 * s + i) - 0.5);
+          // A pressure that no stream may read.
+          for (let lane = 0; lane < 4; lane++) pressure[c * 4 + lane] = 25 * noise(c, 200 + 4 * s + lane);
+        }
+        sim.writeFlow(memory, s);
+        sim.writePressure(pressure, s);
+        sim.writeFlux(flux, s);
+        return { memory, flux };
+      });
+      const memories = nets.map((n) => n.memory);
+      const want = tubeStream(
+        grid,
+        memories,
+        [],
+        true,
+        nets.map((n) => n.flux),
+      );
+      const got = await sim.readStream();
+      expect(want.some((v) => Math.abs(v) > 0.05)).toBe(true);
+      expect(worst(got, want, 1)).toBeLessThan(1e-4);
+      // One tube to the east, and one to the south-west: a flux above 0 leaves the cell that holds the edge.
+      const tube = conducting(w, h, (x, y) => ((y === 24 && x > 8 && x < 20) || (x + y === 34 && y < 24) ? 0.25 : 0));
+      const flux = new Float32Array(w * h * 16);
+      for (let x = 9; x < 19; x++) flux[(24 * w + x) * 16 + 2] = 0.5;
+      for (let y = 12; y < 24; y++) flux[(y * w + 34 - y) * 16 + 12] = -0.5;
+      sim.writeFlow(tube, 0);
+      sim.writeFlux(flux, 0);
+      for (const s of [1, 2, 3]) sim.writeFlow(new Float32Array(w * h * 4), s);
+      const one = await sim.readStream();
+      const at = (x: number, y: number) => [one[(y * w + x) * 4], one[(y * w + x) * 4 + 1]].map((v) => near(v));
+      expect(at(14, 24)).toEqual([0.5, 0]);
+      expect(at(18, 16)).toEqual([near(Math.SQRT1_2 / 2), near(-Math.SQRT1_2 / 2)]);
     },
   );
 

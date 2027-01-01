@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, defaultStrain, globalSpec } from '../model/params';
+import { defaultSettings, defaultStrain, globalSpec, type Settings } from '../model/params';
 import {
   FLOW,
   FLOW_BYTES,
@@ -22,6 +22,7 @@ import {
   trailLevels,
 } from './flow';
 import { flowStart, flowStep, roleSigns, type FlowGrid } from './flow-reference';
+import { JOINED } from './joined';
 import { flowSites, NO_SITES, type FlowSites } from './sites';
 
 describe('flowOn', () => {
@@ -36,11 +37,25 @@ describe('flowOn', () => {
 // ADR 0086: the flow over 8 neighbours, with the weights of ADR 0081.
 describe('the flow over 8 neighbours', () => {
   it('runs only with the setting 8 while the flow runs', () => {
-    expect(flowEight({ flow: true, model: 'extended', flowEdges: 8 })).toBe(true);
-    expect(flowEight({ flow: true, model: 'extended', flowEdges: 4 })).toBe(false);
-    expect(flowEight({ flow: false, model: 'extended', flowEdges: 8 })).toBe(false);
-    expect(flowEight({ flow: true, model: 'jones', flowEdges: 8 })).toBe(false);
+    const s: Settings = { ...defaultSettings(), flow: true, model: 'extended' };
+    expect(flowEight({ ...s, flowEdges: 8 })).toBe(true);
+    expect(flowEight({ ...s, flowEdges: 4 })).toBe(false);
+    expect(flowEight({ ...s, flow: false, flowEdges: 8 })).toBe(false);
+    expect(flowEight({ ...s, model: 'jones', flowEdges: 8 })).toBe(false);
     expect(flowEight(defaultSettings())).toBe(false);
+  });
+
+  it('runs always with the joined rules, with a base conductance of their own (ADR 0143)', () => {
+    const joined: Settings = {
+      ...{ ...defaultSettings(), flow: true, model: 'extended', collisions: false, trailGrowth: 0.01 },
+      ...{ supplyReach: 2200, flowEdges: 4, flowBase: 0.02 },
+    };
+    expect(flowEight(joined)).toBe(true);
+    expect(flowEight({ ...joined, supplyReach: 0 })).toBe(false);
+    const [f, off] = [joined, { ...joined, supplyReach: 0 }].map((s) => new Float32Array(packFlow(s, NO_SITES)));
+    expect([f?.[4], f?.[27]]).toEqual([Math.fround(JOINED.base), 1]);
+    expect([off?.[4], off?.[27]]).toEqual([Math.fround(0.02), 0]);
+    expect(JOINED.base).toBe(0.005);
   });
 
   it('weighs an axis edge √2 − 1 and a diagonal edge 1 − 1/√2, so a sheet conducts as with 4 edges', () => {

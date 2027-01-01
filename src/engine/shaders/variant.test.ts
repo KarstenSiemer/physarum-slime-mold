@@ -101,8 +101,9 @@ function inOrder(less: string, more: string, skip = new Set<string>()) {
 // source is the one of the code before: with the flow alone, and without the flow. They add lines to the source of
 // the flow, and replace only the lines after a `//#else` of TERRITORY: in agents.wgsl the name of the sensor of the
 // flow, which the drift wraps (ADR 0070), the three calls of the sensors, which pass them what the cell of the agent
-// gives (ADR 0075), and the claim of a placement, which a respawn leaves to the budget (ADR 0100); in growth.wgsl the
-// claim of a parent of Jones' rule, which waits for the budget (ADR 0100).
+// gives (ADR 0075), the same calls with the smell of the joined rules (ADR 0143), which never run with the territory, and
+// the claim of a placement, which a respawn leaves to the budget (ADR 0100); in growth.wgsl the claim of a parent of
+// Jones' rule, which waits for the budget (ADR 0100).
 describe.each(['./agents.wgsl', './growth.wgsl'])('the territory in %s', (path) => {
   const source = read(path);
 
@@ -111,7 +112,7 @@ describe.each(['./agents.wgsl', './growth.wgsl'])('the territory in %s', (path) 
     for (const off of [variant(source), flow]) expect(off.includes('territory')).toBe(false);
     expect(both.includes('var territory: texture_2d<u32>;')).toBe(true);
     const replaced = elseLines(source, 'TERRITORY');
-    expect(replaced.size).toBe(path === './agents.wgsl' ? 5 : 1);
+    expect(replaced.size).toBe(path === './agents.wgsl' ? 8 : 1);
     inOrder(flow, both, replaced);
   });
 });
@@ -155,15 +156,49 @@ describe.each([
   });
 });
 
+// The solver of the joined rules (ADR 0143). It comes only with the 8 neighbours. It takes the place of the pass `pressure`
+// and of the flux that `update` works out from the pressure, and in tubes.wgsl the stream reads the flux that it keeps.
+describe.each([
+  [
+    './flow.wgsl',
+    ['@binding(17)', 'presIn', 'fluxIn', 'fn solve', 'fn links', 'CARRY', 'packF(', 'carried(', 'SHEAR', 'bodyOf(m.y)'],
+    'fn pressure(',
+  ],
+  ['./tubes.wgsl', ['@binding(9)', 'flux0', 'fluxOf(', 'bodyOf(m.y)'], 'let own = textureLoad(pressure'],
+] as const)('the solver of the joined rules in %s', (path, words, old) => {
+  const source = read(path);
+  const on = variant(source, ['EIGHT', 'JOINED']);
+
+  it('is in the source only with the name JOINED, and replaces only the lines of its //#else', () => {
+    const skip = elseLines(source, 'JOINED');
+    for (const names of [[], ['TERRITORY'], ['EIGHT'], ['TERRITORY', 'EIGHT']]) {
+      const off = variant(source, names);
+      for (const word of words) expect(off.includes(word), `${word} without the joined rules`).toBe(false);
+      expect(off.includes(old), `${old} with ${names.join('+')}`).toBe(true);
+    }
+    for (const word of words) expect(on.includes(word), word).toBe(true);
+    expect(on.includes(old), old).toBe(false);
+    inOrder(variant(source, ['EIGHT']), on, skip);
+  });
+});
+
 // The rules of agents that share cells (params.ts SHARED_CELL_KEYS): thick trail and uneven steps in the agent pass, and
 // the limit of a crowd in the diffusion. Without them each source is the one of the code before.
 describe('the rules of shared cells', () => {
   /** `source` with every block of `name` cut out by its text: only the lines after its `//#else` stay. */
-  const cut = (source: string, name: string) =>
-    source.replace(
-      new RegExp(`^[ ]*//#if ${name}\\n([\\s\\S]*?)^[ ]*//#endif\\n`, 'gm'),
-      (_, block: string) => /^[ ]*\/\/#else\n([\s\S]*)$/m.exec(block)?.[1] ?? '',
-    );
+  const cut = (source: string, name: string) => {
+    const out: string[] = [];
+    // The depth of the open blocks, the depth of the block of `name`, and whether its `//#else` came.
+    let [depth, mine, other] = [0, 0, false];
+    for (const line of source.split('\n')) {
+      const mark = /^ *\/\/#(if|else|endif)\b *(\w*)/.exec(line);
+      if (mark?.[1] === 'if' && ++depth && mine === 0 && mark[2] === name) [mine, other] = [depth, false];
+      else if (mark?.[1] === 'else' && depth === mine) other = true;
+      else if (mark?.[1] === 'endif' && depth-- === mine) mine = 0;
+      else if (mine === 0 || other) out.push(line);
+    }
+    return out.join('\n');
+  };
 
   it.each([
     ['./agents.wgsl', 'THICK', ['thickness', 'STEP_MAX', 'stepNoise', 'sensorAdd'], 2, [[], ['FLOW']]],
@@ -215,7 +250,10 @@ describe('the random streams of the agent passes', () => {
 
   it('gives every draw of the flow a stream of its own, in WGSL and in GLSL', () => {
     const wgsl = [
-      ...streams('./agents.wgsl', /^const (STEER|TOOL|SHRINK|BLOCK|STARVE|RESPAWN|PAY_RESPAWN|HOMEWARD) = (\d+)u;/gm),
+      ...streams(
+        './agents.wgsl',
+        /^const (STEER|TOOL|SHRINK|BLOCK|STARVE|RESPAWN|PAY_RESPAWN|HOMEWARD|HOP|LUMEN|WALL|LAY) = (\d+)u;/gm,
+      ),
       ...streams('./growth.wgsl', /^const (GROW|BIRTH|PLACE_ORDER|SHADE|PAID_KEY|PAY_JONES) = (\d+)u;/gm),
       ...streams('./territory.wgsl', /^const (PUSH) = (\d+)u;/gm),
     ];
@@ -225,6 +263,9 @@ describe('the random streams of the agent passes', () => {
         'BLOCK',
         'GROW',
         'HOMEWARD',
+        'HOP',
+        'LAY',
+        'LUMEN',
         'PAID_KEY',
         'PAY_JONES',
         'PAY_RESPAWN',
@@ -236,13 +277,14 @@ describe('the random streams of the agent passes', () => {
         'STARVE',
         'STEER',
         'TOOL',
+        'WALL',
       ].sort(),
     );
     expect(new Set(wgsl.map(([, n]) => n)).size).toBe(wgsl.length);
     const glsl = [
       ...streams(
         '../gl/glsl/tools.glsl',
-        /^const uint (STEER|TOOL|SHRINK|BLOCK|STARVE|RESPAWN|PAY_RESPAWN|HOMEWARD) = (\d+)u;/gm,
+        /^const uint (STEER|TOOL|SHRINK|BLOCK|STARVE|RESPAWN|PAY_RESPAWN|HOMEWARD|HOP|LUMEN|WALL|LAY) = (\d+)u;/gm,
       ),
       ...streams('../gl/glsl/growth.glsl', /^const uint (GROW|BIRTH|PLACE_ORDER|SHADE|PAID_KEY|PAY_JONES) = (\d+)u;/gm),
       ...streams('../gl/glsl/territory.frag', /^const uint (PUSH) = (\d+)u;/gm),
@@ -270,6 +312,9 @@ describe('the random streams of the agent passes', () => {
       'BLOCK',
       'GROW',
       'HOMEWARD',
+      'HOP',
+      'LAY',
+      'LUMEN',
       'PAID_KEY',
       'PAY_JONES',
       'PAY_RESPAWN',
@@ -280,6 +325,7 @@ describe('the random streams of the agent passes', () => {
       'STARVE',
       'STEER',
       'TOOL',
+      'WALL',
     ];
     // The push of the territory names its stream with the strain (ADR 0068).
     names.push('PUSH + 0x10000u * s');
@@ -292,10 +338,11 @@ describe('the random streams of the agent passes', () => {
           ),
         );
     const all = [...calls('./'), ...calls('../gl/glsl/')];
-    // Both backends draw in the same places: 19 calls each (agents, growth, the start, the push of the territory, the
+    // Both backends draw in the same places: 24 calls each (agents, growth, the start, the push of the territory, the
     // key and the cell of a child of the births that the flux pays, and the draws of the budget and the test of a dab of
-    // Inoculate for them, ADR 0100, and the way back, ADR 0133).
-    expect(all.length).toBe(38);
+    // Inoculate for them, ADR 0100, the way back, ADR 0133, and its hops, the walls of the tubes and the wall of a new arm,
+    // ADR 0143).
+    expect(all.length).toBe(48);
     for (const [file, stream] of all) {
       if (file.startsWith('init.')) expect(stream, file).toBe('7u + round * 0x10000u');
       else expect(names, `${file}: ${stream}`).toContain(stream);

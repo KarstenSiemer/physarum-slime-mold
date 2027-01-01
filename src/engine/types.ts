@@ -198,6 +198,17 @@ export interface Sim {
   readFlow(strain?: number): Promise<Float32Array>;
   readPressure(strain?: number): Promise<Float32Array>;
   /**
+   * For tests: the flux of every edge that the solver of the joined rules keeps for a strain (ADR 0143), 16 values per
+   * cell: its 4 own edges (east, south, south-east, south-west), 4 lanes each, above 0 where it leaves the cell. Empty
+   * without the joined rules, and else as readFlow().
+   */
+  readFlux(strain?: number): Promise<Float32Array>;
+  /**
+   * For tests: the smell of new food at every cell for a strain (0 to 1,000) and the signal of it in its tubes, below 0 at a
+   * front, 2 values per cell (ADR 0143). Empty as readFlux().
+   */
+  readSmell(strain?: number): Promise<Float32Array>;
+  /**
    * For tests and measurements: the slime field (ADR 0055), one value per cell, rows from y = 0: 0 for a cell without
    * a stamp, else the number of the step in which the cell last held plasm, plus 1 (slime.ts). A cell that the Slime
    * tool painted since then holds `step` of the time of the stroke, plus 1: the number of the step that ran next. Only
@@ -272,6 +283,10 @@ export interface Sim {
   writeFlow(data: Float32Array, strain?: number): void;
   /** For tests: replaces the pressure of the flow of a strain, 4 lanes per cell as readPressure() returns them. */
   writePressure(data: Float32Array, strain?: number): void;
+  /** For tests: replaces the flux of the edges of a strain, 16 values per cell as readFlux() returns them. */
+  writeFlux(data: Float32Array, strain?: number): void;
+  /** For tests: replaces the smell and its signal for a strain, 2 values per cell as readSmell() returns them. */
+  writeSmell(data: Float32Array, strain?: number): void;
   /**
    * For tests: the stream of the plasm that the grains follow, 4 values per cell (x, y, 0, 0); empty while the view
    * draws no grains (tubes.ts grainsShown()), with the picture of the tubes or without it.

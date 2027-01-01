@@ -32,7 +32,7 @@ The panel offers three (ADR 0138): Slime mold, Extended and Jones. A setting sto
 (ADR 0022, ADR 0044). Slime mold is `extended` with the joined rules on (8.9): `ruleSet()` in `src/model/params.ts` works
 it out from the settings. The table `JOINED_MODEL` there holds what it fixes, and `toJoined()` sets it:
 
-- fixed: agents share cells, the flow over 8 neighbours with the base conductance 0.02 and the full level 1, move
+- fixed: agents share cells, the flow over 8 neighbours with the base conductance 0.005 (8.9) and the full level 1, move
   first, one diffusion pass; no growth by windows, no rules of stage 4, no trail saturation, no random shrinkage, and
   covered food releases as much as other food.
 - free, with these values at the start: 1.2 agents per cell, Capacity 1.68, food strength 0.03, scent decay 0.1, Flow
@@ -104,10 +104,11 @@ where cells is W · H, or min(W, H)² in a dish (`src/engine/sizing.ts`).
 | ε⁺, ε⁻  | 1 where the electrode byte of `env` holds a cathode (ε⁺) or an anode (ε⁻), section 6.7 | 0 or 1    |
 | n_l     | agents of strain l whose move ended in the cell in this step                           | integers  |
 | occ     | alive agents in the cell after the moves; on a growth step after its deaths and births | integers  |
-| D_s     | flow memory of strain s (flow only, section 8)                                         | [1e-4, 1] |
-| B_s     | tube body of strain s (flow only, section 8)                                           | [0, 1]    |
-| G_s     | conductivity of the flow of strain s (flow only)                                       | [0, 4]    |
+| D_s     | flow memory of strain s (flow only, section 8); up to 10 with the joined rules (8.9)   | [1e-4, 1] |
+| B_s     | tube body of strain s (flow only, section 8); its lane holds the wall age too (8.9)    | [0, 1]    |
+| G_s     | conductivity of the flow of strain s (flow only); up to 10 with the joined rules       | [0, 4]    |
 | P_s,k   | pressure of the flow of strain s in lane k = 0 … 3 (flow only)                         | float     |
+| E, N    | smell of new food of strain s and its news in the tubes (joined rules only, 8.9)       | [0, 1000] |
 | S       | stamp of the slime, one for all strains (extended model only, section 6.9)             | integers  |
 | A       | amount of slime, one for all strains (extended model only, section 6.9)                | 0 … 4095  |
 | Θ       | territory: bit s while the cell lies in the territory of strain s (section 6.10)       | bits 0–3  |
@@ -575,7 +576,7 @@ makes no move and no deposit in its step.
   claims counts n (`claim`, then `pay` in `agents.wgsl`; mode 1, paid.vert, then mode 3 in `agents.frag`), and a pass
   counts the respawns that win their cells (`reborn`; mode 2 and paid.vert). Each costs one from the budget.
 - **With the joined rules** a dead agent also comes to life on the trail of its strain, and one on its way back does so
-  where it is (8.9).
+  where it is, on a tube with flow or on food (8.9).
 
 ### 7.3 Sensing
 
@@ -621,6 +622,8 @@ both cells beside a corner that it passes within 0.001 cells (ADR 0019, ADR 0020
 - **Success**: the agent moves to p' and counts once in n_s of the target's cell, its deposit (section 6.2).
 - **Blocked**: the agent stays, takes a uniform random heading in place of the one it turned to, and deposits nothing
   (Jones 2010, p. 133).
+- **With the joined rules** the wall of a tube can stop a step as a wall of the grid does, and a step into a starved tube may leave no deposit
+  (8.9, rules 5 and 8).
 
 A move inside the agent's own cell succeeds unless that cell is a wall. An agent whose cell is a wall at the start of
 its step dies while growth runs (7.1), and else is placed off the wall instead of moving (7.2). It moves only if none
@@ -650,7 +653,7 @@ then u = (pcg(state) >> 8) / 2^24 (`shaders/common.wgsl`). The streams: steer 0,
 7.2), shrink 2, blocked heading 3, growth 4 to 6, start round k 7 + 65536 · k, respawn 8, starve 9, light stops growth
 10 (section 9), the push of the territory 11 + 65536 · s for strain s (6.10), which draws with the index of the
 cell in place of the id, the key of a paid birth 12 (9.1), the respawn that waits for the budget 13 (7.2) and the
-parent of Jones' rule that waits for it 14 (9.1), and the first direction of the way back 22 (8.9); the death in the
+parent of Jones' rule that waits for it 14 (9.1), the first direction of the way back 22 and of its hops 26, and three draws at the walls of the tubes, 23 to 25 (8.9); the death in the
 wound of a cut and under a wall (7.1) draws no number. So a run is the same for the same seed on one backend. For one
 agent and step the streams differ by construction, because pcg is a bijection. A start round's stream can equal another
 stream of an agent at a later step: for seeds 0 to 999, start rounds 0 to 64 and steps below 10^6, this happens at one
@@ -672,6 +675,7 @@ k(θ) = min(T_s(p + LA · d(θ)) / T⁺, 1).
    turn and the random turn, and u the next draw of the stream steer after those of the turn (7.7).
 
 - The cube and the plain share are constants of the rule, not settings.
+- With the joined rules SO⁺ gets smaller while the wall of the tube around the agent gets old (8.9, rule 7).
 - SO + SO⁺ is at most 64 cells and SS + SS⁺ at most 8. `thickAdds()` cuts the extras to that for the passes. The
   settings keep the values of the user.
 - k reads the trail as it is, without the saturation K (6.8), and of the own strain only. It reads the map that the
@@ -732,13 +736,14 @@ bytes that it had with the flow of ADR 0029 (18 runs checked, ADR 0031).
   in `src/engine/flow.ts`).
 - **Conductivity**: G = B · (g0 + D) on a tube, 4 B on a tube on food, 0 elsewhere. g0 is the setting Base conductance
   (`flowBase`, ADR 0086): 0.02 by default and in every scene but the Crown of veins, which has 0.002 (ADR 0087), from
-  0.001 to 0.1. At 0.001 the weakest tube, of B = 0.05
-  and D = 1e-4, still conducts 5.5 times the ghost conductance below.
+  0.001 to 0.1. The joined rules do not read it: they have 0.005 (8.9). At 0.001 the weakest tube, of B = 0.05
+  and D = 1e-4, still conducts 5.5 times the ghost conductance below. With the joined rules G also has the thickness of the
+  tube as a factor (8.9, rule 7).
 - **Edge conductance**: the harmonic mean H(a, b) = 2ab / (a + b), 0 if a or b is 0, times the weight w of the edge.
   The pressure solve uses Ĝ = w · H(G_a + 1e-5, G_b + 1e-5), so a cell holds a pressure before it joins the network.
   With 4 neighbours every edge has w = 1.
 - **The flow over 8 neighbours** (ADR 0086, the form of ADR 0081; `flowEdges` 8, 4 by default and in every scene but
-  the Crown of veins, ADR 0087): a
+  the Crown of veins, ADR 0087; always with the joined rules): a
   cell also has an edge to each of its 4 diagonal neighbours, but only where both cells beside that edge are open, so
   no edge passes the corner of a wall. An axis edge has the weight w_a = √2 − 1 ≈ 0.414 and a diagonal edge
   w_d = 1 − 1/√2 ≈ 0.293, as float32 literals in the passes. Their ratio 1/√2 lets a broad flow read the same flux
@@ -747,7 +752,7 @@ bytes that it had with the flow of ADR 0029 (18 runs checked, ADR 0031).
   of the picture of the tubes ([design.md](design.md), section 5) take all 8 edges. The tube of a sink (6.11) keeps
   its path over 4 neighbours, as the prototype has it, and the drift (8.7) reads no edge. On a periodic grid a
   diagonal edge wraps as an axis edge does, and in the dish a cell outside it is closed.
-- **Flow memory** D ∈ [1e-4, 1], 0.2 at the start and on closed cells.
+- **Flow memory** D ∈ [1e-4, 1], 0.2 at the start and on closed cells. With the joined rules it goes up to 10 (8.9, rule 7).
 
 ### 8.2 Food sites and their roles
 
@@ -781,7 +786,8 @@ bytes that it had with the flow of ADR 0029 (18 runs checked, ADR 0031).
 ### 8.3 The pressure
 
 Kirchhoff's law Σ_n Ĝ_cn (P_c − P_n) = σ_c · I0 · h_c over the edges of c (8.1), solved with 16 iterations per step of
-damped Jacobi with momentum, in each lane, from the pressure of the last step:
+damped Jacobi with momentum, in each lane, from the pressure of the last step. The joined rules have another solver (8.9,
+rule 6):
 
 - P* = (Σ_n Ĝ_cn P_n + σ_c I0 h_c) / Σ_n Ĝ_cn; while the rules of stage 4 run, the sources and the sinks of 8.7 add
   q_c to the sum above the line. Over 8 neighbours the passes sum the axis edges and the diagonal edges apart, and
@@ -798,10 +804,12 @@ shifts the whole history and changes no difference.
 
 - Flux of a cell: Q = ½ · Σ_n w_n · H(G_c, G_n) · |P_c − P_n| over the edges of c (8.1), per lane, with G and P of the
   last step: N4 with w = 1, or the 8 edges with w_a and w_d. A vein of one cell along a diagonal then reads its flux as
-  one along an axis does.
-- f(Q) = Q^1.8 / (1 + Q^1.8) (Tero et al. 2010, γ = 1.8), averaged over the 4 lanes.
+  one along an axis does. With the joined rules Q is ½ of the sum of the sizes of the fluxes that their solver keeps (8.9).
+- f(Q) = Q^1.8 / (1 + Q^1.8) (Tero et al. 2010, γ = 1.8), averaged over the 4 lanes. The joined rules have the shear in place
+  of f (8.9, rule 7).
 - On a tube, while at least 2 sites had a role in the flow of the strain in the last step (at their ports of that step):
-  D ← max(1e-4, D + 0.003 · (f − D)), Tero's dD/dt = f(|Q|) − D at a rate of 0.003 per step. While the rules of
+  D ← max(1e-4, D + 0.003 · (f − D)), Tero's dD/dt = f(|Q|) − D at a rate of 0.003 per step, or 0.0004 with the joined
+  rules (8.9). While the rules of
   stage 4 run, a tube adapts so also while the front of its strain took flux in the step before (8.7). On a tube
   without roles, and without that flux, D stays; with the joined rules it comes back to that of fresh ground instead (8.9).
   On ground without a tube: D ← min(0.2, max(D, 1e-4) · (1 + r)). The
@@ -813,7 +821,7 @@ shifts the whole history and changes no difference.
   tube body falls below 0.05. If D < 0.01 after the update of that step, D ← 1e-4. So every cell of ground that a
   starved tube left holds the same mark, the floor of the flow memory, and it is open for births again (D ≥ 0.01,
   section 9) after ln(100) / ln(1 + r) steps: 160,182 at the default. A tube that vanishes with D ≥ 0.01 keeps its D, and a D
-  above 0.2 falls to 0.2 in the next step. Before ADR 0054 a starved tube kept its D when it vanished: each cell then
+  above 0.2 falls to 0.2 in the next step. With the joined rules every tube that vanishes leaves D = 1e-4 (8.9, rule 7). Before ADR 0054 a starved tube kept its D when it vanished: each cell then
   held a mark of its own depth, and most of the ground opened again after some thousand steps (ADR 0053).
 
 ### 8.5 The flow and the agents
@@ -823,7 +831,7 @@ An agent follows the flow of its own strain: D and B below are those of the agen
 - **Starvation** (7.1): the chance 0.02 · h² / (D² + h²) per step, h = 0.01: 2 % at D = 0, 1 % at D = 0.01, 0.005 % at
   D = 0.2. With the joined rules half of it (8.9).
 - **Respawn** (7.2): never for D ≤ 0.5, 20 % per step and dead agent at D = 1 on the cell it draws; never in the wound
-  of a held cut.
+  of a held cut. The chance goes on with D, so with the joined rules it is 1 from D = 3 on (8.9, rule 7).
 - **Growth**: an agent does not divide on a cell with D < 0.01, and no child is born onto a cell with D < 0.01
   (section 9).
 - The agent and growth passes of step k read D of step k − 1.
@@ -840,7 +848,7 @@ for up to 6 days, Reid et al. 2013 as Tröger et al. 2024 cite it). These two ti
 life time of 144 hours. They change in proportion to the setting: fresh ground after 1.02 times the life time, and
 births after 0.62 times (ADR 0055, decision 5). The time scale, 30 steps per minute, was set so that
 these constants give the organism's times (ADR 0029, decision 10; Marbach et al. 2023); see [fidelity.md](fidelity.md),
-row 4.
+row 4. With the joined rules the adaptation takes 2,500 steps (83 min), and a tube without flux 7,489 steps (4.2 h; 8.9).
 
 ### 8.7 The flow with the rules of stage 4
 
@@ -931,20 +939,22 @@ What R = 0 does, for an agent of the strain:
 Where a way to the food is open, R falls by 3 / L_R per hop. So L_R must be longer than the longest way through the plasm
 from a food. After a cut, R falls everywhere behind it by one hop per step, so the plasm there starts to starve after
 about L_R / 3 steps. R lies in the lane w of the flow memory as −1 − R. A value above 0 there is the role of a site
-(8.2), which has R = 1. The value 0 means that the rule has not written the cell yet, and also counts as R = 1.
+(8.2), which has R = 1. The value 0 means that the rule has not written the cell yet, and also counts as R = 1. With the joined rules
+the lane holds the smell of new food too (8.9, rule 9).
 
 **The trail of a full tube** (`flowFull`, ADR 0132) is the full level of 8.1 in deposits of the strain at a decay of 0.1.
 The default 1 is the level of ADR 0029. With a lower level a wire of few agents counts as a full tube.
 
 The app fits L_R to another grid of a scene: it grows with the long side, if the user has not set it
-(`fitReach()` in `src/ui/state.svelte.ts`).
+(`fitReach()` in `src/ui/state.svelte.ts`). With the joined rules (8.9) a lattice that does not fit the memory becomes a smaller one of the
+same shape (`fitLattice()` in `src/engine/sizing.ts`, ADR 0143), and L_R follows that too.
 
 ### 8.9 The joined rules of the body
 
-ADR 0133. The setting `trailGrowth` b_T, with the flow and without one agent per cell, 0 = off by default. It turns on
-four rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
+ADR 0133, ADR 0143. The setting `trailGrowth` b_T, with the flow, with a Supply reach (8.8) and without one agent per cell, 0 = off by
+default. It turns on nine rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
 and `BACK` in `agents.frag` and `tools.glsl`, `update` in `flow.wgsl` and `flow.frag`, the numbers in `src/engine/joined.ts`,
-CPU copies in `src/engine/joined-reference.ts` and `flow-reference.ts`. s is the strain of the agent, and D, B and R are
+CPU copies in `src/engine/joined-reference.ts`, `flow-reference.ts` and `thick-reference.ts`. s is the strain of the agent, and D, B and R are
 those of s.
 
 1. **Growth on the trail.** In each step a dead agent draws a point of the grid (the point of the respawn, 7.2). It comes to
@@ -952,25 +962,109 @@ those of s.
    of the cell (9). The cell must be open, have supply (8.8), lie outside a held cut, have D ≥ 0.01, and hold trail of s
    from 0.45 to 18 low levels of a tube (6.9). If this draw fails, the agent still has the respawn of 7.2.
 2. **Starvation at half the chance**: 0.01 in place of 0.02 (7.1), also where the supply is out.
-3. **The way back**, only with a supply (8.8). An agent that starves is dead and **on its way back**: its heading is −1. It
+3. **The way back.** An agent that starves is dead and **on its way back**: its heading is −1. It
    lays no trail, and the picture does not draw it. In each step, in this order:
    - It comes to life where it is, with a random heading, if its cell is open, lies outside a held cut, has supply, holds
-     a tube (B ≥ 0.05) and has D ≥ 0.01.
+     a tube (B ≥ 0.05) and has D ≥ 0.01. **On food** it does so with any D (ADR 0143).
+   - Else, where its cell has no supply, it joins the other dead agents: heading 0.
    - Else it looks at the 8 cells that lie 6 cells away in 8 directions, from a random first one on. It goes to the one
      with the most supply, if that is more than here and the way is free as for a move (7.5, 7.9).
-   - Else, and where its cell has no supply, it joins the other dead agents: heading 0.
+   - Else it takes **a hop of the supply** (8.8): it looks at the 8 cells that lie 3 cells away along the axes and the diagonals, from another random
+     first one on, and goes to the one with the most supply, if that is more than here. The hop is open where the supply passes: its 3 cells are no
+     wall, and dark while light shuts the way. The walk of 7.5 asks more, since it starts at the place in the cell (ADR 0143).
+   - Else **it waits** (ADR 0143). So plasm that has supply is never lost.
 
 4. **Rest**: while no flux runs between foods (8.4), so while s covers fewer than two foods, a tube takes back the flow memory
-   of fresh ground: D ← max(D, D + 0.003 · (0.2 − D)). A starved tube has D ≥ 0.01 again after 17 steps. So the plasm of such a
+   of fresh ground: D ← max(D, D + 0.0004 · (0.2 − D)). A starved tube has D ≥ 0.01 again after 127 steps. So the plasm of such a
    colony does not starve in its tubes, and when foods come back, the net thins as slowly as after a start. Without the
    rule the memory would stand still, and the weak tubes would go on starving.
+5. **Empty tubes close** (ADR 0143). A cell with D < 0.01 that still holds a tube (B ≥ 0.05) starves, and its tube contracts:
+   - **It lets less plasm in.** An agent steps onto it from a cell with D ≥ 0.01 only with the chance D / 0.01. Else it does what it does at a wall: it
+     stays, turns to a random heading and lays no trail. From a cell with D < 0.01 it steps as before, so plasm moves on in a starved tube and leaves it.
+   - **It holds less plasm.** An agent that steps onto it, from anywhere, lays its trail with the chance D / 0.01, with a draw of its own.
+
+   D of a tube is 1e-4 or more, so at least 1 % of the steps pass. Ground with D < 0.01 and without a tube is free. The
+   sensors do not know the rule. The straight line in D is a guess. And the flow memory follows the flux at **0.0004 per step** in
+   place of 0.003 (8.4), so a tube without flux falls from D = 0.2 to 0.01 in 7,489 steps (4.2 h).
+   The trail of a living tube spreads into the cells beside it and holds their B at 0.05 or more. Where D < 0.01 there, they stay closed, a skin of about 5
+   cells. Few agents step into it, and none is born in it. So a net that has thinned grows out only where it smells new food (rule 9).
+
+6. **Every edge keeps its flux** (ADR 0143). This solver runs in place of the one of 8.3, always over 8 neighbours and with the base
+   conductance g0 = **0.005** (`JOINED.base`). The flux q of an edge from a to b is a state in each lane. It follows the drop of
+   the pressure with some inertia, and it holds the weight w of its edge:
+   - s = √Ĝ⁰, the root of the edge conductance without its weight, H(G_a + 1e-5, G_b + 1e-5) (8.1), as a half float;
+   - α = s / (s + 0.002);
+   - q ← α · q + α · s · 0.002 · w · (P_a − P_b);
+   - P_c ← P_c − (Σ out q − Σ in q − σ_c I0 h_c) / (0.56 · 0.002 · Σ_n w_n s_n), with the P_c and the h_c of a site solved
+     together.
+
+   At rest q = w · Ĝ⁰ · (P_a − P_b), so the solution is that of 8.3. Only the way to it differs. The solver of 8.3
+   keeps the drop of the pressure from step to step. A tube whose conductance grows then multiplies its flux, and beside new food the flux
+   ran up to a thousand times what a food gives. Here a change of a tube changes only its friction. Each cell stores the flux of its 4
+   own edges (east, south, south-east, south-west). The 4 lanes of an edge lie in 96 bits: 22 bits per lane and one exponent. The
+   update (8.4) and the stream of the picture read this flux.
+
+   The solver works on blocks of 8 × 8 cells. A block works while a tube lies in it, or in the quarter beside it of one of the 8
+   blocks around it (on a periodic grid: anywhere in one of them). A block at rest costs nothing. **A block at rest and a cell without an
+   edge hold no pressure and no flux.** So a food has a role (8.2) only while its port still conducts after the step: a food whose
+   tube vanishes in the step has none. The 16 iterations of a step run two at a time. P̄ of the sites is taken once for both,
+   and the first pass of a step takes the pressure of the zero point off every cell.
+
+7. **The wall of a tube** (ADR 0143). It has four parts. The first three are in the update (8.4), the last one is in 7.8.
+   - **Shear.** On a tube with roles D ← max(1e-4, D + 0.0004 · (F − D)) with F = min(10, mean of Q² over the 4 lanes / (2² · √max(D, 1e-4))) in
+     place of f(Q). With D as the fourth power of the radius a, the shear at the wall goes with Q / a³, so F = D · (shear / 2)²: the wall grows where the
+     shear is above its level and shrinks where it is below (Marbach et al. 2023). At rest D = (Q / 2)^(4/3), and that is Murray's law. The
+     level 2 was fitted. The limit of 10 is numerics.
+   - **Thickness.** G = B · (0.005 + D) · h on a tube and still 4 B on a tube on food. The thickness h follows the plasm in the tube: h ← h + 0.002 · (H − h), with
+     H = max(0.02, min(1, T_s / 30)²) and T_s the trail after this step's diffusion. A new tube starts with h = H. No field holds h: the update reads it
+     back from G, B and D of the step before. A tube on food has no h, so where a food is erased h starts from the 4 B of the food, 1 at most. A tube with more plasm conducts more, as Poiseuille's law says; the numbers 30, 0.02, 0.002 and the
+     power 2 were fitted.
+   - **The mark.** Every cell whose tube vanishes gets D = 1e-4, not only one with D < 0.01 (8.4).
+   - **Age.** The wall of a cell counts ticks: one in every third step while the cell holds a tube, 500 at most, 0 without a tube. So it is old after 1,500 steps, 50
+     minutes. a = ticks / 500 of the cell and the strain of the agent makes SO⁺ (7.8) smaller: SO⁺ − a · max(0, SO⁺ − 15). In an old tube a sensor
+     reaches at most 15 cells farther than SO, and a strain with a smaller SO⁺ keeps it. This part is an invention.
+
+   The age lies in the lane of the tube body: the memory holds y = B + 2 · ticks. B is y − 2 · ⌊y / 2⌋, and y ≥ 0.05 tells whether a tube is there. At 500 ticks a
+   float32 near y has steps of 6e-5, so B can come back a little below 0.05 in a cell with a tube. So every rule asks y for the tube, never B. And G takes the B
+   that the memory holds, or h would drift.
+
+8. **The wall of a thick tube holds its plasm** (ADR 0143). h of a cell is G / (B · (0.005 + D)), at most 1 (rule 7). From a tube with h > 0.1 an agent steps into a tube
+   with less than ¼ of that h only with the chance 0.05. Else it does what it does at a wall. Ground without a tube is free. A tube on food conducts 4 B, so it counts as
+   thick. The code compares products and no quotients, since a graphics card does not round a quotient as the other does. The rule and its three numbers are an invention;
+   that a tube has a wall is not.
+
+9. **New food smells, and the nearest tube grows an arm to it** (ADR 0143). Code: `smells` in `flow.wgsl` and `flow.frag`, `smellAt`, `leads` and `armHolds` in the agent pass.
+   Each strain has a smell E of 0 to 1,000 on all open ground, also on ground without a tube.
+   - **Which food smells.** One that no tube of s covers. And, while s covers two or more, a covered one whose pressure lies at its limit against the mean of
+     them: its tube does not join it to the others. A food of which no open cell is left has no smell. The held foods of a net are silent.
+   - **How it spreads.** The source of a food is its open cell nearest the centre of the stroke, with a tube or without. At the 3 × 3 cells around it E ← min(1000, E + 0.25), so a food has its full smell after 4,000
+     steps. If a wall or the border closes one of them, the cells at a distance of 2 whose way there is open take part too: the hops are 3 cells long, and else a third of the rows would not smell. Everywhere else, once per
+     step, with a and b the largest E of the two cells 3 cells away along each axis: E ← (a + b − √(2 · 10² − (a − b)²)) / 2 where |a − b| < 10, and else max(a, b) − 10. That is the upwind
+     step of |∇E| = 10 / 3 per cell (Rouy and Tourin 1992), so E falls by 10 per 3 cells in every direction and reaches 300 cells far. A hop counts only
+     if its target and the two cells between are open. Light does not matter. No food smells: E = 0 at once.
+   - **The news.** All tubes pass the news on, closed ones too: N ← the most N of a tube cell 1 or 3 cells away − 1000 · 3 / L_R, at least 0, a hop of 3 cells
+     only through a tube. Only a living tube (D ≥ 0.01) adds what it smells itself: there N ← max(N, E). It falls with the loss of the supply (8.8), so with a reach above 300 cells it falls more slowly than the smell. Ground beside a tube hears it too, and passes nothing on.
+   - **The front.** A living tube cell is a front where its E of the step before is above every N around it. E is the same in blocks of 3 × 3 cells, counted from the source of the food,
+     so a straight edge of a tube has no front, and a tip that reaches into the next block alone is one. A front needs two covered foods, and food itself is no front. A front takes 0.3 I0 from
+     its cell in every lane, as a food with only outflow does (rule 6). So flux runs into the arm and keeps it open.
+   - **What the plasm smells.** S = ⌊E⌋ where E ≥ N, and else 0: only the part of the net that lies nearest smells the food. A sensor in a cell with S > 0 reads A_F · S / 1000 · the strength of
+     the food scent at a food (6.4) more. But the first cell without a tube on the way from the agent to the sensor must smell too, so no agent smells through old slime.
+     The lane w of the memory holds −1 − R − 2 · S. R has steps of 1.2e-4 beside S = 1000, and a hop costs at least 5e-4 (8.8).
+   - **The way is open.** A step into a cell with S > 0 and with at least the S of the cell where it starts enters a closed tube always and lays its whole trail there (rule 5).
+   - **Old slime does not stop the arm.** Where a cell with S > 0 gets a tube, D ← max(D, 0.2).
+   - **The arm has a wall of its own.** Its ticks (rule 7) start at 501 and end at 1,001, so its wall counts as old at once. Until then an agent that stands on more trail than 9.5 steps into an
+     arm cell with less than half of that trail only with the chance 0.05, by the same draw as in rule 8. So the arm stays narrow.
+
+   The organism sends one front to a new food, from its nearest part, and the news goes through its tubes (Schenz 2018; Adamatzky and Jones 2009). Over old slime it
+   goes when food lies ahead (Reid et al. 2012). The other parts are inventions: that ground carries a smell 300 cells far, that a food knows whether it is joined, and all numbers.
 
 - Supply rises toward the nearest covered food. So plasm of a dead end streams through its tube to the body, and the dead
   end empties from its tip.
 - An agent that dies by Random shrinkage is not on its way back.
 - A step of the way back checks walls and light on its 6 cells, but not plasm. So it can cross up to 5 cells of bare ground, for
   example a narrow cut. A hop of the supply crosses 2 (8.8).
-- With a Supply reach of 0, rules 1, 2 and 4 run, and a starved agent joins the other dead agents at once.
+- With a Supply reach of 0 none of these rules runs. The app gives settings with b_T above 0 a Supply reach of 2,200 cells on a grid of
+  896, and in proportion on another one.
 - On trail thinner than 0.45 low levels of a tube there is no supply, also without foods (8.8). An agent there starves with
   the full chance of 0.01.
 - Growth of section 9 does not run: it needs one agent per cell. The colony grows up to its Capacity.
@@ -1258,75 +1352,83 @@ differ in these points:
   sources as variants (`//#if THICK` in `agents.wgsl`, `//#if CROWD` in `diffuse.wgsl`, `#if THICK` in `agents.frag`,
   `#if CROWD` in `diffuse.frag`). They draw in the same order. Without a rule each pass compiles from the lines of the
   code before, except for the six lanes at the end of `Params`.
+- The solver of the joined rules (8.9, rule 6) is a variant on both backends (`//#if JOINED` in `flow.wgsl` and `tubes.wgsl`,
+  `#if JOINED` in `flow.frag` and `tubes.frag`, ADR 0143). WebGPU runs two iterations in a pass, WebGL2 one per draw. **Memory,
+  pressure and flux have the same bits on both** (`joined.solver.gpu.test.ts`). The compilers of a graphics card put sums and products in
+  another order, so both shaders mark each step of the sums, of the wall of a tube (rule 7) and of the smell (rule 9), with `exact()` or `exactly()`. The CPU copy differs in the last bits, because a
+  graphics card does not round a quotient and a root to the nearest number.
 - The joined rules (8.9) and the repellent of slime (6.13) are variants too: `TRAIL`, `BACK` and `REPEL`
   (`src/engine/agent-rules.ts`). They draw in the same order on both backends. Where agents share cells no claim conflicts,
-  so both gave the same number of living agents and of cells with a tube over the scene Living dish to step 1,500.
+  so both give the same number of living agents and of cells with a tube over the scene Living dish to step 1,500 (6 seeds).
 
 - The placement of the cut (7.2) reads the trail in every pass that looks for the spot: on WebGPU `claim`, `settle`,
   `pay` and `reborn`, on WebGL2 the agent pass and the claim points. All read the trail of the step before.
 
-No test compares the bytes of the two backends; the ADRs quote digests of runs made off-line.
+Only the test of this solver compares the bytes of the two backends; the ADRs quote digests of runs made off-line.
 
 ## 13. Tests of the rules
 
 All in `src/engine/sim.gpu.test.ts` on both backends unless another file is named.
 
-| Rule                                    | Test                                                                                                                            |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Order of a step, both orders, step 0    | "the order of a step" (four tests)                                                                                              |
-| Turning (7.4)                           | the agent rule: keeps, turns right, turns left, random turn, all sensors equal                                                  |
-| Moving and walls (7.5)                  | blocked by a wall; a step of 3 and of 8 cells; no slip through a corner                                                         |
-| Walls block sensors (7.3)               | "walls block sensors"; sensor wall check in the extended model only                                                             |
-| The 3 × 3 mean and the decay (6.1, 6.2) | "apply a periodic 3 × 3 mean, then × (1 − decay)"; rounding per order                                                           |
-| The mean window above 3 × 3 (6.1)       | "the mean window (ADR 0046)": windows 3, 5, 15 in wrap, box and dish with walls; `diffuse-reference.test.ts`                    |
-| Mass balance (6.2)                      | "balance mass with deposits"                                                                                                    |
-| Edges and walls in each model (6.3)     | "diffuse trail, food and light at the edges and walls as the CPU reference does"                                                |
-| Jones' one map (6.4)                    | "keep trail + scent − repellent equal to Jones' one trail map"                                                                  |
-| A repellent in the Jones model (6.4)    | "run a repellent in the Jones model as the extended model …"; "move the agents of the Jones model off a repellent source"       |
-| Electrodes (6.2, 6.4, 6.7, 10)          | "the electrode tool (ADR 0047)": the bytes, both lanes against the CPU reference, Tsuda's field, covered food, the line         |
-| Scent plateau and g (6.4)               | the plateau tests in each order; the scent against a CPU reference                                                              |
-| Covered food (6.5)                      | the covered food tests, also WebGL2 without float blending                                                                      |
-| Cut in the fields (6.6)                 | the cut clears the chemicals in the extended model only                                                                         |
-| K (6.8)                                 | turns with saturation against a CPU reference                                                                                   |
-| The slime field (6.9)                   | `slime.gpu.test.ts`: the stamps against the CPU copy; the life time; a reset; the Jones model; `slime-reference.test.ts`        |
-| The Slime tool (6.9)                    | `slime.gpu.test.ts`, "the brush": against the CPU copy; erase, wall and Clear; `engine-env.test.ts`: the repaint, the link      |
-| The amount of slime (6.9)               | `slime.gpu.test.ts`, "the amount of slime": against the CPU copy, step by step; the brush; a reset                              |
-| The film of the slime (design.md, 5)    | `slime.gpu.test.ts`, "the picture": against the CPU copy; no pixel changes with the film off; no byte of the simulation         |
-| The look of the electrodes (design.md)  | `electrode.gpu.test.ts`: the picture against the CPU copy; "of the electrode tool": the bytes of the outlines against it        |
-| One agent per cell (7.6)                | at most one agent per cell, none lost; determinism                                                                              |
-| Tools (7.2)                             | inoculate onto free cells; dead agents only; cut to free cells                                                                  |
-| The cut and a wall, extended (7.2)      | "bring the agents back into their colony": against `cut-reference.ts`; a moving cut; a cut and a wall over the whole colony     |
-| Under a wall, Jones model (7.2, 7.5)    | "agents under a painted wall": each one off the wall at its first open point, with its heading; outside a held cut; beside it   |
-| The cut and a wall with growth (7.1)    | "the cut and a painted wall while growth runs": the agents die, none lands in a closed room; placed with Gf 0 or growth off     |
-| Respawn and the cut (7.2)               | `flow.gpu.test.ts`, "respawn while the cut is held": no birth in the wound, with and without growth; outside it as before       |
-| Growth (9)                              | growth against the CPU copy in each arena; no child between two walls at a corner; intervals; one agent per cell                |
-| The territory (6.10, 7.2, 7.6, 9)       | `territory.gpu.test.ts`: moves, respawn and births only onto it, two strains; the owners and the push in each arena; the start  |
-| The corner of the push (6.10)           | `territory.gpu.test.ts`: no cell across a thin diagonal wall in 40 steps, both strains; `territory.test.ts`: the CPU copy       |
-| The sinks (6.11)                        | `sinks.gpu.test.ts`: rates, sums and state against the CPU copy in each arena with thin walls, the X of walls, births, a carry  |
-| The avoidance of slime (6.11)           | `sinks.gpu.test.ts`: the weights at a weight on slime of 0.3 and 1 and the reaches 2 and 4, against the CPU copy                |
-| The flow with the sinks (8.7)           | `flow-sinks.gpu.test.ts`: memory and pressure against the CPU copy, 2 strains in a dish with walls; a large R; the drift        |
-| The drift `take` (8.7)                  | `flow-sinks.gpu.test.ts`: the turns of 256 agents on and off the tubes against the CPU copy; a shift of the tubes moves no one  |
-| The paid births (9.1)                   | `paid.gpu.test.ts`: keys, rank, P, births, budget against the CPU copy, 2 strains, light; ties; a full budget on slime; below 1 |
-| The start territory (6.10, 10)          | `territory.gpu.test.ts`: the disc in each arena, with walls; `engine-env.test.ts`: the disc of each strain, the restart         |
-| No child onto starved ground (9)        | `flow.gpu.test.ts`: a growth step against the CPU copy with the memory of two strains, box and wrap; `growth-reference.test.ts` |
-| The mark of starved ground (8.4)        | `flow.gpu.test.ts`: a starved tube that vanishes leaves the floor, a fed one keeps its memory; ground recovers by the factor    |
-| The time of the mark (8.4)              | `flow.gpu.test.ts`: eight times the share at a Slime life time of 18 hours; `flow.test.ts`: the share of each life time         |
-| Flow (8)                                | `flow.gpu.test.ts`: both passes against the CPU copy, Kirchhoff, the dead end, the pressure limit, starvation and respawn rates |
-| The flow over 8 neighbours (8.1)        | `flow.gpu.test.ts`: both passes against the CPU copy, base 0.002; a diagonal vein over 8 and 4; no edge past a corner           |
-| Base and flux to the front (8.1, 8.7)   | `flow-sinks.gpu.test.ts`: the flow with the sinks, base 0.002 and k = 2, the drift at k = 2; `sinks.gpu.test.ts`: budget        |
-| The CPU copy over 8 neighbours (8.1)    | `research/front/research.test.ts`: the pressure and Q of the prototype with `stencil=8 solver=app`, to float32                  |
-| Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 7 cases; bytes 127 and 128; under light; tools; births; the sensors       |
-| The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`     |
-| The joined rules (8.9)                  | `joined.gpu.test.ts`: agent by agent against the CPU copy; Rest; walls, light, cuts; both backends; `joined.test.ts`            |
-| The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                |
-| Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link      |
-| The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                  |
-| A colony for each strain (10)           | `engine.gpu.test.ts`: three strains in the Foraging maze start two colonies on the two foods                                    |
-| A flow per strain (7.1, 7.2, 8, 9)      | `flow.gpu.test.ts`: no flux between two strains; starvation, respawn and growth by the memory of the own strain                 |
-| Thick trail, uneven steps (7.8)         | `thick.gpu.test.ts`: agents against the CPU copy; the look ahead over a seam and a wall; the limits of 64 and 8 cells           |
-| The limit of a crowd (6.12)             | `thick.gpu.test.ts`: the trail against the CPU copy in both orders, 0 to 2 passes, with and without covered food                |
-| The gate of shared cells (6.12, 7.8)    | `thick.gpu.test.ts`: no byte changes with one agent per cell or in the Jones model; `params.test.ts`, `pack.test.ts`            |
-| Scale grows with SO                     | the network scale test (Jones 2010, Fig. 10)                                                                                    |
+| Rule                                    | Test                                                                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Order of a step, both orders, step 0    | "the order of a step" (four tests)                                                                                               |
+| Turning (7.4)                           | the agent rule: keeps, turns right, turns left, random turn, all sensors equal                                                   |
+| Moving and walls (7.5)                  | blocked by a wall; a step of 3 and of 8 cells; no slip through a corner                                                          |
+| Walls block sensors (7.3)               | "walls block sensors"; sensor wall check in the extended model only                                                              |
+| The 3 × 3 mean and the decay (6.1, 6.2) | "apply a periodic 3 × 3 mean, then × (1 − decay)"; rounding per order                                                            |
+| The mean window above 3 × 3 (6.1)       | "the mean window (ADR 0046)": windows 3, 5, 15 in wrap, box and dish with walls; `diffuse-reference.test.ts`                     |
+| Mass balance (6.2)                      | "balance mass with deposits"                                                                                                     |
+| Edges and walls in each model (6.3)     | "diffuse trail, food and light at the edges and walls as the CPU reference does"                                                 |
+| Jones' one map (6.4)                    | "keep trail + scent − repellent equal to Jones' one trail map"                                                                   |
+| A repellent in the Jones model (6.4)    | "run a repellent in the Jones model as the extended model …"; "move the agents of the Jones model off a repellent source"        |
+| Electrodes (6.2, 6.4, 6.7, 10)          | "the electrode tool (ADR 0047)": the bytes, both lanes against the CPU reference, Tsuda's field, covered food, the line          |
+| Scent plateau and g (6.4)               | the plateau tests in each order; the scent against a CPU reference                                                               |
+| Covered food (6.5)                      | the covered food tests, also WebGL2 without float blending                                                                       |
+| Cut in the fields (6.6)                 | the cut clears the chemicals in the extended model only                                                                          |
+| K (6.8)                                 | turns with saturation against a CPU reference                                                                                    |
+| The slime field (6.9)                   | `slime.gpu.test.ts`: the stamps against the CPU copy; the life time; a reset; the Jones model; `slime-reference.test.ts`         |
+| The Slime tool (6.9)                    | `slime.gpu.test.ts`, "the brush": against the CPU copy; erase, wall and Clear; `engine-env.test.ts`: the repaint, the link       |
+| The amount of slime (6.9)               | `slime.gpu.test.ts`, "the amount of slime": against the CPU copy, step by step; the brush; a reset                               |
+| The film of the slime (design.md, 5)    | `slime.gpu.test.ts`, "the picture": against the CPU copy; no pixel changes with the film off; no byte of the simulation          |
+| The look of the electrodes (design.md)  | `electrode.gpu.test.ts`: the picture against the CPU copy; "of the electrode tool": the bytes of the outlines against it         |
+| One agent per cell (7.6)                | at most one agent per cell, none lost; determinism                                                                               |
+| Tools (7.2)                             | inoculate onto free cells; dead agents only; cut to free cells                                                                   |
+| The cut and a wall, extended (7.2)      | "bring the agents back into their colony": against `cut-reference.ts`; a moving cut; a cut and a wall over the whole colony      |
+| Under a wall, Jones model (7.2, 7.5)    | "agents under a painted wall": each one off the wall at its first open point, with its heading; outside a held cut; beside it    |
+| The cut and a wall with growth (7.1)    | "the cut and a painted wall while growth runs": the agents die, none lands in a closed room; placed with Gf 0 or growth off      |
+| Respawn and the cut (7.2)               | `flow.gpu.test.ts`, "respawn while the cut is held": no birth in the wound, with and without growth; outside it as before        |
+| Growth (9)                              | growth against the CPU copy in each arena; no child between two walls at a corner; intervals; one agent per cell                 |
+| The territory (6.10, 7.2, 7.6, 9)       | `territory.gpu.test.ts`: moves, respawn and births only onto it, two strains; the owners and the push in each arena; the start   |
+| The corner of the push (6.10)           | `territory.gpu.test.ts`: no cell across a thin diagonal wall in 40 steps, both strains; `territory.test.ts`: the CPU copy        |
+| The sinks (6.11)                        | `sinks.gpu.test.ts`: rates, sums and state against the CPU copy in each arena with thin walls, the X of walls, births, a carry   |
+| The avoidance of slime (6.11)           | `sinks.gpu.test.ts`: the weights at a weight on slime of 0.3 and 1 and the reaches 2 and 4, against the CPU copy                 |
+| The flow with the sinks (8.7)           | `flow-sinks.gpu.test.ts`: memory and pressure against the CPU copy, 2 strains in a dish with walls; a large R; the drift         |
+| The drift `take` (8.7)                  | `flow-sinks.gpu.test.ts`: the turns of 256 agents on and off the tubes against the CPU copy; a shift of the tubes moves no one   |
+| The paid births (9.1)                   | `paid.gpu.test.ts`: keys, rank, P, births, budget against the CPU copy, 2 strains, light; ties; a full budget on slime; below 1  |
+| The start territory (6.10, 10)          | `territory.gpu.test.ts`: the disc in each arena, with walls; `engine-env.test.ts`: the disc of each strain, the restart          |
+| No child onto starved ground (9)        | `flow.gpu.test.ts`: a growth step against the CPU copy with the memory of two strains, box and wrap; `growth-reference.test.ts`  |
+| The mark of starved ground (8.4)        | `flow.gpu.test.ts`: a starved tube that vanishes leaves the floor, a fed one keeps its memory; ground recovers by the factor     |
+| The time of the mark (8.4)              | `flow.gpu.test.ts`: eight times the share at a Slime life time of 18 hours; `flow.test.ts`: the share of each life time          |
+| Flow (8)                                | `flow.gpu.test.ts`: both passes against the CPU copy, Kirchhoff, the dead end, the pressure limit, starvation and respawn rates  |
+| The flow over 8 neighbours (8.1)        | `flow.gpu.test.ts`: both passes against the CPU copy, base 0.002; a diagonal vein over 8 and 4; no edge past a corner            |
+| Base and flux to the front (8.1, 8.7)   | `flow-sinks.gpu.test.ts`: the flow with the sinks, base 0.002 and k = 2, the drift at k = 2; `sinks.gpu.test.ts`: budget         |
+| The CPU copy over 8 neighbours (8.1)    | `research/front/research.test.ts`: the pressure and Q of the prototype with `stencil=8 solver=app`, to float32                   |
+| Light shuts the way (7.9)               | `door.gpu.test.ts`: agent for agent as beside a wall, 7 cases; bytes 127 and 128; under light; tools; births; the sensors        |
+| The supply from the foods (8.8)         | `door.gpu.test.ts`: against the CPU copy; starving; the flow bit for bit; `supply.test.ts`; paid births: `paid.gpu.test.ts`      |
+| The joined rules (8.9)                  | `joined.body.gpu.test.ts`: agent by agent against the CPU copy; the walls of tubes; the way home; Rest; light; `joined.test.ts`  |
+| The solver of the joined rules (8.9)    | `joined.solver.gpu.test.ts`: 20 steps against the CPU copy; Kirchhoff; blocks at rest; Reset; `flux.test.ts`                     |
+| The smell of new food (8.9, rule 9)     | `joined.solver.gpu.test.ts`: 30 steps and any state, as the CPU copy; the reach; one front; `joined.body.gpu.test.ts`: the plasm |
+| The wall of a tube (8.9, rule 7)        | `joined.solver.gpu.test.ts`: every kind of tube against the CPU copy; `joined.test.ts`; its picture: `tubes.gpu.test.ts`         |
+| The repellent of slime (6.13)           | `repel.gpu.test.ts`: the field to the last bit against the CPU copy; the sensors; both backends; `repel.test.ts`                 |
+| Food sites (8.2)                        | `sites.test.ts`: strokes and cells; `flow.gpu.test.ts`: a drag is one site, ports, two strains, touching dabs, an old link       |
+| The unit of the trail (8.1)             | `flow.test.ts`: κ, and the levels at Jones' decay; `flow.gpu.test.ts`: a tube on a weak trail that decays fast                   |
+| A colony for each strain (10)           | `engine.gpu.test.ts`: three strains in the Foraging maze start two colonies on the two foods                                     |
+| A flow per strain (7.1, 7.2, 8, 9)      | `flow.gpu.test.ts`: no flux between two strains; starvation, respawn and growth by the memory of the own strain                  |
+| Thick trail, uneven steps (7.8)         | `thick.gpu.test.ts`: agents against the CPU copy; the look ahead over a seam and a wall; the limits of 64 and 8 cells            |
+| The limit of a crowd (6.12)             | `thick.gpu.test.ts`: the trail against the CPU copy in both orders, 0 to 2 passes, with and without covered food                 |
+| The gate of shared cells (6.12, 7.8)    | `thick.gpu.test.ts`: no byte changes with one agent per cell or in the Jones model; `params.test.ts`, `pack.test.ts`             |
+| Scale grows with SO                     | the network scale test (Jones 2010, Fig. 10)                                                                                     |
 
 `flow-sinks.gpu.test.ts` tests the flow with the rules of stage 4 (ADR 0070) on both backends: 5 steps of the memory
 and the pressure of two strains in a dish with walls against the CPU copy, one with a covered port and one whose tube

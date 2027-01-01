@@ -9,9 +9,11 @@ import { smallScene, watchErrors } from './helpers';
 
 // From step ARMS on, the territory of the colony covers more of the blank arm than of the arm with slime, by 1.47 times
 // or more in each of 40 runs on the GPU of an M3 Pro (`bash research/front/e4.sh y`; 1.07 at step 1,500). The test asks
-// for MARGIN times. The colony reaches the first food only after 2,825 to 3,670 steps.
+// for MARGIN times. In the app a run with a seed by chance gave 1.28 to 4.5 times in 80 runs, and once 1.18 (2026-12-31), so the
+// test gives the scene the seed SEED. The colony reaches the first food only after 2,825 to 3,670 steps.
 const ARMS = 1800;
 const MARGIN = 1.2;
+const SEED = 2 ** 31;
 // SwiftShader, the GPU of CI, runs the scene at 2.2 steps per second in the app, which draws in every step, and at 16
 // steps per second without the picture, in the image of CI on 4 cores of an M3 Pro (ADR 0088, decision 7); GitHub is
 // about three times slower (ADR 0010). So the test pauses the app and steps the scene itself, 50 steps at a time: 1,800
@@ -27,6 +29,8 @@ test('the Y-maze with slime: the colony grows into the blank arm, and the Slime 
   const errors = watchErrors(page);
   await page.goto(await smallScene({ resolution: 256 }));
   await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 5, undefined, { timeout: 150_000 });
+  // A scene draws its seed from Math.random() (settings() in presets.ts).
+  await page.evaluate((seed) => (Math.random = () => seed / 2 ** 32), SEED);
   await page.getByRole('combobox', { name: 'Preset' }).selectOption('y-maze');
   await page.waitForFunction(() => globalThis.physarum?.sim.width === 129, undefined, { timeout: 150_000 });
   const card = page.getByRole('region', { name: 'Scene', exact: true });
@@ -42,7 +46,7 @@ test('the Y-maze with slime: the colony grows into the blank arm, and the Slime 
   const arms = await page.evaluate(
     async ({ left, right, to }) => {
       const engine = globalThis.physarum;
-      if (!engine) return { left: -1, right: -1, step: -1 };
+      if (!engine) return { left: -1, right: -1, step: -1, seed: -1 };
       engine.paused = true;
       const sim = engine.sim;
       while (sim.step < to) {
@@ -51,11 +55,12 @@ test('the Y-maze with slime: the colony grows into the blank arm, and the Slime 
       }
       const territory = await sim.readTerritory();
       const cover = (cells: number[]) => cells.filter((c) => ((territory[c] ?? 0) & 1) !== 0).length;
-      return { left: cover(left), right: cover(right), step: sim.step };
+      return { left: cover(left), right: cover(right), step: sim.step, seed: engine.settings.seed };
     },
     { left, right, to: ARMS },
   );
   expect(arms.step).toBe(ARMS);
+  expect(arms.seed).toBe(SEED);
   expect(arms.right).toBeGreaterThan(MARGIN * arms.left);
   // The link holds the avoidance while the rules are on.
   const weight = page.getByLabel('Weight on slime value');

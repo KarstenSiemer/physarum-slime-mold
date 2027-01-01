@@ -1,5 +1,5 @@
 // Single source of truth for every parameter: UI controls, URL validation and GPU packing read this.
-import { joinedOn } from '../engine/joined';
+import { growsOnTrail, joinedOn } from '../engine/joined';
 import type { EnvTool } from '../engine/types';
 
 export const MAX_STRAINS = 4;
@@ -45,7 +45,7 @@ export const strainSpec = {
   sensorAdd: {
     label: 'Extra sensor distance',
     unit: 'cells',
-    help: 'Only where agents share a cell: in Slime mold, and in Extended without One agent per cell. On thick trail the sensors of an agent lie this many cells farther ahead. On bare ground they keep the Sensor distance. In between the extra distance grows slowly at first: at half of Thick trail it is an eighth. So an agent looks near at a thin edge and far in a thick tube. Only the strain’s own trail counts. The sensors never lie farther than 64 cells away. 0 turns it off.',
+    help: 'Only where agents share a cell: in Slime mold, and in Extended without One agent per cell. On thick trail the sensors of an agent lie this many cells farther ahead. On bare ground they keep the Sensor distance. In between the extra distance grows slowly at first: at half of Thick trail it is an eighth. So an agent looks near at a thin edge and far in a thick tube. Only the strain’s own trail counts. The sensors never lie farther than 64 cells away. In Slime mold a tube older than 50 minutes allows 15 cells at most, which is an invention of this app. 0 turns it off.',
     min: 0,
     max: 63,
     step: 0.5,
@@ -441,7 +441,7 @@ export const globalSpec = {
   // scene with the flow. The panel shows it below Flow strength, and the scene Crown of veins has 0.002 (ADR 0087).
   flowBase: {
     label: 'Base conductance',
-    help: 'Only the extended model has this setting, and only with Flow in the tubes. The conductivity of a cell with a tube is its tube body times the sum of this value and its flow memory. The flow memory grows where much flux runs. So at a low value a tube with much flux conducts far better than the thin sheet beside it, and the flux gathers in fewer veins. At a high value the sheet carries more of the flux. 0.02 is the value of the model. With the rules of the growth front, the flow over 8 neighbours and twice the flux to the front, 0.002 gives a growing colony a few main veins that fork toward its rim, as in the scene Crown of veins.',
+    help: 'Only the extended model has this setting, and only with Flow in the tubes. The conductivity of a cell with a tube is its tube body times the sum of this value and its flow memory. The flow memory grows where much flux runs. So at a low value a tube with much flux conducts far better than the thin sheet beside it, and the flux gathers in fewer veins. At a high value the sheet carries more of the flux. 0.02 is the default. Slime mold always has 0.005. With the rules of the growth front, the flow over 8 neighbours and twice the flux to the front, 0.002 gives a growing colony a few main veins that fork toward its rim, as in the scene Crown of veins.',
     min: 0.001,
     max: 0.1,
     step: 0.0001,
@@ -461,16 +461,16 @@ export const globalSpec = {
   supplyReach: {
     label: 'Supply reach',
     unit: 'cells',
-    help: 'Jones does not have this setting, and it needs Flow in the tubes. It is an invention of this app: no paper gives such a rule. Plasm that no way of plasm joins to a food within this many cells starves. Each food that the colony covers gives full supply. From there the supply goes through the plasm, 3 cells in each step, and it falls with every step on its way, much faster where the trail is thin. Plasm without supply starves with the full chance, and nothing is born there. After a cut the supply of the part that is cut off runs out in about a third of this many steps, and then its agents die within a few hundred steps, at half that speed with Growth on the trail. While the colony covers no food, all of its plasm has supply. At 0, the default, the rule is off. The value must be larger than the longest way from a food along the plasm, or the far end of the colony dies too. The scenes with light switches have 900, the scene Living dish has 2,200, and with another grid the app sets the value that fits it. A piece of a real slime mold lives much longer: it can go on for days.',
+    help: 'Jones does not have this setting, and it needs Flow in the tubes. It is an invention of this app: no paper gives such a rule. Plasm that no way of plasm joins to a food within this many cells starves. Each food that the colony covers gives full supply. From there the supply goes through the plasm, 3 cells in each step, and it falls with every step on its way, much faster where the trail is thin. Plasm without supply starves with the full chance, and nothing is born there. After a cut the supply of the part that is cut off runs out in about a third of this many steps, and then its agents die within a few hundred steps, at half that speed with Growth on the trail. While the colony covers no food, all of its plasm has supply. At 0, the default, the rule is off; Slime mold always has it. The value must be larger than the longest way from a food along the plasm, or the far end of the colony dies too. The scenes with light switches have 900, the scene Living dish has 2,200, and with another grid the app sets the value that fits it. A piece of a real slime mold lives much longer: it can go on for days.',
     min: 0,
     max: 6000,
     step: 50,
   },
-  // The joined rules of the body (ADR 0133; engine/joined.ts): one setting for four rules, because they were measured as one
+  // The joined rules of the body (ADR 0133; engine/joined.ts): one setting for five rules, because they were measured as one
   // set. 0 is the code before.
   trailGrowth: {
     label: 'Growth on the trail',
-    help: 'Only Slime mold has this setting. It is an invention of this app: no paper gives such a rule. In each step every dead agent picks a random cell. If plasm of its strain lies there and the ground is not starved, it comes to life with this chance. So the colony grows where it already is, up to its Capacity. Light stops growth makes the chance smaller on a lit cell. The setting turns on three more rules. Plasm starves at half the speed. With a Supply reach, plasm that would starve streams back through its tube toward the food and lives again where flow passes, so a dead end empties from its tip, as in the real slime mold. How it finds its way is an invention too. And while the colony covers fewer than two foods, its tubes recover and do not starve, since no flow then says which ones it needs. That is also an invention. The choice Extended turns all four off. The scene Living dish has 0.01.',
+    help: 'Only Slime mold has this setting. It is an invention of this app: no paper gives such a rule. In each step every dead agent picks a random cell. If plasm of its strain lies there and the ground is not starved, it comes to life with this chance. So the colony grows where it already is, up to its Capacity. Light stops growth makes the chance smaller on a lit cell. The setting turns on the other rules of Slime mold too. Plasm starves at half the speed. Plasm that would starve streams back through its tube toward the food and lives again where flow passes or on food, so a dead end empties from its tip, as in the real slime mold. How it finds its way is an invention too. Such a tube closes: plasm goes out, and the longer it has no flow, the less comes in. In the real slime mold such tubes close and shrink until they are gone. New food smells up to 300 cells far, and the tube opens where the plasm smells it, so one arm grows to the food, as in the real one. That smell is an invention. Tubes have walls. A tube grows where the plasm streams hard along its wall and shrinks where it streams little, and a tube with more plasm conducts more. That copies the real slime mold, but its numbers are fitted. Three things about the walls are inventions: the wall of a thick tube lets little plasm step into a much thinner one, a new arm has a wall of its own at once, and the agents in an old tube look less far ahead. A tube starves after about 4 hours without flow (7,500 steps), a time that this app chose. And while the colony covers fewer than two foods, its tubes recover and do not starve, since no flow then says which ones it needs. That is also an invention. The choice Extended turns all of them off. The scene Living dish has 0.01.',
     min: 0,
     max: 0.02,
     step: 0.001,
@@ -653,7 +653,7 @@ export const coveredFoodHelp = {
 /** Help for the switch "Flow in the tubes" (ADR 0029); Learn → Controls lists it with the sliders. */
 export const flowHelp = {
   label: 'Flow in the tubes',
-  help: 'Slime mold always has this rule, and Extended has a switch for it. It follows the slime mold: a tube that carries much flow gets thicker, and a tube with little flow decays. Each food that the colony covers gives or takes a fixed flux, and as many foods give as take. The flux runs through the tubes from the foods that give to the foods that take (Kirchhoff’s law, as in the model of Tero, Kobayashi and Nakagaki). Each strain is a slime mold of its own and has its own flow: its flux runs only through its own tubes, between the foods that it covers. With two foods, the first one gives and the other takes. With more, the app draws again every ten minutes of model time which foods give and which take. Each cell remembers the flux that passed it. Where that memory is low, the tube starves: its agents die. With Growth and shrinkage they do not divide there, and no child is born there. A tube without any flux starves after about half an hour of model time. The ground that it leaves stays closed for children for about six tenths of the Slime life time: for 3.7 days of model time at 144 hours. This ends the growth of most scenes: after its peak a colony loses the tubes that carry no flux, and it cannot grow back onto their ground. A shorter Slime life time lets it grow back sooner. Where the memory is high, dead agents come back to life, so the tube gets wider. Thirty steps are one minute of model time. With two foods, one thick tube along a short route remains. With many foods, a network with loops remains. While the colony covers fewer than two foods, no flux runs between foods, and the memory stays as it is. On fresh ground few agents starve: without Growth and shrinkage, half of a colony is gone after about 8 hours of model time. In the picture small grains move in each tube with the flow of the plasm, and they move faster where the flow is faster. They go back and forth, as the plasm of the real slime mold does about every 2 minutes; the model holds only the mean flow, so this swing is in the picture alone. The grains show with Draw the tubes by their flow on or off, in every style but Agents only. The rule costs time: the app solves the pressure in the tubes with 16 passes over the grid at each step, for each strain.',
+  help: 'Slime mold always has this rule, and Extended has a switch for it. It follows the slime mold: a tube that carries much flow gets thicker, and a tube with little flow decays. Each food that the colony covers gives or takes a fixed flux, and as many foods give as take. The flux runs through the tubes from the foods that give to the foods that take (Kirchhoff’s law, as in the model of Tero, Kobayashi and Nakagaki). Each strain is a slime mold of its own and has its own flow: its flux runs only through its own tubes, between the foods that it covers. With two foods, the first one gives and the other takes. With more, the app draws again every ten minutes of model time which foods give and which take. Each cell remembers the flux that passed it. Where that memory is low, the tube starves: its agents die. With Growth and shrinkage they do not divide there, and no child is born there. A tube without any flux starves after about half an hour of model time, on Slime mold after about 4 hours. The ground that it leaves stays closed for children for about six tenths of the Slime life time: for 3.7 days of model time at 144 hours. This ends the growth of most scenes: after its peak a colony loses the tubes that carry no flux, and it cannot grow back onto their ground. A shorter Slime life time lets it grow back sooner. Where the memory is high, dead agents come back to life, so the tube gets wider. Thirty steps are one minute of model time. With two foods, one thick tube along a short route remains. With many foods, a network with loops remains. While the colony covers fewer than two foods, no flux runs between foods, and the memory stays as it is. On fresh ground few agents starve: without Growth and shrinkage, half of a colony is gone after about 8 hours of model time. In the picture small grains move in each tube with the flow of the plasm, and they move faster where the flow is faster. They go back and forth, as the plasm of the real slime mold does about every 2 minutes; the model holds only the mean flow, so this swing is in the picture alone. The grains show with Draw the tubes by their flow on or off, in every style but Agents only. The rule costs time: the app solves the pressure in the tubes with 16 passes over the grid at each step, for each strain.',
   ref: 'Tero, Kobayashi and Nakagaki 2007, J. Theor. Biol. 244: 553; Tero et al. 2010, Science 327: 439; Marbach et al. 2023, eLife 12: e78100',
 } as const;
 
@@ -929,7 +929,8 @@ export function reachOn(reach: number, from: number, to: number): number {
 
 /**
  * The names of the rules that Slime mold fixes and that these settings hold in another way. A link from before the three
- * choices can hold them, and it keeps them (ADR 0136). The panel names them, as it shows no control for them.
+ * choices can hold them, and it keeps them (ADR 0136). The panel names them, as it shows no control for them. The
+ * neighbours and the base conductance of the flow are not here: Slime mold has its own and reads no setting (ADR 0143).
  */
 export function offJoined(s: Settings): string[] {
   const { fixed } = JOINED_MODEL;
@@ -939,8 +940,6 @@ export function offJoined(s: Settings): string[] {
     [s.trailSaturation !== fixed.trailSaturation, globalSpec.trailSaturation.label],
     [s.shrink !== fixed.shrink, globalSpec.shrink.label],
     [s.coveredFood !== fixed.coveredFood, coveredFoodHelp.label],
-    [s.flowEdges !== fixed.flowEdges, flowEdgesHelp.label],
-    [s.flowBase !== fixed.flowBase, globalSpec.flowBase.label],
     [s.flowFull !== fixed.flowFull, globalSpec.flowFull.label],
   ] as const;
   return ruleSet(s) === 'joined' ? names.flatMap(([off, name]) => (off ? [name] : [])) : [];
@@ -1250,8 +1249,17 @@ export function constrain(s: Settings): Settings {
   const limits = growthLimits(s);
   const same = density === s.density && strains === s.strains && growth === s.growth && limits === undefined;
   const out = same ? s : { ...s, density, strains, growth, ...limits };
-  if (out.model !== 'jones') return asExtended(out);
-  return jonesFits(out) ? asJones(out) : asExtended({ ...out, model: 'extended' });
+  if (out.model !== 'jones') return withReach(asExtended(out));
+  return jonesFits(out) ? asJones(out) : withReach(asExtended({ ...out, model: 'extended' }));
+}
+
+/**
+ * The joined rules need the supply (ADR 0143). A link that grows on the trail without a Supply reach gets the one of the
+ * model for its grid: without it the link would run on Extended, where nothing grows.
+ */
+function withReach(s: Settings): Settings {
+  if (!growsOnTrail(s) || joinedOn(s)) return s;
+  return { ...s, supplyReach: reachOn(JOINED_MODEL.start.supplyReach, JOINED_MODEL.side, longSide(s)) };
 }
 
 /** The 3 × 3 mean window: the window of Jones 2010, and the only one of the extended model (ADR 0046). */

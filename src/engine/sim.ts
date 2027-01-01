@@ -5,6 +5,8 @@ import { traceOn } from './exposure-trace';
 import { at } from './at';
 import { outlineBox, ownHeldEverywhere, paintBox, paintSegments, type Rect } from './brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from './flow';
+import { FLUX_WORDS, packedCells, unpackedCells } from './flux';
+import { joinedOn } from './joined';
 import {
   CLEAR_TILE,
   growthOn,
@@ -28,6 +30,7 @@ import brushWgsl from './shaders/brush.wgsl?raw';
 import common from './shaders/common.wgsl?raw';
 import diffuseWgsl from './shaders/diffuse.wgsl?raw';
 import flowWgsl from './shaders/flow.wgsl?raw';
+import fluxWgsl from './shaders/flux.wgsl?raw';
 import growthWgsl from './shaders/growth.wgsl?raw';
 import initWgsl from './shaders/init.wgsl?raw';
 import paintWgsl from './shaders/paint.wgsl?raw';
@@ -102,9 +105,12 @@ interface GrowthBuffers {
  * (flow memory, tube body, conductivity, roles) in two textures that the update pass writes in turn, the pressure of
  * the four lanes in three textures (the one in work, the one before as momentum, the one that an iteration writes), and
  * the uniform block of the passes. Every strain has a flow of its own (ADR 0031): each texture has a layer per strain,
- * and each strain has its uniform block.
+ * and each strain has its uniform block. With the joined rules `solver` holds the pressure, and the three textures of it
+ * do not exist (ADR 0143).
  */
 interface FlowState {
+  /** Whether the state is the one of the joined rules (joined.ts joinedOn()). */
+  joined: boolean;
   /** The strains of the settings that the state was made for: the layers of every texture. */
   strains: number;
   memory: Pair<GPUTexture>;
@@ -119,15 +125,40 @@ interface FlowState {
   pressureViews: GPUTextureView[][];
   /** Per strain: the uniform block of its passes (flow.ts packFlow()). */
   uniforms: GPUBuffer[];
-  /** Per strain and site (FLOW_SITES per strain): the port of this step and of the step before (flow.wgsl `ports`). */
+  /** The lists of ports: one per strain, and with the joined rules one of the sources of the smell (flow.wgsl sourceOf()). */
+  lists: number;
+  /** Per list and site (FLOW_SITES per list): the port of this step and of the step before (flow.wgsl `ports`). */
   ports: GPUBuffer;
   /** The cells of the sites (flow.wgsl `siteCells`), made again when the list outgrows it (foodSites()). */
   cells: GPUBuffer;
-  /** Per strain and block of `cells`: the first entry that covers its site (flow.wgsl `blockHits`), with `cells`. */
+  /** Per list and block of `cells`: the first entry that covers its site (flow.wgsl `blockHits`), with `cells`. */
   hits: GPUBuffer;
   /** Whether `cells` holds the cells of the sites of now. */
   cellsCurrent: boolean;
+  solver?: SolverState;
 }
+/** The layer of a strain in a texture with a layer per strain. */
+const layer = (t: GPUTexture, strain: number) =>
+  t.createView({ dimension: '2d', baseArrayLayer: strain, arrayLayerCount: 1 });
+
+/**
+ * The state of the solver of the joined rules (flow.wgsl `//#if JOINED`, ADR 0143), JOINED_FLOW_BYTES_PER_CELL of
+ * sizing.ts with the memory. Per strain two copies of the pressure and of the flux of every edge, and the roots of the
+ * conductances. The first copy holds the state between two steps. Once for all strains: the marks and the lists of the
+ * blocks at work. And two textures of the smell of new food and its signal, 2 values per cell and a layer per strain, that the
+ * update writes in turn, as the memory.
+ */
+interface SolverState {
+  smell: Pair<GPUTexture>;
+  /** Per strain: its layer of each texture of the smell. */
+  smellViews: Pair<GPUTextureView>[];
+  pressure: Pair<GPUBuffer>[];
+  flux: Pair<GPUBuffer>[];
+  roots: GPUBuffer[];
+  marks: GPUBuffer;
+  order: GPUBuffer;
+}
+const solverBuffers = (s: SolverState) => [...s.pressure.flat(), ...s.flux.flat(), ...s.roots, s.marks, s.order];
 /**
  * The territory of each strain and the owners (ADR 0068; territory.wgsl), while the rules of stage 4 run: two
  * textures of one byte per cell, 4 cells per texel, that the push writes in turn, and the owners, 4 cells to a word.
@@ -582,14 +613,15 @@ export class Simulation implements Sim {
     // The trail of the view: one of the pair, or the view's third.
     const from = trail === this.trail[0] ? 0 : trail === this.trail[1] ? 1 : 2;
     const trailView = from === 2 ? this.ensureViewThird().trailView : this.trailViews[from];
-    const k = this.kernels.tubes();
+    const joined = flow.solver !== undefined;
+    const k = this.kernels.tubes(joined);
     const groups = [Math.ceil(this.width / TUBE_TILE), Math.ceil(this.height / TUBE_TILE)] as const;
     const enc = this.device.createCommandEncoder();
     const pass = enc.beginComputePass();
     pass.setPipeline(k.roots);
     pass.setBindGroup(
       0,
-      this.bind(`tubeRoots${this.flowM}`, k.roots, [
+      this.bind(`tubeRoots${this.flowM}${joined ? '-joined' : ''}`, k.roots, [
         this.params,
         null,
         this.shapeBuffer,
@@ -601,7 +633,7 @@ export class Simulation implements Sim {
     pass.setPipeline(k.picture);
     pass.setBindGroup(
       0,
-      this.bind(`tubePicture${from}`, k.picture, [
+      this.bind(`tubePicture${from}${joined ? '-joined' : ''}`, k.picture, [
         this.params,
         trailView,
         this.shapeBuffer,
@@ -623,15 +655,19 @@ export class Simulation implements Sim {
     this.syncShape();
     this.writeParams();
     const stream = this.ensureStream();
-    // Over 8 neighbours the stream follows the 8 edges of the flow, and it reads the wall bytes (ADR 0086).
-    const eight = flowEight(this.settings);
-    const pipeline = eight ? this.kernels.tubeStreamEight() : this.kernels.tubeStream();
+    // Over 8 neighbours the stream follows the 8 edges of the flow, and it reads the wall bytes (ADR 0086). With the joined
+    // rules it reads the flux of the solver in place of the pressure (ADR 0143): a buffer per strain, and the one of the
+    // first strain for a strain that is not there.
+    const { solver } = flow;
+    const eight = solver !== undefined || flowEight(this.settings);
+    const pipeline = this.kernels.tubeStream(eight, solver !== undefined);
+    const flux = solver ? [0, 1, 2, 3].map((s) => (solver.flux[s] ?? at(solver.flux, 0))[0]) : [];
     const enc = this.device.createCommandEncoder();
     const pass = enc.beginComputePass();
     pass.setPipeline(pipeline);
     pass.setBindGroup(
       0,
-      this.bind(`tubeStream${this.flowM}${String(this.flowP)}${eight ? '-e8' : ''}`, pipeline, [
+      this.bind(`tubeStream${this.flowM}${String(this.flowP)}${solver ? '-joined' : eight ? '-e8' : ''}`, pipeline, [
         this.params,
         null,
         eight ? this.shapeBuffer : null,
@@ -639,8 +675,9 @@ export class Simulation implements Sim {
         null,
         null,
         null,
-        at(flow.pressureArrays, this.flowP),
+        solver ? null : at(flow.pressureArrays, this.flowP),
         stream.streamView,
+        ...flux,
       ]),
     );
     pass.dispatchWorkgroups(Math.ceil(this.width / TUBE_TILE), Math.ceil(this.height / TUBE_TILE));
@@ -1035,7 +1072,7 @@ export class Simulation implements Sim {
   private siteCells(flow: FlowState) {
     const { cells } = this.sites;
     if (!flow.cellsCurrent) {
-      const hits = (cells.length / SITE_BLOCK) * flow.strains * 4;
+      const hits = (cells.length / SITE_BLOCK) * flow.lists * 4;
       if (flow.cells.size < cells.byteLength || flow.hits.size < hits) {
         flow.cells.destroy();
         flow.hits.destroy();
@@ -1052,11 +1089,13 @@ export class Simulation implements Sim {
 
   /**
    * The textures and the uniform blocks of the flow, made at their first use (sizing.ts FLOW_BYTES_PER_CELL), with a
-   * layer and a block per strain of the settings (ADR 0031). Settings with another number of strains get a new state.
+   * layer and a block per strain of the settings (ADR 0031). Settings with another number of strains get a new state, and
+   * so do settings that turn the joined rules on or off: their solver has a state of its own (ADR 0143).
    */
   private ensureFlow(): FlowState {
     const strains = flowStrains(this.settings);
-    if (this.flow && this.flow.strains !== strains) this.dropFlow();
+    const joined = joinedOn(this.settings);
+    if (this.flow && (this.flow.strains !== strains || this.flow.joined !== joined)) this.dropFlow();
     if (!this.flow) {
       const usage =
         GPUTextureUsage.TEXTURE_BINDING |
@@ -1067,13 +1106,15 @@ export class Simulation implements Sim {
       const size = [this.width, this.height, strains];
       const make = () => this.device.createTexture({ size, format: 'rgba32float', usage });
       const whole = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
-      const layer = (t: GPUTexture, strain: number) =>
-        t.createView({ dimension: '2d', baseArrayLayer: strain, arrayLayerCount: 1 });
       const each = <T>(of: (strain: number) => T) => Array.from({ length: strains }, (_, strain) => of(strain));
       const memory: Pair<GPUTexture> = [make(), make()];
-      const pressure = [make(), make(), make()];
+      const pressure = joined ? [] : [make(), make(), make()];
+      // The joined rules also look for the source of the smell of each food (flow.wgsl sourceOf()).
+      const lists = strains + (joined ? 1 : 0);
       this.flow = {
+        joined,
         strains,
+        lists,
         memory,
         memoryArrays: [whole(memory[0]), whole(memory[1])],
         memoryViews: each((strain): Pair<GPUTextureView> => [layer(memory[0], strain), layer(memory[1], strain)]),
@@ -1084,12 +1125,13 @@ export class Simulation implements Sim {
           this.device.createBuffer({ size: FLOW_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
         ),
         ports: this.device.createBuffer({
-          size: FLOW_SITES * strains * 8,
+          size: FLOW_SITES * lists * 8,
           usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         }),
         cells: this.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }),
         hits: this.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }),
         cellsCurrent: false,
+        ...(joined ? { solver: this.makeSolver(strains, usage) } : {}),
       };
       const enc = this.device.createCommandEncoder();
       this.clearFlow(enc, this.flow);
@@ -1098,13 +1140,40 @@ export class Simulation implements Sim {
     return this.flow;
   }
 
-  /** The start of the flow of every strain: every cell with the memory of fresh ground, no tube, no pressure. */
+  /** `usage`: that of the textures of the flow. */
+  private makeSolver(strains: number, usage: GPUTextureUsageFlags): SolverState {
+    const cells = this.width * this.height;
+    const blocks = Math.ceil(this.width / FLOW_GROUP) * Math.ceil(this.height / FLOW_GROUP);
+    const make = (size: number, more = 0) => {
+      const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC | more;
+      return this.device.createBuffer({ size, usage });
+    };
+    const each = <T>(of: (strain: number) => T) => Array.from({ length: strains }, (_, strain) => of(strain));
+    const size = [this.width, this.height, strains];
+    const smell = [0, 1].map(() => this.device.createTexture({ size, format: 'rg32float', usage })) as Pair<GPUTexture>;
+    return {
+      smell,
+      smellViews: each((strain): Pair<GPUTextureView> => [layer(smell[0], strain), layer(smell[1], strain)]),
+      pressure: each((): Pair<GPUBuffer> => [make(cells * 16), make(cells * 16)]),
+      flux: each((): Pair<GPUBuffer> => [make(cells * FLUX_WORDS * 4), make(cells * FLUX_WORDS * 4)]),
+      roots: each(() => make(cells * 8)),
+      marks: make(blocks * (1 + strains) * 4),
+      // 8 words of sizes and counts, then the two lists (flow.wgsl LISTS).
+      order: make((8 + 2 * blocks) * 4, GPUBufferUsage.INDIRECT),
+    };
+  }
+
+  /** The start of the flow of every strain: every cell with the memory of fresh ground, no tube, pressure, flux or smell. */
   private clearFlow(enc: GPUCommandEncoder, flow: FlowState) {
     const clear = (view: GPUTextureView, clearValue: number[]) => {
       enc.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue }] }).end();
     };
     for (const view of flow.memoryViews.flat()) clear(view, [FLOW.fresh, 0, 0, 0]);
     for (const view of flow.pressureViews.flat()) clear(view, [0, 0, 0, 0]);
+    if (flow.solver) {
+      for (const b of solverBuffers(flow.solver)) enc.clearBuffer(b);
+      for (const view of flow.solver.smellViews.flat()) clear(view, [0, 0, 0, 0]);
+    }
     // No site has a port yet, nor had one in a step before.
     this.device.queue.writeBuffer(flow.ports, 0, new Int32Array(flow.ports.size / 4).fill(-1));
     this.flowM = 0;
@@ -1116,6 +1185,7 @@ export class Simulation implements Sim {
     if (!this.flow) return;
     for (const t of [...this.flow.memory, ...this.flow.pressure]) t.destroy();
     for (const b of [...this.flow.uniforms, this.flow.ports, this.flow.cells, this.flow.hits]) b.destroy();
+    if (this.flow.solver) for (const b of [...solverBuffers(this.flow.solver), ...this.flow.solver.smell]) b.destroy();
     this.flow = undefined;
     for (const key of [...this.bindCache.keys()]) if (key.includes('flow')) this.bindCache.delete(key);
     this.forgetTubes();
@@ -1153,9 +1223,13 @@ export class Simulation implements Sim {
   /** For tests: replaces the pressure of the flow of a strain, as writeFlow() replaces its memory. */
   writePressure(data: Float32Array, strain = 0) {
     if (!flowOn(this.settings) || strain >= flowStrains(this.settings)) return;
-    const texture = at(this.ensureFlow().pressure, this.flowP);
-    const size = [this.width, this.height];
-    this.device.queue.writeTexture({ texture, origin: [0, 0, strain] }, data, { bytesPerRow: this.width * 16 }, size);
+    const { solver, pressure } = this.ensureFlow();
+    if (solver) this.device.queue.writeBuffer(at(solver.pressure, strain)[0], 0, data);
+    else {
+      const texture = at(pressure, this.flowP);
+      const size = [this.width, this.height];
+      this.device.queue.writeTexture({ texture, origin: [0, 0, strain] }, data, { bytesPerRow: this.width * 16 }, size);
+    }
     // The grains show the stream of the plasm (ADR 0034, ADR 0095).
     this.changed();
     this.revision++;
@@ -1164,7 +1238,46 @@ export class Simulation implements Sim {
   /** For tests: the pressure of the four lanes of the flow of a strain, 4 values per cell; empty as readFlow(). */
   async readPressure(strain = 0): Promise<Float32Array> {
     if (!this.flow || !this.flowHolds(strain)) return new Float32Array(0);
-    return readTexture(this.device, at(this.flow.pressure, this.flowP), 4, strain);
+    const { solver, pressure } = this.flow;
+    if (solver) return new Float32Array(await readBuffer(this.device, at(solver.pressure, strain)[0]));
+    return readTexture(this.device, at(pressure, this.flowP), 4, strain);
+  }
+
+  /** For tests: the flux of the edges that the solver of the joined rules keeps (types.ts); empty without these rules. */
+  async readFlux(strain = 0): Promise<Float32Array> {
+    if (!this.flow?.solver || !this.flowHolds(strain)) return new Float32Array(0);
+    return unpackedCells(new Uint32Array(await readBuffer(this.device, at(this.flow.solver.flux, strain)[0])));
+  }
+
+  /** For tests: replaces the flux of the edges of a strain, as writeFlow() replaces its memory. */
+  writeFlux(data: Float32Array, strain = 0) {
+    if (!joinedOn(this.settings) || strain >= flowStrains(this.settings)) return;
+    const { solver } = this.ensureFlow();
+    if (solver) this.device.queue.writeBuffer(at(solver.flux, strain)[0], 0, packedCells(data));
+    this.changed();
+    this.revision++;
+  }
+
+  /** For tests: the smell of new food and its signal (types.ts); empty without the joined rules. */
+  async readSmell(strain = 0): Promise<Float32Array> {
+    if (!this.flow?.solver || !this.flowHolds(strain)) return new Float32Array(0);
+    return readTexture(this.device, this.flow.solver.smell[this.flowM], 2, strain);
+  }
+
+  /** For tests: replaces the smell and the signal of a strain, as writeFlow() replaces its memory. */
+  writeSmell(data: Float32Array, strain = 0) {
+    if (!joinedOn(this.settings) || strain >= flowStrains(this.settings)) return;
+    const { solver } = this.ensureFlow();
+    const size = [this.width, this.height];
+    if (solver)
+      this.device.queue.writeTexture(
+        { texture: solver.smell[this.flowM], origin: [0, 0, strain] },
+        data,
+        { bytesPerRow: this.width * 8 },
+        size,
+      );
+    this.changed();
+    this.revision++;
   }
 
   /**
@@ -1845,11 +1958,14 @@ export class Simulation implements Sim {
     if (repelsOn(s)) sets.push(k.repelSet());
     if (slimeSteps(s) > 0) sets.push(k.slimeSet());
     const eight = flowEight(s);
-    if (flow) sets.push(k.flowPortSet(), k.flowUpdateSet(territory, eight, supplyRules(s)));
+    const joined = joinedOn(s);
+    if (flow) sets.push(k.flowPortSet());
+    if (joined) sets.push(k.flowJoinedSet(supplyRules(s)));
+    else if (flow) sets.push(k.flowUpdateSet(territory, eight, supplyRules(s)));
     // What a frame draws from the state of a step.
     if (!senseFirst) for (const v of diffusePlanOf(s)) sets.push(k.diffuseSet(v, false, false, true));
-    if (flow && tubesShown(s)) sets.push(k.tubeSet());
-    if (flow && grainsShown(s)) sets.push(k.streamSet(eight));
+    if (flow && tubesShown(s)) sets.push(k.tubeSet(joined));
+    if (flow && grainsShown(s)) sets.push(k.streamSet(eight, joined));
     return sets;
   }
 
@@ -2417,9 +2533,12 @@ export class Simulation implements Sim {
     const eight = flowEight(this.settings);
     // With a supply from the foods (`//#if SUPPLY`, ADR 0132) the update that writes it.
     const supply = supplyRules(this.settings);
-    const passes = this.kernels.flowPasses(stage4 !== undefined, eight, supply);
+    const { solver } = flow;
+    const passes = this.kernels.flowPortSet().get();
+    const solving = solver ? this.kernels.flowJoinedSet(supply).get() : undefined;
+    const iterating = solving ? undefined : this.kernels.flowUpdateSet(stage4 !== undefined, eight, supply).get();
     const taking = stage4 ? [null, null, stage4.sinks.rates, stage4.sinks.state] : [];
-    const taken = `${stage4 ? '-sinks' : ''}${eight ? '-e8' : ''}${supply.length > 0 ? `-${supply.join('-')}` : ''}`;
+    const taken = `${stage4 ? '-sinks' : ''}${solver ? '-joined' : eight ? '-e8' : ''}${supply.length > 0 ? `-${supply.join('-')}` : ''}`;
     const groups = [Math.ceil(this.width / FLOW_GROUP), Math.ceil(this.height / FLOW_GROUP)] as const;
     const [m, next] = [this.flowM, flip(this.flowM)];
     let p = this.flowP;
@@ -2436,7 +2555,7 @@ export class Simulation implements Sim {
         ...[null, at(flow.memoryArrays, m), hits],
       ]),
     );
-    pass.dispatchWorkgroups(Math.ceil(blocks / 64), flow.strains);
+    pass.dispatchWorkgroups(Math.ceil(blocks / 64), flow.lists);
     pass.setPipeline(passes.sites);
     pass.setBindGroup(
       0,
@@ -2445,18 +2564,20 @@ export class Simulation implements Sim {
         ...[flow.ports, null, hits],
       ]),
     );
-    pass.dispatchWorkgroups(FLOW_SITES, flow.strains);
+    pass.dispatchWorkgroups(FLOW_SITES, flow.lists);
     for (let strain = 0; strain < flow.strains; strain++) {
-      const [uniform, memory, pressure] = [
-        at(flow.uniforms, strain),
-        at(flow.memoryViews, strain),
-        at(flow.pressureViews, strain),
-      ];
+      const [uniform, memory] = [at(flow.uniforms, strain), at(flow.memoryViews, strain)];
+      if (solver && solving) {
+        this.encodeSolver(pass, flow, solver, solving, strain, trail, taken);
+        continue;
+      }
+      if (!iterating) continue;
+      const pressure = at(flow.pressureViews, strain);
       p = this.flowP;
-      pass.setPipeline(passes.update);
+      pass.setPipeline(iterating.update);
       pass.setBindGroup(
         0,
-        this.bind(`flowUpdate${strain}-${m}${p}${trail}${taken}`, passes.update, [
+        this.bind(`flowUpdate${strain}-${m}${p}${trail}${taken}`, iterating.update, [
           this.params,
           uniform,
           this.trailViews[trail],
@@ -2477,7 +2598,7 @@ export class Simulation implements Sim {
       if (stage4) this.encodeSinks(pass, stage4, strain, uniform, memory[next], flow.ports, groups);
       for (let i = 0; i < FLOW_ITERATIONS; i++) {
         // The first two iterations take the pressure of the reference cell off (flow.wgsl RECENTRE).
-        const pipeline = at(passes.pressure, Math.min(i, 2) === 2 ? 0 : i + 1);
+        const pipeline = at(iterating.pressure, Math.min(i, 2) === 2 ? 0 : i + 1);
         const [before, out] = [(p + 2) % 3, (p + 1) % 3];
         pass.setPipeline(pipeline);
         pass.setBindGroup(
@@ -2503,6 +2624,63 @@ export class Simulation implements Sim {
     }
     this.flowM = next;
     this.flowP = p;
+  }
+
+  /**
+   * The flow of a strain in a step with the joined rules (flow.wgsl `//#if JOINED`, ADR 0143): the update from the flux of
+   * the step before, the blocks at work, the roots of the conductances, then the iterations, two in a pass. `rules` names
+   * the variant in the keys of the groups.
+   */
+  private encodeSolver(
+    pass: GPUComputePassEncoder,
+    flow: FlowState,
+    solver: SolverState,
+    k: JoinedFlow,
+    strain: number,
+    trail: Bit,
+    rules: string,
+  ) {
+    const { marks, order } = solver;
+    const [m, next] = [this.flowM, flip(this.flowM)];
+    const uniform = at(flow.uniforms, strain);
+    const [memory, pressure, flux] = [
+      at(flow.memoryViews, strain),
+      at(solver.pressure, strain),
+      at(solver.flux, strain),
+    ];
+    const [roots, smell] = [at(solver.roots, strain), at(solver.smellViews, strain)];
+    const now = memory[next];
+    /** Sets a pass and its parts by their binding. */
+    const set = (name: string, pipeline: GPUComputePipeline, parts: Record<number, GPUBuffer | GPUTextureView>) => {
+      const list = Array.from({ length: 25 }, (_, binding) => parts[binding] ?? null);
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, this.bind(`flow${name}${strain}-${m}${rules}`, pipeline, list));
+    };
+    const groups = [Math.ceil(this.width / FLOW_GROUP), Math.ceil(this.height / FLOW_GROUP)] as const;
+    const trailView = this.trailViews[trail];
+    const block = { 0: this.params, 1: uniform };
+    const from = { 2: trailView, 3: this.env, 4: memory[m], 5: now, 10: flow.ports, 16: pressure[0], 18: flux[0] };
+    set(`Update${trail}`, k.update, { ...block, ...from, 23: smell[m], 24: smell[next] });
+    pass.dispatchWorkgroups(...groups);
+    set('Reset', k.reset, { 22: order });
+    pass.dispatchWorkgroups(1);
+    set('Find', k.find, { 0: this.params, 4: now, 21: marks });
+    pass.dispatchWorkgroups(...groups);
+    set('Gather', k.gather, { ...block, 21: marks, 22: order });
+    // One invocation per block.
+    pass.dispatchWorkgroups(...(groups.map((n) => Math.ceil(n / FLOW_GROUP)) as [number, number]));
+    const links = { 3: this.env, 4: now, 17: pressure[0], 19: flux[0], 20: roots, 21: marks, 22: order };
+    set('Links', k.links, { ...block, ...links, 23: smell[next] });
+    pass.dispatchWorkgroupsIndirect(order, 12);
+    // The number of passes is even, so the first copy holds the state after the step.
+    for (let i = 0; i < FLOW_ITERATIONS / 2; i++) {
+      const [a, b] = i % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const);
+      const copies = { 16: pressure[a], 17: pressure[b], 18: flux[a], 19: flux[b] };
+      const pipeline = i === 0 ? k.solveFirst : k.solve;
+      const name = i === 0 ? 'SolveFirst' : i % 2 === 0 ? 'SolveThere' : 'SolveBack';
+      set(name, pipeline, { ...block, 4: now, 10: flow.ports, ...copies, 20: roots, 22: order });
+      pass.dispatchWorkgroupsIndirect(order, 0);
+    }
   }
 
   /**
@@ -2836,12 +3014,10 @@ interface Flowing extends Steering {
   reborn?: GPUComputePipeline;
 }
 
-/** The passes of the flow in the tubes (flow.wgsl): the update, and the pressure iteration by RECENTRE (0, 1, 2). */
-interface FlowKernels {
+/** The passes of the ports of the flow in the tubes (flow.wgsl). */
+interface FlowPorts {
   blocks: GPUComputePipeline;
   sites: GPUComputePipeline;
-  update: GPUComputePipeline;
-  pressure: GPUComputePipeline[];
 }
 
 /** The passes of the picture of the tubes (tubes.wgsl, ADR 0034). The stream of the grains is apart (ADR 0095). */
@@ -2946,7 +3122,13 @@ interface Starts {
 /** The passes of the counting sort of the agents by tile (sort.wgsl). */
 type Sorting = Record<'countTiles' | 'scanTiles' | 'scatter', GPUComputePipeline>;
 
-/** The update and the pressure of a variant of the flow (flow.wgsl), and `takes` with the sinks. */
+/** The passes of the flow with the joined rules (flow.wgsl `//#if JOINED`); `solveFirst` has RECENTRE = 1. */
+type JoinedFlow = Record<'update' | 'reset' | 'find' | 'gather' | 'links' | 'solveFirst' | 'solve', GPUComputePipeline>;
+
+/**
+ * The update and the pressure iteration by RECENTRE (0, 1, 2) of a variant of the flow (flow.wgsl), and `takes` with the
+ * sinks.
+ */
 interface FlowUpdate {
   update: GPUComputePipeline;
   pressure: GPUComputePipeline[];
@@ -3168,8 +3350,8 @@ class Kernels {
   }
 
   /** The passes of the ports of the flow (flow.wgsl `blocks` and `sites`): the same in every variant of the flow. */
-  flowPortSet(): PipelineSet<Pick<FlowKernels, 'blocks' | 'sites'>> {
-    return this.set<Pick<FlowKernels, 'blocks' | 'sites'>>('flowPorts', () => {
+  flowPortSet(): PipelineSet<FlowPorts> {
+    return this.set<FlowPorts>('flowPorts', () => {
       const module = this.flowModule([]);
       return { blocks: this.auto(module, 'blocks'), sites: this.auto(module, 'sites') };
     });
@@ -3194,9 +3376,20 @@ class Kernels {
     });
   }
 
-  /** The passes of the flow in the tubes (flowPortSet(), flowUpdateSet()). */
-  flowPasses(sinks = false, eight = false, supply: readonly DoorRule[] = []): FlowKernels {
-    return { ...this.flowPortSet().get(), ...this.flowUpdateSet(sinks, eight, supply).get() };
+  /**
+   * The update and the solver of the flow with the joined rules (flow.wgsl `//#if JOINED`, ADR 0143), always over 8
+   * neighbours. `supply`: as in flowUpdateSet(). The rules of stage 4 never run with them.
+   */
+  flowJoinedSet(supply: readonly DoorRule[]): PipelineSet<JoinedFlow> {
+    return this.set<JoinedFlow>(`flowJoined${supply.join('')}`, () => {
+      const names = ['EIGHT', 'JOINED', ...supply];
+      const module = this.module(`flow ${names.join(' ')}`, () => fluxWgsl + variant(flowWgsl, names));
+      const d = (entryPoint: string) => this.auto(module, entryPoint);
+      return {
+        ...{ update: d('update'), reset: d('reset'), find: d('find'), gather: d('gather'), links: d('links') },
+        ...{ solveFirst: this.auto(module, 'solve', { RECENTRE: 1 }), solve: d('solve') },
+      };
+    });
   }
 
   /** What the sensors read of the sinks (flowUpdateSet(true, false) `takes`, ADR 0075). */
@@ -3291,41 +3484,42 @@ class Kernels {
 
   /**
    * The passes of the picture of the tubes (tubes.wgsl), built at their first use, with the numbers of tubes.ts. The
-   * source without the lines of EIGHT is the one of the code before, character for character.
+   * source without the lines of EIGHT is the one of the code before, character for character. `joined`: the memory of the
+   * flow holds the age of the wall beside the tube body (`//#if JOINED`, ADR 0143).
    */
-  tubeSet(): PipelineSet<TubeKernels> {
-    return this.set<TubeKernels>('tubes', () => ({
-      roots: this.tube([], 'roots', ['SPAN', 'BODY_LOW', 'TILE']),
-      picture: this.tube([], 'picture', ['RADIUS', 'EDGE', 'SHEET', 'TILE', 'WINDOW']),
+  tubeSet(joined: boolean): PipelineSet<TubeKernels> {
+    const names = joined ? ['EIGHT', 'JOINED'] : [];
+    return this.set<TubeKernels>(`tubes${names.join('')}`, () => ({
+      roots: this.tube(names, 'roots', ['SPAN', 'BODY_LOW', 'TILE']),
+      picture: this.tube(names, 'picture', ['RADIUS', 'EDGE', 'SHEET', 'TILE', 'WINDOW']),
     }));
   }
 
-  tubes(): TubeKernels {
-    return this.tubeSet().get();
+  tubes(joined: boolean): TubeKernels {
+    return this.tubeSet(joined).get();
   }
 
   /**
    * The stream of the grains (tubes.wgsl `stream`), built at its first use. The view draws the grains with the picture
    * of the tubes or without it (ADR 0095): a start without the picture builds this pass alone. `eight`: over 8
    * neighbours (tubes.wgsl `//#if EIGHT`, ADR 0086), as the flow then runs; it also binds the wall bytes (binding 2).
+   * `joined`: from the flux of the solver of the joined rules in place of the pressure (`//#if JOINED`, ADR 0143).
    */
-  streamSet(eight: boolean): PipelineSet<One> {
-    return this.set<One>(`stream${+eight}`, () => ({
-      pipeline: this.tube(eight ? ['EIGHT'] : [], 'stream', ['BODY_LOW', 'FAST', 'TILE']),
+  streamSet(eight: boolean, joined: boolean): PipelineSet<One> {
+    const names = [...(eight ? ['EIGHT'] : []), ...(joined ? ['JOINED'] : [])];
+    return this.set<One>(`stream${names.join('')}`, () => ({
+      pipeline: this.tube(names, 'stream', ['BODY_LOW', 'FAST', 'TILE']),
     }));
   }
 
-  tubeStream(): GPUComputePipeline {
-    return this.streamSet(false).get().pipeline;
-  }
-
-  tubeStreamEight(): GPUComputePipeline {
-    return this.streamSet(true).get().pipeline;
+  tubeStream(eight: boolean, joined: boolean): GPUComputePipeline {
+    return this.streamSet(eight, joined).get().pipeline;
   }
 
   /** A pipeline of an entry point of tubes.wgsl with the blocks of `names` (variant.ts) and the numbers of tubes.ts. */
   private tube(names: string[], entryPoint: string, keys: (keyof typeof TUBE_CONSTANTS)[]) {
-    const module = this.module(`tubes ${names.join(' ')}`, () => variant(tubesWgsl, names));
+    const flux = names.includes('JOINED') ? fluxWgsl : '';
+    const module = this.module(`tubes ${names.join(' ')}`, () => flux + variant(tubesWgsl, names));
     // A pipeline takes only the constants that its entry point uses.
     return this.auto(module, entryPoint, Object.fromEntries(keys.map((n) => [n, TUBE_CONSTANTS[n]])));
   }

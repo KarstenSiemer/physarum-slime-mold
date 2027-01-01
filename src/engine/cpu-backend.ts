@@ -118,6 +118,12 @@ export class CpuSim implements Sim {
   readPressure() {
     return Promise.resolve(new Float32Array(0));
   }
+  readFlux() {
+    return Promise.resolve(new Float32Array(0));
+  }
+  readSmell() {
+    return Promise.resolve(new Float32Array(0));
+  }
   readRepellent() {
     return Promise.resolve(new Float32Array(0));
   }
@@ -173,6 +179,12 @@ export class CpuSim implements Sim {
     // nothing to write
   }
   writePressure() {
+    // nothing to write
+  }
+  writeFlux() {
+    // nothing to write
+  }
+  writeSmell() {
     // nothing to write
   }
   destroy() {
@@ -269,7 +281,7 @@ export class CpuBackend implements Backend<CpuSim> {
   readonly kind = 'webgpu';
   readonly description = 'CPU test backend';
   readonly maxAgents = 2 ** 24;
-  readonly maxBufferBytes = 2 ** 30;
+  maxBufferBytes = 2 ** 30;
   readonly maxGridSide = 8192;
   bytesPerCell = BYTES_PER_CELL; // as the WebGPU backend
   bytesPerAgent = BYTES_PER_AGENT;

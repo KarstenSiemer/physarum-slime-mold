@@ -5,6 +5,7 @@
 import type { Boundary, Settings } from '../model/params';
 import { cellIndex } from './brush';
 import { pcg } from './flow';
+import { JOINED } from './joined';
 import { PARAM_SLOTS, packParams } from './pack';
 
 const f = Math.fround;
@@ -60,6 +61,20 @@ export function dirOf(angle: number): [number, number] {
   return [f(Math.cos(w)), f(Math.sin(w))];
 }
 
+/**
+ * The bound for the error of a direction on a GPU, per cell of the way. SwiftShader (CI) takes sine and cosine less
+ * exactly than Metal: its cosine is up to 0.00019 off, and its agents end up to 0.00019 cells per cell of the step
+ * beside the CPU copy (2026-12-21). WGSL allows 0.00049.
+ */
+export const DIR_ERROR = 2.5e-4;
+
+/**
+ * Whether a point lies so near a cell edge that the rounding of a GPU can put it into the next cell. The margin holds
+ * the error of a direction (DIR_ERROR) over 30 cells, more than the reach of every sensor that the tests check.
+ */
+export const nearEdge = (x: number, y: number) =>
+  Math.min(x - Math.floor(x), Math.ceil(x) - x, y - Math.floor(y), Math.ceil(y) - y) < 30 * DIR_ERROR;
+
 /** The point `by` cells from (x, y) along the heading. At `by` 0 it is (x, y). */
 export function pointAhead(x: number, y: number, heading: number, by: number): [number, number] {
   const [dx, dy] = dirOf(heading);
@@ -92,9 +107,15 @@ export function thicknessOf(g: TrailGrid, p: ThickLanes, s: number, x: number, y
   return thickShare(trailAt(g, qx, qy, s), p.thickTrail);
 }
 
-/** The distance of the three sensors: SO + sensorAdd · k³, with k at the heading before the turn. */
-export const thickOffset = (p: Pick<ThickLanes, 'sensorOffset' | 'sensorAdd'>, k: number) =>
-  f(f(p.sensorOffset) + f(f(p.sensorAdd) * f(f(k * k) * k)));
+/**
+ * The distance of the three sensors: SO + sensorAdd · k³, with k at the heading before the turn. `age`: with the joined rules
+ * the age of the wall of the tube in the cell of the agent (joined.ts wallAge()), which takes from sensorAdd what is above
+ * JOINED.wallAdd (addedLook() in agents.wgsl, ADR 0143).
+ */
+export function thickOffset(p: Pick<ThickLanes, 'sensorOffset' | 'sensorAdd'>, k: number, age = 0): number {
+  const add = f(f(p.sensorAdd) - f(f(age) * Math.max(0, f(f(p.sensorAdd) - JOINED.wallAdd))));
+  return f(f(p.sensorOffset) + f(add * f(f(k * k) * k)));
+}
 
 /**
  * The length of a step: (SS + stepAdd · k) · (1 + stepNoise · (2 · draw − 1)), STEP_MAX at most, with k at the heading
@@ -163,7 +184,7 @@ export interface ThickMove {
 /**
  * The step of an agent of strain `s` (advance() in agents.wgsl with THICK). `sense(x, y)` gives what a sensor at a
  * point reads. `senses`: false in step 0 moving first, where an agent moves with its start heading. The order of the
- * draws: those of the turn, then one for the length of the step.
+ * draws: those of the turn, then one for the length of the step. `age`: the age of the wall (thickOffset()).
  */
 export function thickMove(
   g: TrailGrid,
@@ -173,11 +194,12 @@ export function thickMove(
   draw: () => number,
   sense: (x: number, y: number) => number,
   senses = true,
+  age = 0,
 ): ThickMove {
   let heading = f(a.heading);
   let offset: number | null = null;
   if (senses) {
-    const so = thickOffset(p, thicknessOf(g, p, s, a.x, a.y, heading));
+    const so = thickOffset(p, thicknessOf(g, p, s, a.x, a.y, heading), age);
     const read = (angle: number) => sense(...pointAhead(a.x, a.y, angle, so));
     offset = so;
     const left = f(heading - p.sensorAngle);

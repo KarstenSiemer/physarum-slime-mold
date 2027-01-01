@@ -31,7 +31,7 @@ export const STEPS_PER_MINUTE = 30;
  *   This is the share at the default of the setting Slime life time, 144 hours; recoverShare() gives the share of the
  *   settings (ADR 0055, decision 5).
  * - `base`: conductivity of a tube without flow memory, the default of the setting Base conductance (`flowBase`, ADR
- *   0086), which packFlow() packs in its place; `food`: conductivity of a food cell.
+ *   0086), which packFlow() packs in its place (the joined rules have their own, JOINED.base); `food`: conductivity of a food cell.
  * - `ghost`: a conductivity that every open cell has for the pressure only, so that a cell beside the network holds
  *   the pressure of its neighbours before it joins.
  * - `weight`, `radius`: the damped Jacobi iteration and the spectral radius that its acceleration is tuned for. Only
@@ -43,7 +43,7 @@ export const STEPS_PER_MINUTE = 30;
  *   cell holds no plasmodium of the strain and from which it holds a full tube. For another decay the levels follow
  *   the trail that a cell then holds (trailLevels()).
  * - `death`: chance per step that an agent on a starved cell dies; `half`: the flow memory at which it is half that. The
- *   joined rules have a chance of their own (joined.ts JOINED).
+ *   joined rules have a chance and a `rate` of their own (joined.ts JOINED).
  * - `birth`: the top chance that a dead agent comes to life on the empty cell it draws; from `birthFrom` on.
  * - `head`: the most pressure that a food site works against, per unit of its flux: a site gives or takes less as its
  *   pressure nears this distance from the mean of all sites, and nothing beyond it. `headSoft`: the share of the limit
@@ -73,10 +73,11 @@ export const FLOW = {
 } as const;
 
 /**
- * Whether the flow of the settings runs over 8 neighbours (ADR 0086): the setting, while the flow runs. The passes then
- * compile the lines of EIGHT (flow.wgsl, flow.frag, tubes.wgsl, tubes.frag).
+ * Whether the flow of the settings runs over 8 neighbours (ADR 0086): the setting, while the flow runs, and always with
+ * the joined rules (ADR 0143). The passes then compile the lines of EIGHT (flow.wgsl, flow.frag, tubes.wgsl, tubes.frag).
  */
-export const flowEight = (s: Pick<Settings, 'flow' | 'model' | 'flowEdges'>) => flowOn(s) && s.flowEdges === 8;
+export const flowEight = (s: Pick<Settings, 'flowEdges'> & Parameters<typeof joinedOn>[0]) =>
+  flowOn(s) && (s.flowEdges === 8 || joinedOn(s));
 
 /**
  * The weights of the edges of a cell with the flow over 8 neighbours (ADR 0086, the form of ADR 0081): an axis edge
@@ -213,9 +214,9 @@ export function recoverShare(s: Pick<Settings, 'slimeLife'>): number {
  * passes take the step and the seed from the parameters of the simulation. The levels of the trail are those of the
  * strain (trailLevels()). Every strain has the same sites and the same other constants: the agent passes read the
  * constants from the block of any strain, and the pass of the ports reads the sites from the block of the first. The
- * base conductance is the setting (ADR 0086). The last lane of the slot of the pressure limit is 1 while the flow runs
- * over 8 neighbours (ADR 0086), else 0: the passes compile the lines of EIGHT for it (flowEight()), and the CPU copy
- * (flow-reference.ts) reads it here.
+ * base conductance is the setting (ADR 0086), and JOINED.base with the joined rules (ADR 0143). The last lane of the slot
+ * of the pressure limit is 1 while the flow runs over 8 neighbours (ADR 0086), else 0: the passes compile the lines of
+ * EIGHT for it (flowEight()), and the CPU copy (flow-reference.ts) reads it here.
  */
 export function packFlow(
   s: Pick<Settings, 'flowStrength' | 'strains' | 'stepOrder' | 'slimeLife' | 'flowEdges' | 'flowBase' | 'flowFull'> &
@@ -230,14 +231,15 @@ export function packFlow(
   const omega = 2 / (1 + Math.sqrt(1 - FLOW.radius * FLOW.radius));
   const n = Math.min(sites.list.length, FLOW_SITES);
   const limit = FLOW.head * s.flowStrength;
-  f.set([s.flowStrength, FLOW.gamma, FLOW.rate, recoverShare(s)], 0);
-  f.set([s.flowBase, FLOW.food, FLOW.ghost, omega], 4);
+  const joined = joinedOn(s);
+  f.set([s.flowStrength, FLOW.gamma, joined ? JOINED.rate : FLOW.rate, recoverShare(s)], 0);
+  f.set([joined ? JOINED.base : s.flowBase, FLOW.food, FLOW.ghost, omega], 4);
   f.set([FLOW.weight, FLOW.bodyRate, FLOW.bodyLow, FLOW.fresh], 8);
   f.set([FLOW.floor, low, 1 / (full - low), n], 12);
-  f.set([joinedOn(s) ? JOINED.death : FLOW.death, FLOW.half * FLOW.half, FLOW.birth, FLOW.birthFrom], 16);
+  f.set([joined ? JOINED.death : FLOW.death, FLOW.half * FLOW.half, FLOW.birth, FLOW.birthFrom], 16);
   const ref = sites.list[0];
   f.set([ref?.x ?? 0, ref?.y ?? 0, strain, sites.cells.length / SITE_BLOCK], 20);
-  f.set([FLOW_HOLD, limit, 1 / (FLOW.headSoft * limit), s.flowEdges === 8 ? 1 : 0], 24);
+  f.set([FLOW_HOLD, limit, 1 / (FLOW.headSoft * limit), s.flowEdges === 8 || joined ? 1 : 0], 24);
   for (let i = 0; i < n; i++) {
     const site = sites.list[i];
     if (site) f.set([site.x, site.y, site.offset, site.count], FLOW_CONSTANT_SLOTS * 4 + i * 4);

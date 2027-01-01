@@ -50,7 +50,7 @@ project read.
 | 11  | Wound healing                                    | Partly, against the model only          | Wound healing                         |
 | 12  | Chemotaxis toward food                           | Looks similar                           | every scene with food                 |
 | 13  | Avoidance of light                               | Partly: growth keeps off, no time scale | Fleeing light, Tokyo with light       |
-| 14  | Answer to new food within about 15 min           | Not measured                            | none                                  |
+| 14  | Answer to new food within about 15 min           | Partly: one arm grows to the food       | Living dish                           |
 | 15  | Memory in the tube network                       | Not measured                            | none                                  |
 | 16  | Tubes break and form again within hours          | Partly: they form again on one map only | every scene with the flow             |
 | 17  | Shuttle streaming, a period of about 2 min       | Not modelled                            | none                                  |
@@ -158,13 +158,22 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   had no growth after the food came (row 5), so it does not say what the organism does in either case.
 - **Model, where agents share cells** ([ADR 0133](adr/0133-the-joined-rules-and-living-dish.md); `docs/model.md`, 8.9; the
   scene Living dish): starved plasm does not die in the dead end. It streams back through its tube toward the food and
-  lives again where flow passes, so the dead end empties from its tip. The organism does this: the wall contracts from
+  lives again where flow passes or on food, so the dead end empties from its tip. The organism does this: the wall contracts from
   the end on, and the plasm goes into the net (Schenz 2019, doctoral thesis, p. 10 to 11 [T]). Invented is the way that
   it finds, toward the nearest food; in the organism the pressure leads it.
-- **Measured with these rules**: the walls of the Maze, 3 seeds on WebGPU, start full: the dead ends hold 0.042, 0.061 and
-  0.049 of the route's trail at step 14,400, and the way is 1.00 to 1.01 times the shortest.
-- **Limits of that**: about half of the living plasm is gone at step 12,000 of Living dish (below, What the model does
-  not do). Bristles beside thick tubes stay, short twigs that grow and starve again and again.
+- **An empty tube closes** ([ADR 0143](adr/0143-tubes-with-walls-and-the-smell-of-new-food.md)): plasm goes out of a tube without flow, and the less flow memory is left, the less plasm
+  comes in and the less of it the tube holds.
+  In the organism such tubes are closed and drawn back until they are gone (Schenz 2019, p. 10 to 11 [T]). That little comes in is our reading; the
+  thesis does not say it. The model starts to close a tube at one level of the flow memory, and the straight line from there on is a guess.
+- **Starved plasm is not lost** (ADR 0143): where no way leads on, it waits, and on a food it lives again without flow. With two foods and nothing else to eat,
+  "nearly the entire protoplasm" of the organism is on the foods (Nakagaki et al. 2007, p. 1 [T]). The model does not hold it there: it only lets it live.
+- **The wall of a thick tube holds its plasm** (ADR 0143). In this form it is an invention. No experiment that we read counts how much plasm leaves a tube through its wall.
+- **Measured with these rules** (2026-12-31), on WebGPU, on grids of 0.077 mm per cell: the dead ends hold 0.000 of the route's trail in the Maze
+  (start full, step 24,000, 4 seeds) and in the Corn maze (full, and from the food; 1 seed each). In the Foraging maze they hold 0 to 0.27, 0.14 in the mean
+  (step 30,000, 8 seeds). In the two foods of Shortest path one tube is left, 1.09 to 1.13 times the shortest way (step 55,000, 5 seeds). The scenes of the app
+  do not run these rules yet, only Living dish does.
+- **Limits of that**: few seeds. Between three and more foods the net stays longer than that of the organism (ADR 0143, "What the built rules do"), and arms
+  without a food can stand for more than a day. Tokyo ran only in the study: TL 2.50 and 2.26 (2 seeds).
 
 ### 3. Tubes with much flow get thicker
 
@@ -183,7 +192,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - **Organism** [V] (Marbach et al. 2023): the flow changes within 1 to 2 min; a vein answers with a delay of 1 to 3 min;
   it adapts within 10 to 100 min; veins vanish in 15 to 40 min.
 - **Model**: 30 steps are one minute. The constants of the flow give 1.7 min for the body, 11 min for the adaptation
-  and 33 min for a tube without flux (ADR 0029, decision 10).
+  and 33 min for a tube without flux (ADR 0029, decision 10). Slime mold, the model of Living dish, adapts more slowly: 83 min, and 4.2 h for a
+  tube without flux ([ADR 0143](adr/0143-tubes-with-walls-and-the-smell-of-new-food.md)). That is too slow for one tube. It was chosen for a whole net, which thins over 6 to 13 h (Nakagaki et al. 2004).
 - **Limits**: the time scale, 30 steps per minute, was set so that these constants give the organism's times (ADR 0029,
   decision 10). No run measured the life of one tube as a result.
 
@@ -421,21 +431,25 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   dilation spreads at 15 μm/s, and the pattern lasts at least 45 min (Kramar and Alim 2021). An oat flake raises the
   frequency of the oscillation by a median of 12.2 % in the 10 minutes after it, against 2.1 % without a stimulus
   (Whiting et al., logic gates, p. 3 and Table 1 on p. 4 [V]).
-- **Model**: a newly covered food gets a role in the flow, and the flow memory adapts with a time of 11 min. The model
-  has no oscillation (row 17), so it has no frequency that a food could raise.
-- **Measured**: nothing. A test would add a food to a settled network and measure the width of the tubes over time.
+- **Model**: a newly covered food gets a role in the flow, and the flow memory adapts with a time of 11 min, in Slime mold 83 min (row 4).
+  The model has no oscillation (row 17), so it has no frequency that a food could raise.
+- **Slime mold sends one arm to the food** ([ADR 0143](adr/0143-tubes-with-walls-and-the-smell-of-new-food.md)): a new food smells, the news goes through the tubes, and only the part nearest
+  to it opens. The organism does so too: one front from the nearest part, held back elsewhere through the tubes (Schenz 2018; Adamatzky and Jones 2009, p. 13 to 14). Invented are the smell that reaches
+  300 cells, and that a food knows whether it is joined.
+- **Measured** (2026-12-31): in Living dish at step 24,000 all of 30 new foods are joined after 200 to 2,000 steps, 7 to 67 min, half of them by about 43 min (12 runs, 3 seeds). The new arms are 0.35 to 0.65 mm wide at half height, the old veins
+  0.38 to 0.42. In Shortest path the new arms are 0.73 to 0.88 mm, too thick. Not measured: whether the tubes near the food dilate.
 
 ### 15. Memory in the tube network
 
 - **Organism** [H]: the title of Kramar and Alim 2021 names memory encoded in the hierarchy of tube diameters. The docs
   hold only that the pattern lasts to the end of their experiment, 45 min.
-- **Model**: the flow memory D, with a time of 11 min after the flux stops (ADR 0029, decision 7).
+- **Model**: the flow memory D, with a time of 11 min after the flux stops (ADR 0029, decision 7), in Slime mold 83 min (row 4).
 - **Measured**: nothing.
 
 ### 16. Tubes break and form again within hours
 
 - **Organism** [V]: tubes take apart and form again within a few hours (Tero et al. 2007, Sec. 1).
-- **Model**: a tube without flux starves in about 33 min, and new tubes form on fresh ground by growth and respawn.
+- **Model**: a tube without flux starves in about 33 min (in Slime mold 4.2 h, row 4), and new tubes form on fresh ground by growth and respawn.
   Ground where a tube starved stays closed to growth until its flow memory is back at 0.01: 3.7 days of model time,
   and 6 days until it is fresh ground again (ADR 0054; `docs/model.md`, 8.4). These are the times at the default of
   the setting Slime life time, 144 hours; they change in proportion to it (ADR 0055). A starved tube that vanishes leaves its
@@ -640,7 +654,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   veins main veins fork toward the rim of one sheet (row 6; ADR 0087). The thickness of a tube is a number of agents,
   and the picture draws a radius from the flow memory (row 3; ADR 0034). The rule has f(Q) = Q^1.8 / (1 + Q^1.8). By the relation n = 4/μ of Akita et al. (Eq. 7), a rule
   f = Q^μ gives Murray's law at μ = 4/3; an exponent of 1.8 gives n = 2.2 where the flux is small, and no fixed n
-  where f saturates. This is an inference of this project, not a measurement.
+  where f saturates. This is an inference of this project, not a measurement. Slime mold, the model of Living dish, has the
+  shear at the wall in place of f: at rest D goes with Q^(4/3), so by the same relation n = 3, Murray's law (`docs/model.md`, 8.9, rule 7; ADR 0143).
 - **Measured**: nothing. Nobody measured an exponent at the branchings of the app.
 
 ### 25. Gates of channels and food
@@ -699,13 +714,14 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 - The slime acts through two rules (row 23): in the five scenes with the rules of the growth front, a part of the front with
   only slime around it takes less flux, and in Living dish slime gives off a repellent that the sensors flee. No birth
   reads it.
-- In Living dish the living plasm falls to 52 to 59 % of its most by step 12,000 (6.7 h of model time) and to 34 to 44 % by step 24,000
-  ([ADR 0133](adr/0133-the-joined-rules-and-living-dish.md)). In the organism the mass read from pictures changes by less than
-  10 % within an hour (Marbach et al. 2023, Appendix 1). The pace of the thinning fits: a net thins over 6 to 13 h
-  (Nakagaki et al. 2004, Fig. 2).
+- In Living dish the living plasm stays: 99 % of its most lives at step 12,000 (6.7 h of model time) and 98 % at step 24,000 (2 seeds,
+  [ADR 0143](adr/0143-tubes-with-walls-and-the-smell-of-new-food.md); before, half was gone at step 12,000). In the organism the mass read from pictures changes by
+  less than 10 % within an hour (Marbach et al. 2023, Appendix 1). The net thins bit by bit, as that of the
+  organism does over 6 to 13 h (Nakagaki et al. 2004, Fig. 2): from step 9,000 (5 h) to step 24,000 (13 h) its cells with a tube fall to a third (2 seeds,
+  2026-12-31). The rate behind it, 0.0004 per step, was chosen for that. So one tube without flow stands for hours, where the organism loses it within 15 to 40 min (row 4).
 - Without food, or with one food, the colony of Living dish grows to its Capacity and stays: its flow needs two foods. A real one
-  leaves a place without food, or it shrinks. With two foods close together the full net dissolves within an hour of model time, where
-  the organism takes 6 to 13 h.
+  leaves a place without food, or it shrinks. With two foods close together the full net stands for 3.6 h, and then
+  57 and 59 % of its cells with a tube go within 1.4 h (2 seeds). The organism takes 6 to 13 h.
 - The rules of shared cells ([ADR 0109](adr/0109-rules-of-agents-that-share-cells.md)): sensors and steps that grow with
   the trail, uneven steps and the limit of a crowd. Only the scenes Closed rim, Siege and Living dish run them, for their look: a net
   of thick tubes behind an almost closed rim ([ADR 0110](adr/0110-the-scene-closed-rim.md)), and four rival strains
@@ -726,7 +742,7 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
 
 The organism has a number in the docs, and the model was never measured:
 
-- the answer to a new food, its time and its width (row 14; Kramar and Alim 2021);
+- how much the tubes beside a new food dilate, and when (row 14; Kramar and Alim 2021);
 - the life of one tube after its flux stops, and the delay of its answer (row 4; Marbach et al. 2023);
 - the longer of two tubes between two foods disappears (row 3; Tero et al. 2007);
 - the coverage of the land over time against the panels of Fig. 1, and the second protocol (row 1 and 6; Tero et al.

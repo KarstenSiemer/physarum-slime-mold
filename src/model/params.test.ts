@@ -838,9 +838,16 @@ describe('the rules of shared cells', () => {
 
   // ADR 0138: the joined model is the extended one with shared cells, the flow and Growth on the trail.
   it('make the joined model with the flow and Growth on the trail', () => {
-    const joined: Settings = { ...base, model: 'extended', collisions: false, flow: true, trailGrowth: 0.1 };
+    const joined: Settings = {
+      ...base,
+      model: 'extended',
+      collisions: false,
+      flow: true,
+      trailGrowth: 0.1,
+      supplyReach: 50,
+    };
     expect(ruleSet(joined)).toBe('joined');
-    for (const patch of [{ collisions: true }, { flow: false }, { trailGrowth: 0 }])
+    for (const patch of [{ collisions: true }, { flow: false }, { trailGrowth: 0 }, { supplyReach: 0 }])
       expect(ruleSet({ ...joined, ...patch }), JSON.stringify(patch)).toBe('extended');
     expect(ruleSet({ ...joined, model: 'jones' })).toBe('jones');
   });
@@ -882,17 +889,48 @@ describe('the rules of shared cells', () => {
     expect(reach({ lattice: [3072, 1728] })).toBe(6000);
   });
 
+  // ADR 0143: the joined rules need the supply, and such a link would run on Extended without it.
+  it('gives a link that grows on the trail without a Supply reach the one of the model for its grid', () => {
+    const link = { ...toJoined({ ...base, lattice: [896, 400] }), supplyReach: 0 };
+    expect(ruleSet(link)).toBe('extended');
+    for (const [patch, reach] of [
+      [{}, 2200],
+      [{ supplyReach: 0.5 }, 2200],
+      [{ lattice: [100, 448] }, 1100],
+      [{ lattice: null, resolution: 1024 }, 2550],
+    ] as [Partial<Settings>, number][]) {
+      const s: Settings = { ...link, ...patch };
+      expect(constrain(s), JSON.stringify(patch)).toEqual({ ...s, supplyReach: reach });
+      expect(ruleSet(constrain(s))).toBe('joined');
+    }
+    // A model of Jones that holds what Jones does not have becomes Extended, and one call repairs that too.
+    const mixed = constrain({ ...link, model: 'jones', strains: [defaultStrain(0), defaultStrain(1)] });
+    expect([ruleSet(mixed), mixed.supplyReach, constrain(mixed)]).toEqual(['joined', 2200, mixed]);
+    // Nothing else changes: where the growth rests, the reach stays 0, and a reach that is there stays.
+    for (const patch of [
+      { trailGrowth: 0 },
+      { flow: false },
+      { collisions: true, density: 0.15 },
+      { supplyReach: 50 },
+    ] as Partial<Settings>[]) {
+      const s: Settings = { ...link, ...patch };
+      expect(constrain(s), JSON.stringify(patch)).toBe(s);
+    }
+    for (const p of PRESETS) expect(constrain(p.settings()).supplyReach, p.id).toBe(p.settings().supplyReach);
+  });
+
   it('name what differs from the rules that the joined model fixes, and only there', () => {
     const joined = toJoined(base);
     const other: Partial<Settings> = { stepOrder: 'sense-first', diffusion: 2, trailSaturation: 30, shrink: 0.001 };
     expect(offJoined({ ...joined, ...other, coveredFood: true, flowEdges: 4, flowBase: 0.002, flowFull: 0.5 })).toEqual(
       [
         ...['Step order', 'Diffusion passes', 'Trail saturation', 'Random shrinkage', 'Covered food releases less'],
-        ...['Flow over 8 neighbours', 'Base conductance', 'Trail of a full tube'],
+        // Not the neighbours and the base conductance of the flow: the joined rules have their own (ADR 0143).
+        'Trail of a full tube',
       ],
     );
     // The values with a slider are free.
-    expect(offJoined({ ...joined, density: 0.5, flowStrength: 90, supplyReach: 0, slimeRepels: 0 })).toEqual([]);
+    expect(offJoined({ ...joined, density: 0.5, flowStrength: 90, supplyReach: 50, slimeRepels: 0 })).toEqual([]);
     expect(offJoined({ ...joined, ...other, trailGrowth: 0 })).toEqual([]);
   });
 

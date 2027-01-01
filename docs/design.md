@@ -95,7 +95,8 @@ index.html ── main.ts ── App.svelte ── ui/ (Svelte 5: Panel, StrainC
   side of a grid shaped like the screen. The view fits a lattice into the canvas with free space
   beside it; around a periodic lattice its copies show dimmed. Below the grid choice, a scene on
   another grid says why its result differs from the paper and offers its lattice again. A lattice
-  that the device cannot hold becomes a grid shaped like the screen, and a notice says so.
+  that the device cannot hold becomes a grid shaped like the screen, and a notice says so. With the joined
+  rules it becomes the largest smaller lattice of the same shape, and the Supply reach follows (`fitLattice()`, ADR 0143).
 - The memory for the grid is an eighth of the memory hint of the browser, at most 1 GiB. With the switch Full power it is
   half of the hint, at most 4 GiB, and the startup check is off (ADR 0124; `memoryBudget()`, `app.fullPower`). When a
   scene asks for more agents than the backend can hold, a notice says how many run (`Engine.onCut`).
@@ -123,6 +124,7 @@ strains (one `vec4` lane each).
 | growth (while on)  | storage per cell and agent (WebGL2: targets)     | 34 B × W × H     | window counts, births, sums; 6 B per agent (ADR 0025) |
 | view trail, scent  | `rgba32float`, `rg32float` (WebGL2: targets)     | 24 B × W × H     | moving first with 2+ passes only: the view (ADR 0027) |
 | flow (while on)    | `rgba32float` textures: memory × 2, pressure × 3 | 80 B × W × H × S | per strain (S strains, ADR 0031), extended model only |
+| flow (joined)      | the same; pressure, flux, smell × 2 each; roots  | 184 B × W·H × S  | in place of the row above (WebGL2: targets, ADR 0143) |
 | tubes (with flow)  | `rgba32float` textures: radius, picture, stream  | 48 B × W × H     | the picture of the tubes, the view only (ADR 0034)    |
 | slime (extended)   | storage `u32` per cell (WebGL2: `R32UI` texture) | 4 B × W × H      | the stamp of the slime of each cell (ADR 0055)        |
 | slime amount       | storage `u32` per cell (WebGL2: `R16UI` × 2)     | 4 B × W × H      | how much slime each cell holds, the view only (0057)  |
@@ -212,6 +214,13 @@ these passes (`encodeStep` in `src/engine/sim.ts` and `src/engine/gl/sim.ts`):
    (`flowMemoryOf()`); a strain that the settings do not hold gets the memory of strain A, which no agent reads. The
    lines of the flow in `agents.wgsl` and `growth.wgsl` stand between `//#if FLOW` markers; a pass without the flow
    compiles from the source without them (`shaders/variant.ts`), so it keeps its bytes.
+   With the joined rules (model.md, section 8.9; ADR 0143) WebGPU runs another solver after `update`, per strain: `reset`, `find`
+   and `gather` list the blocks of 8 × 8 cells at work, `links` writes the roots of the conductances, and 8 passes of `solve` run
+   two iterations each. A group loads its block and a border of 2 cells. The last two passes are indirect, so a block at rest costs
+   nothing. The lines stand between `//#if JOINED` markers. WebGL2 (`gl/sim.ts` `encodeSolver()`) draws PASS 6 to 10 of `flow.frag`:
+   the quarters with a tube, the blocks at work, the roots, the levels of the pressure, and 16 iterations. The roots and the
+   iterations draw one square per block (`blocks.vert`), and an empty one for a block at rest. An iteration writes the pressure and the three layers of the flux at
+   once, 64 B per pixel, so the device needs 4 attachments, the least that WebGL2 allows.
 8. **The territory passes**, only while the rules of stage 4 run (model.md, section 6.10; ADR 0068): after the growth
    passes the owners (WebGPU: `atomicOr` by each agent; WebGL2: one point per agent into an `R8UI` target, without
    blending), and after the flow the push into the other copy of the territory (WebGPU: one invocation per texel of 4

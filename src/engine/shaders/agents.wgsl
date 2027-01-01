@@ -104,6 +104,32 @@ const AHEAD = 6.0;   // cells of one step of the way
 const WAYS = 8u;     // directions of a step
 const ALIVE_FROM = 0.01; // the flow memory from which the agent comes to life
 const HOMEWARD = 22u; // the random stream of the first direction
+const HOP = 26u;      // the same for the hops of the supply (hopHome(), ADR 0143)
+const HOP_CELLS = 3;  // cells of a hop of the supply (supply.ts SUPPLY.hop)
+
+// Empty tubes close (ADR 0143): below this flow memory a tube starves. It lets in less plasm and holds less of it, each with a
+// draw of its own.
+const CLOSED_BELOW = 0.01;
+const LUMEN = 23u;
+const LAY = 25u;
+// The wall of a tube that is thicker than HOLD_FROM lets plasm into a tube less than HOLD_SHARE as thick with the chance LEAVE.
+const HOLD_FROM = 0.1;
+const HOLD_SHARE = 0.25;
+const LEAVE = 0.05;
+const WALL = 24u;
+// The wall of a tube is old after this many ticks, and then Extra sensor distance is at most WALL_ADD (ADR 0143, joined.ts).
+const WALL_TICKS = 500.0;
+const WALL_ADD = 15.0;
+// The wall of a new arm (ADR 0143): from more trail than ARM_TRAIL an agent steps into an arm with less than ARM_SHARE of it only
+// with the chance LEAVE.
+const ARM_TRAIL = 9.5;
+const ARM_SHARE = 0.5;
+const SMELL = 1000.0; // the smell at a food
+
+// The smell and the supply in the lane w of the flow memory, and whether the ground is cut off from the foods (flow.wgsl).
+fn smellOf(w: f32) -> f32 { return select(floor((-1.0 - w) * 0.5), 0.0, w >= 0.0); }
+fn supplyIn(w: f32) -> f32 { return select(-1.0 - w - 2.0 * smellOf(w), 1.0, w >= 0.0); }
+fn outOf(w: f32) -> bool { return w < 0.0 && supplyIn(w) <= 0.0; }
 //#endif
 //#if REPEL
 
@@ -309,6 +335,45 @@ fn thickness(p: vec2f, h: f32, s: u32) -> f32 {
   return min(textureLoad(trail, q, 0)[s] / P.thickTrail[s], 1.0);
 }
 
+//#if BACK
+// Extra sensor distance of an agent at p with the joined rules (ADR 0143): it falls to WALL_ADD while the wall of the tube of
+// the strain in its cell gets old. The lane y of the flow memory holds the ticks of the wall (flow.wgsl `update`).
+fn addedLook(p: vec2f, s: u32) -> f32 {
+  let ticks = floor(textureLoad(flowMemory, cellXY(vec2i(floor(p))), s, 0).y * 0.5);
+  let age = min(1.0, ticks * (1.0 / WALL_TICKS));
+  return P.sensorAdd[s] - age * max(0.0, P.sensorAdd[s] - WALL_ADD);
+}
+//#endif
+//#endif
+//#if BACK
+// The smell of new food at the sensor at p of an agent at pos, whose sensors lie `so` cells ahead (ADR 0143): as strong at the food as
+// the food scent is there. Plasm smells through the soft wall of its own front only: the first cell without a tube on the way from
+// the agent to the sensor must smell too, so no agent smells through a wall of old slime or over ground that no arm goes to.
+fn smellAt(pos: vec2f, p: vec2f, s: u32, so: f32) -> f32 {
+  let there = smellOf(textureLoad(flowMemory, cellXY(vec2i(floor(p))), s, 0).w);
+  if (there <= 0.0) { return 0.0; }
+  let cells = i32(ceil(so));
+  let part = exactly2((p - pos) * exactly(1.0 / f32(max(cells, 1))));
+  for (var j = 0; j < cells; j++) {
+    let q = cellXY(vec2i(floor(exactly2(pos + exactly2(f32(j) * part)))));
+    if (q.x < 0) { return 0.0; }
+    let m = textureLoad(flowMemory, q, s, 0);
+    if (m.y < F.c.z) {
+      if (smellOf(m.w) <= 0.0) { return 0.0; }
+      break;
+    }
+  }
+  return exactly(exactly((1.0 / SMELL) * there) * exactly(P.scent.x * exactly(1.0 / exactly(1.0 - P.scent.z))));
+}
+
+// What the sensor reads with the smell of new food.
+fn smelled(pos: vec2f, p: vec2f, s: u32, clear: i32, so: f32) -> f32 {
+  let read = sense(pos, p, s, clear);
+  if (read == BLOCKED) { return read; }
+  let smell = smellAt(pos, p, s, so);
+  if (smell <= 0.0) { return read; }
+  return exactly(exactly(read) + exactly(P.food[s] * smell));
+}
 //#endif
 //#if REPEL
 // The repellent of slime at the sensor at p that reads `read` (ADR 0134); none at a blocked sensor. Every strain flees it
@@ -332,7 +397,11 @@ fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
 //#if THICK
   // On thick trail the sensors lie farther ahead, by the cube of k at the heading before the turn.
   let k = thickness(a.pos, a.heading, s);
+//#if BACK
+  let so = P.sensorOffset[s] + addedLook(a.pos, s) * (k * k * k);
+//#else
   let so = P.sensorOffset[s] + P.sensorAdd[s] * (k * k * k);
+//#endif
 //#else
   let so = P.sensorOffset[s];
 //#endif
@@ -344,9 +413,15 @@ fn steer(a: Agent, s: u32, rng: ptr<function, u32>, clear: i32) -> f32 {
   let l = sense(a.pos, a.pos + so * dir(a.heading - sa), s, clear, d);
   let r = sense(a.pos, a.pos + so * dir(a.heading + sa), s, clear, d);
 //#else
+//#if BACK
+  let f = smelled(a.pos, a.pos + so * dir(a.heading), s, clear, so);
+  let l = smelled(a.pos, a.pos + so * dir(a.heading - sa), s, clear, so);
+  let r = smelled(a.pos, a.pos + so * dir(a.heading + sa), s, clear, so);
+//#else
   let f = sense(a.pos, a.pos + so * dir(a.heading), s, clear);
   let l = sense(a.pos, a.pos + so * dir(a.heading - sa), s, clear);
   let r = sense(a.pos, a.pos + so * dir(a.heading + sa), s, clear);
+//#endif
 //#endif
   var h = a.heading;
 //#if REPEL
@@ -402,7 +477,11 @@ fn starved(a: Agent, id: u32) -> bool {
   var r = rngSeed(id, STARVE);
 //#if SUPPLY
   // Without supply an agent starves with the full chance, whatever the flow memory says (ADR 0132).
+//#if BACK
+  if (outOf(textureLoad(flowMemory, q, a.bits & 3u, 0).w)) { return rand(&r) < F.e.x; }
+//#else
   if (cutOff(textureLoad(flowMemory, q, a.bits & 3u, 0).w)) { return rand(&r) < F.e.x; }
+//#endif
 //#endif
   return rand(&r) < F.e.x * F.e.y / (d * d + F.e.y);
 }
@@ -414,7 +493,7 @@ fn starved(a: Agent, id: u32) -> bool {
 fn homeward(a: Agent, id: u32) -> f32 {
   let s = a.bits & 3u;
   let clear = clearanceAt(a.pos);
-  var best = supplyOf(textureLoad(flowMemory, cellXY(vec2i(floor(a.pos))), s, 0).w);
+  var best = supplyIn(textureLoad(flowMemory, cellXY(vec2i(floor(a.pos))), s, 0).w);
   var h = -1.0;
   var r = rngSeed(id, HOMEWARD);
   let first = u32(rand(&r) * f32(WAYS));
@@ -423,7 +502,7 @@ fn homeward(a: Agent, id: u32) -> f32 {
     let p = a.pos + AHEAD * dir(t);
     let q = cellXY(vec2i(floor(p)));
     if (q.x < 0) { continue; }
-    let there = supplyOf(textureLoad(flowMemory, q, s, 0).w);
+    let there = supplyIn(textureLoad(flowMemory, q, s, 0).w);
 //#if SHUT
     if (there > best && openWay(a.pos, p, indexOf(q), clear)) {
 //#else
@@ -436,16 +515,119 @@ fn homeward(a: Agent, id: u32) -> f32 {
   return h;
 }
 
-// One step of a dead agent on its way back. Without supply, or with no more of it near, it joins the reserve.
+// Whether a hop of the supply from the cell c along o is open: its cells are, as in flow.wgsl supply(). clearPath() starts at the
+// place in the cell. So past the end of a wall it can meet the wall where the supply passes, and plasm would stay there for ever.
+fn hopOpen(c: vec2i, o: vec2i) -> bool {
+  for (var j = 1; j <= HOP_CELLS; j++) {
+    let k = indexOf(cellXY(c + j * o));
+    if (!habitable(k)) { return false; }
+//#if SHUT
+    if (isShut(env[k])) { return false; }
+//#endif
+  }
+  return true;
+}
+
+// The hop of the supply that leads to the most supply (ADR 0143), or none where no open hop leads to more than here.
+fn hopHome(a: Agent, id: u32) -> vec2f {
+  let s = a.bits & 3u;
+  let c = vec2i(floor(a.pos));
+  var best = supplyIn(textureLoad(flowMemory, cellXY(c), s, 0).w);
+  var hop = vec2f(0.0);
+  var r = rngSeed(id, HOP);
+  let first = u32(rand(&r) * 9.0);
+  for (var k = 0u; k < 9u; k++) {
+    let n = i32((first + k) % 9u);
+    let o = vec2i(n % 3 - 1, n / 3 - 1);
+    let q = cellXY(vec2i(floor(a.pos + f32(HOP_CELLS) * vec2f(o))));
+    if (n == 4 || q.x < 0) { continue; }
+    let there = supplyIn(textureLoad(flowMemory, q, s, 0).w);
+    if (there > best && hopOpen(c, o)) {
+      best = there;
+      hop = f32(HOP_CELLS) * vec2f(o);
+    }
+  }
+  return hop;
+}
+
+// One step of a dead agent on its way back. It takes the hops of the supply where no way of AHEAD cells leads to more. Where no
+// hop does either, it waits (ADR 0143). Only without supply does it join the reserve.
 fn goBack(a: ptr<function, Agent>, id: u32) {
   let q = cellXY(vec2i(floor((*a).pos)));
-  var h = -1.0;
-  if (q.x >= 0 && !cutOff(textureLoad(flowMemory, q, (*a).bits & 3u, 0).w)) { h = homeward(*a, id); }
-  if (h < 0.0) {
+  if (q.x < 0 || outOf(textureLoad(flowMemory, q, (*a).bits & 3u, 0).w)) {
     (*a).heading = 0.0;
     return;
   }
+  let h = homeward(*a, id);
+  if (h < 0.0) {
+    (*a).pos = wrapPos((*a).pos + hopHome(*a, id));
+    return;
+  }
   (*a).pos = wrapPos((*a).pos + AHEAD * dir(h));
+}
+
+// The number v as it is (flow.wgsl exact(), ADR 0143): the compiler sees no 0 in P.slime.w, so it joins no product with a sum.
+fn exactly(v: f32) -> f32 { return bitcast<f32>(bitcast<u32>(v) ^ P.slime.w); }
+fn exactly2(v: vec2f) -> vec2f { return bitcast<vec2f>(bitcast<vec2u>(v) ^ vec2u(P.slime.w)); }
+
+// The tube body in the lane y of the flow memory, without the ticks of the wall (flux.wgsl bodyOf()).
+fn bodyOf(y: f32) -> f32 { return y - 2.0 * floor(y * 0.5); }
+
+// Whether a step leads to new food: into a cell that smells at least as much as the cell where it starts (ADR 0143).
+fn leads(here: f32, there: f32) -> bool { return smellOf(there) > 0.0 && smellOf(there) >= smellOf(here); }
+
+// Empty tubes close (ADR 0143). A tube that starves contracts, so less plasm gets in: a step from ground that is not starved into
+// such a tube of its strain passes with the chance D / CLOSED_BELOW, D its flow memory. All plasm goes out. Ground whose
+// tube is gone stays free, and so is a step that leads to new food. `here` and `there` are the flow memory of the two cells.
+fn letsIn(here: vec4f, there: vec4f, id: u32) -> bool {
+  if (there.x >= CLOSED_BELOW || there.y < F.c.z || here.x < CLOSED_BELOW || leads(here.w, there.w)) { return true; }
+  var r = rngSeed(id, LUMEN);
+  return rand(&r) * CLOSED_BELOW < there.x;
+}
+
+// The wall of a thick tube holds its plasm (ADR 0143): a step into a tube less than HOLD_SHARE as thick passes with the chance LEAVE.
+// The thickness h stands in the conductivity, g = body (base + D) h (flow.wgsl `update`). No quotient: a graphics card rounds it
+// as it likes. A food conducts as food does, so it counts as a thick tube. Ground without a tube is free.
+fn holds(here: vec4f, there: vec4f, id: u32) -> bool {
+  if (here.y < F.c.z || there.y < F.c.z) { return false; }
+  let full = exactly(bodyOf(here.y) * exactly(F.b.x + here.x));
+  let less = exactly(bodyOf(there.y) * exactly(F.b.x + there.x));
+  let g = min(here.z, full);
+  if (g <= exactly(HOLD_FROM * full) || exactly(there.z * full) >= exactly(HOLD_SHARE * exactly(g * less))) { return false; }
+  var r = rngSeed(id, WALL);
+  return rand(&r) >= LEAVE;
+}
+
+// The wall of a new arm (ADR 0143): the same for a step from `start` into an arm with less than ARM_SHARE of the trail, until the wall of the
+// arm is old. It is the same draw, so a step meets one wall.
+fn armHolds(start: vec2i, end: vec2i, there: vec4f, s: u32, id: u32) -> bool {
+  let ticks = floor(there.y * 0.5);
+  if (ticks <= WALL_TICKS || ticks > 2.0 * WALL_TICKS) { return false; }
+  let t = textureLoad(trail, start, 0)[s];
+  if (t <= ARM_TRAIL || textureLoad(trail, end, 0)[s] >= ARM_SHARE * t) { return false; }
+  var r = rngSeed(id, WALL);
+  return rand(&r) >= LEAVE;
+}
+
+// Whether the wall of a tube of the strain s stops the step from `at` to `p`.
+fn stopped(at: vec2f, p: vec2f, s: u32, id: u32) -> bool {
+  let start = cellXY(vec2i(floor(at)));
+  let end = cellXY(vec2i(floor(p)));
+  if (start.x < 0 || end.x < 0) { return false; }
+  let here = textureLoad(flowMemory, start, s, 0);
+  let there = textureLoad(flowMemory, end, s, 0);
+  return !letsIn(here, there, id) || holds(here, there, id) || armHolds(start, end, there, s, id);
+}
+
+// Whether a step into the cell q lays its trail (ADR 0143): a tube that starves has contracted and holds less plasm, so it takes a
+// deposit with the chance D / CLOSED_BELOW. A step that leads to new food lays all of it. `at`: the place where the step starts.
+fn laysTrail(at: vec2f, q: vec2i, s: u32, id: u32) -> bool {
+  let m = textureLoad(flowMemory, q, s, 0);
+  let start = cellXY(vec2i(floor(at)));
+  if (m.x >= CLOSED_BELOW || m.y < F.c.z) { return true; }
+  if (start.x >= 0 && leads(textureLoad(flowMemory, start, s, 0).w, m.w)) { return true; }
+  var r = rngSeed(id, LAY);
+  return rand(&r) * CLOSED_BELOW < m.x;
 }
 
 //#endif
@@ -511,12 +693,13 @@ fn respawn(a: Agent, id: u32) -> Spot {
   var rng = rngSeed(id, RESPAWN);
 //#if BACK
   // On its way back an agent comes to life where it is, once the cell is open, has supply, and holds a tube through which
-  // flow passes (ADR 0133). Until then it draws no other cell.
+  // flow passes (ADR 0133). On food it does so in every tube (ADR 0143). Until then it draws no other cell.
   if (a.heading < 0.0) {
     let at = cellXY(vec2i(floor(a.pos)));
     if (!openCell(indexOf(at)) || (P.tool.w == 2.0 && toolDistance(a.pos, P.tool.xy) < P.tool.z)) { return none; }
     let here = textureLoad(flowMemory, at, a.bits & 3u, 0);
-    if (cutOff(here.w) || here.y < F.c.z || here.x < ALIVE_FROM) { return none; }
+    if (outOf(here.w) || here.y < F.c.z) { return none; }
+    if (here.x < ALIVE_FROM && envOf(env[indexOf(at)]).y <= 0.0) { return none; }
     return Spot(a.pos, rand(&rng) * TAU, indexOf(at));
   }
 //#endif
@@ -532,7 +715,11 @@ fn respawn(a: Agent, id: u32) -> Spot {
   let m = textureLoad(flowMemory, q, a.bits & 3u, 0);
 //#if SUPPLY
   // No dead agent comes to life where the supply is out (ADR 0132). No draw.
+//#if BACK
+  if (outOf(m.w)) { return none; }
+//#else
   if (cutOff(m.w)) { return none; }
+//#endif
 //#endif
 //#if TRAIL
   // Growth on the trail (ADR 0133): on trail of its strain, neither too thin nor too thick, and on ground that is not
@@ -662,15 +849,27 @@ fn advance(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) g
 //#else
       let p = a.pos + P.stepSize[s] * dir(h);
 //#endif
+//#if BACK
+      // The wall of a tube that stops the step is as a wall of the grid: no cell to go to.
+      let c = select(cellOf(p), -1, stopped(a.pos, p, s, id));
+//#else
       let c = cellOf(p);
+//#endif
 //#if SHUT
       if (openWay(a.pos, p, c, clear)) {
 //#else
       if (habitable(c) && clearPath(a.pos, p, clear)) {
 //#endif
+//#if BACK
+        let at = a.pos;
+//#endif
         a.pos = wrapPos(p);
         a.heading = h;
+//#if BACK
+        if (laysTrail(at, cellXY(vec2i(floor(p))), s, id)) { atomicAdd(&counts[u32(c) * 4u + s], 1u); }
+//#else
         atomicAdd(&counts[u32(c) * 4u + s], 1u);
+//#endif
       } else {
         var b = rngSeed(id, BLOCK);
         a.heading = rand(&b) * TAU;

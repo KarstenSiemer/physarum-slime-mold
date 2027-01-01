@@ -29,6 +29,23 @@ override WINDOW: i32 = 3;      // TUBE_WINDOW: the whole cells nearer than RADIU
 @group(0) @binding(6) var pictureOut: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(7) var pressure: texture_2d_array<f32>;        // the pressure of the 4 lanes, a layer per strain
 @group(0) @binding(8) var streamOut: texture_storage_2d<rgba32float, write>;
+//#if JOINED
+// The flux of the own edges that the solver of the joined rules keeps, a buffer per strain (flux.wgsl, ADR 0143). The first
+// one stands for a strain that is not there. The lines of JOINED come with those of EIGHT.
+@group(0) @binding(9) var<storage, read> flux0: array<Edges>;
+@group(0) @binding(10) var<storage, read> flux1: array<Edges>;
+@group(0) @binding(11) var<storage, read> flux2: array<Edges>;
+@group(0) @binding(12) var<storage, read> flux3: array<Edges>;
+
+// The flux over the own edge k of the cell at q (cellXY) in the tubes of strain s.
+fn fluxOf(q: vec2i, s: u32, k: u32) -> vec4f {
+  let c = indexOf(q);
+  if (s == 0u) { return unpackF(flux0[c].e[k]); }
+  if (s == 1u) { return unpackF(flux1[c].e[k]); }
+  if (s == 2u) { return unpackF(flux2[c].e[k]); }
+  return unpackF(flux3[c].e[k]);
+}
+//#endif
 
 @compute @workgroup_size(TILE, TILE)
 fn roots(@builtin(global_invocation_id) gid: vec3u) {
@@ -53,7 +70,12 @@ fn roots(@builtin(global_invocation_id) gid: vec3u) {
       for (var k = 0; k < 9; k++) {
         if ((open & (1u << u32(k))) == 0u) { continue; }
         let m = textureLoad(memory, cellXY(p + vec2i(k % 3 - 1, k / 3 - 1)), s, 0);
+//#if JOINED
+        // y holds the age of the wall too (flux.wgsl).
+        if (m.y >= BODY_LOW) { sum += m.x * bodyOf(m.y); }
+//#else
         if (m.y >= BODY_LOW) { sum += m.x * m.y; }
+//#endif
       }
       across[s] = min(sum / SPAN, 1.0);
     }
@@ -205,12 +227,16 @@ fn flowOpen(q: vec2i) -> bool {
 
 // The stream of the plasm of strain s through the cell p (cellXY). xy: the direction of the flux of the lane with the
 // largest flux. z: its speed, the flux over the root of the conductivity of the cell. The flux of a lane is that of
-// `update` in flow.wgsl, from the pressure and the conductivities that the memory holds (z). A wall and a cell outside
-// the arena conduct nothing.
+// `update` in flow.wgsl, from the pressure and the conductivities that the memory holds (z). With the joined rules it is
+// the flux that the solver keeps: it has inertia, so it is not the conductance times the drop of the pressure, and it holds
+// the weights of the edges. A wall and a cell outside the arena conduct nothing.
 fn streamOf(p: vec2i, s: u32) -> vec3f {
   let g = textureLoad(memory, p, s, 0).z;
   if (g <= 0.0) { return vec3f(0.0); }
+//#if JOINED
+//#else
   let own = textureLoad(pressure, p, s, 0);
+//#endif
   var flux = vec4f(0.0);
   var x = vec4f(0.0);
   var y = vec4f(0.0);
@@ -221,7 +247,13 @@ fn streamOf(p: vec2i, s: u32) -> vec3f {
     let gn = textureLoad(memory, n, s, 0).z;
     if (gn <= 0.0) { continue; }
     // What leaves the cell over this edge, per lane: the conductance of the edge is the harmonic mean (flow.wgsl).
+//#if JOINED
+    // East and south are own edges of the cell. The other two are own edges of the neighbour, with the other sign.
+    var leaves: vec4f;
+    if (k < 2) { leaves = fluxOf(p, s, u32(k)); } else { leaves = -fluxOf(n, s, u32(k - 2)); }
+//#else
     let leaves = 2.0 * g * gn / (g + gn) * (own - textureLoad(pressure, n, s, 0));
+//#endif
     flux += abs(leaves);
     x += f32(o.x) * leaves;
     y += f32(o.y) * leaves;
@@ -229,9 +261,12 @@ fn streamOf(p: vec2i, s: u32) -> vec3f {
 //#if EIGHT
   // Over 8 neighbours: the axis edges with the weight AXIS, and the 4 diagonal edges with DIAG where both cells beside
   // the edge are open. A diagonal edge points along (±1, ±1), the step between the centres of its cells.
+//#if JOINED
+//#else
   flux *= AXIS;
   x *= AXIS;
   y *= AXIS;
+//#endif
   for (var k = 0; k < 4; k++) {
     let o = vec2i(1 - 2 * (k & 1), 1 - 2 * (k >> 1u)); // south-east, south-west, north-east, north-west
     if (!flowOpen(p + vec2i(o.x, 0)) || !flowOpen(p + vec2i(0, o.y))) { continue; }
@@ -239,7 +274,14 @@ fn streamOf(p: vec2i, s: u32) -> vec3f {
     if (n.x < 0) { continue; }
     let gn = textureLoad(memory, n, s, 0).z;
     if (gn <= 0.0) { continue; }
+//#if JOINED
+    // South-east and south-west are own edges of the cell. North-east is the edge to the south-west of that neighbour, and
+    // north-west the one to the south-east.
+    var leaves: vec4f;
+    if (k < 2) { leaves = fluxOf(p, s, u32(k + 2)); } else { leaves = -fluxOf(n, s, u32(5 - k)); }
+//#else
     let leaves = DIAG * (2.0 * g * gn / (g + gn)) * (own - textureLoad(pressure, n, s, 0));
+//#endif
     flux += abs(leaves);
     x += f32(o.x) * leaves;
     y += f32(o.y) * leaves;

@@ -1,14 +1,16 @@
 // The engine keeps food, light and walls across new simulations (ADR 0019), checked in Node with a CPU backend
 // whose painting mirrors the shaders (paint-reference.ts; sim.gpu.test.ts compares it with both GPU backends).
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawingOf } from '../model/link';
 import {
   defaultSettings,
   defaultStrain,
   FOOD_START,
+  sameLattice,
   strainLike,
   toJones,
   type Boundary,
+  type Lattice,
   type Settings,
 } from '../model/params';
 import { presetById, shapesAt, type EnvShape, type Preset } from '../model/presets';
@@ -25,8 +27,10 @@ import {
   BYTES_PER_AGENT_GL,
   BYTES_PER_CELL,
   BYTES_PER_CELL_HALF_FLOAT,
+  FLUX_BYTES_PER_CELL,
   memoryBudget,
   SLIME_BYTES_PER_CELL as SLIME,
+  TUBE_MAP_BYTES_PER_CELL_GL,
 } from './sizing';
 import { compact, Placement, sweep } from './sweep';
 import { paintReference } from './paint-reference';
@@ -1936,6 +1940,118 @@ describe('the memory fit of the scene Closed rim', () => {
         });
     }
     vi.unstubAllGlobals();
+  });
+});
+
+// ADR 0143: with the joined rules a lattice that does not fit becomes a smaller one of the same shape, whatever the screen.
+// The grids of the plan for the scenes that move to the model are here too. Their Supply reach follows in the app
+// (deviceAdjusted()).
+describe('the memory fit of a lattice with the joined rules', () => {
+  const dish = presetById('living-dish')?.settings();
+  if (!dish) throw new Error('no preset living-dish');
+  const lattices: Lattice[] = [
+    [896, 896],
+    [768, 480],
+    [903, 630],
+    [960, 640],
+    [1024, 1024],
+    [1183, 1183],
+    [1304, 1252],
+  ];
+  const windows = [canvas(1600, 900), canvas(1000, 1000), canvas(390, 844)];
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['WebGPU', BYTES_PER_CELL, BYTES_PER_AGENT, 0, { 8: 896, 4: 896, 2: 800 }],
+    ['WebGL2', BYTES_PER_CELL, BYTES_PER_AGENT_GL, TUBE_MAP_BYTES_PER_CELL_GL, { 8: 896, 4: 896, 2: 768 }],
+    [
+      'WebGL2 without float blending',
+      BYTES_PER_CELL_HALF_FLOAT,
+      BYTES_PER_AGENT_GL,
+      TUBE_MAP_BYTES_PER_CELL_GL,
+      { 8: 896, 4: 896, 2: 752 },
+    ],
+  ])('keeps the shape on %s with 2, 4 and 8 GB', async (_, cell, agent, map, sides) => {
+    const backend = Object.assign(new CpuBackend(), { bytesPerCell: cell, bytesPerAgent: agent });
+    Object.assign(backend, { tubeMapBytesPerCell: map });
+    for (const [deviceMemory, side] of Object.entries(sides))
+      for (const c of windows) {
+        vi.stubGlobal('navigator', { deviceMemory: Number(deviceMemory) });
+        const engine = await Engine.create(c, defaultSettings(), undefined, backend);
+        expect(engine.fit(dish), `${deviceMemory} GB`).toEqual({ ...dish, lattice: [side, side] });
+        for (const lattice of lattices) {
+          const s = { ...dish, lattice };
+          const got = engine.fit(s).lattice;
+          if (!got) throw new Error(`no lattice for ${lattice.join(' × ')}`);
+          expect(engine.bytesOf({ ...s, lattice: got })).toBeLessThanOrEqual(Number(deviceMemory) * 2 ** 27);
+          if (sameLattice(got, lattice)) continue;
+          const [long, short] = [Math.max(...lattice), Math.min(...lattice)];
+          expect(Math.abs(Math.min(...got) - (Math.max(...got) * short) / long)).toBeLessThanOrEqual(4);
+          // No step of 8 cells more fits.
+          const by = (Math.max(...got) + 8) / long;
+          const next: Lattice = [Math.round((lattice[0] * by) / 8) * 8, Math.round((lattice[1] * by) / 8) * 8];
+          expect(engine.bytesOf({ ...s, lattice: next })).toBeGreaterThan(Number(deviceMemory) * 2 ** 27);
+        }
+      }
+  });
+
+  it('names both lattices, and gives the old way below 256 cells and to every other model', async () => {
+    const said: unknown[][] = [];
+    const backend = new CpuBackend();
+    const made: Lattice[] = [];
+    const start = async (s: Settings) => {
+      said.length = 0;
+      const engine = await Engine.create(canvas(1600, 900), s, (...args) => said.push(args), backend);
+      made.push([engine.sim.width, engine.sim.height]);
+      return engine.settings;
+    };
+    backend.maxBufferBytes = FLUX_BYTES_PER_CELL * 400 * 200;
+    const wide: Settings = { ...dish, boundary: 'box', lattice: [640, 320] };
+    expect((await start(wide)).lattice).toEqual([400, 200]);
+    expect(said).toEqual([
+      [
+        'This device cannot hold a lattice of 640\u00a0×\u00a0320 cells. The scene runs on 400\u00a0×\u00a0200 cells.',
+        dish.resolution,
+        [640, 320],
+        [400, 200],
+      ],
+    ]);
+    // A lattice that fits says nothing.
+    expect((await start({ ...wide, lattice: [400, 200] })).lattice).toEqual([400, 200]);
+    expect(said).toEqual([]);
+    // 256 × 256 cells do not fit: a grid of 256 cells on the long side in the shape of the screen does.
+    backend.maxBufferBytes = FLUX_BYTES_PER_CELL * 256 * 150;
+    expect(await start(dish)).toMatchObject({ lattice: null, resolution: 256 });
+    expect(said).toEqual([
+      [expect.stringMatching(/runs on a grid of 256 cells on the long side\.$/), 256, [896, 896], undefined],
+    ]);
+    // Growth on the trail off is the model Extended.
+    backend.maxBufferBytes = 16 * 512 * 320;
+    expect(await start({ ...wide, trailGrowth: 0 })).toMatchObject({ lattice: null, resolution: 512 });
+    expect(made.at(-1)).toEqual([512, 288]);
+  });
+
+  it('goes down in its shape when the card runs out of memory, by a quarter of the memory each time', async () => {
+    const said: string[] = [];
+    const { engine, backend, sim } = await engineWith({ ...dish, lattice: [480, 320], boundary: 'box' }, []);
+    engine.onAdjust = (message) => said.push(message.replaceAll('\u00a0', ' '));
+    const before = engine.bytesOf(engine.settings);
+    backend.onOutOfMemory?.('test');
+    await engine.apply(engine.settings);
+    expect([sim().width, sim().height]).toEqual([408, 272]);
+    expect(engine.bytesOf(engine.settings)).toBeLessThanOrEqual(0.75 * before);
+    expect(said).toEqual([
+      'The GPU ran out of memory for a lattice of 480 × 320 cells. The scene runs on 408 × 272 cells.',
+    ]);
+    for (const side of [352, 304, 256]) {
+      backend.onOutOfMemory?.('test');
+      await engine.apply(engine.settings);
+      expect(sim().width).toBe(side);
+    }
+    // No lattice of 256 cells or more is left: a grid shaped like the screen, with fewer cells.
+    backend.onOutOfMemory?.('test');
+    await engine.apply(engine.settings);
+    expect(engine.settings).toMatchObject({ lattice: null, resolution: 256 });
   });
 });
 

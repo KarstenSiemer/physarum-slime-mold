@@ -4,6 +4,7 @@ import type { EnvTool, Pole } from '../engine/types';
 import { strokeOn } from '../engine/environment';
 import { strainAgents } from '../engine/pack';
 import { foodStrokes } from '../engine/sites';
+import { growsOnTrail } from '../engine/joined';
 import { agentCount, gridOf, gridSize } from '../engine/sizing';
 import { slimeSteps } from '../engine/slime';
 import { supplyOn } from '../engine/supply';
@@ -326,7 +327,8 @@ export interface AppState {
   lowered: { from: number | Lattice; to: number; max: number } | undefined;
   /**
    * The lattice of the loaded scene that this device could not hold (ADR 0026), or null. The scene then runs on a grid
-   * shaped like the screen, as with a grid the device lowered, and the panel says so without a way back that fails.
+   * shaped like the screen, as with a grid the device lowered, or with the joined rules on a smaller lattice of the same
+   * shape (ADR 0143). The panel says so without a way back that fails.
    */
   lostLattice: Lattice | null;
   /**
@@ -938,10 +940,11 @@ export function setFlow(on: boolean) {
 
 /**
  * A switch of Extended never changes the choice of the model (ADR 0138). An old link can hold Growth on the trail that
- * rests behind another rule: a switch that would wake it turns it off, and this text for the notice says so.
+ * rests behind another rule: a switch that would wake it turns it off, and this text for the notice says so. It asks for
+ * the switches and not for ruleSet(): without a Supply reach the growth wakes only once constrain() gives one (ADR 0143).
  */
 function stayExtended(): string {
-  if (ruleSet(app.settings) !== 'joined') return '';
+  if (!growsOnTrail(app.settings)) return '';
   app.settings.trailGrowth = 0;
   return ' This link held Growth on the trail, which had no effect here. It is off now, since only Slime mold has it.';
 }
@@ -1512,16 +1515,17 @@ export function useSceneLattice() {
  * The Supply reach of a scene that has one, after another grid came in place of one with `before` cells on the long side.
  * The plan of a scene grows with the grid, so its ways get longer in cells, and a reach that is too short keeps every lamp
  * of a slime circuit dark (ADR 0132) and starves the far end of a colony (ADR 0133). A reach that the user has set stays.
+ * `s`: the settings that run, or those of the scene or of the link beside them.
  */
-function fitReach(before: number) {
+function fitReach(before: number, s = app.settings) {
   const scene = sceneNow()?.settings();
   // A switch to Slime mold gives a scene without settings for it the reach of the model (toJoined()).
-  const switched = ruleSet(app.settings) === 'joined' && !(scene && ruleSet(scene) === 'joined');
+  const switched = ruleSet(s) === 'joined' && !(scene && ruleSet(scene) === 'joined');
   const reach = switched ? JOINED_MODEL.start.supplyReach : scene?.supplyReach;
   if (!reach) return;
   const from = switched || !scene ? JOINED_MODEL.side : longSide(scene);
   const fit = (side: number) => reachOn(reach, from, side);
-  if (app.settings.supplyReach === fit(before)) app.settings.supplyReach = fit(longSide(app.settings));
+  if (s.supplyReach === fit(before)) s.supplyReach = fit(longSide(s));
 }
 
 /**
@@ -1586,36 +1590,45 @@ export function openLearn(tab: LearnTab) {
 /**
  * The engine could not hold the grid (Engine.onAdjust, App.svelte): it lowered it to `resolution` cells on the long
  * side. The device's largest grid then caps every later scene. `lattice`: the lattice it could not hold, so the grid is
- * shaped like the screen now (ADR 0026). A scene chosen meanwhile keeps its own lattice. Such a grid says nothing about
- * the largest grid the device holds. When it was the scene's own lattice, the scene runs on that grid, as with a grid
- * the device lowered: no change of the scene, and the panel offers no way back that would fail again.
+ * shaped like the screen now (ADR 0026), or it is `smaller`, a lattice of the same shape, with the joined rules (ADR
+ * 0143). A scene chosen meanwhile keeps its own lattice. Such a grid says nothing about the largest grid the device
+ * holds. When it was the scene's own lattice, the scene runs on that grid, as with a grid the device lowered: no change
+ * of the scene, and the panel offers no way back that would fail again.
  */
-export function deviceAdjusted(message: string, resolution: number, lattice?: Lattice) {
+export function deviceAdjusted(message: string, resolution: number, lattice?: Lattice, smaller?: Lattice) {
   const { settings } = app;
   const before = { lattice: settings.lattice, resolution: settings.resolution };
   const bases: Refused['bases'] = refused?.left === shownGrid() ? refused.bases : [];
   if (lattice) {
-    if (sameLattice(app.settings.lattice, lattice)) {
-      app.settings.lattice = null;
-      app.settings.resolution = resolution;
-    }
+    const grid = (): Grid => (smaller ? { lattice: [...smaller] } : { lattice: null, resolution });
+    if (sameLattice(app.settings.lattice, lattice)) setGrid(app.settings, grid());
     for (const base of [app.sceneBase, app.linkBase])
       if (base && sameLattice(base.lattice, lattice)) {
-        bases.push([base, { lattice: base.lattice, resolution: base.resolution }]);
-        Object.assign(base, { lattice: null, resolution });
+        // It did not hold the next one either: the way back is the first grid.
+        if (!bases.some(([b]) => b === base))
+          bases.push([base, { lattice: base.lattice, resolution: base.resolution }]);
+        setGrid(base, grid());
       }
     if (sameLattice(sceneNow()?.settings().lattice ?? null, lattice)) app.lostLattice = [...lattice];
   } else {
     app.maxResolution = Math.min(app.maxResolution, resolution);
     // A scene chosen meanwhile may ask for less than the grid this message is about.
-    app.settings.resolution = Math.min(app.settings.resolution, resolution);
+    setGrid(app.settings, { resolution: Math.min(app.settings.resolution, resolution) });
   }
   refused = { grid: refused?.bases === bases ? refused.grid : before, bases, left: shownGrid() };
   adjusted = message;
   showNotice(message);
 }
 
-type Grid = Pick<Settings, 'lattice' | 'resolution'>;
+type Grid = Partial<Pick<Settings, 'lattice' | 'resolution'>>;
+
+/** Another grid than before for these settings. With the joined rules their Supply reach follows it (ADR 0143). */
+function setGrid(s: Settings, grid: Grid) {
+  const before = longSide(s);
+  Object.assign(s, grid);
+  if (ruleSet(s) === 'joined') fitReach(before, s);
+}
+
 /** The grid that this device could not hold, and the settings of the scene and of the link that lost their lattice. */
 interface Refused {
   grid: Grid;
@@ -1653,8 +1666,8 @@ export function setFullPower(on: boolean) {
     [app.lowered, app.maxResolution, app.lostLattice] = [undefined, 4096, null];
     if (refused?.left === shownGrid()) {
       for (const [base, grid] of refused.bases)
-        if (base === app.sceneBase || base === app.linkBase) Object.assign(base, grid);
-      Object.assign(app.settings, refused.grid);
+        if (base === app.sceneBase || base === app.linkBase) setGrid(base, grid);
+      setGrid(app.settings, refused.grid);
       if (adjusted !== '' && app.notice.startsWith(adjusted)) app.notice = ''; // no longer true
     }
     refused = undefined;
@@ -1665,12 +1678,15 @@ export function setFullPower(on: boolean) {
   }
 }
 
-/** setFullPower(false): the largest grid in the same shape that the smaller memory holds, and a notice. */
+/**
+ * setFullPower(false): the largest grid in the same shape that the smaller memory holds, and a notice. With the joined
+ * rules the engine keeps the shape itself (Engine.fit()).
+ */
 function keepShape(e: Engine) {
   const { settings } = app;
   const { lattice, resolution } = settings;
   // The lattice of a scene keeps its cells or goes (ADR 0026).
-  if (!lattice || sameLattice(lattice, app.sceneBase?.lattice ?? null)) return;
+  if (!lattice || sameLattice(lattice, app.sceneBase?.lattice ?? null) || ruleSet(settings) === 'joined') return;
   const holds = (l: Lattice) => sameLattice(e.fit({ ...$state.snapshot(settings), lattice: l }, false).lattice, l);
   if (holds(lattice)) return;
   const [w, h] = lattice;

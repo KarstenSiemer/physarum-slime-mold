@@ -7,9 +7,13 @@
 // The window is a rectangle of cells, so PASS 3 looks along the rows and PASS 4 along the columns: one pass of 14 × 14
 // reads per tile took 0.6 ms more on the Tokyo rail network than the skip saves there.
 // programs.ts defines RADIUS, EDGE, SHEET, SPAN, BODY_LOW, FAST, TILE and WINDOW from ../../tubes.ts, and EIGHT for the
-// stream over 8 neighbours (ADR 0086; `//#if EIGHT` in ../../shaders/tubes.wgsl).
+// stream over 8 neighbours (ADR 0086; `//#if EIGHT` in ../../shaders/tubes.wgsl). With the joined rules it defines JOINED
+// too, and flux.glsl stands before this file (ADR 0143; `//#if JOINED`).
 #ifndef EIGHT
 #define EIGHT 0
+#endif
+#ifndef JOINED
+#define JOINED 0
 #endif
 
 out vec4 result;
@@ -71,7 +75,12 @@ float across(sampler2D memory, ivec2 near[9], int open) {
   for (int k = 0; k < 9; k++) {
     if ((open & (1 << k)) == 0) continue;
     vec4 m = texelFetch(memory, near[k], 0);
+#if JOINED
+    // y holds the age of the wall too (flux.glsl).
+    if (m.y >= BODY_LOW) sum += m.x * bodyOf(m.y);
+#else
     if (m.y >= BODY_LOW) sum += m.x * m.y;
+#endif
   }
   return min(sum / SPAN, 1.0);
 }
@@ -187,11 +196,21 @@ void main() {
 }
 
 #else
+#if JOINED
+// The flux that the solver of the joined rules keeps for each strain (flux.glsl, gl/sim.ts flowFluxes()).
+#define FLOWS usampler2DArray
+uniform usampler2DArray flowFlux;
+uniform usampler2DArray flowFlux1;
+uniform usampler2DArray flowFlux2;
+uniform usampler2DArray flowFlux3;
+#else
+#define FLOWS sampler2D
 // The pressure of the 4 lanes of the flow of each strain (gl/sim.ts flowPressures()).
 uniform sampler2D flowPressure;
 uniform sampler2D flowPressure1;
 uniform sampler2D flowPressure2;
 uniform sampler2D flowPressure3;
+#endif
 
 #if EIGHT
 // The weights of an axis edge and of a diagonal edge over 8 neighbours (AXIS and DIAG in tubes.wgsl, ADR 0086).
@@ -205,11 +224,14 @@ bool flowOpen(ivec2 q) {
 }
 #endif
 
-// The stream of the plasm of one strain through the cell p: xy its direction, z its speed (streamOf in tubes.wgsl).
-vec3 streamOf(sampler2D memory, sampler2D pressure, ivec2 p) {
+// The stream of the plasm of one strain through the cell p: xy its direction, z its speed (streamOf in tubes.wgsl). `flows`:
+// the pressure of the strain, and with the joined rules its stored flux, which holds the weights of the edges.
+vec3 streamOf(sampler2D memory, FLOWS flows, ivec2 p) {
   float g = texelFetch(memory, p, 0).z;
   if (g <= 0.0) return vec3(0.0);
-  vec4 own = texelFetch(pressure, p, 0);
+#if !JOINED
+  vec4 own = texelFetch(flows, p, 0);
+#endif
   vec4 flux = vec4(0.0);
   vec4 x = vec4(0.0);
   vec4 y = vec4(0.0);
@@ -219,7 +241,12 @@ vec3 streamOf(sampler2D memory, sampler2D pressure, ivec2 p) {
     if (n.x < 0) continue;
     float gn = texelFetch(memory, n, 0).z;
     if (gn <= 0.0) continue;
-    vec4 leaves = 2.0 * g * gn / (g + gn) * (own - texelFetch(pressure, n, 0));
+#if JOINED
+    // East and south are own edges of the cell. The other two are own edges of the neighbour, with the other sign.
+    vec4 leaves = k < 2 ? unpackF(fluxWords(flows, p, k)) : -unpackF(fluxWords(flows, n, k - 2));
+#else
+    vec4 leaves = 2.0 * g * gn / (g + gn) * (own - texelFetch(flows, n, 0));
+#endif
     flux += abs(leaves);
     x += float(o.x) * leaves;
     y += float(o.y) * leaves;
@@ -227,9 +254,11 @@ vec3 streamOf(sampler2D memory, sampler2D pressure, ivec2 p) {
 #if EIGHT
   // Over 8 neighbours: the axis edges with the weight AXIS, and the 4 diagonal edges with DIAG where both cells beside
   // the edge are open (streamOf in tubes.wgsl).
+#if !JOINED
   flux *= AXIS;
   x *= AXIS;
   y *= AXIS;
+#endif
   for (int k = 0; k < 4; k++) {
     ivec2 o = ivec2(1 - 2 * (k & 1), 1 - 2 * (k >> 1)); // south-east, south-west, north-east, north-west
     if (!flowOpen(p + ivec2(o.x, 0)) || !flowOpen(p + ivec2(0, o.y))) continue;
@@ -237,7 +266,13 @@ vec3 streamOf(sampler2D memory, sampler2D pressure, ivec2 p) {
     if (n.x < 0) continue;
     float gn = texelFetch(memory, n, 0).z;
     if (gn <= 0.0) continue;
-    vec4 leaves = DIAG * (2.0 * g * gn / (g + gn)) * (own - texelFetch(pressure, n, 0));
+#if JOINED
+    // South-east and south-west are own edges of the cell. North-east is the edge to the south-west of that neighbour, and
+    // north-west the one to the south-east.
+    vec4 leaves = k < 2 ? unpackF(fluxWords(flows, p, k + 2)) : -unpackF(fluxWords(flows, n, 5 - k));
+#else
+    vec4 leaves = DIAG * (2.0 * g * gn / (g + gn)) * (own - texelFetch(flows, n, 0));
+#endif
     flux += abs(leaves);
     x += float(o.x) * leaves;
     y += float(o.y) * leaves;
@@ -254,9 +289,9 @@ vec3 streamOf(sampler2D memory, sampler2D pressure, ivec2 p) {
 }
 
 // The stream of one strain if the cell holds a tube of it and its flow is faster than `fastest`, else `fastest`.
-vec3 faster(vec3 fastest, sampler2D memory, sampler2D pressure, ivec2 p) {
+vec3 faster(vec3 fastest, sampler2D memory, FLOWS flows, ivec2 p) {
   if (texelFetch(memory, p, 0).y < BODY_LOW) return fastest;
-  vec3 v = streamOf(memory, pressure, p);
+  vec3 v = streamOf(memory, flows, p);
   return v.z > fastest.z ? v : fastest;
 }
 
@@ -264,10 +299,17 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec3 fastest = vec3(0.0);
   if (cellXY(p).x >= 0) {
+#if JOINED
+    fastest = faster(fastest, flowMemory, flowFlux, p);
+    if (strains > 1) fastest = faster(fastest, flowMemory1, flowFlux1, p);
+    if (strains > 2) fastest = faster(fastest, flowMemory2, flowFlux2, p);
+    if (strains > 3) fastest = faster(fastest, flowMemory3, flowFlux3, p);
+#else
     fastest = faster(fastest, flowMemory, flowPressure, p);
     if (strains > 1) fastest = faster(fastest, flowMemory1, flowPressure1, p);
     if (strains > 2) fastest = faster(fastest, flowMemory2, flowPressure2, p);
     if (strains > 3) fastest = faster(fastest, flowMemory3, flowPressure3, p);
+#endif
   }
   result = vec4(fastest.xy * min(fastest.z / FAST, 1.0), 0.0, 0.0);
 }

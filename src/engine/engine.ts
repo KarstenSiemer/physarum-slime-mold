@@ -8,18 +8,20 @@ import {
   type Lattice,
   type Settings,
 } from '../model/params';
-import { latticeText, type EnvShape } from '../model/presets';
+import { gridText, latticeText, type EnvShape } from '../model/presets';
 import { FrameBudget, SLACK } from './budget';
 import { paintsCell } from './brush';
 import { fromShape, fromStroke, MIN_RADIUS, sameEdit, snap, strokeOn, type EnvEdit, type Painted } from './environment';
 import { GpuUnavailableError, OutOfMemoryError } from './gpu';
 import { flowOn } from './flow';
+import { joinedOn } from './joined';
 import { foodStrokes, NO_SITES, SiteCells } from './sites';
 import { AgentToolKind, growthOn, stepChance, strainAgents, type AgentTool } from './pack';
 import {
   agentCount,
   capacityCount,
   estimateBytes,
+  fitLattice,
   fitResolution,
   fits,
   gridOf,
@@ -144,9 +146,13 @@ async function createBackend(canvas: HTMLCanvasElement): Promise<Backend> {
 
 /**
  * The engine lowered the grid to `resolution` cells on the long side to fit the device. `lattice`: the lattice it
- * could not hold, so the grid is shaped like the screen now (ADR 0026).
+ * could not hold, so the grid is shaped like the screen now (ADR 0026), or it is `smaller`, a lattice of the same shape
+ * (fitLattice(), ADR 0143).
  */
-type Adjust = (message: string, resolution: number, lattice?: Lattice) => void;
+type Adjust = (message: string, resolution: number, lattice?: Lattice, smaller?: Lattice) => void;
+
+/** The grid of these settings in a notice. */
+const gridName = (s: Settings) => (s.lattice ? gridText(s) : `a grid of ${gridText(s)}`);
 
 /** Backend-independent simulation control: settings, frame loop, view and tools. */
 export class Engine {
@@ -392,53 +398,68 @@ export class Engine {
 
   /**
    * Settings this device can hold: collisions need a backend feature, memory caps the grid. A lattice keeps its cells
-   * (ADR 0026): it runs as it is, or the grid becomes one shaped like the screen that fits. `fullPower`: another memory
-   * budget than that of the engine.
+   * (ADR 0026): it runs as it is, or the grid becomes one shaped like the screen that fits. With the joined rules it
+   * becomes a smaller lattice of the same shape first (fitLattice(), ADR 0143): the scene keeps its picture. `fullPower`:
+   * another memory budget than that of the engine.
    */
   fit(s: Settings, fullPower = this.fullPower): Settings {
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-    // With the rule the capacity is at most one agent per cell (capacityOf()): count what this backend runs.
-    const run = { ...s, collisions: s.collisions && this.backend.supportsCollisions };
+    const asked = this.withoutRule(s);
+    const run = constrain(asked);
     const limits = this.limits(s, fullPower);
-    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return constrain(run);
-    return constrain({ ...run, lattice: null, resolution: fitResolution(run, aspect, limits) });
+    if (s.lattice && fits(run, s.lattice[0], s.lattice[1], limits)) return run;
+    // From the settings before constrain(): a Supply reach that it gives follows the grid (ADR 0143).
+    const smaller = s.lattice && joinedOn(run) ? fitLattice(run, s.lattice, limits) : undefined;
+    if (smaller) return constrain({ ...asked, lattice: smaller });
+    return constrain({ ...asked, lattice: null, resolution: fitResolution(run, aspect, limits) });
+  }
+
+  /** The settings without one agent per cell where the backend does not have that rule. */
+  private withoutRule(s: Settings): Settings {
+    return { ...s, collisions: s.collisions && this.backend.supportsCollisions };
+  }
+
+  /**
+   * The settings that this backend runs, for the memory. Without one agent per cell other rules run: a Jones model runs as
+   * the extended one, a higher capacity counts, and Growth on the trail can wake, with the joined rules (ADR 0143).
+   */
+  private runsAs(s: Settings): Settings {
+    return constrain(this.withoutRule(s));
   }
 
   /** The bytes that the simulation of these settings takes on the graphics card, as fit() counts them. */
   bytesOf(s: Settings): number {
-    const [w, h] = gridOf(s, this.canvas.width / Math.max(1, this.canvas.height));
+    const run = this.runsAs(s);
+    const [w, h] = gridOf(run, this.canvas.width / Math.max(1, this.canvas.height));
     const { maxAgents, bytesPerCell, bytesPerAgent } = this.limits(s);
-    return estimateBytes(w, h, Math.min(maxAgents, capacityCount(s, w, h)), bytesPerCell, bytesPerAgent);
+    return estimateBytes(w, h, Math.min(maxAgents, capacityCount(run, w, h)), bytesPerCell, bytesPerAgent);
   }
 
   /** What this device can hold, and the bytes per cell and per agent of these settings. */
   private limits(s: Settings, fullPower = this.fullPower): Limits {
     const memory = (navigator as { deviceMemory?: number }).deviceMemory;
     const { maxAgents, maxBufferBytes, maxGridSide, coveredBytesPerCell, tubeMapBytesPerCell } = this.backend;
-    const collisions = s.collisions && this.backend.supportsCollisions;
+    const run = this.runsAs(s);
     // Covered food needs more memory only on some backends, and only while it is on; growth only while it is on.
-    const growth = growthOn({ ...s, collisions });
+    const growth = growthOn(run);
     // The view of a step that moves first needs a third trail texture from two diffusion passes on (ADR 0027), and
     // with a mean window above 3 × 3 (ADR 0046).
     const bytesPerCell =
       this.backend.bytesPerCell +
-      (s.coveredFood ? coveredBytesPerCell : 0) +
+      (run.coveredFood ? coveredBytesPerCell : 0) +
       (growth ? GROWTH_BYTES_PER_CELL : 0) +
-      flowBytesPerCell(s) +
-      tubesBytesPerCell(s, tubeMapBytesPerCell) +
-      // The slime field by the model that runs (ADR 0055): on a backend without the rule, a scene of the Jones model
-      // runs on the extended model (constrain()).
-      slimeBytesPerCell(constrain({ ...s, collisions })) +
-      repelBytesPerCell(constrain({ ...s, collisions })) +
-      // The rules of stage 4 by the rule that the backend runs: they need growth (ADR 0068).
-      territoryBytesPerCell({ ...s, collisions }) +
-      sinkBytesPerCell({ ...s, collisions }, this.backend.sinkBytesPerCell) +
+      flowBytesPerCell(run) +
+      tubesBytesPerCell(run, tubeMapBytesPerCell) +
+      slimeBytesPerCell(run) +
+      repelBytesPerCell(run) +
+      // The rules of stage 4 need growth (ADR 0068).
+      territoryBytesPerCell(run) +
+      sinkBytesPerCell(run, this.backend.sinkBytesPerCell) +
       // What the sensors read of the flow, on a backend that holds it apart from the strains (ADR 0075).
-      driftBytesPerCell({ ...s, collisions }, this.backend.driftBytesPerCell) +
-      (viewTrailOn(s) ? VIEW_BYTES_PER_CELL : 0);
+      driftBytesPerCell(run, this.backend.driftBytesPerCell) +
+      (viewTrailOn(run) ? VIEW_BYTES_PER_CELL : 0);
     // The key of the births that the flux pays while the rules of stage 4 run (ADR 0071).
-    const bytesPerAgent =
-      this.backend.bytesPerAgent + (growth ? GROWTH_BYTES_PER_AGENT : 0) + paidBytesPerAgent({ ...s, collisions });
+    const bytesPerAgent = this.backend.bytesPerAgent + (growth ? GROWTH_BYTES_PER_AGENT : 0) + paidBytesPerAgent(run);
     const budget = memoryBudget(memory, fullPower);
     return { maxAgents, maxBufferBytes, maxGridSide, bytesPerCell, bytesPerAgent, budget };
   }
@@ -448,12 +469,13 @@ export class Engine {
     const holds = (g: Settings) => sameLattice(g.lattice, s.lattice) && g.resolution === s.resolution;
     // The smaller budget is the reason, and a person can change it (ADR 0124).
     const power = !holds(f) && !this.fullPower && holds(this.fit(s, true));
-    if (s.lattice && !f.lattice) {
+    if (s.lattice && !sameLattice(f.lattice, s.lattice)) {
       const [who, where] = power ? ['Without Full power the app', ' The switch is under Scene.'] : ['This device', ''];
       this.onAdjust?.(
-        `${who} cannot hold a lattice of ${latticeText(s.lattice)}. The scene runs on a grid of ${f.resolution} cells on the long side.${where}`,
+        `${who} cannot hold a lattice of ${latticeText(s.lattice)}. The scene runs on ${gridName(f)}.${where}`,
         f.resolution,
         s.lattice,
+        f.lattice ?? undefined,
       );
     } else if (f.resolution !== s.resolution) {
       const why = power ? ': without Full power, under Scene, the app cannot hold more.' : ' to fit this device.';
@@ -561,21 +583,38 @@ export class Engine {
   /**
    * After the GPU ran out of memory for a grid of w × h cells: the settings take the next grid with fewer cells, and
    * `onAdjust` says so. False if there is none. A lattice keeps its cells or goes: the next grid is the largest one
-   * shaped like the screen with fewer cells (ADR 0026). For a grid shaped like the screen that is the next resolution
-   * below.
+   * shaped like the screen with fewer cells (ADR 0026). With the joined rules a smaller lattice of the same shape comes
+   * first (ADR 0143): the largest one that takes at most three quarters of the memory that failed. For a grid shaped like
+   * the screen the next grid is the next resolution below.
    */
   private lowerGrid(w: number, h: number): boolean {
+    const { lattice } = this.settings;
+    if (lattice && joinedOn(this.settings)) {
+      const limits = this.limits(this.settings);
+      const budget = Math.min(limits.budget, 0.75 * this.bytesOf(this.settings));
+      const smaller = fitLattice(this.settings, lattice, { ...limits, budget });
+      if (smaller) {
+        this.settings = { ...this.settings, lattice: smaller };
+        const { resolution } = this.settings;
+        this.onAdjust?.(
+          `The GPU ran out of memory for a lattice of ${latticeText(lattice)}. The scene runs on ${gridName(this.settings)}.`,
+          resolution,
+          lattice,
+          smaller,
+        );
+        return true;
+      }
+    }
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
     const lower = [...RESOLUTIONS].reverse().find((r) => {
       const [gw, gh] = gridSize(r, aspect);
       return gw * gh < w * h;
     });
     if (lower === undefined) return false;
-    const { lattice } = this.settings;
     this.settings = { ...this.settings, lattice: null, resolution: lower };
     if (lattice)
       this.onAdjust?.(
-        `The GPU ran out of memory for a lattice of ${latticeText(lattice)}. The scene runs on a grid of ${lower} cells on the long side.`,
+        `The GPU ran out of memory for a lattice of ${latticeText(lattice)}. The scene runs on ${gridName(this.settings)}.`,
         lower,
         lattice,
       );

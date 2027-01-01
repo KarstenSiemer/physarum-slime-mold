@@ -96,7 +96,9 @@
   const left = $derived(latticeLeft());
   /** The scene's lattice that this device could not hold, while it runs on another grid (ADR 0026). */
   const lost = $derived(
-    app.lostLattice && !s.lattice && sameLattice(app.lostLattice, sceneNow()?.settings().lattice ?? null)
+    app.lostLattice &&
+      (!s.lattice || sameLattice(s.lattice, app.sceneBase?.lattice ?? null)) &&
+      sameLattice(app.lostLattice, sceneNow()?.settings().lattice ?? null)
       ? app.lostLattice
       : undefined,
   );
@@ -302,7 +304,7 @@
     </label>
     {#if left}
       <div class="lattice" id="lattice-help">
-        <p class="helptext">{latticeNotice(left, s, figure)}</p>
+        <p class="helptext">{latticeNotice(app.lostLattice ?? left, s, figure)}</p>
         <button type="button" class="action" onclick={useLattice}>Use {latticeText(left)}</button>
       </div>
     {:else if lost}
@@ -731,8 +733,13 @@
           <Slider spec={globalSpec.flowBase} bind:value={s.flowBase} id="flow-base" />
           <Slider spec={globalSpec.flowFull} bind:value={s.flowFull} id="flow-full" />
         {/if}
-        <!-- The supply from the foods (ADR 0132): plasm that no way of plasm joins to a food starves. -->
-        <Slider spec={globalSpec.supplyReach} bind:value={s.supplyReach} id="supply-reach" />
+        <!-- The supply from the foods (ADR 0132): plasm that no way of plasm joins to a food starves. Slime mold needs it, so
+        its slider ends above 0 (ADR 0143). -->
+        <Slider
+          spec={joined ? { ...globalSpec.supplyReach, min: globalSpec.supplyReach.step } : globalSpec.supplyReach}
+          bind:value={s.supplyReach}
+          id="supply-reach"
+        />
         <!-- The rules of the growth front run only with growth, and so with one agent per cell, and the flow
         (territoryOn(), ADR 0068); a switch restarts the scene. Their drift and their flux to the front act only with
         them (ADR 0070, ADR 0086). Their switch on also sets the levers of the Crown of veins (setRules(),

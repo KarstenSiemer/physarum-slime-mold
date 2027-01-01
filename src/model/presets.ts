@@ -1522,9 +1522,9 @@ SCENES.push(
     source: 'Made for this app',
     summary: 'A colony grows from a drop, joins nine foods and keeps the tubes that carry flow.',
     watch:
-      'Thick heads push out of the drop. By step 1,250 one net joins all nine foods, and by step 1,500 it fills the dish. Then the flow chooses: the tubes between the foods stay, and the others draw back over the next 20,000 steps. Fine veins go on branching into the holes.',
+      'Thick heads push out of the drop. By step 1,250 one net joins all nine foods, and by step 1,500 it fills the dish. From about step 10,000 on, tubes without flow close one by one. By step 24,000 curved veins join the foods. Add a food beside the net: an arm grows to it.',
     about:
-      'This scene joins the two worlds of the app. Agents share cells as in Closed rim, and the colony grows, has flow in its tubes and avoids its own slime. A tube without flow empties toward the food, as in the real slime mold. That the colony grows on its own trail is an invention of this app, and so is the way that starved plasm takes.',
+      'This scene joins the two worlds of the app: agents share cells as in Closed rim, and the colony grows, has flow and avoids its own slime. As in the real slime mold, a tube without flow empties toward the food and closes, and the part of the net nearest to new food grows to it. The smell of new food, growth on its own trail, the way of starved plasm and the time until a tube closes are inventions of this app.',
     strainRoles: ['Runs in thick tubes, starves without flow'],
     why: 'The strain and the look of Closed rim. A Growth on the trail of 0.01 fills the dish, and the maze still loses its dead ends. With a Slime repels of 0.08, 40 of 40 colonies in a Y-maze took the arm without slime first; of the real ones 39 of 40 did. A Supply reach of 2,200 cells is longer than every way in the dish. Capacity 1.68, Flow strength 24 and the grid are those of the runs that chose the rules.',
     settings: () =>

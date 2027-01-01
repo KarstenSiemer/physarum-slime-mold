@@ -255,7 +255,8 @@ three-networks on WebGL2, a memory hint of 2 GB, a canvas of 1000 × 1000: 768 b
 
 The Three-strain weave (`three-strains`) goes from 1024 to 768 cells on the long side in one case, the Maze from 512 to
 256 in one, the start scene Three strains (`three-networks`) from 768 to 512 in one, and Siege (`siege`) in two: from
-1024 to 768 and from 2048 to 1536. Every other case keeps its grid.
+1024 to 768 and from 2048 to 1536. Every other case keeps its grid. With the 173 B per cell of the first steps of ADR 0143 Living
+dish went from 768 to 512 in one case; with 189 B it has 512 there in both.
 
 The record changed with each ADR below. When ADR 0058 was built, the list held 26 scenes, 2,916 cases, and one grid changed:
 Cyclones on WebGL2 without float blending, with a hint of 2 GB on a canvas of 390 × 844 pixels, went from 1024 to 768

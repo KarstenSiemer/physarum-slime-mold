@@ -10,6 +10,7 @@ import {
   diffusePlanOf,
   estimateBytes,
   fitResolution,
+  fits,
   FLOW_BYTES_PER_CELL,
   flowBytesPerCell,
   SITE_BYTES_PER_CELL,
@@ -114,6 +115,24 @@ describe('memory budget', () => {
     expect(r).toBeLessThan(4096);
     const [w, h] = [r, Math.round(r / 1.6)];
     expect(estimateBytes(w, h, Math.min(2 ** 24, 8 * w * h))).toBeLessThanOrEqual(memoryBudget(4));
+  });
+
+  it('counts the flux of the joined rules as the largest buffer: 48 B per cell in place of 16 B (ADR 0143)', () => {
+    const base: Settings = {
+      ...defaultSettings(),
+      model: 'extended',
+      flow: true,
+      collisions: false,
+      trailGrowth: 0.01,
+    };
+    const l = { ...roomy, maxBufferBytes: 1000 * 1000 * 48, budget: 2 ** 40 };
+    const fitting = (supplyReach: number, w: number) => fits({ ...base, supplyReach }, w, 1000, l);
+    expect([fitting(2200, 1000), fitting(2200, 1001), fitting(0, 1001), fitting(0, 3000)]).toEqual([
+      true,
+      false,
+      true,
+      true,
+    ]);
   });
 
   it('keeps settings that fit', () => {
@@ -233,6 +252,10 @@ describe('the flow in the tubes', () => {
     expect(flowBytesPerCell({ ...on, strains: strains(1) })).toBe(84);
     expect(flowBytesPerCell({ ...on, strains: strains(3) })).toBe(244);
     expect(flowBytesPerCell({ ...on, strains: strains(4) })).toBe(324);
+    // The solver of the joined rules: 2 · (16 + 16 + 48 + 8) + 8 B per strain, and 1 B for the blocks (ADR 0143).
+    const joined = { ...on, collisions: false, trailGrowth: 0.01, supplyReach: 2200 };
+    expect([1, 3, 4].map((n) => flowBytesPerCell({ ...joined, strains: strains(n) }))).toEqual([189, 557, 741]);
+    expect(flowBytesPerCell({ ...joined, supplyReach: 0, strains: strains(1) })).toBe(84);
     expect(flowBytesPerCell({ ...on, flow: false, strains: strains(3) })).toBe(0);
     expect(flowBytesPerCell({ ...on, model: 'jones', strains: strains(1) })).toBe(0);
   });
