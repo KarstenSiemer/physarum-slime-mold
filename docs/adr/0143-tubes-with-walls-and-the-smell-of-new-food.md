@@ -13,6 +13,7 @@
 - Extends [ADR 0026](0026-scenes-of-jones-on-their-lattices.md) and [ADR 0124](0124-full-power-the-wide-weave-and-a-test-of-the-computer.md)
   (a grid that does not fit), also only there.
 - Related: [ADR 0134](0134-slime-repels.md) (the ban on starved ground that the owner turned down).
+- Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): 22 scenes run these rules, with more runs.
 - The equations: [model.md](../model.md), section 8.9. Against the organism: [fidelity.md](../fidelity.md), rows 2, 4 and 14.
 
 ## Context

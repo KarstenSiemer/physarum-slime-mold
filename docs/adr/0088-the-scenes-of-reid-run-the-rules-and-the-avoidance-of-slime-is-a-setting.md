@@ -15,6 +15,8 @@
 - Extended by [ADR 0089](0089-the-rules-of-the-growth-front-stay-in-their-five-scenes-for-now.md) (2026-11-21): no
   other scene turns the rules on until the owner finds them ready.
 - Extended by [ADR 0134](0134-slime-repels.md) (2026-12-26): a second rule, for the sensors of every agent.
+- Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): the four scenes run on Slime mold, and
+  with the rules of the growth front only in their version on Extended.
 - In short: [`research/front/ENGINE.md`](../../research/front/ENGINE.md) has the part E4;
   [`research/flow/README.md`](../../research/flow/README.md), part 35, has the checks and their commands. The records
   are in the archive under `logs/engine/reid-0088/`.

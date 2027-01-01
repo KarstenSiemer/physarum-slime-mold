@@ -12,10 +12,14 @@
 //
 // `README=crown-growth,dish` makes those pictures only. `README_OUT=research/front/out/owner/readme` writes them there
 // instead of docs/images/, to look at candidates first.
+//
+// A scene that moved to the model Slime mold (ADR 0147) runs here as it was before, with one agent per cell: the README
+// and ADR 0029 say so beside each picture.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test, type Browser, type Page } from '@playwright/test';
+import { beforeMove } from '../../src/model/before';
 import { crownLevers, strainLike, type Settings } from '../../src/model/params';
-import { PRESETS, type EnvShape } from '../../src/model/presets';
+import type { EnvShape } from '../../src/model/presets';
 
 interface Panel {
   scene: string;
@@ -196,9 +200,7 @@ const [GAP, LINE] = [8, 36];
 
 /** The settings of a panel's run. */
 function settingsOf(panel: Panel): Settings {
-  const preset = PRESETS.find((p) => p.id === panel.scene);
-  if (!preset) throw new Error(`no scene ${panel.scene}`);
-  let s: Settings = { ...preset.settings(), seed: 7 };
+  let s: Settings = { ...beforeMove(panel.scene).settings(), seed: 7 };
   s = { ...s, ...panel.patch?.(s) };
   if (panel.rules) s = { ...s, territory: true, ...crownLevers(s) };
   return s;
@@ -208,7 +210,6 @@ function settingsOf(panel: Panel): Settings {
 async function snapshots(page: Page, panels: Panel[]): Promise<string[]> {
   const [first] = panels;
   if (!first) return [];
-  const preset = PRESETS.find((p) => p.id === first.scene);
   await page.goto('/');
   await page.waitForFunction(() => globalThis.physarum?.sim !== undefined);
   // Pause through the UI: the startup auto-tune runs only while playing, and it would apply the UI's settings.
@@ -226,7 +227,7 @@ async function snapshots(page: Page, panels: Panel[]): Promise<string[]> {
       if (!e) throw new Error('no engine');
       await e.load(s, env);
     },
-    [settingsOf(first), first.env ?? preset?.env ?? []] as const,
+    [settingsOf(first), first.env ?? beforeMove(first.scene).env ?? []] as const,
   );
   const urls: string[] = [];
   for (const panel of panels) {

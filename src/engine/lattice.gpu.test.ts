@@ -1,9 +1,9 @@
 // Lattices in a real browser, on both backends (ADR 0026): a scene of Jones keeps the lattice of its figure on every
 // screen, the view fits it with free space beside it, and a tool paints the cell under the pointer.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeMove } from '../model/before';
 import { hexToLinear } from '../model/color';
 import { defaultSettings, type Settings } from '../model/params';
-import { presetById, type Preset } from '../model/presets';
 import { BrushDrag } from '../ui/drag';
 import { dishRadius } from './brush';
 import { Engine } from './engine';
@@ -41,15 +41,13 @@ function lent(kind: Kind): Backend {
   });
 }
 
-const preset = (id: string): Preset => {
-  const p = presetById(id);
-  if (!p) throw new Error(id);
-  return p;
-};
-
-/** An engine with a preset loaded, paused, on a canvas of `w` × `h` pixels; `patch` changes the preset's settings. */
+/**
+ * An engine with a scene loaded, paused, on a canvas of `w` × `h` pixels; `patch` changes its settings. A scene that
+ * moved to Slime mold (ADR 0147) runs as before: on the small lattice of its figure, and the Maze on a grid shaped like
+ * the screen.
+ */
 async function scene(kind: Kind, id: string, w: number, h: number, patch: Partial<Settings> = {}) {
-  const p = preset(id);
+  const p = beforeMove(id);
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [w, h];
   const s = { ...p.settings(), seed: 7, ...patch };
@@ -88,7 +86,7 @@ const LIMIT = 240_000;
 
 describe.each(['webgpu', 'webgl2'] as const)('lattices on %s', (kind) => {
   it(
-    'keep a scene of Jones on the lattice of its figure on 16:9, 1:1 and a phone, and the app’s scenes on the screen’s grid',
+    'keep a scene of Jones on the lattice of its figure on 16:9, 1:1 and a phone, and one without a lattice on the screen’s grid',
     async () => {
       for (const [id, lattice] of [
         ['shrinking', [300, 300]],
@@ -345,7 +343,7 @@ describe.each(['webgpu', 'webgl2'] as const)('lattices on %s', (kind) => {
       // A periodic grid shaped like the screen, zoomed out to show a copy: the copy is the grid's picture.
       const canvas = document.createElement('canvas');
       [canvas.width, canvas.height] = [640, 360];
-      const s = { ...preset('two-strains').settings(), resolution: 256, seed: 7 };
+      const s = { ...beforeMove('two-strains').settings(), resolution: 256, seed: 7 };
       const engine = await Engine.create(canvas, s, undefined, lent(kind));
       engine.paused = true;
       engine.zoomAt(320, 180, 0.5);

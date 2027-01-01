@@ -6,9 +6,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeMove } from '../../src/model/before.ts';
+import { PRESETS } from '../../src/model/presets.ts';
 import { readArchive, unpackLogs } from '../flow/logs.ts';
-import { fitReport } from './fit.ts';
+import { fitChanges, fitReport } from './fit.ts';
 import { edgeTable, outlineTable, seamTable, wallTable } from './outline.ts';
 import { MOVED, RUNS, runsOf, samplesOf, table } from './tables.ts';
 
@@ -131,8 +133,12 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
   // add 432 cases, and no grid changes in them. Since ADR 0124 it holds 52: Wide weave adds 108 cases, and no grid
   // changes in them. Since ADR 0133 it holds 53: Living dish adds 108 cases, and no grid changes in them.
   // Since ADR 0143 the flow of the joined rules holds 173 B per cell in place of 84, and one grid of Living dish changes; with the 189 B of its smell none does.
-  it('changes five grids of 5,832 cases with the 4 B per cell of the outlines of the poles', async () => {
-    const lines = await fitReport();
+  // ADR 0147 moved 22 of the scenes to the joined rules. This record holds for their settings of before; the test below
+  // holds the grids of now.
+  it('changes five grids of 5,832 cases with the 4 B per cell of the outlines of the poles, before scenes moved', async () => {
+    const old = PRESETS.map((p) => beforeMove(p.id).settings);
+    PRESETS.forEach((p, i) => vi.spyOn(p, 'settings').mockImplementation(old[i] ?? p.settings));
+    const lines = await fitReport().finally(() => vi.restoreAllMocks());
     const text = [ADR, './README.md'].map((file) => readFileSync(here(file), 'utf8').replace(/\s+/g, ' '));
     expect(lines[0]).toBe('5832 cases: 5 with another grid');
     // The five cases, as README.md names them; the ADR names two of them.
@@ -154,6 +160,40 @@ describe('the record of the look of the electrodes (ADR 0058)', () => {
     expect(text[1]).toContain('5,832 cases');
     // README.md prints the lines of the command.
     for (const line of lines) expect(text[1]).toContain(line);
+  }, 120_000);
+
+  // ADR 0147: a lattice of the joined rules that does not fit goes down in steps of 8 cells of its long side (ADR 0143),
+  // so 4 B per cell change more grids than before, but each by one step only.
+  it('changes the grid of a scene on Slime mold by one step of 8 cells at most, and four other grids', async () => {
+    const { cases, changes } = await fitChanges();
+    expect([cases, changes.length]).toEqual([5832, 100]);
+    const readme = readFileSync(here('./README.md'), 'utf8').replace(/\s+/g, ' ');
+    expect(readme).toContain('the command must print `5832 cases: 100 with another grid`');
+    const joined = changes.filter((c) => c.before.startsWith('lattice'));
+    const count = new Map<string, number>();
+    for (const c of joined) count.set(c.scene, (count.get(c.scene) ?? 0) + 1);
+    expect(Object.fromEntries(count)).toEqual({
+      maze: 18,
+      'foraging-maze': 18,
+      'corn-maze': 24,
+      'y-maze': 12,
+      'y-maze-both': 12,
+      'y-maze-blank': 12,
+    });
+    const longSide = (grid: string) => Number(/^lattice (\d+) ×/.exec(grid)?.[1]);
+    for (const c of joined) {
+      const step = longSide(c.before) - longSide(c.now);
+      expect(step, `${c.scene}: ${c.before}, ${c.now}`).toBeGreaterThan(0);
+      expect(step, `${c.scene}: ${c.before}, ${c.now}`).toBeLessThanOrEqual(8);
+    }
+    // The other grids are those of the record above, less the Maze, which moved.
+    const other = changes.filter((c) => !joined.includes(c));
+    expect(other.map((c) => [c.scene, c.backend, c.memory, c.canvas.join(' × '), c.before, c.now])).toEqual([
+      ['siege', 'WebGL2', 0.5, '390 × 844', '1024', '768'],
+      ['three-strains', 'WebGL2', 1, '390 × 844', '1024', '768'],
+      ['siege', 'WebGL2', 2, '390 × 844', '2048', '1536'],
+      ['three-networks', 'WebGL2', 2, '1000 × 1000', '768', '512'],
+    ]);
   }, 120_000);
 
   it('holds the digests of main for every scene, after 500 and after 3,000 steps', () => {

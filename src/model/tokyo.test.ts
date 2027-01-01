@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { dishRadius, segmentDistance } from '../engine/brush';
 import { fromShape, strokeOn } from '../engine/environment';
 import { paintReference } from '../engine/paint-reference';
-import { presetById, type EnvShape } from './presets';
+import { beforeMove } from './before';
+import { ruleSet } from './params';
+import { presetById, versionOf, type EnvShape } from './presets';
 import {
   elevationCell,
   TOKYO_CITIES,
@@ -91,6 +93,11 @@ describe('the map of the Tokyo experiment (Tero et al. 2010)', () => {
   it('is the scene’s food and walls: Tokyo’s seven food sources first, and a coast without gaps', () => {
     const shapes = tokyoShapes();
     expect(presetById('tokyo')?.env).toEqual(shapes);
+    // The lattices of today and of before the move: the grids below hold both.
+    expect([presetById('tokyo')?.settings().lattice, beforeMove('tokyo').settings().lattice]).toEqual([
+      [1024, 1024],
+      [512, 512],
+    ]);
     const foods = shapes.filter((s) => s.kind === 'food');
     const walls = shapes.filter((s) => s.kind === 'wall');
     expect(foods.length).toBe(36 + 6);
@@ -109,8 +116,10 @@ describe('the map of the Tokyo experiment (Tero et al. 2010)', () => {
       expect(Math.hypot((w.to?.[0] ?? 0) - w.at[0], (w.to?.[1] ?? 0) - w.at[1])).toBeLessThan(25 / TOKYO_KM_PER_UNIT);
   });
 
-  // The scene on its lattice, painted as the simulation paints it (paint-reference.ts).
+  // The scene on its lattice of today and of before its move (ADR 0147), and on two other grids, painted as the simulation
+  // paints it (paint-reference.ts).
   describe.each([
+    [1024, 1024],
     [512, 512],
     [256, 256],
     [512, 320],
@@ -205,10 +214,17 @@ describe('the light of the scene Tokyo with light (Tero et al. 2010, Fig. 2B)', 
     expect(lit.env).toEqual([...tokyoShapes(), ...light]);
     expect(lit.env?.slice(0, tokyoShapes().length)).toEqual(dark.env);
     expect(light.every((s) => s.kind === 'light')).toBe(true);
-    // The same settings but the light: the scene of today stays the protocol without light.
-    const [a, b] = [lit.settings(), dark.settings()];
+    // The same settings but the light: the scene Tokyo rail network stays the protocol without light. That scene moved to
+    // Slime mold, and this one stayed on Extended (ADR 0147), so its pair is the version of before.
+    const [a, b] = [lit.settings(), beforeMove('tokyo').settings()];
+    expect([ruleSet(a), lit.earlier]).toEqual(['extended', undefined]);
+    // The lattices of today and with a choice of Slime mold: the grids below hold both.
+    expect([a.lattice, versionOf(lit, 'joined').settings().lattice]).toEqual([
+      [512, 512],
+      [1024, 1024],
+    ]);
     expect({ ...a, seed: 0, lightStrength: 0 }).toEqual({ ...b, seed: 0, lightStrength: 0 });
-    expect(a.lightStrength).toBeGreaterThan(0);
+    expect(a.lightStrength).toBe(0.05);
     // Light stops growth at 1, the default (ADR 0050): no agent is born on a lit cell.
     expect(a.lightGrowth).toBe(1);
     expect(a.strains[0]?.light).toBe(1);
@@ -259,8 +275,10 @@ describe('the light of the scene Tokyo with light (Tero et al. 2010, Fig. 2B)', 
       for (const s of light.slice(0, 242)) expect(outside(x, y, s) - TOKYO_FOOD_RADIUS, name).toBeGreaterThan(0.0044);
   });
 
-  // The scene on its lattice and on two other grids, painted as the simulation paints it (paint-reference.ts).
+  // The scene on its lattice of 512 × 512, on the finer one that it gets with a choice of Slime mold (ADR 0144), and on two
+  // other grids, painted as the simulation paints it (paint-reference.ts).
   describe.each([
+    [1024, 1024],
     [512, 512],
     [256, 256],
     [512, 320],
@@ -337,8 +355,9 @@ describe('the light of the scene Tokyo with light (Tero et al. 2010, Fig. 2B)', 
         inside++;
         const byte = env[(y * w + x) * 4 + 2] ?? 0;
         if (byte === 255) full++;
-        // The full bands of a row of strokes end in half circles: the corners of a run of cells get a little less.
-        expect(byte, `cell ${String(x)}, ${String(y)}`).toBeGreaterThanOrEqual(240);
+        // The full bands of a row of strokes end in half circles: the corners of a run of cells get a little less. The very
+        // corner gets 234 (√2 · 0.3 of the radius from a stroke). Only the finest grid has cells so near to it.
+        expect(byte, `cell ${String(x)}, ${String(y)}`).toBeGreaterThanOrEqual(w > 512 ? 234 : 240);
       }
       // 53 cells of 0.03201 × 0.0362 units, less the walls on the west and north edges of the map, which take about
       // 6 % of them.

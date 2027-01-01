@@ -157,24 +157,25 @@
         liquid back and forth about every two minutes (shuttle streaming). Tubes that carry much flow grow thicker;
         tubes with little flow fade. In experiments it kept tubes on short ways through a maze (Nakagaki 2000) and built
         a network like the Tokyo rail system (Tero 2010). Jones’ model has no flow. The models Slime mold and Extended
-        can have one: with Flow in the tubes, a tube that carries flow between foods stays, and the others starve. The
-        scenes Maze, Snail maze, Corn maze, Tokyo rail network, Tokyo with light and Food ring use it. In Rival networks
-        and Tokyo, two networks, two strains each have a flow of their own.
+        can have one: with Flow in the tubes, a tube that carries flow between foods stays, and the others starve. All
+        scenes on Slime mold use it, and so do Tokyo with light, the Crown of veins and the maps of countries. In Rival
+        networks and Tokyo, two networks, two strains each have a flow of their own.
       </p>
       <p>
         It moves toward food by chemotaxis: it follows chemical gradients. It avoids bright light: Tero and colleagues
         lit the mountains and lakes of their map, and it grew on the low ground (scene Tokyo with light). Dry or lit, it
         can turn into a dormant form, the sclerotium (Jones 2010, p. 142). After it has covered an area, it shrinks to a
-        network of tubes between the food sources (Jones 2010, p. 147). In the simulation food never runs out. With
-        Random shrinkage turned on, agents die off and a full sheet shrinks onto the food, as in the scene Shrinking
-        plasmodium. A network with few agents contracts between the food sources even without it, as in Shortest path
-        and Steiner tree.
+        network of tubes between the food sources (Jones 2010, p. 147). In the simulation food never runs out. In the
+        scenes Shrinking plasmodium, Shortest path and Steiner tree a full sheet thins to tubes between the foods. On
+        Slime mold the flow does this. On Jones agents die off by chance (Random shrinkage), or a network of few agents
+        contracts.
       </p>
       <p>
         A real plasmodium also grows: from one oat flake it spreads over the agar until it finds more food. Agents do
-        not grow by themselves. The switch Growth and shrinkage adds Jones’ rule for this from his later papers: agents
-        divide at the thin edge of the colony and die where they crowd. The scene Foraging maze shows it: a small colony
-        on one food grows through a maze until it reaches the other food.
+        not grow by themselves. On Slime mold new agents come to life on the trail of the colony. In Extended and Jones
+        the switch Growth and shrinkage adds the rule of Jones’ later papers: agents divide at the thin edge of the
+        colony and die where they crowd. In the scene Foraging maze a small colony on one food grows through a maze
+        until it reaches the other food.
       </p>
     {:else if app.learnTab === 'The model'}
       <p>
@@ -197,8 +198,8 @@
         Like the paper, the app imitates the plasmodium with many tiny agents on a grid. Each agent stands for a bit of
         the cell. The agents leave a chemical trail and follow it. Every step has six parts. In Jones 2010 all agents
         move, then all agents sense, then the trail spreads. In his later papers and in Fogleman’s version all agents
-        sense first, then move, then the trail spreads. A scene from a paper uses the order of its paper (the setting
-        Step order). The picture always shows the trail after it spread in the step.
+        sense first, then move, then the trail spreads. The setting Step order chooses. Slime mold moves first, and a
+        scene on Jones uses the order of its paper. The picture always shows the trail after it spread in the step.
       </p>
       <ol>
         <li>
@@ -227,23 +228,26 @@
       </p>
       <p>
         Jones gives every length in cells: how far ahead the sensors are, how far an agent moves in a step, and how far
-        one 3 × 3 average spreads the trail. So a pattern keeps its size in cells. A scene of Jones runs on the grid of
-        its figure on every screen, with free space beside it. Around a grid with wrapping edges, its copies show
-        dimmed. On another grid the same settings make more or fewer meshes, and the result is different from the paper.
-        You can choose another grid under Scene → Grid. The panel then names Jones’ grid and has a button to go back to
-        it. Other scenes have a grid of their own or use one shaped like your screen.
+        one 3 × 3 average spreads the trail. So a pattern keeps its size in cells. A scene on the model Jones runs on
+        the grid of its figure on every screen, with free space beside it. Around a grid with wrapping edges, its copies
+        show dimmed. On another grid the same settings make more or fewer meshes, and the result is different from the
+        paper. You can choose another grid under Scene → Grid. The panel then names Jones’ grid and has a button to go
+        back to it. Other scenes have a grid of their own or use one shaped like your screen.
       </p>
       <p>
         The setting Model chooses the rules. <strong>Slime mold</strong> is this app’s own model of the organism, with
         one fixed set of rules: agents share cells, the colony grows on its trail, flow in the tubes decides which of
-        them stay, and the colony turns away from its own slime. The growth on the trail is an invention of this app.
-        The model is new: only the scene Living dish starts with it. It passes the experiment with the Y-maze, and it
-        joins new food. In the Foraging maze it often takes a detour, between many foods it keeps too many tubes, and
-        the nets of two strains lie on each other. <strong>Extended</strong> has every other rule as a switch, to try
-        things: Jones’ rules and the additions of this app. <strong>Jones</strong> has only the rules that Jeff Jones published.
-        The scenes from Jones’ papers start with Jones, and all other scenes start with Extended. You can change the model
-        in every scene. All settings then change with it, so that the scene runs on the model: the app makes them from those
-        of the scene. Such a version can show less than the scene was made for, and the card of the scene says so.
+        them stay, and the colony turns away from its own slime. The growth on the trail is an invention of this app. It
+        takes the arm of a Y-maze without slime first, and it joins new food. In the Foraging maze it often takes a
+        detour, between many foods it keeps too many tubes, and the nets of two strains lie on each other.
+        <strong>Extended</strong> has every other rule as a switch, to try things: Jones’ rules and the additions of
+        this app. <strong>Jones</strong> has only the rules that Jeff Jones published. Most scenes that ask what the organism
+        does start with Slime mold. The scenes with several strains, Tokyo with light, the Crown of veins, the countries,
+        the circuits and the looks start with Extended. The patterns of Jones, the Coarsening network, the Voronoi diagram
+        and Electrotaxis start with Jones. You can change the model in every scene. All settings then change with it, so that
+        the scene runs on the model. A scene that moved to Slime mold has its settings of before for one of the other models.
+        For the rest the app makes them from those of the scene. Such a version can show less than the scene was made for,
+        and the card of the scene says so.
       </p>
       <p>
         In the Jones model, one strain follows its own trail, or flees it as in Jones’ Turing patterns. One agent fits
@@ -254,8 +258,8 @@
         tool paints the two poles of an electric current as Tsuda, Jones and colleagues model it (2011): a cathode puts
         255 into the map in every step and an anode takes 255 away, so agents move to the cathode, as the real slime
         mold grows toward it. Walls mark where agents cannot go, and the trail spreads through them as through any cell.
-        Agents can die off, as in Shrinking plasmodium. In later papers Jones lets food release almost no scent while
-        agents cover it: the switch Covered food releases less.
+        Agents can die off, as in Shrinking plasmodium on Jones. In later papers Jones lets food release almost no scent
+        while agents cover it: the switch Covered food releases less.
       </p>
       <p>
         From 2011 on, Jones also lets the population grow and shrink (Nat. Comput. 10: 1345). Every few steps, an agent
@@ -263,9 +267,9 @@
         divides: a new agent appears in an empty cell next to it. If its shrinkage square holds too many agents, the
         agent dies. So a colony grows at its thin edge, and crowded paths stay thin. Each of his later papers uses its
         own squares, limits and intervals. The switch Growth and shrinkage has the values of 2011 as its defaults. A new
-        agent needs a dead one: Capacity sets how many agents the simulation can hold. To see growth, choose the scene
-        Foraging maze, or switch on one agent per cell and Growth and shrinkage, then raise Capacity or start with the
-        layout Empty and use Inoculate.
+        agent needs a dead one: Capacity sets how many agents the simulation can hold. To see this growth, choose the
+        scene Three strains, or switch on one agent per cell and Growth and shrinkage, then raise Capacity or start with
+        the layout Empty and use Inoculate.
       </p>
       <p>
         Extended adds what Jones did not publish. Several strains can share the dish, each with its own trail. A table
@@ -276,22 +280,23 @@
         can spread in more passes, and walls also block what the sensors read. Walls take in the trail and the scents,
         so nothing spreads through them. Where agents share cells, thick trail can make an agent look farther ahead and
         take longer steps, steps can have uneven lengths, and a crowd in one cell can leave less trail per agent. These
-        rules are off by default. The scenes Closed rim, Siege and Living dish run them.
+        rules are off by default. All scenes on Slime mold run them, and so do Closed rim and Siege.
       </p>
       <p>
-        In most scenes with a colony that grows, only one agent fits in a cell. The scene Living dish joins growth and
-        shared cells. The setting Growth on the trail brings dead agents to life where the colony already has plasm. The
-        flow in the tubes then chooses: a tube that carries no flow starves, and its plasm streams back through it
-        toward the food, so a dead end empties from its tip, as in the real slime mold. Hardly any plasm goes into an
-        empty tube from outside. New food smells, and only the part of the net nearest to it grows out, as in a real
-        one. That smell, that plasm grows on its own trail, how starved plasm finds its way back, and the 4 hours after
-        which a tube without flow starves are inventions of this app.
+        On Extended only one agent fits in a cell where a colony grows. Slime mold joins growth and shared cells. The
+        setting Growth on the trail brings dead agents to life where the colony already has plasm. The flow in the tubes
+        then chooses: a tube that carries no flow starves, and its plasm streams back through it toward the food, so a
+        dead end empties from its tip, as in the real slime mold. Hardly any plasm goes into an empty tube from outside.
+        New food smells, and only the part of the net nearest to it grows out, as in a real one. That smell, that plasm
+        grows on its own trail, how starved plasm finds its way back, and the 4 hours after which a tube without flow
+        starves are inventions of this app.
       </p>
       <p>
         With Scent decay 0.1 the scent fades within a few cells, so an agent notices food only when a sensor comes
-        close. In a dense network, food becomes a hub with paths that lead in, and the rest of the network goes on as
-        before. A whole network reorganizes around food only when agents are few and the network contracts, as in
-        Shortest path and Steiner tree. It also does when agents die off, as in Shrinking plasmodium.
+        close. Only on Slime mold a new food also has a smell that reaches 300 cells. In a dense network, food becomes a
+        hub with paths that lead in, and the rest of the network goes on as before. On Jones a whole network reorganizes
+        around food only when agents are few and the network contracts, as in Shortest path and Steiner tree, or when
+        agents die off, as in Shrinking plasmodium. On Slime mold the flow between the foods does it.
       </p>
       <p>
         In Slime mold and in Extended, a lower Scent decay spreads the food scent farther. Food then releases less
@@ -349,16 +354,16 @@
     {:else if app.learnTab === 'Scenes'}
       <p>
         Each scene loads its settings with its food, light and walls. Mazes, Networks and Light, slime and current are
-        experiments, sorted by what they ask. Most of them run this app’s rules for the organism: one agent per cell,
-        growth and shrinkage, the flow in the tubes and the slime. An experiment from a paper on Jones’ model keeps the
-        model and the values of its paper. Living dish is the first scene on the model Slime mold, where several agents
-        share a cell. Cities and Countries ask the question of the Tokyo experiment of other maps, and each can draw the
-        real rail network over the colony. Patterns of Jones show what his model does by itself, on the grid of the
-        figure in his paper. Looks are made to be looked at and copy no experiment: Fogleman 2020 scenes are his saved
-        settings, and the weaves, Closed rim and Siege were made for this app. Most scenes have a grid of their own on
-        every screen, so a dish stays round, a corridor keeps its width and north stays up on the map of Tokyo. Maze,
-        Foraging maze and the other scenes where agents share cells, but for Wide weave, Living dish, Closed rim and
-        Siege, use a grid shaped like your screen.
+        experiments, sorted by what they ask. Most of them run the model Slime mold, with a cell of 0.077 mm where the
+        experiment has a size. The map of Tokyo is smaller than the real one. What does not work on Slime mold yet keeps
+        its model: the scenes with several strains, Tokyo with light and the Crown of veins run on Extended, the
+        Coarsening network, the Voronoi diagram and Electrotaxis on Jones with the values of their papers. Cities and
+        Countries ask the question of the Tokyo experiment of other maps, and each can draw the real rail network over
+        the colony. Patterns of Jones show what his model does by itself, on the grid of the figure in his paper. Looks
+        are made to be looked at and copy no experiment: Fogleman 2020 scenes are his saved settings, and the weaves,
+        Closed rim and Siege were made for this app. Most scenes have a grid of their own on every screen, so a dish
+        stays round, a corridor keeps its width and north stays up on the map of Tokyo. Under Looks, all but Wide weave,
+        Closed rim and Siege use a grid shaped like your screen.
       </p>
       {#each GROUPS as g (g.id)}
         <h3>{g.label}</h3>

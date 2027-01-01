@@ -1,5 +1,6 @@
 // Engine behavior in a real browser (ADR 0010).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeMove } from '../model/before';
 import { defaultSettings, strainLike, type Settings } from '../model/params';
 import { presetById } from '../model/presets';
 import { dishRadius } from './brush';
@@ -265,12 +266,12 @@ const cells = (env: Uint8Array, channel: number) => env.filter((v, i) => i % 4 =
 describe.each(Object.keys(BACKENDS) as Kind[])('%s: food, light and walls', (kind) => {
   // 320 × 180 gives the 16:9 grids of ADR 0010 (512 × 288 at grid 512); 180 × 390 a 9:19.5 phone.
   /**
-   * A preset on a canvas of `size`. A scene of Jones keeps the lattice of its figure on every screen (ADR 0026): the
-   * patch `lattice: null` puts it on a grid shaped like the screen, as a pick in the panel does.
+   * A scene on a canvas of `size`. One that moved to Slime mold (ADR 0147) runs as before: these tests need one agent
+   * per cell, and for the Maze a grid shaped like the screen. A scene of Jones keeps the lattice of its figure on every
+   * screen (ADR 0026): the patch `lattice: null` puts it on a grid shaped like the screen, as a pick in the panel does.
    */
   async function load(id: string, patch: Partial<Settings> = {}, size: [number, number] = [320, 180]) {
-    const p = presetById(id);
-    if (!p) throw new Error(`no preset ${id}`);
+    const p = beforeMove(id);
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = size;
     const s = { ...p.settings(), seed: 5, ...patch };
@@ -674,8 +675,7 @@ describe.each(Object.keys(BACKENDS) as Kind[])('%s: food, light and walls', (kin
     engine.paint({ kind: 'wall', from: [300.2, 40.6], to: [310.4, 240.3], radius: 3.1 });
     engine.frame(performance.now(), 0);
     for (const id of ['maze', 'light', 'shrinking']) {
-      const p = presetById(id);
-      if (!p) throw new Error(`no preset ${id}`);
+      const p = beforeMove(id);
       const before = engine.sim;
       await engine.load({ ...p.settings(), seed: 5, resolution: 512 }, p.env ?? []);
       // The Maze runs on the grid and the density of before (512, 0.12): no new simulation.
@@ -754,13 +754,13 @@ describe.each(Object.keys(BACKENDS) as Kind[])('%s: food, light and walls', (kin
 
 // The start layout 'food' (ADR 0025): the Foraging maze starts about FOOD_START agents of strain A in a disc of twice
 // as many cells on its first food, each on a cell of its own, at half the density of a full sheet, and the same agents
-// after every start of a seed.
+// after every start of a seed. The Foraging maze and the Y-maze run here as before ADR 0147: on Extended, with one agent
+// per cell. On Slime mold the agents of a colony can share cells: the test of the scenes of today is the last one.
 describe.each(Object.keys(BACKENDS) as Kind[])('%s: the start layout at the first food', (kind) => {
   it('starts about 50 agents on the bottom-right food of the Foraging maze, the same after a reset', async () => {
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [1280, 720];
-    const p = presetById('foraging-maze');
-    if (!p) throw new Error('no Foraging maze');
+    const p = beforeMove('foraging-maze');
     const s = { ...p.settings(), seed: 3 };
     const engine = await Engine.create(canvas, s, undefined, lend(kind).lent);
     await engine.load(s, p.env ?? []);
@@ -793,8 +793,7 @@ describe.each(Object.keys(BACKENDS) as Kind[])('%s: the start layout at the firs
   it('starts a colony of each strain on a food of its own, and none for a strain without a food', async () => {
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [1280, 720];
-    const p = presetById('foraging-maze');
-    if (!p) throw new Error('no Foraging maze');
+    const p = beforeMove('foraging-maze');
     const [a] = p.settings().strains;
     if (!a) throw new Error('no strain');
     // Three strains like the scene's, and the two foods of the scene: the bottom-right one, then the top-left one.
@@ -827,8 +826,8 @@ describe.each(Object.keys(BACKENDS) as Kind[])('%s: the start layout at the firs
   it('starts about 50 agents on the start spot of the Y-maze, and the spot paints nothing', async () => {
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [1280, 720];
-    const p = presetById('y-maze');
-    if (!p?.env) throw new Error('no Y-maze');
+    const p = beforeMove('y-maze');
+    if (!p.env) throw new Error('no Y-maze');
     const env = p.env;
     const s = { ...p.settings(), seed: 3 };
     const engine = await Engine.create(canvas, s, undefined, lend(kind).lent);
@@ -892,8 +891,8 @@ describe.each(Object.keys(BACKENDS) as Kind[])('%s: the start layout at the firs
   it('starts the colony of the Y-maze in its start territory with the rules of stage 4, and keeps it there', async () => {
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [1280, 720];
-    const p = presetById('y-maze');
-    if (!p?.env) throw new Error('no Y-maze');
+    const p = beforeMove('y-maze');
+    if (!p.env) throw new Error('no Y-maze');
     const s = { ...p.settings(), seed: 3, territory: true };
     const engine = await Engine.create(canvas, s, undefined, lend(kind).lent);
     await engine.load(s, p.env);
@@ -924,6 +923,38 @@ describe.each(Object.keys(BACKENDS) as Kind[])('%s: the start layout at the firs
     expect(later.every((v, c) => v === 0 || (env[c * 4] ?? 0) < 128 || (territory[c] ?? 0) !== 0)).toBe(true);
     engine.destroy();
   }, 150_000);
+
+  // ADR 0147: the same start in the scenes of today, on their own grids. Without the rule of one agent per cell the
+  // start takes another chance for each dead agent (seedAtFood()), here of 442,368 and 682,668 agents.
+  it.each([
+    ['foraging-maze', [768, 480], [0.9 * 768, 0.9 * 480]],
+    ['y-maze', [903, 630], [64.5 * 7, 74.5 * 7]],
+  ] as const)(
+    'starts about 50 agents of %s on Slime mold at its start, the same after a reset',
+    async (id, size, at) => {
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [1280, 720];
+      const p = presetById(id);
+      if (!p) throw new Error(`no scene ${id}`);
+      const s = { ...p.settings(), seed: 3 };
+      expect(s.collisions).toBe(false);
+      const engine = await Engine.create(canvas, s, undefined, lend(kind).lent);
+      await engine.load(s, p.env ?? []);
+      expect([engine.sim.width, engine.sim.height, engine.sim.step]).toEqual([...size, 1]);
+      const start = async () => (await engine.sim.readAgents()).filter((a) => a.bits & 4);
+      const colony = await start();
+      expect(colony.length).toBeGreaterThanOrEqual(30);
+      expect(colony.length).toBeLessThanOrEqual(70);
+      for (const a of colony) {
+        expect(Math.hypot(a.x - at[0], a.y - at[1])).toBeLessThan(5.7);
+        expect(a.bits & 3).toBe(0);
+      }
+      engine.reset();
+      expect(await start()).toEqual(colony);
+      engine.destroy();
+    },
+    360_000, // the first takes 29 s on SwiftShader on an M3 Pro, for the passes of the joined rules
+  );
 });
 
 // ADR 0027 (owner, 2026-11-12, "Weich"): a frame draws the map after the step's diffusion in either order. Moving first

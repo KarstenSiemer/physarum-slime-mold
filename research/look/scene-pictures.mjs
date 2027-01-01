@@ -23,14 +23,14 @@ const PICTURES = [
   { id: 'three-networks', steps: 1300, zoom: 1.3 },
   { id: 'closed-rim', steps: 1100, zoom: 1.75 },
   { id: 'two-of-three', steps: 2400 },
-  { id: 'maze', steps: 5000 },
+  { id: 'maze', steps: 16_000 },
   { id: 'siege', steps: 600, zoom: 1.6 },
   { id: 'nebula', steps: 146 },
   { id: 'wide-weave', steps: 600, zoom: 2 },
-  { id: 'city-paris', steps: 2400, zoom: 1.3, rails: true },
+  { id: 'city-paris', steps: 12_000, zoom: 1.3, rails: true },
   { id: 'rival-networks', steps: 1500, zoom: 1.1 },
   { id: 'cyclones', steps: 1000, zoom: 1.2 },
-  { id: 'snail-maze', steps: 9000, round: true },
+  { id: 'snail-maze', steps: 40_000, round: true },
   { id: 'living-dish', steps: 1500, zoom: 1.6 },
 ];
 

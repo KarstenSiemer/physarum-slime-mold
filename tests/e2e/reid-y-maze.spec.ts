@@ -1,11 +1,13 @@
 // The Y-maze of Reid et al. 2012 with the rules of the growth front (ADR 0088): with slime on one arm, the colony
-// grows into the other arm. CI shares the e2e tests out to its shards by their count, in the order of the files. The
-// name of the file puts this test, which takes 7 minutes and more there, beside short tests, and apart from the slow
-// test of veins.spec.ts (ADR 0128).
+// grows into the other arm. These rules are in the version of the scene on the model Extended: the scene of today runs
+// Slime mold (ADR 0147), where the slime itself repels. CI shares the e2e tests out to its shards by their count, in
+// the order of the files. The name of the file puts this test, which takes 7 minutes and more there, beside short
+// tests, and apart from the slow test of veins.spec.ts (ADR 0128).
 import { expect, test, type Page } from '@playwright/test';
+import { beforeMove } from '../../src/model/before';
 import { decodeLink } from '../../src/model/url';
 import { yMaze } from '../../src/model/y-maze';
-import { smallScene, watchErrors } from './helpers';
+import { sceneLink, watchErrors } from './helpers';
 
 // From step ARMS on, the territory of the colony covers more of the blank arm than of the arm with slime, by 1.47 times
 // or more in each of 40 runs on the GPU of an M3 Pro (`bash research/front/e4.sh y`; 1.07 at step 1,500). The test asks
@@ -22,19 +24,16 @@ const LIMIT = 1_500_000;
 
 const linked = async (page: Page) => (await decodeLink(await page.evaluate(() => location.hash.slice(1))))?.settings;
 
-test('the Y-maze with slime: the colony grows into the blank arm, and the Slime section holds the avoidance', async ({
+test('the Y-maze with slime on Extended: the colony grows into the blank arm, and the Slime section holds the avoidance', async ({
   page,
 }) => {
   test.setTimeout(LIMIT);
   const errors = watchErrors(page);
-  await page.goto(await smallScene({ resolution: 256 }));
-  await page.waitForFunction(() => (globalThis.physarum?.sim.step ?? 0) > 5, undefined, { timeout: 150_000 });
-  // A scene draws its seed from Math.random() (settings() in presets.ts).
-  await page.evaluate((seed) => (Math.random = () => seed / 2 ** 32), SEED);
-  await page.getByRole('combobox', { name: 'Preset' }).selectOption('y-maze');
+  await page.goto(await sceneLink(beforeMove('y-maze'), { seed: SEED }));
   await page.waitForFunction(() => globalThis.physarum?.sim.width === 129, undefined, { timeout: 150_000 });
   const card = page.getByRole('region', { name: 'Scene', exact: true });
   await expect(card.getByRole('heading', { name: 'Y-maze with slime' })).toBeVisible();
+  await expect(card).toContainText('This link runs an earlier version of the scene, made for the extended model.');
   // The rules of the growth front are on, and the Slime section shows the avoidance with its defaults.
   await page.locator('summary', { hasText: 'Flow' }).click();
   await expect(page.getByRole('checkbox', { name: 'Rules of the growth front', exact: true })).toBeChecked();

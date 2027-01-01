@@ -7,6 +7,7 @@ import {
   defaultSettings,
   JOINED_LOOK,
   longSide,
+  reachOn,
   RESOLUTIONS,
   ruleSet,
   sharesCells,
@@ -52,9 +53,24 @@ function onJoined(s: Settings): Settings {
   const { min, max } = JOINED_SIDES;
   const most = max[Math.min(s.strains.length, max.length) - 1] ?? min;
   // A grid shaped like the screen has the sizes of the panel, and 768 is the one that fits every number of strains.
-  const grid = withSide(s, s.lattice ? Math.min(most, Math.max(min, FINER * longSide(s))) : min);
-  // Nothing else of the scene: the runs that measured the model took all its values from Living dish (research/one-model).
-  return toJoined({ ...defaultSettings(), ...JOINED_LOOK, ...grid, ...experiment(s), strains: s.strains });
+  return onGrid(s, withSide(s, s.lattice ? Math.min(most, Math.max(min, FINER * longSide(s))) : min));
+}
+
+/** Nothing else of the scene: the runs that measured the model took all its values from Living dish (research/one-model). */
+const onGrid = (s: Settings, grid: Pick<Settings, 'lattice' | 'resolution'>) =>
+  toJoined({ ...defaultSettings(), ...JOINED_LOOK, ...grid, ...experiment(s), strains: s.strains });
+
+/** How much longer the Supply reach is than the longest way: with less the far end of the colony starved (ADR 0147). */
+const SPARE = 1.35;
+
+/**
+ * The settings of a scene that moved to Slime mold (ADR 0147), from those of before and the grid of its experiment. It
+ * keeps its speed. `way`: the longest way of its plan, in long sides of the grid.
+ */
+export function slimeMold(s: Settings, lattice: Lattice, way = 0): Settings {
+  const out = onGrid(s, { lattice: [...lattice], resolution: JOINED_SIDES.min });
+  const needed = reachOn(SPARE * way * longSide(out), 1, 1);
+  return { ...out, speed: s.speed, supplyReach: Math.max(out.supplyReach, needed) };
 }
 
 /** Extended for settings of Slime mold: the colony with one agent per cell, growth and flow (ADR 0032). */

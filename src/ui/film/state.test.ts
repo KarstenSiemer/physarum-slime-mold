@@ -256,9 +256,9 @@ it('offers a run that is sharp in the film, as large as the graphics card holds,
   expect(sharpness()).toMatch(/The picture is zoomed in\.$/);
 
   loadPreset('tokyo');
-  use(anEngine(512, 512));
+  use(anEngine(1024, 1024));
   expect(sharpGrid()).toBeUndefined();
-  expect(sharpness()).toBe('512 × 512 cells: soft in 4K. This scene has a fixed grid. Try Full HD.');
+  expect(sharpness()).toBe('1,024 × 1,024 cells: soft in 4K. This scene has a fixed grid. Try Full HD.');
 });
 
 it('offers no grid whose agents would be cut, and says so', async () => {

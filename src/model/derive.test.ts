@@ -7,7 +7,8 @@ import {
   flowBytesPerCell,
   slimeBytesPerCell,
 } from '../engine/sizing';
-import { derive } from './derive';
+import { beforeMove } from './before';
+import { derive, slimeMold } from './derive';
 import {
   constrain,
   JOINED_MODEL,
@@ -55,9 +56,13 @@ describe('the version of a scene on each model (ADR 0144)', () => {
 
   it('keeps the experiment of the scene', () => {
     for (const { p, m, s } of all) {
-      const [at, was] = [`${p.id} on ${m}`, p.settings()];
-      expect([s.boundary, s.lattice === null], at).toEqual([was.boundary, was.lattice === null]);
-      expect(Math.abs(shape(s) / (shape(was) || 1) - (shape(was) ? 1 : 0)), at).toBeLessThan(0.05);
+      // A scene that moved to Slime mold is the experiment that it was before (ADR 0147).
+      const [at, was] = [`${p.id} on ${m}`, beforeMove(p.id).settings()];
+      // Two mazes had a grid shaped like the screen. Their move gave them one of 8 × 5, the shape of their walls.
+      const fixed = m === 'joined' && ['maze', 'foraging-maze'].includes(p.id);
+      expect([s.boundary, s.lattice === null], at).toEqual([was.boundary, was.lattice === null && !fixed]);
+      if (fixed) expect(shape(s), at).toBe(1.6);
+      else expect(Math.abs(shape(s) / (shape(was) || 1) - (shape(was) ? 1 : 0)), at).toBeLessThan(0.05);
       expect(
         s.strains.map((st) => st.color),
         at,
@@ -86,11 +91,15 @@ describe('the version of a scene on each model (ADR 0144)', () => {
 
   // A device that names no memory has a budget of 512 MiB (memoryBudget()).
   it('fits into 512 MiB when the app made it for Slime mold', () => {
-    for (const { p, m, s } of all.filter((v) => v.m === 'joined' && ruleSet(v.p.settings()) !== 'joined')) {
+    // The scenes that moved have settings of their own, and some need more (ADR 0147). Here they count as before the move: a
+    // drawing of the user can have such settings.
+    const before = PRESETS.map((p) => ({ p, was: beforeMove(p.id).settings() }));
+    for (const { p, was } of before.filter((v) => ruleSet(v.was) !== 'joined')) {
+      const s = derive(was, 'joined', true);
       const [w, h] = s.lattice ?? [s.resolution, s.resolution];
       const bytes = BYTES_PER_CELL + flowBytesPerCell(s) + slimeBytesPerCell(s);
       const all = estimateBytes(w, h, capacityCount(s, w, h), bytes, BYTES_PER_AGENT);
-      expect(all / 2 ** 20, `${p.id} on ${m}`).toBeLessThanOrEqual(512);
+      expect(all / 2 ** 20, p.id).toBeLessThanOrEqual(512);
       expect(longSide(s), p.id).toBeGreaterThanOrEqual(704);
     }
   });
@@ -101,12 +110,22 @@ describe('the version of a scene on each model (ADR 0144)', () => {
     for (const st of gate.strains) expect(st).toMatchObject(JOINED_MODEL.agent);
     expect(gate).toMatchObject({ ...JOINED_MODEL.fixed, density: 1.2, capacity: 1.68, foodStrength: 0.03 });
     // Twice the cells along each side, 768 at least, and not more than the strains allow.
-    expect(['y-maze', 'food-ring', 'tokyo', 'siege'].map((id) => longSide(on(id, 'joined')))).toEqual([
-      768,
-      768,
-      longSide(on('tokyo', 'joined')),
-      704,
-    ]);
+    const made = (id: string) => longSide(derive(beforeMove(id).settings(), 'joined', true));
+    expect(['y-maze', 'food-ring', 'tokyo', 'siege'].map(made)).toEqual([768, 768, 1024, 704]);
+  });
+
+  // ADR 0147: a scene that moved has the values that the app makes, on the grid of its experiment.
+  it('gives a scene that moves its grid, its speed and a Supply reach for its longest way', () => {
+    const was = { ...beforeMove('corn-maze').settings(), speed: 90 };
+    const made = derive(was, 'joined', true);
+    const s = slimeMold(was, [960, 640], 3266 / 960);
+    expect(s).toEqual({ ...made, lattice: [960, 640], resolution: 768, speed: 90, supplyReach: 4450 });
+    // 1.35 times the way, rounded up to 50, and 6,000 at most. A short way changes nothing: the grid gives the reach.
+    const reach = (way?: number) => slimeMold(was, [960, 640], way).supplyReach;
+    expect([reach(), reach(1000 / 960), reach(2001 / 960), reach(9000 / 960)]).toEqual([2400, 2400, 2750, 6000]);
+    // Each load has a grid of its own: a change of one cannot reach the next.
+    const lattice: [number, number] = [960, 640];
+    expect(slimeMold(was, lattice).lattice).not.toBe(lattice);
   });
 
   it('on Extended runs a scene of Jones with the same values', () => {
@@ -136,8 +155,8 @@ describe('the version of a scene on each model (ADR 0144)', () => {
 
   // The panel and the links know only the sizes of RESOLUTIONS: a link with another one opens on 1,536 cells.
   it('takes a size of the panel for a grid shaped like the screen', () => {
-    const maze = presetById('maze')?.settings();
-    if (!maze) throw new Error('no Maze');
+    const maze = beforeMove('maze').settings(); // today it has a grid of its own (ADR 0147)
+    expect(maze.lattice).toBeNull();
     for (const from of RULE_SETS)
       for (const resolution of RESOLUTIONS)
         for (const to of RULE_SETS)
@@ -149,9 +168,9 @@ describe('the version of a scene on each model (ADR 0144)', () => {
   });
 
   it('takes the settings of before a move first, and the nearest ones for the third model', () => {
-    const [today, before] = ['living-dish', 'shortest-path'].map(presetById);
-    if (!today || !before) throw new Error('a scene is gone');
-    const moved = { ...today, earlier: { jones: before.settings } };
+    const [moved, before] = [presetById('shortest-path'), beforeMove('shortest-path')];
+    if (!moved) throw new Error('a scene is gone');
+    expect([ruleSet(moved.settings()), ruleSet(before.settings())]).toEqual(['joined', 'jones']);
     expect(versionOf(moved, 'joined').derived).toBeUndefined();
     expect(versionOf(moved, 'jones').derived).toBeUndefined();
     expect(noSeed(versionOf(moved, 'jones').settings())).toEqual(noSeed(before.settings()));

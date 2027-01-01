@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { beforeMove } from './before';
 import { defaultSettings, defaultStrain, type Settings } from './params';
 import { presetById } from './presets';
 import { fmt, modelChanged, relations, strainNumbers } from './scene';
@@ -45,10 +46,16 @@ describe('strain lines', () => {
     expect(strainNumbers(net.s, 0, net.env)).toBe(
       'sensor angle 22.5°, rotation 45°, sensor distance 9, step 1, decay 0.1, follows its own trail (+1)',
     );
+    // A scene with food, on Jones and as it is today on Slime mold (ADR 0147).
     const path = settingsOf('shortest-path');
-    expect(strainNumbers(path.s, 0, path.env)).toMatch(/sensor angle 45°, rotation 45°, .*, food \+1$/);
+    const jones = beforeMove('shortest-path').settings();
+    expect(strainNumbers(jones, 0, path.env)).toBe(
+      'sensor angle 45°, rotation 45°, sensor distance 9, step 1, decay 0.1, follows its own trail (+1), food +1',
+    );
+    expect(strainNumbers(path.s, 0, path.env)).toMatch(/^sensor angle 37°, rotation 35°, .*, food \+1$/);
     const light = settingsOf('light');
-    expect(strainNumbers(light.s, 0, light.env)).toMatch(/, light avoidance \+1$/);
+    for (const s of [light.s, beforeMove('light').settings()])
+      expect(strainNumbers(s, 0, light.env)).toMatch(/, food \+1, light avoidance \+1$/);
     // Live values: the line follows an edit.
     const strain = net.s.strains[0];
     if (!strain) throw new Error('no strain');

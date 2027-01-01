@@ -5,6 +5,8 @@
 - Date: 2027-01-01
 - Extends [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (the three choices and the versions of a scene) and
   [ADR 0022](0022-jones-and-extended-model.md) (what a switch to Jones keeps).
+- Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): 22 scenes start on Slime mold, and a reach for
+  the way of a maze.
 
 ## Context
 

@@ -6,6 +6,7 @@ import {
   defaultSettings,
   defaultStrain,
   FOOD_START,
+  ruleSet,
   sameLattice,
   strainLike,
   toJones,
@@ -13,7 +14,8 @@ import {
   type Lattice,
   type Settings,
 } from '../model/params';
-import { presetById, shapesAt, type EnvShape, type Preset } from '../model/presets';
+import { beforeMove } from '../model/before';
+import { presetById, PRESETS, shapesAt, type EnvShape, type Preset } from '../model/presets';
 import { decodeLink, encodeLink } from '../model/url';
 import { BrushDrag } from '../ui/drag';
 import { CpuBackend, CpuSim, hold } from './cpu-backend';
@@ -42,15 +44,16 @@ import type { Backend, Stroke } from './types';
 // 16:10, like a laptop window: a 512 grid has 512 × 320 cells.
 const canvas = (width = 1600, height = 1000) => ({ width, height }) as HTMLCanvasElement;
 /**
- * A scene of Jones on a grid shaped like the screen, as after a pick in the panel: its lattice keeps its cells on
- * every screen (ADR 0026), and these tests change the screen's shape.
+ * A scene of Jones from before it moved to Slime mold (ADR 0147), on a grid shaped like the screen, as after a pick in
+ * the panel: its lattice keeps its cells on every screen (ADR 0026), and these tests change the screen's shape.
  */
 const onScreen = (p: Preset | undefined, resolution: number): Preset | undefined =>
   p && { ...p, settings: () => ({ ...p.settings(), lattice: null, resolution }) };
-const maze = presetById('maze');
+// The Maze from before it moved to Slime mold (ADR 0147): the model Extended on a grid shaped like the screen.
+const maze = beforeMove('maze');
 const three = presetById('three-strains');
-const shrinking = onScreen(presetById('shrinking'), 512);
-if (!maze?.env || !three || !shrinking?.env) throw new Error('presets missing');
+const shrinking = onScreen(beforeMove('shrinking'), 512);
+if (!maze.env || !three || !shrinking?.env) throw new Error('presets missing');
 const mazeEnv = maze.env;
 const shrinkingEnv = shrinking.env;
 /**
@@ -769,7 +772,7 @@ describe('food, light and walls after an arena switch', () => {
 
   // App.svelte's startScene() loads a scene under the panel's boundary: the shapes keep the scene's own arena.
   it("load a scene's shapes in the scene's own arena under another boundary, as a load and a switch would", async () => {
-    const steiner = onScreen(presetById('steiner'), 256);
+    const steiner = onScreen(beforeMove('steiner'), 256);
     if (!steiner?.env) throw new Error('no Steiner tree');
     for (const [p, other] of [
       [steiner, 'box'],
@@ -793,7 +796,7 @@ describe('food, light and walls after an arena switch', () => {
   });
 
   it("place a preset's shapes as on screen when the boundary changes after the load", async () => {
-    const steiner = onScreen(presetById('steiner'), 256);
+    const steiner = onScreen(beforeMove('steiner'), 256);
     if (!steiner?.env) throw new Error('no Steiner tree');
     const own = await engineWith(steiner.settings(), steiner.env, canvas(1000, 1000));
     expect([own.sim().width, own.sim().height]).toEqual([256, 256]);
@@ -899,22 +902,29 @@ describe('the food sites of the flow in the tubes', () => {
     const { engine, sim } = await engineWith(maze.settings());
     engine.clearEnvironment();
     expect(sim().sites.list).toEqual([]);
-    const tokyo = presetById('tokyo');
-    if (!tokyo?.env) throw new Error('no Tokyo');
-    await engine.load(tokyo.settings(), tokyo.env);
     // Tokyo's seven food sources and the 35 other cities, on the scene's lattice; the first is Tokyo station. The
-    // seven dabs of Tokyo touch, and stay seven sites.
-    expect([sim().width, sim().height]).toEqual([512, 512]);
-    expect(sim().sites.list.length).toBe(42);
-    const station = tokyo.env[0];
-    expect(firstCells(sim())[0]).toEqual(cellAt(fromFrame(station?.at ?? [0, 0], [512, 512], 'dish')));
-    coversFood(sim());
+    // seven dabs of Tokyo touch, and stay seven sites. So on the lattice of before the move (ADR 0147), and of now.
+    for (const [tokyo, side] of [
+      [beforeMove('tokyo'), 512],
+      [presetById('tokyo'), 1024],
+    ] as const) {
+      if (!tokyo?.env) throw new Error('no Tokyo');
+      await engine.load(tokyo.settings(), tokyo.env);
+      expect([sim().width, sim().height]).toEqual([side, side]);
+      expect(sim().sites.list.length).toBe(42);
+      const station = tokyo.env[0];
+      expect(firstCells(sim())[0]).toEqual(cellAt(fromFrame(station?.at ?? [0, 0], [side, side], 'dish')));
+      coversFood(sim());
+      engine.clearEnvironment();
+      expect(sim().sites.list).toEqual([]);
+    }
   });
 
   it('of the Tokyo scene with light are those of the scene without it: light makes no site (ADR 0042)', async () => {
     const { engine, sim } = await engineWith(maze.settings());
-    const [dark, lit] = [presetById('tokyo'), presetById('tokyo-light')];
-    if (!dark?.env || !lit?.env) throw new Error('no Tokyo scene');
+    // On one lattice: Tokyo rail network moved to a finer one with Slime mold, and the scene with light did not (ADR 0147).
+    const [dark, lit] = [beforeMove('tokyo'), presetById('tokyo-light')];
+    if (!dark.env || !lit?.env) throw new Error('no Tokyo scene');
     await engine.load(dark.settings(), dark.env);
     const sites = structuredClone(sim().sites);
     await engine.load(lit.settings(), lit.env);
@@ -951,12 +961,13 @@ describe('the colonies of the start layout Food', () => {
 // ADR 0068 (ADR 0067, decision 4): while the rules of stage 4 run, every strain gets its start territory, the disc of
 // the start layout Food and a rim of 3 cells, before the step that places its colony.
 describe('the start territory of the rules of stage 4', () => {
-  const yMaze = presetById('y-maze');
-  if (!yMaze?.env) throw new Error('no Y-maze');
+  const yMaze = beforeMove('y-maze');
+  if (!yMaze.env) throw new Error('no Y-maze');
   const yEnv = yMaze.env;
   const [first] = yMaze.settings().strains;
   if (!first) throw new Error('no strain');
-  // The scene runs the rules (ADR 0088): the cases here turn them on and off themselves.
+  // The scene ran the rules (ADR 0088) until it moved to Slime mold (ADR 0147), which has none of them. The cases here
+  // turn them on and off themselves.
   const two = { ...yMaze.settings(), territory: false, strains: [first, strainLike(first, 1)] };
   const radius = Math.sqrt((2 * FOOD_START) / Math.PI) + TERRITORY.rim;
   /** The discs of the start territory, and the start of every colony with the step of its tool. */
@@ -1000,8 +1011,11 @@ describe('the start territory of the rules of stage 4', () => {
   });
 });
 
-describe('the start spots of a scene', () => {
-  const yMaze = presetById('y-maze');
+// The Y-maze of before it moved to Slime mold (ADR 0147), and of now: the same shapes on a lattice 7 times as fine.
+describe.each([
+  ['of Extended', beforeMove('y-maze'), 'extended', [129, 90]],
+  ['of Slime mold', presetById('y-maze'), 'joined', [903, 630]],
+] as const)('the start spots of a scene %s', (_, yMaze, model, [width, height]) => {
   if (!yMaze?.env) throw new Error('no Y-maze');
   const yEnv = yMaze.env;
   const [first] = yMaze.settings().strains;
@@ -1009,7 +1023,7 @@ describe('the start spots of a scene', () => {
   /** Where strokeOn() puts shape `i` of the Y-maze on its lattice. */
   const cellOf = (i: number) => {
     const shape = yEnv[i];
-    return shape && strokeOn(fromShape(shape, 'box'), 129, 90)?.from;
+    return shape && strokeOn(fromShape(shape, 'box'), width, height)?.from;
   };
   const toolsOf = (engine: Engine) => instance(engine.sim, CpuSim).tools.map((t) => [t.strain, t.x, t.y]);
 
@@ -1018,12 +1032,13 @@ describe('the start spots of a scene', () => {
     const settings = { ...yMaze.settings(), strains: [first, strainLike(first, 1)] };
     const engine = await Engine.create(canvas(), settings, undefined, new CpuBackend());
     await engine.load(settings, yEnv);
-    expect([engine.sim.width, engine.sim.height]).toEqual([129, 90]);
+    expect([engine.sim.width, engine.sim.height]).toEqual([width, height]);
+    expect(ruleSet(engine.settings)).toBe(model);
     // Strain A on the middle of the base (yMaze().start), strain B on the second food stroke: the food of the right
     // arm, as the start layout Food gives it.
     const [start, right] = [cellOf(0), cellOf(2)];
-    expect(start?.[0]).toBeCloseTo(64.5, 9);
-    expect(start?.[1]).toBeCloseTo(74.5, 9);
+    expect(start?.[0]).toBeCloseTo((64.5 / 129) * width, 9);
+    expect(start?.[1]).toBeCloseTo((74.5 / 90) * height, 9);
     expect(toolsOf(engine)).toEqual([
       [0, start?.[0], start?.[1]],
       [1, right?.[0], right?.[1]],
@@ -1620,18 +1635,15 @@ describe('a shared link', () => {
 });
 
 // ADR 0026: a scene of Jones runs on the lattice of its figure, which keeps its cells on every screen; the app's scenes
-// get a grid shaped like the screen. Screens: 16:9, a square and a phone held upright.
+// get a grid shaped like the screen. A scene that moved to Slime mold has a lattice too (ADR 0147): the cases here take its
+// version of before, but for the one that names the scenes of now. Screens: 16:9, a square and a phone held upright.
 describe('lattices', () => {
   const screens = [
     [1280, 720],
     [1000, 1000],
     [390, 844],
   ] as const;
-  const jones = (id: string) => {
-    const p = presetById(id);
-    if (!p) throw new Error(id);
-    return p;
-  };
+  const jones = beforeMove;
 
   it('keep a scene of Jones on the lattice of its figure on every screen, with the same bytes', async () => {
     for (const [id, side, agents] of [
@@ -1660,6 +1672,26 @@ describe('lattices', () => {
       expect(Math.hypot(at[0] - 150, at[1] - 150), `food ${i}`).toBeLessThan(141.75 - e.r * 300);
       expect(foodNear(sim(), at, 2 + e.r * 300), `food ${i}`).toBe(disc(at, e.r * 300, 300, 300));
     });
+  });
+
+  it('keep a scene that moved to Slime mold on its lattice on every screen, with the same bytes', async () => {
+    for (const [id, width, height, agents] of [
+      ['maze', 768, 480, 442_368], // 1.2 agents on every cell of the box
+      ['y-maze', 903, 630, 682_668],
+      ['shrinking', 600, 600, 432_000], // a dish counts the square around it
+    ] as const) {
+      const p = presetById(id);
+      if (!p) throw new Error(id);
+      const runs = [];
+      for (const [w, h] of screens) {
+        const run = await engineWith(p.settings(), p.env ?? [], canvas(w, h));
+        expect([run.sim().width, run.sim().height], `${id} on ${w} × ${h}`).toEqual([width, height]);
+        // The model has room for 1.68 agents per cell, and 1.2 live at the start.
+        expect([run.sim().start, run.sim().agents], id).toEqual([agents, Math.round(1.68 * width * height)]);
+        runs.push(run);
+      }
+      for (const r of runs.slice(1)) expect(differing(r.sim().env, runs[0]?.sim().env ?? new Uint8Array())).toBe(0);
+    }
   });
 
   // ADR 0026, decision 4: a lattice that is not square keeps its width and height on every screen; it never turns.
@@ -1944,8 +1976,8 @@ describe('the memory fit of the scene Closed rim', () => {
 });
 
 // ADR 0143: with the joined rules a lattice that does not fit becomes a smaller one of the same shape, whatever the screen.
-// The grids of the plan for the scenes that move to the model are here too. Their Supply reach follows in the app
-// (deviceAdjusted()).
+// The lattices of the scenes that moved to the model (ADR 0147) are here too, and a larger one. Their Supply reach follows in
+// the app (deviceAdjusted()).
 describe('the memory fit of a lattice with the joined rules', () => {
   const dish = presetById('living-dish')?.settings();
   if (!dish) throw new Error('no preset living-dish');
@@ -1953,13 +1985,23 @@ describe('the memory fit of a lattice with the joined rules', () => {
     [896, 896],
     [768, 480],
     [903, 630],
+    [936, 936],
     [960, 640],
+    [416, 416],
+    [600, 600],
+    [768, 768],
     [1024, 1024],
     [1183, 1183],
     [1304, 1252],
   ];
   const windows = [canvas(1600, 900), canvas(1000, 1000), canvas(390, 844)];
   afterEach(() => vi.unstubAllGlobals());
+
+  it('has the lattice of every scene of Slime mold in its list', () => {
+    const scenes = PRESETS.map((p) => p.settings()).filter((s) => ruleSet(s) === 'joined');
+    expect(scenes).toHaveLength(23);
+    for (const s of scenes) expect(lattices).toContainEqual(s.lattice);
+  });
 
   it.each([
     ['WebGPU', BYTES_PER_CELL, BYTES_PER_AGENT, 0, { 8: 896, 4: 896, 2: 800 }],
@@ -2114,9 +2156,8 @@ describe('the memory fit of the scene Siege', () => {
 // the grid counts them in the extended model, with a Slime life time above 0 and with 0, so that the setting changes
 // no grid.
 describe('the memory fit of the slime field', () => {
-  const shrinking300 = presetById('shrinking');
-  if (!shrinking300) throw new Error('no preset shrinking');
-  const jones = shrinking300.settings(); // 300 × 300 cells, a dish with 45,000 agents
+  // Shrinking plasmodium from before it moved to Slime mold (ADR 0147).
+  const jones = beforeMove('shrinking').settings(); // 300 × 300 cells, a dish with 45,000 agents
   const extended: Settings = { ...jones, model: 'extended' };
   const cells = 300 * 300;
   /** The most bytes per cell of the backend at which 300 × 300 cells still fit, with `extra` bytes more per cell. */
@@ -2176,7 +2217,10 @@ describe('the memory fit of the slime field', () => {
 // The CPU backend paints the field with the reference of the brush (slime-reference.ts), one stroke after another;
 // slime.gpu.test.ts compares that reference with both GPU backends.
 describe('painted slime', () => {
-  /** The Maze: the extended model in a box of 512 × 320 cells, with walls, and without colonies that take steps. */
+  /**
+   * The Maze from before its move (ADR 0147): the extended model in a box of 512 × 320 cells, with walls, and without
+   * colonies that take steps.
+   */
   const mazeSettings = maze.settings();
   const stamps = (sim: CpuSim) => sim.slime ?? new Uint32Array(sim.width * sim.height);
   const stamped = (field: Uint32Array) => field.reduce((n, v) => n + (v === 0 ? 0 : 1), 0);

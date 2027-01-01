@@ -281,6 +281,10 @@ and which went away. `research.test.ts` checks that the scripts still give the r
 
 ## What you need
 
+A script that takes a scene by its name runs the scene of today. Since ADR 0147 that is Slime mold for 22 scenes, and
+most records here are older: they are of Extended or Jones. To repeat one, go to the commit of its ADR, or take the scene
+from `beforeMove()` in `src/model/before.ts`.
+
 - Node 26 and the packages of the repository: `npm ci`. Checked with Node 26.10, 26.13 and 26.13.1.
 - The browser of the tests, `npx playwright install chromium`, for every run in a browser: the
   runs of the real engine (the commands with `research/vitest.config.ts`, parts 6 and 8 to 10),

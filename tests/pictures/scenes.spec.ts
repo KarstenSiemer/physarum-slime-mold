@@ -6,9 +6,10 @@
 //
 // A file is named scenes-<scene>-<step>.png. The seed is 1; `SEED=7` takes another one. `SCENES=light` makes that
 // scene only, `LONG=1` adds pictures of the steps 20,000 and 40,000, and `BACKEND=webgl2` runs the app on WebGL2.
+// Fleeing light runs as it was then, on the model Extended: it moved to Slime mold later (ADR 0147).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from '@playwright/test';
-import { PRESETS } from '../../src/model/presets';
+import { beforeMove } from '../../src/model/before';
 
 /** The scenes of this record. */
 const SCENES = ['three-networks', 'two-networks', 'light'];
@@ -29,8 +30,7 @@ test.use({ viewport: { width: 1000, height: 760 }, deviceScaleFactor: 1 });
 for (const id of SCENES.filter((x) => !only || only.includes(x))) {
   test(id, async ({ page }) => {
     test.setTimeout(1_800_000);
-    const preset = PRESETS.find((p) => p.id === id);
-    if (!preset) throw new Error(`no scene ${id}`);
+    const preset = beforeMove(id);
     await page.goto(process.env.BACKEND === 'webgl2' ? '/?backend=webgl2' : '/');
     await page.waitForFunction(() => globalThis.physarum?.sim !== undefined);
     // Pause through the UI: the startup auto-tune runs only while playing, and it would apply the UI's settings.

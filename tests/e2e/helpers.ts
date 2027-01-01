@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
-import { defaultSettings, defaultStrain, type Settings } from '../../src/model/params';
-import { encodeSettings } from '../../src/model/url';
+import { defaultSettings, defaultStrain, ruleSet, type Settings } from '../../src/model/params';
+import { shapeRevision, type Preset } from '../../src/model/presets';
+import { encodeLink, encodeSettings } from '../../src/model/url';
 
 /** Collects console errors and uncaught exceptions; a test fails if any appear. */
 export function watchErrors(page: Page) {
@@ -24,6 +25,26 @@ export async function smallScene(patch: Partial<Settings> = {}) {
     ...patch,
   };
   return `/#s=${await encodeSettings(s)}`;
+}
+
+/**
+ * The link of a scene with its food, light and walls, and `patch` on top of its settings. With beforeMove() of
+ * src/model/before.ts it opens the version of before the scene moved to another model. `query`: `?backend=webgl2`.
+ */
+export async function sceneLink(p: Preset, patch: Partial<Settings> = {}, query = '') {
+  const s = p.settings();
+  const { hash } = await encodeLink(
+    { ...s, ...patch },
+    {
+      scene: p.id,
+      revision: shapeRevision(p),
+      origins: s.strains.map((_, i) => i),
+      shapes: p.env?.map(() => true) ?? [],
+      strokes: [],
+      ...(p.earlier && { rules: ruleSet(s) }),
+    },
+  );
+  return `/${query}#${hash}`;
 }
 
 export async function openSmallScene(page: Page) {

@@ -12,6 +12,8 @@
 - Extended by [ADR 0106](0106-the-start-scene-on-1024-cells.md) (2026-12-20): Three strains runs on 1,024 × 1,024
   cells.
 - Extended by [ADR 0121](0121-a-slime-gate-that-computes-by-growing.md) (2026-12-24): the group Slime circuits.
+- Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): most of these scenes run on
+  Slime mold.
 - In short: the scenes are in `src/model/presets.ts`. [`research/flow/README.md`](../../research/flow/README.md),
   part 25, has the commands and the records.
 - Extended by [ADR 0104](0104-maps-of-cities-and-countries-and-the-real-rail-network.md) (2026-12-20): the groups

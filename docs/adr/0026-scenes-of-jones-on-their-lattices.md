@@ -8,6 +8,8 @@
 - Extended by ADR 0064 (2026-11-19): the texts about the grid name Jones and the paper only for a scene of Jones 2010.
 - Extended by ADR 0124 (2026-12-24): the switch Full power can hold a lattice that did not fit.
 - Extended by ADR 0143 (2026-12-31): in the joined model a lattice that does not fit keeps its shape.
+- Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): three scenes of Jones run
+  on Slime mold on larger lattices, and the Maze and the Foraging maze have a lattice.
 
 ## Context
 

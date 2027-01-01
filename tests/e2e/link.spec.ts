@@ -1,5 +1,6 @@
-// Shared links hold the scene with its food, light and walls (docs/adr/0021). The Maze runs on grid 512, which the
-// startup check does not lower, and is small enough for SwiftShader in CI (ADR 0010).
+// Shared links hold the scene with its food, light and walls (docs/adr/0021). The Maze runs on a grid of its own, 768 × 480
+// cells, which the startup check does not lower. It moved to another model (ADR 0147), so its link names the version
+// too. Paused, it is fast enough for SwiftShader in CI (ADR 0010).
 import { expect, test, type Page } from '@playwright/test';
 import { openSmallScene, smallScene, watchErrors } from './helpers';
 
@@ -41,11 +42,12 @@ async function settled<T>(read: () => Promise<T | undefined>): Promise<T> {
 
 const address = (page: Page) => page.evaluate(() => location.hash);
 
-async function openMaze(page: Page) {
+/** A scene with walls and food, paused. */
+async function openWalls(page: Page, id: 'maze' | 'crown') {
   await openSmallScene(page);
   // Paused, a frame only draws: on SwiftShader in CI that keeps input and reads of the environment fast.
   await page.getByRole('button', { name: 'Pause' }).click();
-  await page.getByRole('combobox', { name: 'Preset' }).selectOption('maze');
+  await page.getByRole('combobox', { name: 'Preset' }).selectOption(id);
   await page.waitForFunction(
     () => globalThis.physarum?.settings.boundary === 'box' && !globalThis.physarum.busy,
     undefined,
@@ -71,7 +73,7 @@ test('a link holds what was painted: a new page paints the same bytes and shows 
 }) => {
   test.slow(); // two starts of the app: a slow runner of CI needed more than its 4 minutes (2026-12-24)
   const errors = watchErrors(page);
-  await openMaze(page);
+  await openWalls(page, 'maze');
   await drag(page, 'Food', [0.3, 0.5], [0.42, 0.62]);
   await drag(page, 'Wall', [0.15, 0.25], [0.6, 0.3]);
   await drag(page, 'Light', [0.6, 0.72], [0.66, 0.8]);
@@ -80,7 +82,7 @@ test('a link holds what was painted: a new page paints the same bytes and shows 
   await expect(card(page).getByText('changed', { exact: true })).toBeVisible();
   const sent = await settled(() => environment(page));
   const hash = await settled(() => address(page));
-  expect(hash).toMatch(/^#s=[\w-]+&e=[\w-]+$/);
+  expect(hash).toMatch(/^#s=[\w-]+&e=[\w-]+&v=joined$/);
   expect(sent.cells.every((n) => n > 0)).toBe(true);
   expect(errors).toEqual([]);
   // On a runner without a GPU both pages would share the cores.
@@ -126,7 +128,8 @@ test('a drawing too large for a link: a notice, and the link holds the settings 
   context,
 }) => {
   const errors = watchErrors(page);
-  await openMaze(page);
+  // The Crown of veins has a small grid and has one version, so its link names none.
+  await openWalls(page, 'crown');
   const scene = await settled(() => environment(page));
   // Dabs at random places do not compress: 3,000 of them need far more than the 8,192 characters of a link.
   await page.evaluate(() => {
@@ -149,9 +152,9 @@ test('a drawing too large for a link: a notice, and the link holds the settings 
   const other = await context.newPage();
   const otherErrors = watchErrors(other);
   await other.goto(`/${hash}`);
-  // The Maze as it loads, without a part of the drawing.
+  // The scene as it loads, without a part of the drawing.
   await expect.poll(() => environment(other), { timeout: 120_000 }).toEqual(scene);
-  await expect(card(other).getByRole('heading', { name: 'Maze' })).toBeVisible();
+  await expect(card(other).getByRole('heading', { name: 'Crown of veins' })).toBeVisible();
   await expect(card(other).getByText('changed', { exact: true })).toBeHidden();
   expect(otherErrors).toEqual([]);
 });

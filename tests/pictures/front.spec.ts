@@ -4,11 +4,12 @@
 //   npm run build && npx playwright test --project=pictures tests/pictures/front.spec.ts
 //
 // A file is named front-<case>-<step>-<shot>.png. The seed is 1. `FRONT=tokyo,maze` makes those cases only, and
-// `STYLES=gel` those styles only.
+// `STYLES=gel` those styles only. A scene that moved to the model Slime mold (ADR 0147) runs as it was before: the front
+// is a picture of growth with one agent per cell.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { beforeMove } from '../../src/model/before';
 import type { Settings } from '../../src/model/params';
-import { PRESETS } from '../../src/model/presets';
 
 type Style = Settings['style'];
 interface Shot {
@@ -72,8 +73,7 @@ mkdirSync(out, { recursive: true });
 for (const c of CASES.filter((k) => !only || only.includes(k.id))) {
   test(c.id, async ({ page }) => {
     test.setTimeout(900_000);
-    const preset = PRESETS.find((p) => p.id === c.scene);
-    if (!preset) throw new Error(`no scene ${c.scene}`);
+    const preset = beforeMove(c.scene);
     await page.goto(c.backend ? `/?backend=${c.backend}` : '/');
     await page.waitForFunction(() => globalThis.physarum?.sim !== undefined);
     await page.keyboard.press('Space');

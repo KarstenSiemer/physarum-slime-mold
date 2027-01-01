@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { beforeMove } from '../model/before';
 import { presetById, PRESETS, shapesAt } from '../model/presets';
 import { dishRadius } from './brush';
 import { fromFrame, fromShape, fromStroke, MIN_RADIUS, periods, strokeOn, toFrame } from './environment';
@@ -346,7 +347,12 @@ describe('preset shapes in the canonical frame', () => {
   it('coat every cell of the dish of Slime everywhere with the full amount of slime, also on a phone', () => {
     const slime = preset('slime-everywhere').filter((e) => e.kind === 'slime');
     expect(slime).toHaveLength(1);
-    for (const [name, [w, h]] of Object.entries({ ...grids, lattice: [169, 169] as const })) {
+    // The lattice of the scene, and the one from before it moved to Slime mold (ADR 0147).
+    const lattice = [1183, 1183] as const;
+    const old = [169, 169] as const;
+    expect(presetById('slime-everywhere')?.settings().lattice).toEqual(lattice);
+    expect(beforeMove('slime-everywhere').settings().lattice).toEqual(old);
+    for (const [name, [w, h]] of Object.entries({ ...grids, lattice, 'lattice before': old })) {
       const s = strokeOn(fromShape(slime[0] ?? { kind: 'slime', at: [0, 0], r: 0 }, 'dish'), w, h);
       expect(s?.from, name).toEqual([w / 2, h / 2]);
       // The amount of painted slime is full in a cell 3.5 cells or more inside the edge of the brush (docs/model.md,

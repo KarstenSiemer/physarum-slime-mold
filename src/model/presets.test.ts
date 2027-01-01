@@ -8,6 +8,7 @@ import { repelsOn } from '../engine/repel';
 import { agentCount } from '../engine/sizing';
 import { supplyOn } from '../engine/supply';
 import { territoryOn } from '../engine/territory';
+import { beforeMove } from './before';
 import {
   constrain,
   crowdOn,
@@ -16,10 +17,12 @@ import {
   MAX_STRAINS,
   meanWindowOf,
   MODELS,
+  offJoined,
   ruleSet,
   sanitize,
   thickAdds,
   thickOn,
+  type Model,
   type Settings,
 } from './params';
 import {
@@ -33,6 +36,7 @@ import {
   latticeNotice,
   latticeOrigin,
   latticeText,
+  oldestVersion,
   PRESETS,
   presetById,
   RULE_MISSING_NOTICE,
@@ -59,6 +63,39 @@ const preset = (id: string): Preset => {
   return p;
 };
 const settingsOf = (id: string): Settings => preset(id).settings();
+/** The settings of a scene before it moved to Slime mold (ADR 0147), or those of today when it never moved. */
+const before = (id: string): Settings => beforeMove(id).settings();
+
+/** A moved scene. Its grid has the size of the experiment or twice the cells of before; a map that does not fit has less. */
+type Moved = [from: Model, lattice: [number, number], layout: Settings['layout'], reach: number];
+const CITY: Moved = ['extended', [1024, 1024], 'food', 2550];
+/** The scenes that moved to Slime mold (ADR 0147), with what each has of its own there. */
+const MOVED: Record<string, Moved> = {
+  maze: ['extended', [768, 480], 'mixed', 1900],
+  'foraging-maze': ['extended', [768, 480], 'food', 1900],
+  'snail-maze': ['extended', [936, 936], 'food', 4450], // the reach of its longest way, 3,263 cells
+  'corn-maze': ['extended', [960, 640], 'food', 4450], // and here 3,266 cells
+  'shortest-path': ['jones', [416, 416], 'mixed', 1050],
+  steiner: ['jones', [416, 416], 'mixed', 1050],
+  shrinking: ['jones', [600, 600], 'mixed', 1500],
+  tokyo: CITY,
+  'food-ring': ['extended', [768, 768], 'food', 1900],
+  light: ['extended', [768, 768], 'food', 1900],
+  'y-maze': ['extended', [903, 630], 'food', 2250],
+  'y-maze-both': ['extended', [903, 630], 'food', 2250],
+  'y-maze-blank': ['extended', [903, 630], 'food', 2250],
+  'slime-everywhere': ['extended', [1183, 1183], 'food', 2950],
+  'city-london': CITY,
+  'city-paris': CITY,
+  'city-berlin': CITY,
+  'city-madrid': CITY,
+  'city-rome': CITY,
+  'city-moscow': CITY,
+  'city-seoul': CITY,
+  'city-beijing': CITY,
+};
+/** The scenes of Jones 2010 that moved: their versions of before have the values of his figures. */
+const MOVED_FROM_JONES = ['shortest-path', 'steiner', 'shrinking'];
 const texts = (p: Preset) => [p.summary, p.about, p.why, p.watch ?? '', ...p.strainRoles, sourceText(p)];
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
@@ -76,18 +113,20 @@ describe('presets', () => {
 
   // Owner decision 2026-11-11 (ADR 0022): a scene from one of Jones' papers runs on the Jones model, every other scene
   // on the extended model. Every scene of that day keeps the bytes of the code before the model switch: covered food off,
-  // no trail saturation and scent decay 0.1, where the extended model releases the scent of the Jones model.
+  // no trail saturation and scent decay 0.1, where the extended model releases the scent of the Jones model. Three scenes
+  // of Jones 2010 moved to Slime mold (ADR 0147), which is a rule set of the extended model. Before, they ran on Jones.
   it('run on the Jones model if they come from Jones’ papers, else on the extended model', () => {
-    const fromJones = ['network', 'hexagons', 'spots', 'stripes', 'shortest-path', 'steiner', 'shrinking', 'wound'];
+    const fromJones = ['network', 'hexagons', 'spots', 'stripes', 'wound'];
     for (const p of PRESETS) {
-      const s = p.settings();
-      const jones = fromJones.includes(p.id);
-      expect(p.source.startsWith('Jones 2010'), p.id).toBe(jones);
+      const [s, was] = [p.settings(), before(p.id)];
+      expect(p.source.startsWith('Jones 2010'), p.id).toBe(fromJones.includes(p.id));
+      const jones = [...fromJones, ...MOVED_FROM_JONES].includes(p.id);
       // The Coarsening network is the Jones model of Baumgarten, Jones and Hauser 2015 (ADR 0045), Electrotaxis that of
       // Tsuda, Jones et al. 2011 (ADR 0047), and the Voronoi diagram that of Jones and Adamatzky 2015 (ADR 0048).
       const jonesModel = jones || ['coarsening', 'electrotaxis', 'voronoi'].includes(p.id);
-      expect(s.model, p.id).toBe(jonesModel ? 'jones' : 'extended');
-      if (jonesModel) expect(jonesFits(s), p.id).toBe(true);
+      expect(was.model, p.id).toBe(jonesModel ? 'jones' : 'extended');
+      if (jonesModel) expect(jonesFits(was), p.id).toBe(true);
+      expect(s.model, p.id).toBe(p.id in MOVED ? 'extended' : was.model);
       // No scene of Jones 2010 paints a repellent: that paper has none. The Voronoi diagram paints the repellent
       // sources of Jones and Adamatzky 2015 (ADR 0044, ADR 0048).
       if (jones) expect(p.env?.some((e) => e.kind === 'light') ?? false, p.id).toBe(false);
@@ -98,7 +137,8 @@ describe('presets', () => {
       // Electrotaxis has the decay of its field, which the Jones model also gives the scent (ADR 0047).
       const decay = { electrotaxis: 0.01, 'gate-or-and': 0.001 }[p.id] ?? 0.1;
       // The Slime gate needs the covered food: without it the second colony never goes on to AND (ADR 0121).
-      expect([s.coveredFood, s.trailSaturation, s.scentDecay], p.id).toEqual([p.id === 'gate-or-and', 0, decay]);
+      for (const v of [s, was])
+        expect([v.coveredFood, v.trailSaturation, v.scentDecay], p.id).toEqual([p.id === 'gate-or-and', 0, decay]);
     }
     expect(defaultSettings().model).toBe('extended');
   });
@@ -174,10 +214,11 @@ describe('presets', () => {
 
   // The rules of each scene. ADR 0064 (the owner's wish of 2026-11-19): most scenes run this app's rules for the
   // organism. An experiment on Jones' model keeps the model and the values of its paper, and the Maze the protocol of
-  // Nakagaki et al. 2000. The circuits grow without slime (ADR 0121). Living dish has the joined rules (ADR 0133).
-  it('run the rules that their scene needs: the organism, the papers, or agents that share cells', () => {
+  // Nakagaki et al. 2000. The circuits grow without slime (ADR 0121). Living dish has the joined rules (ADR 0133). This is
+  // how the scenes were before 22 of them moved to Slime mold (ADR 0147). The next test holds those of today.
+  it('ran the rules that their scene needs before the move: the organism, the papers, or agents that share cells', () => {
     const PAPERS = ['shortest-path', 'steiner', 'shrinking', 'coarsening', 'voronoi', 'electrotaxis', 'maze'];
-    for (const p of PRESETS) {
+    for (const p of PRESETS.map((x) => beforeMove(x.id))) {
       const s = p.settings();
       const shared = p.group === 'looks' || p.id === 'living-dish';
       const paper = PAPERS.includes(p.id);
@@ -208,8 +249,38 @@ describe('presets', () => {
       const joined = p.id === 'living-dish' ? [2200, 0.01, 0.08] : [lit ? 900 : 0, 0, 0];
       expect([s.supplyReach, s.trailGrowth, s.slimeRepels], p.id).toEqual(joined);
       if (!lit) expect([s.lightShuts, s.flowFull], p.id).toEqual([false, 1]);
-      if (paper || p.id === 'wound') expect(p.figure, p.id).toBeDefined();
       if (shared) expect([s.collisions, s.density >= 1], p.id).toEqual([false, true]);
+    }
+  });
+
+  // ADR 0147 (the owner's decision of 2026-12-30): 22 scenes moved to Slime mold. A moved scene has the values of Living
+  // dish. Its own are the arena, the start, the grid, the Supply reach and the speed. No scene has a value to pass.
+  it('run on Slime mold with the values of Living dish where they moved, and keep what they were', () => {
+    expect(PRESETS.filter((p) => p.earlier).map((p) => p.id)).toEqual(
+      PRESETS.filter((p) => p.id in MOVED).map((p) => p.id),
+    );
+    expect(Object.keys(MOVED)).toHaveLength(22);
+    expect(PRESETS.filter((p) => ruleSet(p.settings()) === 'joined').map((p) => p.id)).toEqual(
+      PRESETS.filter((p) => p.id in MOVED || p.id === 'living-dish').map((p) => p.id),
+    );
+    const dish = settingsOf('living-dish');
+    for (const [id, [from, lattice, layout, supplyReach]] of Object.entries(MOVED)) {
+      const [p, s, was] = [preset(id), settingsOf(id), before(id)];
+      expect([Object.keys(p.earlier ?? {}), oldestVersion(p), ruleSet(was)], id).toEqual([[from], from, from]);
+      const own = { boundary: was.boundary, layout, lattice, resolution: 768, speed: 120, supplyReach };
+      expect({ ...s, seed: 0 }, id).toEqual({ ...dish, ...own, seed: 0 });
+      expect(offJoined(s), id).toEqual([]);
+      // The start and the speed are those of before, and so are the colours. Each load draws a new seed.
+      expect([s.layout, s.speed, s.strains.map((st) => st.color)], id).toEqual([
+        was.layout,
+        was.speed,
+        was.strains.map((st) => st.color),
+      ]);
+      expect(settingsOf(id).seed, id).not.toBe(s.seed);
+      // The flux of a food before the move: 2.8 on the maps (ADR 0029, ADR 0104), 2 in the two dishes (ADR 0032, ADR
+      // 0064), and else the default.
+      const flux = /^(tokyo|city)/.test(id) ? 2.8 : ['food-ring', 'light'].includes(id) ? 2 : 8;
+      expect(was.flowStrength, id).toBe(flux);
     }
   });
 
@@ -251,7 +322,8 @@ describe('presets', () => {
     for (const e of (two.env ?? []).slice(2)) expect(Math.abs(e.at[0])).toBeLessThan(0.6);
   });
 
-  it('give Fleeing light and the Foraging maze the rules of the organism, and keep the Maze as it was (ADR 0064)', () => {
+  // Their rules were those of ADR 0064 until they moved to Slime mold (ADR 0147). The shapes did not change with the move.
+  it('gave Fleeing light and the Foraging maze the rules of the organism, and kept the Maze as it was (ADR 0064)', () => {
     // Fleeing light: six foods around the lamp, the start on the left one, and the lamp after the foods.
     const light = preset('light');
     expect(light.env?.map((e) => e.kind)).toEqual(['food', 'food', 'food', 'food', 'food', 'food', 'light']);
@@ -259,12 +331,13 @@ describe('presets', () => {
     expect(light.env?.at(-1)).toEqual({ kind: 'light', at: [0, 0], r: 0.16 });
     // A link made before holds revision 0 of its shapes: the lamp alone.
     expect(light.envHistory).toEqual([[{ kind: 'light', at: [0, 0], r: 0.16 }]]);
-    expect([light.settings().lightStrength, light.settings().lightGrowth, light.settings().flowStrength]).toEqual([
-      0.2, 1, 2,
-    ]);
+    const lamp = (s: Settings) => [s.lightStrength, s.lightGrowth, s.flowStrength];
+    expect(lamp(before('light'))).toEqual([0.2, 1, 2]);
+    // Today the lamp has the defaults of the app, and the flow is that of the model.
+    expect(lamp(light.settings())).toEqual([0.05, 1, 24]);
     // The Maze keeps the protocol of Nakagaki et al. 2000 (ADR 0052): it starts full, with Jones' contracting agent,
     // and it does not grow. With growth its dead ends empty about eight times later (ADR 0064).
-    const maze = settingsOf('maze');
+    const maze = before('maze');
     expect([maze.layout, maze.density, maze.strains[0]?.sensorAngle, maze.flowStrength]).toEqual([
       'mixed',
       0.12,
@@ -281,13 +354,17 @@ describe('presets', () => {
     ]);
     expect(preset('maze').group).toBe('mazes');
     // The Foraging maze starts as a small colony on a food, with Jones' foraging agent.
-    const foraging = settingsOf('foraging-maze');
+    const foraging = before('foraging-maze');
     expect([foraging.layout, foraging.density, foraging.strains[0]?.sensorAngle, foraging.flowStrength]).toEqual([
       'food',
       0.01,
       22.5,
       8,
     ]);
+    // Today both have the same settings but for the start: the Maze full of plasm, the Foraging maze a small colony.
+    const today = (id: string) => ({ ...settingsOf(id), seed: 0 });
+    expect(today('maze').layout).toBe('mixed');
+    expect(today('foraging-maze')).toEqual({ ...today('maze'), layout: 'food' });
     // Both run in the same maze.
     const walls = (id: string) => preset(id).env?.filter((e) => e.kind === 'wall');
     expect(walls('foraging-maze')).toEqual(walls('maze'));
@@ -295,8 +372,9 @@ describe('presets', () => {
   });
 
   // ADR 0066 (the owner's wish of 2026-11-19): the scenes of Reid et al. 2012, the test beds of the avoidance of slime.
-  // Since ADR 0088 they run the rules of the growth front, whose front takes less flux on slime, and the Y-maze has its
-  // two controls of the paper: slime on both arms, and no slime.
+  // ADR 0088 gave them the rules of the growth front, whose front takes less flux on slime, and the Y-maze its two
+  // controls of the paper: slime on both arms, and no slime. On Slime mold they have a grid 7 times finer, and slime that
+  // repels takes the place of those rules (ADR 0134, ADR 0147).
   it('rebuild the Y-maze and the dish with slime everywhere of Reid et al. 2012 (ADR 0066, ADR 0088)', () => {
     const ids = ['y-maze', 'y-maze-both', 'y-maze-blank', 'slime-everywhere'];
     const [y, both, blank, dish] = ids.map(preset);
@@ -312,18 +390,27 @@ describe('presets', () => {
       expect([p.env?.[0]?.kind, p.env?.[0]?.r, p.settings().layout], p.id).toEqual(['start', 0, 'food']);
       // The rules of the growth front with the drift 1.5 and the defaults of the avoidance of slime, over 4 neighbours
       // with the base conductance and the flux to the front of the rules.
-      const s = p.settings();
+      const s = before(p.id);
       expect([s.territory, s.drift, s.slimeWeight, s.freshReach], p.id).toEqual([true, 1.5, 0.025, 6]);
-      expect([s.flowEdges, s.flowBase, s.frontFlux], p.id).toEqual([4, 0.02, 1]);
+      expect([s.flowEdges, s.flowBase, s.frontFlux, s.slimeRepels], p.id).toEqual([4, 0.02, 1, 0]);
+      const now = p.settings();
+      expect([now.territory, now.slimeRepels, repelsOn(now)], p.id).toEqual([false, 0.08, true]);
+      expect(now.lattice, p.id).toEqual(s.lattice?.map((n) => 7 * n));
       expect(p.about, p.id).not.toMatch(/no rule yet/);
-      expect(sourceText(p), p.id).toMatch(/its front takes less flux on slime\.$/);
+      expect(sourceText(p), p.id).toMatch(
+        /, at 0\.077 mm per cell\. .* a repellent spreads from the slime, and the agents flee it\.$/,
+      );
+      expect(0.537 / 7).toBeCloseTo(0.077, 3);
     }
-    // The Y-maze: the settings of the Snail maze on the lattice of the layout of ADR 0056, as y-maze.gpu.test.ts ran it,
-    // with the rules of the growth front. The three scenes share them.
+    // Before their move the Y-maze had the settings of the Snail maze (ADR 0147), on the lattice of the layout of ADR
+    // 0056, as y-maze.gpu.test.ts ran it, with the rules of the growth front. The three scenes share them.
     const unseeded = (s: Settings) => ({ ...s, seed: 0, lattice: null });
-    expect(unseeded(y.settings())).toEqual(unseeded({ ...settingsOf('snail-maze'), territory: true }));
-    for (const p of [both, blank]) expect(unseeded(p.settings()), p.id).toEqual(unseeded(y.settings()));
-    expect(y.settings().lattice).toEqual([129, 90]);
+    expect(unseeded(before('y-maze'))).toEqual(unseeded({ ...before('snail-maze'), territory: true }));
+    for (const p of [both, blank]) {
+      expect(unseeded(before(p.id)), p.id).toEqual(unseeded(before('y-maze')));
+      expect(unseeded(p.settings()), p.id).toEqual(unseeded(y.settings()));
+    }
+    expect(before('y-maze').lattice).toEqual([129, 90]);
     const maze = yMaze();
     expect(y.env).toEqual([maze.startShape, ...maze.shapes(['left']), ...maze.film(['left'])]);
     expect(both.env).toEqual([maze.startShape, ...maze.shapes(['left', 'right']), ...maze.film(['left', 'right'])]);
@@ -343,10 +430,12 @@ describe('presets', () => {
     expect(blank.env?.filter((e) => e.kind === 'slime')).toEqual([]);
     // The dish: 8.6 cm wide at 0.537 mm per cell, its start at the top and the well of glucose at the bottom, both 1 cm
     // inside the rim on the vertical axis, and slime on every cell.
-    const s = dish.settings();
+    const s = before('slime-everywhere');
     expect([s.boundary, s.lattice, s.flowStrength]).toEqual(['dish', [169, 169], 8]);
     const mm = (cells: number) => cells * 0.537;
     expect(mm(2 * dishRadius(169, 169))).toBeCloseTo(86, 0);
+    // The finer grid of today has the same size.
+    expect(mm(2 * dishRadius(1183, 1183)) / 7).toBeCloseTo(86, 0);
     expect(dish.env?.map((e) => e.kind)).toEqual(['start', 'food', 'slime']);
     const [start, well, coat] = dish.env ?? [];
     expect(start?.at[0]).toBe(0);
@@ -372,8 +461,8 @@ describe('presets', () => {
     // The rules of stage 4 run, with the levers of the case `none`: 8 neighbours, the base 0.002 and k = 2.
     expect([territoryOn(s), flowEight(s)]).toEqual([true, true]);
     expect([s.territory, s.drift, s.flowEdges, s.flowBase, s.frontFlux]).toEqual([true, 1.5, 8, 0.002, 2]);
-    // Else the settings of the Corn maze, the other box of a fixed lattice with Jones' foraging agent: the agent of
-    // the prototype (research/front/sim.ts params()), the flow strength 8 and the start on the food.
+    // Else the settings of the Corn maze before its move, the other box of a fixed lattice with Jones' foraging agent: the
+    // agent of the prototype (research/front/sim.ts params()), the flow strength 8 and the start on the food.
     const others = (x: Settings) => ({
       ...x,
       seed: 0,
@@ -384,7 +473,7 @@ describe('presets', () => {
       flowBase: 0,
       frontFlux: 0,
     });
-    expect(others(s)).toEqual(others(settingsOf('corn-maze')));
+    expect(others(s)).toEqual(others(before('corn-maze')));
     expect([s.lattice, s.boundary, s.layout, s.flowStrength, s.slimeLife]).toEqual([[520, 340], 'box', 'food', 8, 144]);
     // The shapes paint the neck of the prototype (research/front/layouts.ts neck()): the food, then the walls of the
     // first 40 rows but for the channel of the columns 253 to 266, and the food of radius 5 around (260, 8).
@@ -417,23 +506,17 @@ describe('presets', () => {
 
   it('Jones scenes run with one agent per cell and a density of at most 1', () => {
     const jones = PRESETS.filter((p) => sourceKind(p) === 'jones');
-    expect(jones.map((p) => p.id)).toEqual([
-      'shortest-path',
-      'steiner',
-      'shrinking',
-      'network',
-      'hexagons',
-      'spots',
-      'stripes',
-      'wound',
-    ]);
-    for (const p of jones) {
-      const s = p.settings();
-      expect(s.collisions, p.id).toBe(true);
-      expect(s.density, p.id).toBeLessThanOrEqual(1);
+    expect(jones.map((p) => p.id)).toEqual(['network', 'hexagons', 'spots', 'stripes', 'wound']);
+    // With the three scenes of Jones 2010 that moved, as they were before (ADR 0147).
+    const ids = [...jones.map((p) => p.id), ...MOVED_FROM_JONES];
+    for (const id of ids) {
+      const s = before(id);
+      expect(s.collisions, id).toBe(true);
+      expect(s.density, id).toBeLessThanOrEqual(1);
     }
     // The start scenes, Fleeing light, the mazes, Tokyo and the scenes of the flow (ADR 0032) use Jones' agents too;
-    // usesRule() marks every scene made for the rule: all but the scenes where agents share cells.
+    // usesRule() marks every scene made for the rule: all but the scenes where agents share cells. So did it for the
+    // scenes that moved to Slime mold, before they moved.
     const RULE = [
       'three-networks',
       'two-networks',
@@ -467,28 +550,23 @@ describe('presets', () => {
       'country-japan',
       'country-germany',
       'country-usa',
-      ...jones.map((p) => p.id),
+      ...ids,
       'maze',
       'coarsening',
       'electrotaxis',
       'voronoi',
     ];
-    const uses = PRESETS.filter(usesRule).map((p) => p.id);
-    expect(uses.sort()).toEqual(RULE.sort());
-    expect(PRESETS.filter((p) => !usesRule(p)).map((p) => p.group)).toEqual([
+    const uses = (scenes: Preset[]) => scenes.filter(usesRule).map((p) => p.id);
+    expect(uses(PRESETS.map((p) => beforeMove(p.id))).sort()).toEqual(RULE.sort());
+    expect(uses(PRESETS).sort()).toEqual(RULE.filter((id) => !(id in MOVED)).sort());
+    expect(PRESETS.filter((p) => !usesRule(p) && !(p.id in MOVED)).map((p) => p.group)).toEqual([
       'start',
       ...Array<string>(8).fill('looks'),
     ]);
   });
 
+  // The scenes of Fig. 18, 19 and 21 moved to Slime mold (ADR 0147). Their versions on Jones keep the values of the paper.
   it('keep the parameters of Jones 2010 (Table 1 p. 134, Fig. 4 p. 135 to Fig. 22 p. 148)', () => {
-    // Shared by every figure: depT 5, decayT 0.1, SS 1, pCD 0, one diffusion pass.
-    for (const p of PRESETS.filter((x) => sourceKind(x) === 'jones')) {
-      const s = p.settings();
-      const a = s.strains[0];
-      expect(s.strains, p.id).toHaveLength(1);
-      expect([a?.deposit, a?.decay, a?.stepSize, a?.randomTurn, s.diffusion], p.id).toEqual([5, 0.1, 1, 0, 1]);
-    }
     const expected: Record<string, [sa: number, ra: number, so: number, pct: number, self: number]> = {
       network: [22.5, 45, 9, 15, 1], // Fig. 4
       hexagons: [45, 45, 9, 15, 1], // Fig. 5
@@ -499,16 +577,21 @@ describe('presets', () => {
       shrinking: [45, 45, 9, 50, 1], // Fig. 21
       wound: [45, 45, 27, 10, -1], // Fig. 22
     };
+    const jones = PRESETS.filter((p) => sourceKind(p) === 'jones').map((p) => p.id);
+    expect(Object.keys(expected).sort()).toEqual([...jones, ...MOVED_FROM_JONES].sort());
     for (const [id, [sa, ra, so, pct, self]] of Object.entries(expected)) {
-      const s = settingsOf(id);
+      const s = before(id);
       const a = s.strains[0];
+      // Shared by every figure: depT 5, decayT 0.1, SS 1, pCD 0, one diffusion pass.
+      expect(s.strains, id).toHaveLength(1);
+      expect([a?.deposit, a?.decay, a?.stepSize, a?.randomTurn, s.diffusion], id).toEqual([5, 0.1, 1, 0, 1]);
       expect([a?.sensorAngle, a?.rotationAngle, a?.sensorOffset, a?.attraction[0]], id).toEqual([sa, ra, so, self]);
       expect(s.density * 100, id).toBeCloseTo(pct, 9);
     }
-    expect(settingsOf('shortest-path').foodStrength).toBe(0.01); // wProj, Fig. 18
-    expect(settingsOf('steiner').foodStrength).toBe(0.01); // Fig. 19
-    expect(settingsOf('shrinking').shrink).toBe(0.00025); // p. 147
-    for (const id of ['shortest-path', 'steiner', 'shrinking']) expect(settingsOf(id).boundary).toBe('dish');
+    expect(before('shortest-path').foodStrength).toBe(0.01); // wProj, Fig. 18
+    expect(before('steiner').foodStrength).toBe(0.01); // Fig. 19
+    expect(before('shrinking').shrink).toBe(0.00025); // p. 147
+    for (const id of MOVED_FROM_JONES) expect(before(id).boundary).toBe('dish');
     for (const id of ['network', 'hexagons', 'spots', 'stripes', 'wound']) expect(settingsOf(id).boundary).toBe('wrap');
   });
 
@@ -634,8 +717,9 @@ describe('presets', () => {
   // Owner decision 2026-11-11 (ADR 0024 decision 3, ADR 0026): a scene of Jones' papers runs on the lattice of its
   // figure, the app's scenes on a grid shaped like the screen. The lattices are in the captions of Jones 2010. The map
   // of Tokyo runs on a square lattice: a grid shaped like a tall screen would turn it, and north stays up (ADR 0024
-  // decision 4, ADR 0029).
-  it('run each scene of Jones on the lattice of its figure, and the app’s scenes on a grid shaped like the screen', () => {
+  // decision 4, ADR 0029). A scene that moved to Slime mold has the grid of its experiment (ADR 0147). The table holds the
+  // lattice of before, and MOVED the one of today.
+  it('run each scene on the lattice of its figure or its experiment, and the other scenes on a grid shaped like the screen', () => {
     const lattices: Record<string, [number, number]> = {
       tokyo: [512, 512], // this app's choice (ADR 0029)
       'tokyo-light': [512, 512], // the map of the Tokyo scene
@@ -685,10 +769,21 @@ describe('presets', () => {
       'one-plus-one': [270, 155],
       'adds-0-to-3': [591, 230],
     };
-    for (const p of PRESETS) expect(p.settings().lattice, p.id).toEqual(lattices[p.id] ?? null);
+    for (const p of PRESETS) {
+      expect(before(p.id).lattice, p.id).toEqual(lattices[p.id] ?? null);
+      expect(p.settings().lattice, p.id).toEqual(MOVED[p.id]?.[1] ?? lattices[p.id] ?? null);
+    }
+    // Every scene for a mold has a fixed grid now. Only looks have one that is shaped like the screen.
+    expect(PRESETS.filter((p) => !p.settings().lattice).map((p) => p.id)).toEqual([
+      'three-strains',
+      'two-strains',
+      'cyclones',
+      'dunes',
+      'dot-grid',
+    ]);
     expect(defaultSettings().lattice).toBeNull();
     // Each call gives its own array: a change to the settings of one load cannot reach the next.
-    expect(settingsOf('network').lattice).not.toBe(settingsOf('network').lattice);
+    for (const id of ['network', 'maze']) expect(settingsOf(id).lattice, id).not.toBe(settingsOf(id).lattice);
     // On a device that cannot hold the lattice, a scene of Jones gets 512 cells on the long side (Engine.fit()). The
     // start scene gets up to 1024: its lattice needs about 450 MiB, so a device with a hint of 2 GB or less holds only
     // a grid shaped like the screen, and the largest that fits (ADR 0106). So do Closed rim, up to 1536 (ADR 0110), and
@@ -705,15 +800,19 @@ describe('presets', () => {
       'one-plus-one': 1536,
       'adds-0-to-3': 1536,
     };
-    for (const id of Object.keys(lattices)) expect(settingsOf(id).resolution, id).toBe(larger[id] ?? 512);
+    // The scenes on Slime mold get up to 768, as Living dish does.
+    for (const id of Object.keys(lattices)) {
+      expect(before(id).resolution, id).toBe(larger[id] ?? 512);
+      expect(settingsOf(id).resolution, id).toBe(id in MOVED ? 768 : (larger[id] ?? 512));
+    }
     // Without glow the holes of the networks stay dark (decided 2026-11-09).
     for (const id of ['network', 'hexagons']) expect(settingsOf(id).bloom, id).toBe(0);
     for (const id of ['spots', 'stripes', 'shrinking', 'wound', 'light', 'maze', 'three-networks']) {
-      expect(settingsOf(id).resolution, id).toBe(id === 'three-networks' ? 1024 : 512);
-      expect(settingsOf(id).bloom, id).toBe(1);
+      expect(before(id).resolution, id).toBe(id === 'three-networks' ? 1024 : 512);
+      expect(before(id).bloom, id).toBe(1);
     }
     // Jones' %p 50 on 300 × 300 is 45,000 agents (p. 147); the dish counts the square around it (sizing.ts).
-    const sh = settingsOf('shrinking');
+    const sh = before('shrinking');
     expect(Math.round(sh.density * (sh.lattice?.[0] ?? 0) * (sh.lattice?.[1] ?? 0))).toBe(45_000);
   });
 
@@ -746,9 +845,16 @@ describe('presets', () => {
   // the grid name Jones and his figure only for a scene of Jones 2010.
   it('name the grid of the scene, not a paper, where the lattice is the scene’s own', () => {
     const nb = (t: string) => t.replaceAll(' ', '\u00a0');
-    expect(['network', 'shrinking'].map((id) => figureLattice(preset(id)))).toEqual([true, true]);
-    for (const id of ['three-networks', 'tokyo', 'corn-maze', 'coarsening', 'electrotaxis'])
+    expect(['network', 'wound'].map((id) => figureLattice(preset(id)))).toEqual([true, true]);
+    // Shrinking plasmodium moved from the lattice of its figure to one of this app (ADR 0147).
+    for (const id of ['three-networks', 'tokyo', 'corn-maze', 'coarsening', 'electrotaxis', 'shrinking'])
       expect(figureLattice(preset(id)), id).toBe(false);
+    // Its version on Jones still has the lattice of the figure, and the version that the app makes for Extended has not.
+    for (const id of ['shortest-path', 'steiner', 'shrinking']) {
+      expect(figureLattice(versionOf(preset(id), 'jones')), id).toBe(true);
+      expect(figureLattice(versionOf(preset(id), 'extended')), id).toBe(false);
+    }
+    expect(figureLattice(versionOf(preset('maze'), 'extended'))).toBe(false);
     expect(figureLattice(undefined)).toBe(false);
     expect([latticeOrigin(true), latticeOrigin(false)]).toEqual([', as in the paper', ', the scene’s grid']);
     const text = latticeNotice([384, 384], { lattice: null, resolution: 512 }, false);
@@ -773,14 +879,17 @@ describe('presets', () => {
 
   // ADR 0027 (owner, 2026-11-12, "Ja, je Paper"): each scene runs the order of a step of its paper.
   // Closed rim is no scene of a paper: it moves first, as the runs that found its values did (ADR 0110). Siege was made
-  // from it in the app and keeps its order (ADR 0112), and Living dish has its strain (ADR 0133).
-  it('run the scenes of Jones 2010, Closed rim, Siege and Living dish moving first, and every other scene sensing first', () => {
-    const jones2010 = ['shortest-path', 'steiner', 'shrinking', 'network', 'hexagons', 'spots', 'stripes', 'wound'];
+  // from it in the app and keeps its order (ADR 0112), and Living dish has its strain (ADR 0133). So do all scenes on Slime
+  // mold (ADR 0147). A link that names no order is older than the move, and it keeps the order of before.
+  it('run the scenes of Jones 2010, Closed rim, Siege and those on Slime mold moving first, and every other scene sensing first', () => {
+    const jones2010 = ['network', 'hexagons', 'spots', 'stripes', 'wound'];
     expect(PRESETS.filter((p) => p.source.startsWith('Jones 2010')).map((p) => p.id)).toEqual(jones2010);
+    const first = [...jones2010, ...MOVED_FROM_JONES, 'closed-rim', 'siege', 'living-dish'];
     for (const p of PRESETS) {
-      const order = [...jones2010, 'closed-rim', 'siege', 'living-dish'].includes(p.id) ? 'move-first' : 'sense-first';
-      expect(p.settings().stepOrder, p.id).toBe(order);
+      const order = first.includes(p.id) ? 'move-first' : 'sense-first';
+      expect(before(p.id).stepOrder, p.id).toBe(order);
       expect(stepOrderOf(p.id), p.id).toBe(order);
+      expect(p.settings().stepOrder, p.id).toBe(p.id in MOVED ? 'move-first' : order);
     }
     expect(stepOrderOf('')).toBe('sense-first');
     expect(stepOrderOf('no-such-scene')).toBe('sense-first');
@@ -798,7 +907,7 @@ describe('presets', () => {
   });
 
   it('give a link the version of its model, and the oldest version its step order', () => {
-    const [jones, extended, joined] = [preset('shortest-path'), preset('maze'), preset('living-dish')];
+    const [jones, extended, joined] = [beforeMove('shortest-path'), beforeMove('maze'), preset('living-dish')];
     const versions = (earlier: Preset['earlier'], today = joined) =>
       [jones, extended, joined].map((p) => versionFor({ ...today, ...(earlier && { earlier }) }, p.settings()));
     expect(versions(undefined)).toEqual([undefined, undefined, undefined]);
@@ -808,6 +917,11 @@ describe('presets', () => {
     expect(versions({ jones: jones.settings })).toEqual(['jones', 'jones', undefined]);
     // The scene of today is the extended one.
     expect(versions({ jones: jones.settings }, extended)).toEqual(['jones', undefined, undefined]);
+    // A link of before to a scene that moved (ADR 0147) opens its version of before, and a link of today the scene of today.
+    for (const [id, [from]] of Object.entries(MOVED)) {
+      const p = preset(id);
+      expect([versionFor(p, before(id)), versionFor(p, p.settings())], id).toEqual([from, undefined]);
+    }
 
     const orders = (
       [{ jones: jones.settings, extended: extended.settings }, { extended: extended.settings }, {}] as const
@@ -1001,10 +1115,11 @@ describe('presets', () => {
     }
   });
 
-  it('give Steiner Jones’ population and four food sources at the corners of a square', () => {
+  it('give Steiner tree four food sources at the corners of a square, and Jones’ population on his model', () => {
     const p = preset('steiner');
-    // Agents for 2 % of the square around the dish (sizing.ts agentCount), as Jones counts %p (Fig. 19, p. 146).
-    expect(p.settings().density).toBe(0.02);
+    // Agents for 2 % of the square around the dish (sizing.ts agentCount), as Jones counts %p (Fig. 19, p. 146). On Slime
+    // mold the dish starts full of plasm (ADR 0147).
+    expect([before('steiner').density, p.settings().density]).toEqual([0.02, 1.2]);
     const foods = p.env?.filter((e) => e.kind === 'food') ?? [];
     expect(foods).toHaveLength(4);
     // In the canonical frame (engine/environment.ts), so a square on every screen.
@@ -1014,10 +1129,12 @@ describe('presets', () => {
     // The foods of Fig. 19 (ADR 0027): a square of 60 cells on 200 × 200, foods of 2.7 cells. On Jones' lattice the
     // network ends as a tree in 20 of 20 runs from step 6,000, as in the figure.
     for (const f of foods) expect([...f.at.map(Math.abs), f.r * 200]).toEqual([0.15, 0.15, 2.7]);
-    expect(p.watch).toMatch(
-      /a tree through the middle of the square: two three-way junctions joined by a short bridge/,
-    );
-    expect(p.watch).not.toMatch(/ring/);
+    expect(p.watch).toMatch(/On the model Jones, the same foods end in a tree\./);
+    // On Slime mold it ends as a net with loops, and every text about the result says so.
+    expect(p.watch).toMatch(/8 and 12 loops were left in two runs/);
+    expect(p.about).toMatch(/This net is more than three times as long/);
+    expect(p.summary).toMatch(/It does not become a short tree\./);
+    expect(p.why).toMatch(/this is an open fault of the model\./);
   });
 
   it('have one strain role per strain', () => {
@@ -1064,6 +1181,7 @@ describe('presets', () => {
         expect(num(v), p.id).toBeCloseTo(s.density / s.strains.length, 2);
       for (const v of all(/\b(one|two|three) blur pass/g)) expect(words[v], p.id).toBe(s.diffusion);
       for (const v of all(/(\d+) steps per second/g)) expect(num(v), p.id).toBe(s.speed);
+      for (const v of all(/Supply reach of ([\d,]+) cells/g)) expect(num(v), p.id).toBe(s.supplyReach);
       for (const v of all(/[Ff]ood weight (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.foodStrength);
       for (const v of all(/(?:removal chance|shrinkage) of (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.shrink);
       for (const v of all(/repellent with strength (\d+(?:\.\d+)?)/g)) expect(num(v), p.id).toBe(s.lightStrength);
@@ -1095,26 +1213,43 @@ describe('presets', () => {
     expect(sourceText(preset('tokyo'))).toContain('This scene rebuilds the experiment of Fig. 1.');
     expect(sourceText(preset('tokyo-light'))).toContain('This scene rebuilds the runs with light of Fig. 2B.');
     expect(sourceKind(preset('maze'))).toBe('nakagaki');
+    expect(sourceText(preset('maze'))).toContain('Nature 407: 470 (2000)');
+    // Three scenes stage a paper of Nakagaki with the foods of a figure of Jones (ADR 0147).
+    for (const [id, paper, foods] of [
+      ['shortest-path', 'Physical Review Letters 99: 068104 (2007)', 'the two foods of Fig. 18 of Jones 2010'],
+      ['steiner', 'Proceedings of the Royal Society B 271: 2305 (2004)', 'the foods of Fig. 19 of Jones 2010'],
+      ['shrinking', 'Proceedings of the Royal Society B 271: 2305 (2004)', 'the foods of Fig. 21 of Jones 2010'],
+    ] as const) {
+      const text = sourceText(preset(id));
+      expect(sourceKind(preset(id)), id).toBe('nakagaki');
+      expect(text, id).toContain(paper);
+      expect(text, id).toContain(foods);
+      expect(text, id).toContain('Its settings are those of this app’s own model.');
+    }
+    expect(sourceKind(preset('foraging-maze'))).toBe('app');
     expect(sourceKind(preset('light'))).toBe('app');
     expect(sourceKind(preset('dunes'))).toBe('fogleman');
   });
 
   it('warn about the collapse only where the strain follows its own trail', () => {
     expect(ruleOffNotice(preset('network'))).toMatch(/straight lines/);
-    expect(ruleOffNotice(preset('steiner'))).toMatch(/straight lines/);
+    expect(ruleOffNotice(beforeMove('steiner'))).toMatch(/straight lines/);
     for (const id of ['spots', 'stripes', 'wound']) expect(ruleOffNotice(preset(id)), id).not.toMatch(/lines/);
   });
 });
 
 describe('the link to the figure of the paper (ADR 0037)', () => {
   // The page of each figure in the PDF of the repository, read from the PDF (page 1 is page 127 of the journal).
-  const JONES_PAGES: Record<string, number> = { '4': 9, '5': 10, '16': 18, '18': 19, '19': 20, '21': 21, '22': 22 };
+  const JONES_PAGES: Record<string, number> = { '4': 9, '5': 10, '16': 18, '18': 19, '22': 22 };
 
   it('opens the free PDF of Jones 2010 at the page of the figure that the scene names', () => {
     const jones = PRESETS.filter((p) => sourceKind(p) === 'jones');
-    expect(jones).toHaveLength(8);
-    for (const p of jones) {
-      const fig = /Fig\. (\d+)/.exec(p.source)?.[1] ?? '';
+    expect(jones).toHaveLength(5);
+    // Shortest path has its source in a paper of Nakagaki, and the link names the paper with its figure (ADR 0147).
+    const path = preset('shortest-path');
+    expect([path.source, path.figure?.label]).toEqual(['Nakagaki et al. 2007', 'Fig. 18 of Jones 2010']);
+    for (const p of [...jones, path]) {
+      const fig = /Fig\. (\d+)/.exec(p === path ? (p.figure?.label ?? '') : p.source)?.[1] ?? '';
       const page = JONES_PAGES[fig];
       expect(page, p.id).toBeDefined();
       expect(p.figure?.label.startsWith(`Fig. ${fig}`), p.id).toBe(true);
@@ -1162,7 +1297,14 @@ describe('the link to the figure of the paper (ADR 0037)', () => {
 
   it('is absent where no figure shows the result of the scene', () => {
     const linked = PRESETS.filter((p) => p.figure).map((p) => p.id);
-    expect(linked).toHaveLength(15);
+    // Not Steiner tree and Shrinking plasmodium any more: on Slime mold they end otherwise than the figures of Jones
+    // (ADR 0147).
+    expect(linked.sort()).toEqual(
+      [
+        ...['network', 'hexagons', 'spots', 'stripes', 'wound', 'shortest-path', 'maze', 'tokyo', 'tokyo-light'],
+        ...['coarsening', 'electrotaxis', 'voronoi', 'gate-or-and'],
+      ].sort(),
+    );
     for (const p of PRESETS)
       if (sourceKind(p) === 'app' || sourceKind(p) === 'fogleman' || p.source.startsWith('After'))
         expect(p.figure, p.id).toBeUndefined();

@@ -52,9 +52,18 @@ const diary = (page: Page) =>
   });
 const read = <T>(page: Page, what: (d: Diary) => T): Promise<T> =>
   page.evaluate<T>(`(${what.toString()})(globalThis.diary)`);
-/** Waits until these entries came out of the dark, and no other one between them. The next one can be there already. */
+/**
+ * Waits until these entries came out of the dark, and no other one between them. The next one can be there already.
+ * After a lost device the address changes a moment before the page loads again: a look in that moment fails and does not
+ * count.
+ */
 const came = async (page: Page, ...ids: string[]) => {
-  await expect.poll(async () => (await read(page, (d) => d.came)).slice(0, ids.length), LONG).toEqual(ids);
+  const look = () =>
+    read(page, (d) => d.came).then(
+      (all) => all.slice(0, ids.length),
+      () => undefined,
+    );
+  await expect.poll(look, LONG).toEqual(ids);
 };
 /**
  * Destroys the graphics device of the net as soon as there is one, in the same look: the small net is soon over. Returns the

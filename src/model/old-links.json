@@ -1252,6 +1252,230 @@
       "settings": "resolution=512 lattice=[512,512] layout=food boundary=dish collisions=true growth=true flow=true density=0.01 foodStrength=0.03 capacity=0.25 flowStrength=2.8",
       "strains": ["sensorOffset=7"],
       "revision": 1
+    },
+    {
+      "name": "maze, 2027-01-01",
+      "link": "s=VVTBbuIwEP0X7zVFCQRoc-vull66W6kg7QH1YOxxsHDiyHYW2Kr_vjN2AkVCKPM8zzPz5iUfzANIVhUZc-Ct6YO2LauWi_uMGR6CFsCqLYXlff5O2Nn2gVWs0SfkZWxn-1Zyd0ZoZ08ICGuM9niLZ5XixkPGGivBYAKcArQy0oT9Cw7kylp5SaudPYb9JfQBulcnwVE1TL9T2vmAXGXskVXB9ZCen2QNWOyeKGeD_bIay2X0_8MaG_naUFW_t8e1gDZciyCy6Xfgb5C10Q3cICtniZWKSmi9DjhyMZlipJXqfZQNVVQ40To4aGsaJZ_kMxRN1_twA84H8HkYGYme-voJgp8po7iRaMVFoDmQmeNJcFybNQ-942ldOTXpdHuIj4J3XAz90R6Trk94G0KzMf6jW0k6PozAL50mGCJ-wuhy8ZWd4pE9H4HIvqRH9pRCUvJFK1SzKMu0r6sS0wH5zj3E6VBO33edOb8BF6TLQ54P845SYVYx3PsGHRgfIVp-l5xMZeHUWd87iC3tjLUNZWH3wgB3z-RG2pVuYeO4oO3HF8BoUGkZVJIcvP0gQ0cPfVNTUZQQbcTpaspDJ1j32NZku9lyBF6V8hC-ZkjsbIa9OBvizkbKPPl8rf_B0CGFMb2c4H1hr8VhQ_MnPo5yeNwDl0l6zP1tdRJvScbEsXWIZwL1ki-6oXBR0tlgLazhOG6v2fSujeItkm1jv9GW8QnfftQmGWxbZHfD7_0TPwOuNyRaWX7-Bw&e=Y2HJTaxKZWBkZK9nAAA&v=joined",
+      "scene": "maze",
+      "arena": "box",
+      "settings": "resolution=768 lattice=[768,480] boundary=box stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=1900 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "foraging-maze, 2027-01-01",
+      "link": "s=VVRNb9pAEP0v26uDbDCQ-Ja2IZe0kQJSDyiHZXdsVqy91n4UaJT_3pldG4KEkOd53ny8efDBHIBkVZExC87o4JXpWLVc3GdMc--VAFZtKSzv83fCziZ4VrHaGMkytjOhk9yeEdmZEwLCaK0cFnGsqrl2kLHWSNCYACcPnQQZs_6CBbmiImNaY83R7y-h89C_WgkWmS2m39XKOo_cWpsjq7wNkJ6fZAPY7J4oZ43jsgbbZfT9w2gT-UpTV7c3x7WAzl-bILIJO3A3yFqrFm6QlTXESk0ldE55XLmYTDFSdR1cVA1FJFnW3kLX0Cr5JJ-hZqrZ-xtwPoDPw8pIdDTXTxD8TBnFjUQrLjztgcwc33jLlV5zHyxP18ppSKu6Q3wUvOdimI_OmHR9wmoIzcb4j-ok6fgwAr9U2mCI-AmjS-ErO8Ujez4CkX1Jj-wphaTki6pRzaIs072uSkwH5Dt3ELdDOV3oe31-Ay5Il4c8H_YdpcKsYqj7Bj1oFyE6fp-MTG3h1BsXLMSRdtqYlrJweqGB22dyI91KdbCxXND1o_-1gjodg1qSg7cfZOjooW_1VBQlRBtxKk156ARjH7uGbDdbjsBrXTvwXzMkTjbDWazx8WYjZZ58vlb_YJiQwpheTrCe3ytx2ND-iY-rHB73wGWSHnN_G5XEW5IxcW3l4zuBeskX1VK4KOndYC3sYTler90E20XxFsm2cd5oy_iEP37UJhlsW2R3w-f9E_8FbNAkWll-_gc&e=Y-FNyy9KTM_MS9fNTaxKZWBkZK9nAAA&v=joined",
+      "scene": "foraging-maze",
+      "arena": "box",
+      "settings": "resolution=768 lattice=[768,480] layout=food boundary=box stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=1900 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "snail-maze, 2027-01-01",
+      "link": "s=VVRNb-IwEP0v3muKCAnQ5tbdLb10t1JB2gPqwdjjYOHEke0ssFX_-87YCRSJoszLm683j34wDyBZlWfMgbemD9q2rFou7jNmeAhaAKu2D8Uiw793ws62D6xiylrJMrazfSu5OyOysycEhDVGeyziWaW48ZCxxkowSIBTgFaCjKy_4ECuqMhIq509hv0l9AG6VyfBYWaD9DulnQ-Yq4w9siq4HtLzk6wBm91TytnguKzGdhl9_7DGxnxtqKvf2-NaQBuuTRDZ9DvwN8ja6AZukJWzlJWaSmi9DrhyPplhpJXqfVQNRSRZ1sFBW9Mq08m0QM10vQ834HwAn4eVMdHTXD9B8DMx8huJVlwE2gMzp_gmOK7Nmofe8XStKQ3pdHuIj4J3XAzz0RmTrk9YDaFijP_oVpKODyPwS6cNhoifMLoUvmaneMyej0DMvtBj9oxCUvJFK1QzL8t0r6sSswH5zj3E7VBO33edOb8BF0goy_l02HeUCln5UPcNOjA-QnT8LhmZ2sKps753EEfaGWsbYuH0wgB3z-RGupVuYeO4oOtH_xsNKh2DWpKDtx9k6Oihb2om8hKijTiVJh46wbrHtibbFcsReFXKQ_jKkDhZgbM4G-LNxpR58vla_4NhQgojvZxgvbDX4rCh_VM-rnJ43AOXSXrk_rY6ibckY-LaOsR3AvWSL7qhcFHSu8Fa2MNxvF6z6V0bxVsk28Z5oy3jE_74UZtksG2e3Q2f90_8L-B6Q6KV5ed_&e=Y-EqzkvMzNHNTaxKZWBkvMr4HyeQZwAA&v=joined",
+      "scene": "snail-maze",
+      "arena": "box",
+      "settings": "resolution=768 lattice=[936,936] layout=food boundary=box stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=4450 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "corn-maze, 2027-01-01",
+      "link": "s=VVRNb-IwEP0v3muKEgjQ5tbdLb10t1JB2gPqwdjjYOHEke0ssFX_-87YCRQJoczLvPl48-CDeQDJqiJjDrw1fdC2ZdVycZ8xw0PQAli1fVjk2aLM3wk72z6wiilrJcvYzvat5O6MyM6eEBDWGO2xiGeV4sZDxhorwWACnAK0EmTM-gsO5IqKjGm1s8ewv4Q-QPfqJDhkNph-p7TzAbnK2COrgushPT_JGrDZPVHOBsdlNbbL6PuHNTbytaGufm-PawFtuDZBZNPvwN8ga6MbuEFWzhIrNZXQeh1w5WIyxUgr1fuoGopIsqyDg7amVfJJPkPNdL0PN-B8AJ-HlZHoaa6fIPiZMoobiVZcBNoDmTm-CY5rs-ahdzxdK6chnW4P8VHwjothPjpj0vUJqyE0G-M_upWk48MI_NJpgyHiJ4wuha_sFI_s-QhE9iU9sqcUkpIvWqGaRVmme12VmA7Id-4hbody-r7rzPkNuMCEspznw76jVJhVDHXfoAPjI0TH75KRqS2cOut7B3GknbG2oSycXhjg7pncSLfSLWwcF3T96H-jQaVjUEty8PaDDB099E1NRVFCtBGn0pSHTrDusa3JdrPlCLwq5SF8zZA42QxncTbEm42UefL5Wv-DYUIKY3o5wXphr8VhQ_snPq5yeNwDl0l6zP1tdRJvScbEtXWI7wTqJV90Q-GipHeDtbCH43i9ZtO7Noq3SLaN80Zbxif88aM2yWDbIrsbPu-f-C_gekOileXnfw&e=Y-FMzi_K081NrEplYGTU-Q8C_AwA&v=joined",
+      "scene": "corn-maze",
+      "arena": "box",
+      "settings": "resolution=768 lattice=[960,640] layout=food boundary=box stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=4450 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "shortest-path, 2027-01-01",
+      "link": "s=VVRRb9owEP4v3muKEgjQ5a3bSl-6VSpIe0B9MPY5sXDiyHZWWNX_vjs7gSEB8n25z3f33Rc-mAeQrCoy5sBbMwRtO1atV_cZMzwELYBV-7JYZfh9I-xsh8Aq1uoT8jJ2sEMnuTsjJLVvEBHWGO3xGs8qxY2HjLVWgsEMOAXoZOQJ-wccyI218pJWO_semkvoA_QvToKjcph-p7TzAbnK2HdWBTdAOj_KGrDYPVHOBhtmNZbL6Pe7NTbytaGqvrHvWwFduBZBZDccwN8gW6NbuEE2zhIrFZXQeR1w5mI2x0grNfioG8qocKJtcNDVNEo-yxeomq6bcAMuR_BpHBmJnvr6AYKfKaO4kWjDRaA5kJnjk-C4NlseBsfTvnJq0unuGI-C91yM_dEik66PeBtCiyn-rTtJOn6dgJ86TTBG_ITR5eIrO8UTezkBkX1Jj-w5haTks1aoZlGWaV9XJeYj8o17iNOhnH7oe3N-BS5Il3yZj_NOUmFWMd77Cj0YHyFafp-sTGXh1Fs_OIgtHYy1LWVh98IAd0_kRtqV7mDnuKDtxzfAaFBpGVSSHLz_IENHD31Rc1GUEG3E6WrKQydY99DVZLvFegJelPIQ_s-Q2NkCe3E2xJ1NlGXy-Vb_hbFDCmN6OcP7QqPFcUfzJz6OcnxogMskPeb-sjqJtyZj4tg6xGcC9ZLPuqVwVdKz0VpYw3HcXrsbXBfFWyXbxn6jLeMJX3_UJhlsX2R34-ftE_8H3GBItLL8_Ac&e=Y-EtzsgvKkktLtEtSCzJYGRkZGJmAAA&v=joined",
+      "scene": "shortest-path",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[416,416] boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=1050 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ],
+      "revision": 1
+    },
+    {
+      "name": "steiner, 2027-01-01",
+      "link": "s=VVRRb9owEP4v3muKEgjQ5a3bSl-6VSpIe0B9MPY5sXDiyHZWWNX_vjs7gSEB8n25z3f33Rc-mAeQrCoy5sBbMwRtO1atV_cZMzwELYBV-7JYZfh9I-xsh8Aq1uoT8jJ2sEMnuTsjJLVvEBHWGO3xGs8qxY2HjLVWgsEMOAXoZOQJ-wccyI218pJWO_semkvoA_QvToKjcph-p7TzAbnK2HdWBTdAOj_KGrDYPVHOBhtmNZbL6Pe7NTbytaGqvrHvWwFduBZBZDccwN8gW6NbuEE2zhIrFZXQeR1w5mI2x0grNfioG8qocKJtcNDVNEo-yxeomq6bcAMuR_BpHBmJnvr6AYKfKaO4kWjDRaA5kJnjk-C4NlseBsfTvnJq0unuGI-C91yM_dEik66PeBtCiyn-rTtJOn6dgJ86TTBG_ITR5eIrO8UTezkBkX1Jj-w5haTks1aoZlGWaV9XJeYj8o17iNOhnH7oe3N-BS5Il3yZj_NOUmFWMd77Cj0YHyFafp-sTGXh1Fs_OIgtHYy1LWVh98IAd0_kRtqV7mDnuKDtxzfAaFBpGVSSHLz_IENHD31Rc1GUEG3E6WrKQydY99DVZLvFegJelPIQ_s-Q2NkCe3E2xJ1NlGXy-Vb_hbFDCmN6OcP7QqPFcUfzJz6OcnxogMskPeb-sjqJtyZj4tg6xGcC9ZLPuqVwVdKz0VpYw3HcXrsbXBfFWyXbxn6jLeMJX3_UJhlsX2R34-ftE_8H3GBItLL8_Ac&e=Y2EvLknNzEstYmRkZOFnAAA&v=joined",
+      "scene": "steiner",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[416,416] boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=1050 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ],
+      "revision": 1
+    },
+    {
+      "name": "shrinking, 2027-01-01",
+      "link": "s=VVRRb9owEP4v3muKEgjQ5a3bSl-6VSpIe0B9MPY5sXDiyHZWWNX_vjs7gSEB8n25z3f33Rc-mAeQrCoy5sBbMwRtO1atV_cZMzwELYBV-1WeZ_h9I-xsh8Aq1uoT8jJ2sEMnuTsjJLVvEBHWGO3xGs8qxY2HjLVWgsEMOAXoZOQJ-wccyI218pJWO_semkvoA_QvToKjcph-p7TzAbnK2HdWBTdAOj_KGrDYPVHOBhtmNZbL6Pe7NTbytaGqvrHvWwFduBZBZDccwN8gW6NbuEE2zhIrFZXQeR1w5mI2x0grNfioG8qocKJtcNDVNEo-yxeomq6bcAMuR_BpHBmJnvr6AYKfKaO4kWjDRaA5kJnjk-C4NlseBsfTvnJq0unuGI-C91yM_dEik66PeBtCiyn-rTtJOn6dgJ86TTBG_ITR5eIrO8UTezkBkX1Jj-w5haTks1aoZlGWaV9XJeYj8o17iNOhnH7oe3N-BS5IlyVaL807SYVZxXjvK_RgfIRo-X2yMpWFU2_94CC2dDDWtpSF3QsD3D2RG2lXuoOd44K2H98Ao0GlZVBJcvD-gwwdPfRFzUVRQrQRp6spD51g3UNXk-0W6wl4UcpD-D9DYmcL7MXZEHc2UZbJ51v9F8YOKYzp5QzvC40Wxx3Nn_g4yvGhAS6T9Jj7y-ok3pqMiWPrEJ8J1Es-65bCVUnPRmthDcdxe-1ucF0Ub5VsG_uNtownfP1Rm2SwfZHdjZ-3T_wfcIMh0cry8x8&e=Y-EszijKzMvOzEtnZGQU_v-fnQEA&v=joined",
+      "scene": "shrinking",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[600,600] boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=1500 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ],
+      "revision": 1
+    },
+    {
+      "name": "tokyo, 2027-01-01",
+      "link": "s=VVRNb9swDP0v2tUN7MRJOt-6remlW4EmwA5BD4pE20Jky9DH0qzofx8p2ckCBIb59CiSj8_5YA5AsqrImAVndPDK9Kxar-4zprn3SgCr9kU-LzN6vBF6NsGzitXGSJaxgwm95PaMiFSuRUQYrZXDexyraq4dZKwzEjQy4N1DL0FG1h-wIDd0y0RrrDn59hI6D8OLlWAxs0P6Xa2s85hba3NilbcB0vujbACL3VPKWWPHrMFyGT2_G21ivtJU1bXmtBXQ-2sRRHbhAO4G2WrVwQ2ysYayUlEJvVMeZy5mc4xUXQcXhUMdSZett9A3NEo-yxcommpafwMuR_BpHBkTHfX1AwQ_E6O4kWjDhac5MDPHE2-50lvug-VpYTk1aVV_jK-CD1yM_dEmk66PeBtCiyn-rXpJOn6dgJ8qTTBG_B2jy8XX7BRP2csJiNkXesyeU0hKPqsa1SzKMu3rqsR8RL5xB3E6lNOFYdDnV-CCCMtlPs47SYWsYrz3FQbQLkK0_CF5mcrC-2BcsBBbOmhjOmJh90IDt0_kRtqV6mFnuaDtx09AK6jTMqgkOXj_QYaOHvpSz0VRQrQRp6uJh04w9qFvyHaL9QS81LUD_z9DYmcL7MUaH3c2pSyTz7fqL4wdUhjp5Qzv860Sxx3Nn_JxlONDC1wm6ZH7y6gk3pqMiWMrH88E6iWfVUfhqqSz0VpYw3LcXrcLto_irZJtY7_RlvENv3_UJhlsX2R34-_tE_8GbNAkWll-_gM&e=Y2Etyc-uzGdgZHzM-B8PYGcAAA&v=joined",
+      "scene": "tokyo",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1024,1024] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2550 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "food-ring, 2027-01-01",
+      "link": "s=VVTBbuIwEP0X7zVFCQRoc-vull66W6lB2gPqwdiTxMKJI9tZYKv--87YCRQJkOdlnmfmzQsfzAFIVmQJs-CMHrwyHSvWq_uEae69EsCKHYX4fSfsbAbPClYZI1nC9mboJLdnRKRyDSLCaK0c3uJYUXHtIGGtkaAxA04eOgkyZP0FC3JDt0xptTVH31xC56F_tRIsMltMv6uUdR65lTZHVng7QDw_yRqw2D1Rzhr7ZTWWS-j3h9Em8JWmqq4xx1JA569FENkOe3A3SKlVCzfIxhpixaISOqc8zpzN5hipqhpckA1VJF1Kb6GraZR0li5QNFU3_gZcjuDzODISHfX1EwQ_U0Z2I9GGC09zIDPFJ95ypUvuB8vjulJq0qruEI6C91yM_dEeo65PeBtCiyn-ozpJOj5MwC8VJxgjfsLocvGVHeOJvZyAwL6kB_acQlLyRVWoZpbncV9XJeYj8p07CNOhnG7oe31-Ay5Il4c0HeedpMKsbLz3DXrQLkC0_D46mcrCqTdusBBa2mtjWsrC7oUGbp_JjbQr1cHWckHbDy-AVlDFZVBJcvDugwwdPPStmossh2AjTldTHjrB2MeuJtst1hPwWlUO_NcMiZ0tsBdrfNjZRFlGn5fqH4wdUhjS8xne5xslDluaP_JxlMNjA1xG6TH3t1FRvDUZE8dWPjwTqJd8US2Fq5yejdbCGpbj9trtYLsg3iraNvQbbBlO-PajNtFguyy5Gz_vn_g3YAdNouX5538&e=Y-FMy89P0S3KzEtnYGTk_M_IAAA&v=joined",
+      "scene": "food-ring",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[768,768] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=1900 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "light, 2027-01-01",
+      "link": "s=VVTBbuIwEP0X7zVFCQRoc-vull66W6lB2gPqwdiTxMKJI9tZYKv--87YCRQJkOdlnmfmzQsfzAFIVmQJs-CMHrwyHSvWq_uEae69EsCKHYX4fSfsbAbPClYZI1nC9mboJLdnRKRyDSLCaK0c3uJYUXHtIGGtkaAxA04eOgkyZP0FC3JDt0xptTVH31xC56F_tRIsMltMv6uUdR65lTZHVng7QDw_yRqw2D1Rzhr7ZTWWS-j3h9Em8JWmqq4xx1JA569FENkOe3A3SKlVCzfIxhpixaISOqc8zpzN5hipqhpckA1VJF1Kb6GraZR0li5QNFU3_gZcjuDzODISHfX1EwQ_U0Z2I9GGC09zIDPFJ95ypUvuB8vjulJq0qruEI6C91yM_dEeo65PeBtCiyn-ozpJOj5MwC8VJxgjfsLocvGVHeOJvZyAwL6kB_acQlLyRVWoZpbncV9XJeYj8p07CNOhnG7oe31-Ay5Il4c0HeedpMKsbLz3DXrQLkC0_D46mcrCqTdusBBa2mtjWsrC7oUGbp_JjbQr1cHWckHbDy-AVlDFZVBJcvDugwwdPPStmossh2AjTldTHjrB2MeuJtst1hPwWlUO_NcMiZ0tsBdrfNjZRFlGn5fqH4wdUhjS8xne5xslDluaP_JxlMNjA1xG6TH3t1FRvDUZE8dWPjwTqJd8US2Fq5yejdbCGpbj9trtYLsg3iraNvQbbBlO-PajNtFguyy5Gz_vn_g3YAdNouX5538&e=Y2HNyUzPKGFkZGSvZwAA&v=joined",
+      "scene": "light",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[768,768] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=1900 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ],
+      "revision": 1
+    },
+    {
+      "name": "y-maze, 2027-01-01",
+      "link": "s=VVRNb-IwEP0v3muKEgjQ5tbdLb10t1JB2gPqwdjjYOHEke0ssFX_-87YCRQJoczLvPl48-CDeQDJqiJjDrw1fdC2ZdVycZ8xw0PQAli1fchn2WKWvxN2tn1gFVPWSpaxne1byd0ZkZ09ISCsMdpjEc8qxY2HjDVWgsEEOAVoJciY9RccyBUVGdNqZ49hfwl9gO7VSXDIbDD9TmnnA3KVsUdWBddDen6SNWCze6KcDY7LamyX0fcPa2zka0Nd_d4e1wLacG2CyKbfgb9B1kY3cIOsnCVWaiqh9TrgysVkipFWqvdRNRSRZFkHB21Nq-QTFI4ZXe_DDTgfwOdhZSR6musnCH6mjOJGohUXgfZAZo5vguParHnoHU_XymlIp9tDfBS842KYj86YdH3CagjNxviPbiXp-DACv3TaYIj4CaNL4Ss7xSN7PgKRfUmP7CmFpOSLVqhmUZbpXlclpgPynXuI26Gcvu86c34DLihhOs-HfUepMKsY6r5BB8ZHiI7fJSNTWzh11vcO4kg7Y21DWTi9MMDdM7mRbqVb2Dgu6PrR_0aDSsegluTg7QcZOnrom5qKooRoI06lKQ-dYN1jW5PtZssReFXKQ_iaIXGyGc7ibIg3Gynz5PO1_gfDhBTG9HKC9cJei8OG9k98XOXwuAcuk_SY-9vqJN6SjIlr6xDfCdRLvuiGwkVJ7wZrYQ_H8XrNpndtFG-RbBvnjbaMT_jjR22SwbZFdjd83j_xX8D1hkQry8__&e=Y2Gr1M1NrEplYGSczPSfIGBnAAA&v=joined",
+      "scene": "y-maze",
+      "arena": "box",
+      "settings": "resolution=768 lattice=[903,630] layout=food boundary=box stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2250 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "y-maze-both, 2027-01-01",
+      "link": "s=VVRNb-IwEP0v3muKEgjQ5tbdLb10t1JB2gPqwdjjYOHEke0ssFX_-87YCRQJoczLvPl48-CDeQDJqiJjDrw1fdC2ZdVycZ8xw0PQAli1fchn2WKWvxN2tn1gFVPWSpaxne1byd0ZkZ09ISCsMdpjEc8qxY2HjDVWgsEEOAVoJciY9RccyBUVGdNqZ49hfwl9gO7VSXDIbDD9TmnnA3KVsUdWBddDen6SNWCze6KcDY7LamyX0fcPa2zka0Nd_d4e1wLacG2CyKbfgb9B1kY3cIOsnCVWaiqh9TrgysVkipFWqvdRNRSRZFkHB21Nq-QTFI4ZXe_DDTgfwOdhZSR6musnCH6mjOJGohUXgfZAZo5vguParHnoHU_XymlIp9tDfBS842KYj86YdH3CagjNxviPbiXp-DACv3TaYIj4CaNL4Ss7xSN7PgKRfUmP7CmFpOSLVqhmUZbpXlclpgPynXuI26Gcvu86c34DLihhOs-HfUepMKsY6r5BB8ZHiI7fJSNTWzh11vcO4kg7Y21DWTi9MMDdM7mRbqVb2Dgu6PrR_0aDSsegluTg7QcZOnrom5qKooRoI06lKQ-dYN1jW5PtZssReFXKQ_iaIXGyGc7ibIg3Gynz5PO1_gfDhBTG9HKC9cJei8OG9k98XOXwuAcuk_SY-9vqJN6SjIlr6xDfCdRLvuiGwkVJ7wZrYQ_H8XrNpndtFG-RbBvnjbaMT_jjR22SwbZFdjd83j_xX8D1hkQry8__&e=Y-Gu1M1NrErVTcovyWBgZDzH9J9YYM8AAA&v=joined",
+      "scene": "y-maze-both",
+      "arena": "box",
+      "settings": "resolution=768 lattice=[903,630] layout=food boundary=box stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2250 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "y-maze-blank, 2027-01-01",
+      "link": "s=VVRNb-IwEP0v3muKEgjQ5tbdLb10t1JB2gPqwdjjYOHEke0ssFX_-87YCRQJoczLvPl48-CDeQDJqiJjDrw1fdC2ZdVycZ8xw0PQAli1fchn2WKWvxN2tn1gFVPWSpaxne1byd0ZkZ09ISCsMdpjEc8qxY2HjDVWgsEEOAVoJciY9RccyBUVGdNqZ49hfwl9gO7VSXDIbDD9TmnnA3KVsUdWBddDen6SNWCze6KcDY7LamyX0fcPa2zka0Nd_d4e1wLacG2CyKbfgb9B1kY3cIOsnCVWaiqh9TrgysVkipFWqvdRNRSRZFkHB21Nq-QTFI4ZXe_DDTgfwOdhZSR6musnCH6mjOJGohUXgfZAZo5vguParHnoHU_XymlIp9tDfBS842KYj86YdH3CagjNxviPbiXp-DACv3TaYIj4CaNL4Ss7xSN7PgKRfUmP7CmFpOSLVqhmUZbpXlclpgPynXuI26Gcvu86c34DLihhOs-HfUepMKsY6r5BB8ZHiI7fJSNTWzh11vcO4kg7Y21DWTi9MMDdM7mRbqVb2Dgu6PrR_0aDSsegluTg7QcZOnrom5qKooRoI06lKQ-dYN1jW5PtZssReFXKQ_iaIXGyGc7ibIg3Gynz5PO1_gfDhBTG9HKC9cJei8OG9k98XOXwuAcuk_SY-9vqJN6SjIlr6xDfCdRLvuiGwkVJ7wZrYQ_H8XrNpndtFG-RbBvnjbaMT_jjR22SwbZFdjd83j_xX8D1hkQry8__&e=Y-Gp1M1NrErVTcpJzMtmYGS8wfgfN2AAAA&v=joined",
+      "scene": "y-maze-blank",
+      "arena": "box",
+      "settings": "resolution=768 lattice=[903,630] layout=food boundary=box stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2250 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "slime-everywhere, 2027-01-01",
+      "link": "s=VVRNb-IwEP0v3muKCARoc-vull66W6kg7QH1YOxJYuHEkT8W2Kr_fWfsBIqEoszzG8_Mmxc-mAOQrMwzZsEZHbwyHStXy_uMae69EsDKXZ7fzzN6vBN6NsGzklXGSJaxvQmd5PaMiFSuQUQYrZXDexwrK64dZKw1EjQy4OShkyAj6y9YkGu6ZaTV1hx9cwmdh_7VSrCY2SL9rlLWecyttDmy0tsA6f1J1oDF7inlrLFjVmO5jJ4_jDYxX2mq6hpz3Ajo_LUIItuwB3eDbLRq4QZZW0NZqaiEzimPM-eTGUaqqoKLwqGOpMvGW-hqGmU6mc5RNFU3_gZcDODzMDImOurrJwh-JkZ-I9GaC09zYOYUT7zlSm-4D5anhU2pSau6Q3wVvOdi6I82mXR9wtsQmo_xH9VJ0vFhBH6pNMEQ8RNGl4uv2SkesxcjELMv9Jg9o5CUfFEVqpkXRdrXVYnZgHznDuJ0KKcLfa_Pb8AFER4W02HeUSpk5cO9b9CDdhGi5ffJy1QWTr1xwUJsaa-NaYmF3QsN3D6TG2lXqoOt5YK2Hz8BraBKy6CS5ODdBxk6euhbNRN5AdFGnK4mHjrB2MeuJtvNVyPwWlUO_FeGxM7m2Is1Pu5sTFkkn2_UPxg6pDDSiwne5xslDluaP-XjKIfHBrhM0iP3t1FJvBUZE8dWPp4J1Eu-qJbCZUFng7WwhuW4vXYbbBfFWybbxn6jLeMbfv-oTTLYLs_uht_7J_4N2KBJtKL4_A8&e=YxEozsnMTdVNLUstqizPSC1KZWBkZGZnAAA&v=joined",
+      "scene": "slime-everywhere",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1183,1183] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2950 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "city-london, 2027-01-01",
+      "link": "s=VVRNb9swDP0v2tUN7MRJOt-6remlW4EmwA5BD4pE20Jky9DH0qzofx8p2ckCBIb59CiSj8_5YA5AsqrImAVndPDK9Kxar-4zprn3SgCr9kU-LzN6vBF6NsGzitXGSJaxgwm95PaMiFSuRUQYrZXDexyraq4dZKwzEjQy4N1DL0FG1h-wIDd0y0RrrDn59hI6D8OLlWAxs0P6Xa2s85hba3NilbcB0vujbACL3VPKWWPHrMFyGT2_G21ivtJU1bXmtBXQ-2sRRHbhAO4G2WrVwQ2ysYayUlEJvVMeZy5mc4xUXQcXhUMdSZett9A3NEo-yxcommpafwMuR_BpHBkTHfX1AwQ_E6O4kWjDhac5MDPHE2-50lvug-VpYTk1aVV_jK-CD1yM_dEmk66PeBtCiyn-rXpJOn6dgJ8qTTBG_B2jy8XX7BRP2csJiNkXesyeU0hKPqsa1SzKMu3rqsR8RL5xB3E6lNOFYdDnV-CCCMtlPs47SYWsYrz3FQbQLkK0_CF5mcrC-2BcsBBbOmhjOmJh90IDt0_kRtqV6mFnuaDtx09AK6jTMqgkOXj_QYaOHvpSz0VRQrQRp6uJh04w9qFvyHaL9QS81LUD_z9DYmcL7MUaH3c2pSyTz7fqL4wdUhjp5Qzv860Sxx3Nn_JxlONDC1wm6ZH7y6gk3pqMiWMrH88E6iWfVUfhqqSz0VpYw3LcXrcLto_irZJtY7_RlvENv3_UJhlsX2R34-_tE_8GbNAkWll-_gM&e=Y-FOziyp1M3Jz0vJz2NgZFzN9J8YwM4AAA&v=joined",
+      "scene": "city-london",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1024,1024] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2550 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "city-paris, 2027-01-01",
+      "link": "s=VVRNb9swDP0v2tUN7MRJOt-6remlW4EmwA5BD4pE20Jky9DH0qzofx8p2ckCBIb59CiSj8_5YA5AsqrImAVndPDK9Kxar-4zprn3SgCr9kU-LzN6vBF6NsGzitXGSJaxgwm95PaMiFSuRUQYrZXDexyraq4dZKwzEjQy4N1DL0FG1h-wIDd0y0RrrDn59hI6D8OLlWAxs0P6Xa2s85hba3NilbcB0vujbACL3VPKWWPHrMFyGT2_G21ivtJU1bXmtBXQ-2sRRHbhAO4G2WrVwQ2ysYayUlEJvVMeZy5mc4xUXQcXhUMdSZett9A3NEo-yxcommpafwMuR_BpHBkTHfX1AwQ_E6O4kWjDhac5MDPHE2-50lvug-VpYTk1aVV_jK-CD1yM_dEmk66PeBtCiyn-rXpJOn6dgJ8qTTBG_B2jy8XX7BRP2csJiNkXesyeU0hKPqsa1SzKMu3rqsR8RL5xB3E6lNOFYdDnV-CCCMtlPs47SYWsYrz3FQbQLkK0_CF5mcrC-2BcsBBbOmhjOmJh90IDt0_kRtqV6mFnuaDtx09AK6jTMqgkOXj_QYaOHvpSz0VRQrQRp6uJh04w9qFvyHaL9QS81LUD_z9DYmcL7MUaH3c2pSyTz7fqL4wdUhjp5Qzv860Sxx3Nn_JxlONDC1wm6ZH7y6gk3pqMiWMrH88E6iWfVUfhqqSz0VpYw3LcXrcLto_irZJtY7_RlvENv3_UJhlsX2R34-_tE_8GbNAkWll-_gM&e=Y-FKziyp1C1ILMosZmBkdP4PBewMAA&v=joined",
+      "scene": "city-paris",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1024,1024] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2550 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "city-berlin, 2027-01-01",
+      "link": "s=VVRNb9swDP0v2tUN7MRJOt-6remlW4EmwA5BD4pE20Jky9DH0qzofx8p2ckCBIb59CiSj8_5YA5AsqrImAVndPDK9Kxar-4zprn3SgCr9kU-LzN6vBF6NsGzitXGSJaxgwm95PaMiFSuRUQYrZXDexyraq4dZKwzEjQy4N1DL0FG1h-wIDd0y0RrrDn59hI6D8OLlWAxs0P6Xa2s85hba3NilbcB0vujbACL3VPKWWPHrMFyGT2_G21ivtJU1bXmtBXQ-2sRRHbhAO4G2WrVwQ2ysYayUlEJvVMeZy5mc4xUXQcXhUMdSZett9A3NEo-yxcommpafwMuR_BpHBkTHfX1AwQ_E6O4kWjDhac5MDPHE2-50lvug-VpYTk1aVV_jK-CD1yM_dEmk66PeBtCiyn-rXpJOn6dgJ8qTTBG_B2jy8XX7BRP2csJiNkXesyeU0hKPqsa1SzKMu3rqsR8RL5xB3E6lNOFYdDnV-CCCMtlPs47SYWsYrz3FQbQLkK0_CF5mcrC-2BcsBBbOmhjOmJh90IDt0_kRtqV6mFnuaDtx09AK6jTMqgkOXj_QYaOHvpSz0VRQrQRp6uJh04w9qFvyHaL9QS81LUD_z9DYmcL7MUaH3c2pSyTz7fqL4wdUhjp5Qzv860Sxx3Nn_JxlONDC1wm6ZH7y6gk3pqMiWMrH88E6iWfVUfhqqSz0VpYw3LcXrcLto_irZJtY7_RlvENv3_UJhlsX2R34-_tE_8GbNAkWll-_gM&e=Y-FOziyp1E1KLcrJzGNgZHT-DwXsDAA&v=joined",
+      "scene": "city-berlin",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1024,1024] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2550 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "city-madrid, 2027-01-01",
+      "link": "s=VVRNb9swDP0v2tUN7MRJOt-6remlW4EmwA5BD4pE20Jky9DH0qzofx8p2ckCBIb59CiSj8_5YA5AsqrImAVndPDK9Kxar-4zprn3SgCr9kU-LzN6vBF6NsGzitXGSJaxgwm95PaMiFSuRUQYrZXDexyraq4dZKwzEjQy4N1DL0FG1h-wIDd0y0RrrDn59hI6D8OLlWAxs0P6Xa2s85hba3NilbcB0vujbACL3VPKWWPHrMFyGT2_G21ivtJU1bXmtBXQ-2sRRHbhAO4G2WrVwQ2ysYayUlEJvVMeZy5mc4xUXQcXhUMdSZett9A3NEo-yxcommpafwMuR_BpHBkTHfX1AwQ_E6O4kWjDhac5MDPHE2-50lvug-VpYTk1aVV_jK-CD1yM_dEmk66PeBtCiyn-rXpJOn6dgJ8qTTBG_B2jy8XX7BRP2csJiNkXesyeU0hKPqsa1SzKMu3rqsR8RL5xB3E6lNOFYdDnV-CCCMtlPs47SYWsYrz3FQbQLkK0_CF5mcrC-2BcsBBbOmhjOmJh90IDt0_kRtqV6mFnuaDtx09AK6jTMqgkOXj_QYaOHvpSz0VRQrQRp6uJh04w9qFvyHaL9QS81LUD_z9DYmcL7MUaH3c2pSyTz7fqL4wdUhjp5Qzv860Sxx3Nn_JxlONDC1wm6ZH7y6gk3pqMiWMrH88E6iWfVUfhqqSz0VpYw3LcXrcLto_irZJtY7_RlvENv3_UJhlsX2R34-_tE_8GbNAkWll-_gM&e=Y-FOziyp1M1NTCnKTGFgZDzC-B8H4GcAAA&v=joined",
+      "scene": "city-madrid",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1024,1024] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2550 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "city-rome, 2027-01-01",
+      "link": "s=VVRNb9swDP0v2tUN7MRJOt-6remlW4EmwA5BD4pE20Jky9DH0qzofx8p2ckCBIb59CiSj8_5YA5AsqrImAVndPDK9Kxar-4zprn3SgCr9kU-LzN6vBF6NsGzitXGSJaxgwm95PaMiFSuRUQYrZXDexyraq4dZKwzEjQy4N1DL0FG1h-wIDd0y0RrrDn59hI6D8OLlWAxs0P6Xa2s85hba3NilbcB0vujbACL3VPKWWPHrMFyGT2_G21ivtJU1bXmtBXQ-2sRRHbhAO4G2WrVwQ2ysYayUlEJvVMeZy5mc4xUXQcXhUMdSZett9A3NEo-yxcommpafwMuR_BpHBkTHfX1AwQ_E6O4kWjDhac5MDPHE2-50lvug-VpYTk1aVV_jK-CD1yM_dEmk66PeBtCiyn-rXpJOn6dgJ8qTTBG_B2jy8XX7BRP2csJiNkXesyeU0hKPqsa1SzKMu3rqsR8RL5xB3E6lNOFYdDnV-CCCMtlPs47SYWsYrz3FQbQLkK0_CF5mcrC-2BcsBBbOmhjOmJh90IDt0_kRtqV6mFnuaDtx09AK6jTMqgkOXj_QYaOHvpSz0VRQrQRp6uJh04w9qFvyHaL9QS81LUD_z9DYmcL7MUaH3c2pSyTz7fqL4wdUhjp5Qzv860Sxx3Nn_JxlONDC1wm6ZH7y6gk3pqMiWMrH88E6iWfVUfhqqSz0VpYw3LcXrcLto_irZJtY7_RlvENv3_UJhlsX2R34-_tE_8GbNAkWll-_gM&e=Y-FMziyp1C3Kz01lYGT8wvSfJMDPAAA&v=joined",
+      "scene": "city-rome",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1024,1024] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2550 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "city-moscow, 2027-01-01",
+      "link": "s=VVRNb9swDP0v2tUN7MRJOt-6remlW4EmwA5BD4pE20Jky9DH0qzofx8p2ckCBIb59CiSj8_5YA5AsqrImAVndPDK9Kxar-4zprn3SgCr9kU-LzN6vBF6NsGzitXGSJaxgwm95PaMiFSuRUQYrZXDexyraq4dZKwzEjQy4N1DL0FG1h-wIDd0y0RrrDn59hI6D8OLlWAxs0P6Xa2s85hba3NilbcB0vujbACL3VPKWWPHrMFyGT2_G21ivtJU1bXmtBXQ-2sRRHbhAO4G2WrVwQ2ysYayUlEJvVMeZy5mc4xUXQcXhUMdSZett9A3NEo-yxcommpafwMuR_BpHBkTHfX1AwQ_E6O4kWjDhac5MDPHE2-50lvug-VpYTk1aVV_jK-CD1yM_dEmk66PeBtCiyn-rXpJOn6dgJ8qTTBG_B2jy8XX7BRP2csJiNkXesyeU0hKPqsa1SzKMu3rqsR8RL5xB3E6lNOFYdDnV-CCCMtlPs47SYWsYrz3FQbQLkK0_CF5mcrC-2BcsBBbOmhjOmJh90IDt0_kRtqV6mFnuaDtx09AK6jTMqgkOXj_QYaOHvpSz0VRQrQRp6uJh04w9qFvyHaL9QS81LUD_z9DYmcL7MUaH3c2pSyTz7fqL4wdUhjp5Qzv860Sxx3Nn_JxlONDC1wm6ZH7y6gk3pqMiWMrH88E6iWfVUfhqqSz0VpYw3LcXrcLto_irZJtY7_RlvENv3_UJhlsX2R34-_tE_8GbNAkWll-_gM&e=Y-FOziyp1M3NL07OL2dgZPzP8p-6oJ4BAA&v=joined",
+      "scene": "city-moscow",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1024,1024] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2550 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "city-seoul, 2027-01-01",
+      "link": "s=VVRNb9swDP0v2tUN7MRJOt-6remlW4EmwA5BD4pE20Jky9DH0qzofx8p2ckCBIb59CiSj8_5YA5AsqrImAVndPDK9Kxar-4zprn3SgCr9kU-LzN6vBF6NsGzitXGSJaxgwm95PaMiFSuRUQYrZXDexyraq4dZKwzEjQy4N1DL0FG1h-wIDd0y0RrrDn59hI6D8OLlWAxs0P6Xa2s85hba3NilbcB0vujbACL3VPKWWPHrMFyGT2_G21ivtJU1bXmtBXQ-2sRRHbhAO4G2WrVwQ2ysYayUlEJvVMeZy5mc4xUXQcXhUMdSZett9A3NEo-yxcommpafwMuR_BpHBkTHfX1AwQ_E6O4kWjDhac5MDPHE2-50lvug-VpYTk1aVV_jK-CD1yM_dEmk66PeBtCiyn-rXpJOn6dgJ8qTTBG_B2jy8XX7BRP2csJiNkXesyeU0hKPqsa1SzKMu3rqsR8RL5xB3E6lNOFYdDnV-CCCMtlPs47SYWsYrz3FQbQLkK0_CF5mcrC-2BcsBBbOmhjOmJh90IDt0_kRtqV6mFnuaDtx09AK6jTMqgkOXj_QYaOHvpSz0VRQrQRp6uJh04w9qFvyHaL9QS81LUD_z9DYmcL7MUaH3c2pSyTz7fqL4wdUhjp5Qzv860Sxx3Nn_JxlONDC1wm6ZH7y6gk3pqMiWMrH88E6iWfVUfhqqSz0VpYw3LcXrcLto_irZJtY7_RlvENv3_UJhlsX2R34-_tE_8GbNAkWll-_gM&e=Y-FKziyp1C1OzS_NYWBknMv6n_pAngEA&v=joined",
+      "scene": "city-seoul",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1024,1024] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2550 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
+    },
+    {
+      "name": "city-beijing, 2027-01-01",
+      "link": "s=VVRNb9swDP0v2tUN7MRJOt-6remlW4EmwA5BD4pE20Jky9DH0qzofx8p2ckCBIb59CiSj8_5YA5AsqrImAVndPDK9Kxar-4zprn3SgCr9kU-LzN6vBF6NsGzitXGSJaxgwm95PaMiFSuRUQYrZXDexyraq4dZKwzEjQy4N1DL0FG1h-wIDd0y0RrrDn59hI6D8OLlWAxs0P6Xa2s85hba3NilbcB0vujbACL3VPKWWPHrMFyGT2_G21ivtJU1bXmtBXQ-2sRRHbhAO4G2WrVwQ2ysYayUlEJvVMeZy5mc4xUXQcXhUMdSZett9A3NEo-yxcommpafwMuR_BpHBkTHfX1AwQ_E6O4kWjDhac5MDPHE2-50lvug-VpYTk1aVV_jK-CD1yM_dEmk66PeBtCiyn-rXpJOn6dgJ8qTTBG_B2jy8XX7BRP2csJiNkXesyeU0hKPqsa1SzKMu3rqsR8RL5xB3E6lNOFYdDnV-CCCMtlPs47SYWsYrz3FQbQLkK0_CF5mcrC-2BcsBBbOmhjOmJh90IDt0_kRtqV6mFnuaDtx09AK6jTMqgkOXj_QYaOHvpSz0VRQrQRp6uJh04w9qFvyHaL9QS81LUD_z9DYmcL7MUaH3c2pSyTz7fqL4wdUhjp5Qzv860Sxx3Nn_JxlONDC1wm6ZH7y6gk3pqMiWMrH88E6iWfVUfhqqSz0VpYw3LcXrcLto_irZJtY7_RlvENv3_UJhlsX2R34-_tE_8GbNAkWll-_gM&e=Y-FJziyp1E1KzczKzEtnYGR0_g8F7AwA&v=joined",
+      "scene": "city-beijing",
+      "arena": "dish",
+      "settings": "resolution=768 lattice=[1024,1024] layout=food boundary=dish stepOrder=move-first flow=true flowEdges=8 showTubes=false showSlime=false density=1.2 foodStrength=0.03 capacity=1.68 flowStrength=24 supplyReach=2550 trailGrowth=0.01 slimeRepels=0.08 bloom=0.3 clearGel=1 fineTraces=1 relief=1",
+      "strains": [
+        "sensorAngle=37 sensorOffset=1 sensorAdd=30 rotationAngle=35 stepSize=0.3 stepAdd=4.7 thickTrail=30 lookAhead=5 stepNoise=0.7 crowdLimit=64 decay=0.3 randomTurn=0.06"
+      ]
     }
   ]
 }

@@ -759,7 +759,8 @@ export function currentDrawing(): Drawing {
   const origins = $state.snapshot(app.strainOrigin);
   // A link names its version where there is more than one: the settings do not always tell (ADR 0138).
   const rules = p && (p.earlier ?? app.sceneVersion) && { rules: app.sceneVersion ?? ruleSet(p.settings()) };
-  if (engine) return { ...drawingOf(engine.envList(), scene, env, sceneArena(), origins, revision), ...rules };
+  // The same order of the keys with an engine and without one: linkUnchanged() compares the text.
+  if (engine) return { ...rules, ...drawingOf(engine.envList(), scene, env, sceneArena(), origins, revision) };
   const { shapes, strokes } = waiting();
   return {
     ...rules,

@@ -2,7 +2,6 @@
 // page back after a lost graphics device. The growing net of the view Nebula is one of them (ADR 0130).
 import { tick as rendered } from 'svelte';
 import { flipped } from '../../model/circuits';
-import type { Settings } from '../../model/params';
 import { presetById, START } from '../../model/presets';
 import type { Learned } from '../../nebula/late';
 import type { Stage } from '../../nebula/stage';
@@ -30,6 +29,7 @@ import {
   entryAt,
   FADE_MS,
   Faults,
+  gridOf,
   flipsAt,
   inputOf,
   leftOut,
@@ -122,7 +122,7 @@ let run = -1;
 let repeated = false;
 /** The grid on which each entry ran last, in this page: a lattice that the device could not hold is not tried again. */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never rendered
-const grids = new Map<string, Pick<Settings, 'lattice' | 'resolution'>>();
+const grids = new Map<string, ReturnType<typeof gridOf>>();
 /** Turns of the switches that were made. */
 let flips = 0;
 let [raf, last] = [0, 0];
@@ -348,8 +348,7 @@ async function raise() {
     if (!(await ready(() => !e.busy && e.sim.step >= own.from && e.whole))) return;
     show.pace = entry.pace;
     run = e.restarts;
-    const { lattice, resolution } = app.settings;
-    grids.set(entry.id, { lattice, resolution });
+    grids.set(entry.id, gridOf(app.settings));
     // The user can have zoomed before the show, and a scene on the same grid keeps that view.
     if (!camera) e.fitView();
     // The brightness of the first pictures drifts to its level. Here it jumps, and some pictures show it before the first

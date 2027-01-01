@@ -18,28 +18,28 @@ the Gel style, Show slime, and the tubes drawn by their flow._
 ## What you can do
 
 - Watch the **start scene**: three rival strains grow from three foods, and each builds a network
-  of tubes of its own. Most experiments run the same rules of the organism:
-  one agent per cell, growth and shrinkage, the flow in the tubes and the slime
-  ([ADR 0064](docs/adr/0064-the-scenes-run-the-rules-of-the-organism.md)). The scenes stand in groups by theme.
+  of tubes of its own. The scenes stand in groups by theme. Most of those that ask what the organism
+  does run the model Slime mold ([ADR 0147](docs/adr/0147-slime-mold-in-most-scenes.md)).
 - Place up to **four strains** side by side, give each a color and its own behaviour, and set
   how strongly each strain follows or flees the others. **Add strain** offers presets of single
   strains, such as Honeycomb, Soft net or Labyrinth: each brings its agents and fits its trail to
   the scene ([ADR 0118](docs/adr/0118-presets-of-single-strains.md)).
 - Choose one of **three models** in every scene. **Slime mold** is this app's own model of the
   organism: agents share cells, the colony grows on its trail (an invention of this app), the flow
-  chooses its tubes, and it turns away from its own slime. It is new, and only the scene Living dish
-  starts with it. **Extended** has every other rule as a switch. **Jones** has only the rules that Jeff Jones
+  chooses its tubes, and it turns away from its own slime. 23 of the 53 scenes start with it, such as
+  the Maze, Tokyo and the cities. Scenes with several strains do not: their nets would lie on each
+  other. **Extended** has every other rule as a switch. **Jones** has only the rules that Jeff Jones
   published ([ADR 0138](docs/adr/0138-one-default-model-and-versions-of-a-scene.md)).
 - Change every parameter of the Jones (2010) model live: sensor angle, sensor distance,
   rotation angle, step size, deposit, decay, random turns, population, diffusion.
 - Paint **food** (attracts), **light** (repels), **walls**, **slime**, inoculate agents, or **cut**
   a wound and watch it heal.
 - Run **experiments**: mazes, light avoidance, rival networks, the Y-maze with slime of Reid et
-  al. (2012), the Crown of veins and the Tokyo rail network of Tero et al. (2010) with the rules of
-  the organism. The experiments of papers run as their paper sets them: the maze of Nakagaki et
-  al. (2000) with its protocol, and from the papers on Jones' model the shortest path, Steiner
-  tree, shrinking plasmodium, wound healing, a coarsening network, electrotaxis and a Voronoi
-  diagram.
+  al. (2012), the Crown of veins and the Tokyo rail network of Tero et al. (2010). The Maze starts
+  full of plasm, as that of Nakagaki et al. (2000). Shortest path, Steiner tree and Shrinking
+  plasmodium come from the paper of Jones and run Slime mold now. Choose Jones under Model to see them
+  as his paper has them. Wound healing, a coarsening network, electrotaxis and a Voronoi diagram still
+  run his model.
 - Let two colonies **compute**: in the Slime gate they are the inputs x and y, and the foods that
   they cover are the outputs OR and AND. It computes with growth, and we tuned it by hand
   ([ADR 0121](docs/adr/0121-a-slime-gate-that-computes-by-growing.md)).
@@ -47,7 +47,7 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   add numbers. Light breaks the tube, and in the dark it heals. The walls and the light do the
   computing ([ADR 0122](docs/adr/0122-slime-circuits-with-light-as-the-switch.md)).
 - Turn on **flow in the tubes**: tubes that carry flow between foods stay, the others starve.
-  The Maze then keeps one tube along a short route. The picture draws every tube as wide as its
+  The Maze then loses its dead ends. On Extended the picture draws every tube as wide as its
   flow memory says: a tube that keeps much flow stays thick, the others get thin and faint. Small
   grains move back and forth in each tube with the flow.
 - Turn on the **rules of the growth front**: the colony pushes its ground open at its rim, the
@@ -59,14 +59,14 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   strain cut the fine lines of three others into islands. The model is Extended, with the switch One agent per cell off
   ([ADR 0109](docs/adr/0109-rules-of-agents-that-share-cells.md),
   [ADR 0110](docs/adr/0110-the-scene-closed-rim.md), [ADR 0112](docs/adr/0112-the-scene-siege.md)).
-- Watch a colony that shares cells **grow, join foods and thin out**: the scene Living dish. A drop fills the dish with the net
+- Watch a colony on Slime mold **grow, join foods and thin out**: the scene Living dish. A drop fills the dish with the net
   of Closed rim. Then the flow chooses, and a tube without flow empties from its tip toward the food and closes, as in the real slime mold.
   Add a food beside the net, and one arm grows to it from the nearest tube.
   The colony turns away from its own slime: in a Y-maze it takes the arm without slime first in 40 of 40 runs, as the slime mold
   of Reid et al. did ([ADR 0133](docs/adr/0133-the-joined-rules-and-living-dish.md),
   [ADR 0134](docs/adr/0134-slime-repels.md), [ADR 0143](docs/adr/0143-tubes-with-walls-and-the-smell-of-new-food.md)).
 - See the **slime** that a colony leaves behind: a wet film on the ground shows where the colony
-  was. The film is thick where a tube stayed, so you still see the shape of a tube after it is
+  was. On Slime mold the film is off at first. It is thick where a tube stayed, so you still see the shape of a tube after it is
   gone, and it gets thinner as the slime gets older. A brush coats ground with slime. With the
   rules of the growth front the slime changes the run: the rim takes 40 times less flux on slime
   than near fresh ground, so a colony grows away from slime, as the slime mold of Reid et al.
@@ -141,14 +141,15 @@ The crown of a real slime mold has more: a lobed rim, and a sheet that moves on 
 and leaves the veins behind. This scene has neither
 ([ADR 0085](docs/adr/0085-the-crown-so-far.md)).
 
-**Food ring** with the switch on, on 384 × 384 cells: the colony grows from the middle food as a
+**Food ring** on Extended with the switch on, on 384 × 384 cells: the colony grows from the middle food as a
 sheet with veins, covers the ring of eight foods as a mesh with holes, and then thins to a
 network of a few thick tubes between the foods. Steps 2,000, 6,000, 12,000 and 20,000:
 
 ![Food ring with the rules of the growth front at four steps](docs/images/front-ring-steps.jpg)
 
-The scenes Crown of veins, the three scenes of the Y-maze and Slime everywhere run the rules. In
-every other scene of the extended model with growth and the flow, the switch turns them on.
+Only the scene Crown of veins starts with these rules. The Y-maze and Slime everywhere have them in
+their version on Extended. In every other scene on Extended with growth and the flow, the switch turns
+them on.
 
 ## Gallery
 
@@ -166,17 +167,17 @@ says, a vein is darker, and the slime lies below as a grey film.
 
 ## More scenes
 
-The Steiner tree of Jones (2010), Fig. 19, in the Gel style, seed 6: a loose network around four
+The Steiner tree of Jones (2010), Fig. 19, on the model Jones, in the Gel style, seed 6: a loose network around four
 foods contracts to a short tree, two junctions joined by a bridge. Steps 500, 2,000 and 12,000:
 
 ![The Steiner tree at three steps](docs/images/steiner.jpg)
 
-The Maze at step 5,000, without and with the flow in the tubes. With the flow, the route between
+The Maze on Extended at step 5,000, without and with the flow in the tubes. With the flow, the route between
 the two foods is one thick tube, and the stubs of the dead ends are thin:
 
 ![The Maze without and with the flow in the tubes](docs/images/maze-flow.jpg)
 
-The Tokyo rail network at step 1,000 and at step 48,000, which stands for the 26 hours of the
+The Tokyo rail network on Extended at step 1,000 and at step 48,000, which stands for the 26 hours of the
 experiment of Tero et al. (2010). At step 1,000 every tube is new, and a new tube is thick. At
 step 48,000 the tubes that keep much flow are thick, the others are thin, and the film of slime
 shows where the colony was:

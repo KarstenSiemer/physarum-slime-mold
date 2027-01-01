@@ -16,7 +16,7 @@ import {
 } from './params';
 import { forager, jones, jones2010, settings, strains } from './bodies';
 import { CIRCUITS, circuitShapes, planOf, startShapes, type CircuitId } from './circuits';
-import { derive } from './derive';
+import { derive, slimeMold } from './derive';
 import { GATE, gateShapes } from './gate';
 import { type MapData, mapShapes } from './maps';
 import { MAP as BEIJING } from './maps/city-beijing';
@@ -445,7 +445,7 @@ const boxCells = ([w, h]: Lattice) => {
 const MAZE_WALL = 2.75;
 
 /**
- * The scene Snail maze (ADR 0051), in cells of its lattice of 384 × 384. Ring walls around the middle. The outermost
+ * The scene Snail maze (ADR 0051), in cells of its first lattice of 384 × 384. Ring walls around the middle. The outermost
  * ring is closed. Every other ring has one gap of `gap` cells, on the right and on the left in turns. A bar closes
  * each ring corridor a quarter turn past its inner gap, so the maze has one route and no loop. A ring is a chain of
  * straight walls, each at most `chord` cells long.
@@ -493,7 +493,7 @@ function snailShapes(): EnvShape[] {
 }
 
 /**
- * The scene Corn maze (ADR 0051): 12 × 8 rooms of 40 cells on a lattice of 480 × 320. `walls` are the walls between
+ * The scene Corn maze (ADR 0051): 12 × 8 rooms of 40 cells on its first lattice of 480 × 320. `walls` are the walls between
  * the rooms, from corner to corner of the rooms: the output of research/flow/engine/corn-maze.ts for its seed 8, a
  * maze without loops with 7 walls taken away. The entrance is the top-left room and the exit the bottom-right one.
  */
@@ -583,7 +583,23 @@ function crownShapes(): EnvShape[] {
 const Y = yMaze();
 
 /**
- * The settings of the scenes of the Y-maze (ADR 0066, ADR 0088): those of the Snail maze on the lattice of the layout,
+ * A scene that moved to Slime mold (ADR 0147): its settings of today on `lattice`, and those of before as a version.
+ * 13.04 cells are 1 mm, so an experiment of a known size has that size. Without a size the grid has twice the cells of
+ * before along each side, and a map that does not fit is smaller. `way`: the longest way from the start to an open cell,
+ * in long sides of the grid, where the Supply reach of the model is too short for it.
+ */
+const moved = (
+  from: Model,
+  lattice: Lattice,
+  before: () => Settings,
+  way = 0,
+): Required<Pick<Preset, 'settings' | 'earlier'>> => ({
+  settings: () => slimeMold(before(), lattice, way),
+  earlier: { [from]: before },
+});
+
+/**
+ * The settings of the scenes of the Y-maze (ADR 0066, ADR 0088): those of the Snail maze before its move, on the lattice of the layout,
  * with the rules of the growth front, the drift 1.5 and the defaults of the avoidance of slime.
  */
 const yMazeSettings = () => forager({ lattice: [...Y_MAZE.lattice], boundary: 'box', territory: true });
@@ -656,7 +672,7 @@ const SCENES: Preset[] = [
       'The same settings as A, starts at the upper left',
       'The same settings as A, starts at the upper right',
     ],
-    why: 'Jones’ foraging agent with growth and shrinkage, three times. A weight of −1 on the other strains’ trails keeps the tubes apart. The start layout puts each strain on a food of its own. Flow in the tubes is on with a strength of 8, the Maze’s, for each strain. The dish has 1024 × 1024 cells where the device holds them, for a fine network. Sensor distance 7 and food weight 0.03 are the Maze’s.',
+    why: 'Jones’ foraging agent with growth and shrinkage, three times. A weight of −1 on the other strains’ trails keeps the tubes apart. The start layout puts each strain on a food of its own. Flow in the tubes is on with a strength of 8 for each strain. The dish has 1024 × 1024 cells where the device holds them, for a fine network. Sensor distance 7 and food weight 0.03 are those of the Maze on Extended.',
     // The resolution counts only on a device that cannot hold the lattice: it then runs the largest grid shaped like
     // the screen that fits, up to 1024 cells on the long side (ADR 0106).
     settings: () => forager({ lattice: L1024(), resolution: 1024 }, 3),
@@ -675,7 +691,7 @@ const SCENES: Preset[] = [
     about:
       'Nine food sources in a box, and two strains that flee each other’s trail. One starts at the left and one at the right. Each has a flow of its own, which runs only through its own tubes. So each keeps the tubes that carry its own flow between the foods, and the two networks end side by side.',
     strainRoles: ['Starts on the food at the left', 'The same settings as A, starts at the right'],
-    why: 'Jones’ foraging agent with growth and shrinkage, twice, as in the scene Three strains. A weight of −1 on the other strain’s trail keeps the tubes apart. Flow in the tubes is on with a strength of 8 for each strain. The box has 480 × 320 cells on every screen. Sensor distance 7 and food weight 0.03 are the Maze’s.',
+    why: 'Jones’ foraging agent with growth and shrinkage, twice, as in the scene Three strains. A weight of −1 on the other strain’s trail keeps the tubes apart. Flow in the tubes is on with a strength of 8 for each strain. The box has 480 × 320 cells on every screen. Sensor distance 7 and food weight 0.03 are those of the Maze on Extended.',
     settings: () => forager({ lattice: [480, 320], boundary: 'box' }, 2),
     // The start layout 'food' places strain A on the first food and strain B on the second: left and right.
     env: [
@@ -758,20 +774,21 @@ SCENES.push(
     id: 'shortest-path',
     name: 'Shortest path',
     group: 'networks',
-    source: 'Jones 2010, Fig. 18',
-    summary: 'Two food sources in a dish: the network contracts into one band between them.',
+    source: 'Nakagaki et al. 2007',
+    summary: 'Two foods in a dish full of plasm: the net thins until one way joins them.',
     watch:
-      'A loose network forms, snags on both food sources, then contracts into one band between them, like the real slime mold between two oat flakes. Trail that reaches the rim of the dish is lost, so no branch to the rim stays.',
+      'The dish starts full of plasm. By step 20,000 a few tubes join the two foods. Then the side ways close. At step 55,000, about 30 hours, one way was left in 5 of 5 runs. It is 9 to 13 % longer than the shortest way.',
     about:
-      'Several hundred agents in a round dish with two food sources. Food releases a scent that spreads and fades like the trail, so the network snags on both foods. Then it contracts like a soap film until one band joins them. The band stays many cells wide, because only one agent fits in a cell.',
-    strainRoles: ['Jones’ contracting agent, drawn to food'],
-    why: 'Jones’ values for Fig. 18 (p. 145): as many agents as 2 % of the square around the dish, sensor and rotation angle 45°, one agent per cell, a closed dish, food weight 0.01. Equal angles let the network contract, and weak food lets its loops close (p. 146), so it can shrink to a single path. Dish and foods are as in Fig. 18, on 200 × 200 cells.',
-    figure: jonesFigure('Fig. 18', 145),
-    settings: () =>
+      'A starved slime mold with two foods gathers on them and keeps a tube between them. Here the foods lie as in Fig. 18 of Jones 2010, in a round dish about 30 mm wide. A tube with much flow gets thick, and one without flow closes. Unlike in the real one, the plasm stays in the tube, not on the foods.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. The grid has 416 × 416 cells, 13 cells to the millimetre. A longer way can win when it is thicker at the start, so the tube is not the straightest one.',
+    figure: jonesFigure('Fig. 18 of Jones 2010', 145),
+    ...moved('jones', [416, 416], () =>
       jones2010(
         { sensorAngle: 45, rotationAngle: 45, sensorOffset: 9 },
         { lattice: L200(), density: 0.02, boundary: 'dish', foodStrength: 0.01 },
       ),
+    ),
     // Fig. 18, first image (p. 145): the foods lie 51 cells left and right of the middle of the 200 × 200 lattice
     // (ADR 0027), with a radius of 4 cells.
     env: [food(-0.255, 0, 0.02), food(0.255, 0, 0.02)],
@@ -782,20 +799,20 @@ SCENES.push(
     id: 'steiner',
     name: 'Steiner tree',
     group: 'networks',
-    source: 'Jones 2010, Fig. 19',
-    summary: 'Four food sources: the network shrinks to a short tree that joins them all.',
+    source: 'Nakagaki et al. 2004',
+    summary: 'Four foods in a dish: a net with loops joins them. It does not become a short tree.',
     watch:
-      'A loose network wraps around the four food sources, then contracts. It ends as a tree through the middle of the square: two three-way junctions joined by a short bridge, where paths meet at about 120° as in soap films (Plateau’s laws), as in Fig. 19.',
+      'The dish starts full of plasm. At step 24,000 a net with about 15 loops joins the four foods. It thins slowly: at step 54,000, 30 hours, 8 and 12 loops were left in two runs. Some arms without a food still stand. On the model Jones, the same foods end in a tree.',
     about:
-      'The same setup with four food sources at the corners of a square. The network shrinks until it joins all four with little material, close to a Steiner tree: the shortest network that connects a set of points, with extra junctions where three paths meet (p. 144). Different runs take different routes but end in similar trees.',
-    strainRoles: ['Jones’ contracting agent, drawn to food'],
-    why: 'Jones’ values for Fig. 19 (p. 146): as many agents as 2 % of the square around the dish, which is about 2.5 % of the dish, sensor and rotation angle 45°, one agent per cell, food weight 0.01, 200 × 200 cells. The foods lie as in Fig. 19: a square of 60 cells, each food 2.7 cells in radius.',
-    figure: jonesFigure('Fig. 19', 146),
-    settings: () =>
+      'Four foods lie at the corners of a square, as in Fig. 19 of Jones 2010. A Steiner tree is the shortest network that connects a set of points, with extra junctions where three paths meet. This net is more than three times as long: 3.1 and 3.7 times in two runs. The real slime mold builds more than a tree too, and one run differs from the next.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. The grid has 416 × 416 cells, 13 cells to the millimetre. The net keeps too many tubes between its foods: this is an open fault of the model.',
+    ...moved('jones', [416, 416], () =>
       jones2010(
         { sensorAngle: 45, rotationAngle: 45, sensorOffset: 9 },
         { lattice: L200(), density: 0.02, boundary: 'dish', foodStrength: 0.01 },
       ),
+    ),
     // Fig. 19, second row, first image (p. 146): a square of 60 cells on the 200 × 200 lattice, 0.317 of the dish's
     // diameter of 189 cells, each food with a radius of 2.7 cells (ADR 0027).
     env: [food(-0.15, -0.15, 0.0135), food(0.15, -0.15, 0.0135), food(-0.15, 0.15, 0.0135), food(0.15, 0.15, 0.0135)],
@@ -809,20 +826,20 @@ SCENES.push(
     id: 'shrinking',
     name: 'Shrinking plasmodium',
     group: 'networks',
-    source: 'Jones 2010, Fig. 21',
-    summary: 'A full sheet of agents slowly dies off and shrinks onto the food sources.',
+    source: 'Nakagaki et al. 2004',
+    summary: 'A dish full of plasm: the sheet becomes a net, and the net draws back to the 19 foods.',
     watch:
-      'Agents die at random, half of them within about 2,800 steps. The sheet shrinks onto the food sources and leaves a network of veins between them, nearly the same one in each run.',
+      'The dish starts full of plasm. At step 12,000 a net still reaches its rim. By step 24,000 most of it has drawn back to the foods. At step 48,000, about 27 hours, 27 and 31 loops were left in two runs. A few arms without a food still stand.',
     about:
-      'The dish starts packed with agents, which soon form a solid sheet. In every step each agent dies with a small chance, so the sheet thins out and shrinks onto the food sources, as a real plasmodium does after it has covered the dish (p. 147). In the paper, three runs ended in the same network (Fig. 21).',
-    strainRoles: ['Jones’ contracting agent, drawn to food'],
-    why: 'Jones’ values for Fig. 21 (p. 147): as many agents as 50 % of the square around the dish, so they start as a solid sheet, a removal chance of 0.00025 per agent and step, sensor and rotation angle 45°, one agent per cell. Slow removal lets the sheet adapt; faster removal tears holes into it (p. 148). Jones used 300 × 300 cells and the 19 foods of Fig. 21. Food weight 0.05 and the food radius are this app’s choice.',
-    figure: jonesFigure('Fig. 21', 147),
-    settings: () =>
+      'After a slime mold has covered a dish, it shrinks to veins between the foods (Jones 2010, p. 147). The 19 foods lie as in his Fig. 21. Jones let agents die at random; here the plasm stays, and the tubes without flow close. The net joins all 19 foods, but it is 2.5 and 2.7 times as long as the shortest tree between them.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. No experiment gives a size, so the grid of 600 × 600 cells is this app’s choice: twice as many on a side as Jones had. The food radius of 5 cells is this app’s choice too.',
+    ...moved('jones', [600, 600], () =>
       jones2010(
         { sensorAngle: 45, rotationAngle: 45, sensorOffset: 9 },
         { lattice: L300(), density: 0.5, boundary: 'dish', foodStrength: 0.05, shrink: 0.00025 },
       ),
+    ),
     // Fig. 21, first image (p. 147): 19 foods, measured in cells of the 300 × 300 lattice (ADR 0027). Their radius of
     // 2.5 cells is this app's choice: the figure shows the trail, not the food cells.
     env: (
@@ -888,14 +905,14 @@ SCENES.push(
     source: 'Made for this app',
     summary: 'A colony grows around a bright lamp and joins six foods with tubes that avoid the light.',
     watch:
-      'The colony starts on the food at the left and grows around the lit disc: no agent is born on a lit cell. After about 2,000 steps it covers all six foods. Then the flow thins the mesh, and a ring of tubes around the lamp remains. Paint more light with the Light tool.',
+      'The colony starts on the food at the left and grows around the lamp on both sides. By step 4,000 it covers all six foods. At step 12,000 a net fills the dark ground. By step 24,000 a ring of tubes runs around the lamp, and a net with loops joins the foods. Paint more light with the Light tool.',
     about:
-      'Real Physarum avoids light. A lamp in the middle releases a repellent that spreads and fades, so agents feel it before they enter the lit disc, and no agent is born on lit ground. Six foods lie around the lamp. The colony joins them with tubes, and no tube crosses the light.',
-    strainRoles: ['Jones’ foraging agent, drawn to food, flees light'],
-    why: 'Jones’ foraging agent with growth and shrinkage, and Flow in the tubes with a strength of 2, as in Food ring. The lamp releases a spreading repellent with strength 0.2, and Light stops growth is 1, the default. Both light rules are this app’s: Jones’ own light rule of 2012 makes the sensors of a lit agent weaker. The dish has 384 × 384 cells. Sensor distance 7 and food weight 0.03 are the Maze’s.',
+      'Real Physarum avoids light. A lamp in the middle releases a repellent that spreads and fades, so agents feel it before they reach the lit disc. Six foods lie around the lamp, and the colony joins them with tubes. At step 24,000 no tube lay in the bright part of the light, in 3 of 3 runs.',
+    strainRoles: ['Runs in thick tubes, starves without flow, flees light'],
+    why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. The lamp has the defaults too: a repellent with strength 0.05, and Light stops growth is 1. Both light rules are this app’s: Jones’ own light rule of 2012 makes the sensors of a lit agent weaker. No experiment gives a size, so the grid of 768 × 768 cells is this app’s choice.',
     // A repellent source is a rule of Jones (ADR 0044). To call the source light, and to let light stop growth
     // (ADR 0050), is this app's reading, so the scene runs on the extended model (ADR 0022).
-    settings: () => forager({ lattice: L384(), flowStrength: 2, lightStrength: 0.2 }),
+    ...moved('extended', [768, 768], () => forager({ lattice: L384(), flowStrength: 2, lightStrength: 0.2 })),
     // The start layout 'food' places the colony on the first food: the one at the left. The light comes after the food.
     env: [...ring(6, 0.33, 0.014, 180), { kind: 'light', at: [0, 0], r: 0.16 }],
     // Revision 0, until ADR 0064: the lamp alone, in a network of Jones' agents without growth and without the flow.
@@ -906,19 +923,19 @@ SCENES.push(
     name: 'Maze',
     group: 'mazes',
     source: 'Nakagaki et al. 2000',
-    summary: 'Food at both ends of a winding corridor: the network fills it, then one tube remains.',
+    summary: 'Plasm fills a winding corridor with food at both ends. Dead ends empty, and a net stays.',
     watch:
-      'The network first fills every corridor. The flow runs from food to food and passes the dead ends by. They starve and are empty after about 4,000 steps. One thick tube remains and pulls tight along a short route. Turn Flow in the tubes off to see Jones’ rules alone: many paths remain.',
+      'The maze starts full, and the plasm becomes a net. From about step 8,000 on, tubes without flow close. After 14,400 steps, 8 hours, the dead ends are almost empty, and after 24,000 they are empty. The main way stays near the shortest, with 3 to 8 loops beside it.',
     about:
-      'In 2000, Toshiyuki Nakagaki and colleagues let a real slime mold fill an agar maze and put food at two exits. It pulled out of the dead ends and kept tubes on short routes, in 5 of 19 runs on the shortest alone. Here, walls form a winding corridor with one route between two foods. The flow in the tubes does what the flow in the real one does: the tube that carries it stays and gets wider, and the dead ends starve.',
-    strainRoles: ['Jones’ contracting agent, drawn to food'],
-    why: 'Jones’ contracting setting with values chosen for this app: 12 % of cells hold an agent, sensor distance 7, food weight 0.03, a shrinkage of 0.0001 per agent and step, closed box edges, one agent per cell. Flow in the tubes is on: each food gives or takes a flux of 8, after the model of Tero et al. Walls block movement and sensing, so no agent follows a trail behind a wall.',
+      'In 2000, Toshiyuki Nakagaki and colleagues let a real slime mold fill an agar maze and put food at two exits. Its dead ends shrank within 4 hours, and it kept tubes on short routes, in 5 of 19 runs on the shortest alone. Here, walls form a winding corridor with one route between two foods. In 4 of 4 runs the dead ends were empty after 13 hours, but the net still had loops.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The model Slime mold, with the settings of Living dish. Plasm in a tube without flow goes back toward the food. The maze starts full, as in the experiment. The grid has 768 × 480 cells, 13 cells for 1 mm. So the route is about 86 mm long; those of the paper have 77 to 86 mm. A Supply reach of 1,900 cells is longer than every way in the maze.',
     figure: {
       href: 'https://www.nature.com/articles/35035159/figures/1',
       label: 'Fig. 1',
       note: 'free to view at Nature',
     },
-    settings: () =>
+    ...moved('extended', [768, 480], () =>
       jones(
         { sensorAngle: 45, rotationAngle: 45, sensorOffset: 7 },
         // Sensors that walls block are the owner's rule for the Maze, not Jones': the extended model (ADR 0020, 0022).
@@ -927,6 +944,7 @@ SCENES.push(
         // growth its dead ends empty about eight times later (ADR 0064), so it keeps these settings.
         { model: 'extended', density: 0.12, boundary: 'box', foodStrength: 0.03, shrink: 0.0001, flow: true },
       ),
+    ),
     env: [
       wall(-0.4, -0.5, -0.4, 0.2),
       wall(0, -0.2, 0, 0.5),
@@ -941,15 +959,15 @@ SCENES.push(
     id: 'foraging-maze',
     name: 'Foraging maze',
     group: 'mazes',
-    source: 'After Jones 2011 and 2017',
-    summary: 'A small colony on one food grows through the maze to the other food; then one tube stays.',
+    source: 'Made for this app',
+    summary: 'A colony on one food grows through the maze to the other food; then most tubes close.',
     watch:
-      'Fifty agents start on the bottom-right food. They divide at the thin edge and fill the corridors with a mesh. By step 5,000 it reaches the top-left food. Then the flow runs between the foods and the rest starves: one tube is left from about step 15,000. Hold Inoculate to start a colony.',
+      'The colony starts on the bottom-right food and fills the corridors with a net. By step 10,000 it reaches the top-left food. From about step 15,000 on, tubes without flow close. At step 30,000 a small net with loops joins the foods. Its way is often a detour, and a dead end can still hold plasm.',
     about:
-      'Jones lets his agents divide where the colony is thin and die where it is crowded (2011). A colony then grows from one food and forages, as a real slime mold does. Here, a small colony starts on one food of the maze and finds the other food by growth alone, as no scent reaches that far. Then the flow in the tubes keeps the tube between the two foods.',
-    strainRoles: ['Jones’ foraging agent, drawn to food'],
-    why: 'Growth and shrinkage with Jones’ values of 2011: a 9 × 9 window with 1 to 10 agents for growth, a 5 × 5 window with up to 20 for shrinkage, both every 3 steps. Sensor angle 22.5° and rotation angle 45° are Jones’ angles for foraging (2011, 2017). The maze, its foods, sensor distance 7, food weight 0.03 and the flow strength of 8 are the Maze’s. Capacity 0.25 leaves room for the colony.',
-    settings: () =>
+      'The walls and the foods are those of the Maze, but a small colony starts on one food. It finds the other one by growth: the smell of new food reaches about 300 cells, and the way has about 1,120. In 8 of 8 runs it joined both foods. The way that stayed was 1.07 to 1.44 times as long as the shortest, and only 1 of the 8 came within 10 %.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The model Slime mold, with the settings of Living dish. The walls, the foods, the grid of 768 × 480 cells and the Supply reach of 1,900 cells are those of the Maze. Only the start differs: a small colony on the bottom-right food. It spreads by Growth on the trail: new plasm comes to life where the colony has trail. The walls and the foods were chosen for this app.',
+    ...moved('extended', [768, 480], () =>
       jones(
         { sensorAngle: 22.5, rotationAngle: 45, sensorOffset: 7 },
         {
@@ -964,6 +982,7 @@ SCENES.push(
           flow: true,
         },
       ),
+    ),
     // The start layout 'food' places the colony on the first food: the bottom-right one.
     env: [
       wall(-0.4, -0.5, -0.4, 0.2),
@@ -980,14 +999,19 @@ SCENES.push(
     name: 'Snail maze',
     group: 'mazes',
     source: 'Made for this app',
-    summary: 'A spiral with one route: a colony grows in to the food in the middle, and one tube stays.',
+    summary: 'A spiral with one route: a colony grows in to the food, then the blind branches empty.',
     watch:
-      'The colony starts on the right food and fills every corridor. After about 9,000 steps it reaches the food in the middle. The flow then follows the one route, and the blind branches starve. From step 20,000 on they stay empty: no child is born where a tube starved. Short twigs still leave the tube.',
+      'The colony starts on the right food and fills every corridor. It needs 22,000 to 42,000 steps, 12 to 23 hours, to the food in the middle. Then the flow follows the one route, and the blind branches empty. At step 50,000, about 28 hours, one winding way with a few loops is left in most runs.',
     about:
-      'A maze like a snail shell: four ring corridors around a room in the middle. Each ring wall has one gap, on the right and on the left in turns, and a bar closes each corridor a quarter turn past the gap. So one route winds inward, every corridor has two blind branches, and the maze has no loop. The walls are this app’s design.',
-    strainRoles: ['Jones’ foraging agent, drawn to food'],
-    why: 'Growth and shrinkage with Jones’ values of 2011 and his foraging angles, as in the Foraging maze. Flow in the tubes is on with a strength of 8, the Maze’s. The grid has 384 × 384 cells on every screen, so the rings stay round. A corridor is 34 cells wide. Sensor distance 7 and food weight 0.03 are the Maze’s. Starved ground stays closed for about 160,000 steps; then the colony looks into a blind branch once more.',
-    settings: () => forager({ lattice: [SNAIL_MAZE.side, SNAIL_MAZE.side], boundary: 'box' }),
+      'A maze like a snail shell: four ring corridors around a room in the middle. Each ring wall has one gap, on the right and on the left in turns, and a bar closes each corridor a quarter turn past the gap. So one route winds inward, and every corridor has two blind branches. In 4 of 5 runs the colony joined both foods by step 50,000, in one it never came to the middle.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The model Slime mold, with the settings of Living dish. The grid has 936 × 936 cells, 13 cells for 1 mm. A Supply reach of 4,450 cells is longer than every way in the maze: the farthest blind end lies more than 3,200 cells from the first food.',
+    ...moved(
+      'extended',
+      [936, 936],
+      () => forager({ lattice: [SNAIL_MAZE.side, SNAIL_MAZE.side], boundary: 'box' }),
+      3263 / 936,
+    ),
     // The start layout 'food' places the colony on the first food: the one at the entrance.
     env: snailShapes(),
   },
@@ -996,15 +1020,19 @@ SCENES.push(
     name: 'Corn maze',
     group: 'mazes',
     source: 'Made for this app',
-    summary: 'A maze with six routes between two foods: the flow keeps a tube on the shortest one.',
+    summary: 'A maze with six routes between two foods: the plasm keeps the shortest one.',
     watch:
-      'The colony starts at the top left and reaches the food at the bottom right after about 3,500 steps, along several routes. From about step 5,000 only the shortest route carries flow. The other corridors starve and stay empty: no child is born where a tube starved. Short twigs still leave the tube.',
+      'The colony starts at the top left and fills the left and the bottom of the maze. By step 6,000 it reaches the food at the bottom right. From about step 14,000 on, tubes without flow close. At step 20,000 a net with loops lies along the shortest route, at step 40,000 one way with 0 to 3 loops.',
     about:
-      'A maze like one cut into a corn field: 12 × 8 rooms with dead ends and loops. Six routes join the entrance at the top left and the exit at the bottom right, and the longest is 1.47 times as long as the shortest. In the maze of Nakagaki et al. (2000) a real slime mold kept the shortest route alone in 5 of 19 runs, and a route 1 mm longer in 6. Here the flow keeps the shortest of the six routes.',
-    strainRoles: ['Jones’ foraging agent, drawn to food'],
-    why: 'Growth and shrinkage with Jones’ values of 2011 and his foraging angles. Flow in the tubes is on with a strength of 8, the Maze’s. The grid has 480 × 320 cells on every screen: rooms of 40 cells, corridors 34 cells wide. A seeded generator made the walls: a maze without loops, then 7 walls taken away. Sensor distance 7 and food weight 0.03 are the Maze’s.',
-    settings: () =>
-      forager({ lattice: [CORN_MAZE.cols * CORN_MAZE.room, CORN_MAZE.rows * CORN_MAZE.room], boundary: 'box' }),
+      'A maze like one cut into a corn field: 12 × 8 rooms with dead ends, loops and six routes between the foods, the longest 1.47 times as long as the shortest. In the maze of Nakagaki et al. (2000) a real slime mold kept the shortest alone in 5 of 19 runs. Here it stayed in 3 of 3 runs. From this start the upper right was still empty at step 10,000, so the colony had not tried every route.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The model Slime mold, with the settings of Living dish. The grid has 960 × 640 cells, 13 cells for 1 mm: rooms of 80 cells, corridors 68 cells wide. A seeded generator made the walls: a maze without loops, then 7 walls taken away. The Supply reach is 4,450 cells, because the farthest corner lies more than 3,200 cells from the first food.',
+    ...moved(
+      'extended',
+      [960, 640],
+      () => forager({ lattice: [CORN_MAZE.cols * CORN_MAZE.room, CORN_MAZE.rows * CORN_MAZE.room], boundary: 'box' }),
+      3266 / 960,
+    ),
     // The start layout 'food' places the colony on the first food: the one at the entrance.
     env: cornShapes(),
   },
@@ -1108,17 +1136,17 @@ SCENES.push(
     source: 'Tero et al. 2010, Fig. 1',
     summary: 'Food at 36 cities around Tokyo: a colony grows from Tokyo and joins them with tubes.',
     watch:
-      'The colony grows from Tokyo and reaches all 36 cities within about 2,000 steps, ten times as fast as the real one. Then the tubes without flow between cities starve. A network with loops around Tokyo Bay remains, as long as the organism’s. 48,000 steps stand for the 26 hours of the experiment.',
+      'The colony grows from Tokyo and reaches all 36 cities by step 2,000, about an hour. The real one took 11 to 16 hours, on a plate about 3.5 times as wide. At step 12,000 a fine net still covers the land. Then tubes without flow close. At step 46,800, 26 hours, a net with 32 or 33 loops was left.',
     about:
-      'In 2010, Atsushi Tero and colleagues put oat flakes on a plate where the cities around Tokyo lie, with the coast as its edge. A slime mold grew out from Tokyo and joined all flakes within 26 hours. Its network was about as short, as fast and as robust as the real railway. Here, Jones’ agents grow from Tokyo, and the flow in the tubes decides which tubes stay.',
-    strainRoles: ['Jones’ foraging agent, drawn to food'],
-    why: 'Growth and shrinkage with Jones’ values of 2011 let the colony grow from Tokyo. Flow in the tubes is on with a strength of 2.8: the network is then as long as the organism’s. Tokyo is seven foods, as in the model of the paper. The map has 512 × 512 cells on every screen, so north stays up. Sensor distance 7 and food weight 0.03 are the Maze’s. Stations: Wikidata. Coast: © OpenStreetMap contributors.',
+      'In 2010, Atsushi Tero and colleagues put oat flakes on a plate where the cities around Tokyo lie, with the coast as its edge. A slime mold grew out from Tokyo and joined all flakes within 26 hours. Its network was about as short, as fast and as robust as the real railway. The net of this scene is too long: 2.4 to 2.5 times the shortest tree between the cities, where the organism has 1.75.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. Tokyo is seven foods, as in the model of the paper. The map has 1024 × 1024 cells on every screen, so north stays up. At 13 cells to the millimetre that is 0.29 of the width of the real plate. Stations: Wikidata. Coast: © OpenStreetMap contributors.',
     figure: {
       href: 'https://doi.org/10.1126/science.1177894',
       label: 'Fig. 1',
       note: 'at Science, free to read after a free registration',
     },
-    settings: () => tokyo(),
+    ...moved('extended', [1024, 1024], () => tokyo()),
     // The start layout 'food' places the colony on the first food: the station of Tokyo.
     env: tokyoShapes(),
     rails: 'tokyo',
@@ -1135,7 +1163,7 @@ SCENES.push(
     about:
       'The slime mold avoids bright light. So Tero and colleagues lit the mountains and the lakes of their map, and its network kept to the low ground, more like the railway. Here the light lies on 51 squares of 9 × 10 km that are 200 m or more above the sea, and on Lake Kasumigaura. Every lit cell is equally bright; the mask of the paper has shades.',
     strainRoles: ['Jones’ foraging agent, drawn to food, flees light'],
-    why: 'The settings of the scene Tokyo rail network, with the app’s Light strength of 0.05 and Light stops growth at 1, the defaults. Without the growth rule a sixth of the young network lay on lit ground, with it a thirtieth; a value of 0.5 changed little. Both light rules are this app’s, not rules of the paper. Elevations: SRTM (NASA and USGS). Lake Kasumigaura and coast: © OpenStreetMap contributors. Stations: Wikidata.',
+    why: 'The settings of the scene Tokyo rail network on Extended, with Light strength 0.05 and Light stops growth at 1, the defaults. Without the growth rule a sixth of the young network lay on lit ground, with it a thirtieth; a value of 0.5 changed little. Both light rules are this app’s, not rules of the paper. Elevations: SRTM (NASA and USGS). Lake Kasumigaura and coast: © OpenStreetMap contributors. Stations: Wikidata.',
     figure: {
       href: 'https://doi.org/10.1126/science.1177894',
       label: 'Fig. 2B',
@@ -1156,12 +1184,12 @@ SCENES.push(
     source: 'Made for this app',
     summary: 'Food in the middle and on a ring: a colony grows out and joins all nine with tubes.',
     watch:
-      'The colony grows out from the middle food as a mesh and covers all nine foods within about 2,000 steps. Then the flow thins the mesh, and the tubes that carry no flow between foods starve. A network with loops remains between the foods. It thins slowly, over 10,000 steps and more.',
+      'The colony grows out from the middle food and covers all nine foods by step 2,000. At step 12,000 a fine net still fills the dish. By step 24,000 it has left the rim, with 50 and 59 loops in two runs. Then it thins slowly: at step 54,000, 30 hours, 14 and 17 loops were left.',
     about:
-      'Nine food sources: one in the middle and eight on a ring around it. A small colony starts on the middle food and grows with Jones’ rule. The flow in the tubes then keeps the tubes that carry flow between foods, and the others starve. A network with loops remains.',
-    strainRoles: ['Jones’ foraging agent, drawn to food'],
-    why: 'Growth and shrinkage with Jones’ values of 2011 and his foraging angles. Flow in the tubes is on with a strength of 2. The dish has 384 × 384 cells on every screen. Sensor distance 7 and food weight 0.03 are the Maze’s. The middle food and the ring are this app’s choice: they show which links the flow keeps.',
-    settings: () => forager({ lattice: L384(), flowStrength: 2 }),
+      'Nine food sources: one in the middle and eight on a ring around it. A small colony starts on the middle food and grows on its own trail. The flow runs from food to food: tubes with flow stay, and the others close. The net that is left joins all nine foods, but it is 2.3 and 2.6 times as long as the shortest tree between them.',
+    strainRoles: ['Runs in thick tubes, starves without flow'],
+    why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. No experiment gives a size, so the grid of 768 × 768 cells is this app’s choice. So are the middle food and the ring: they show which links the flow keeps.',
+    ...moved('extended', [768, 768], () => forager({ lattice: L384(), flowStrength: 2 })),
     // The start layout 'food' places the colony on the first food: the one in the middle.
     env: [food(0, 0, 0.014), ...ring(8, 0.3, 0.014)],
   },
@@ -1176,7 +1204,7 @@ SCENES.push(
     about:
       'Ten food sources in a dish, and two strains that flee each other’s trail. Each strain is a slime mold of its own and has its own flow: its flux runs only through its own tubes, between the foods that it covers. So each strain keeps the tubes that it needs, and the two networks lie side by side.',
     strainRoles: ['Starts on the food at the bottom left', 'The same settings as A, starts at the right'],
-    why: 'Jones’ foraging agent with growth and shrinkage, twice. A weight of −1 on the other strain’s trail keeps the tubes apart. The start layout puts each strain on a food of its own. Flow in the tubes is on with a strength of 2 for each strain. The dish has 384 × 384 cells on every screen. Sensor distance 7 and food weight 0.03 are the Maze’s.',
+    why: 'Jones’ foraging agent with growth and shrinkage, twice. A weight of −1 on the other strain’s trail keeps the tubes apart. The start layout puts each strain on a food of its own. Flow in the tubes is on with a strength of 2 for each strain. The dish has 384 × 384 cells on every screen. Sensor distance 7 and food weight 0.03 are those of the Maze on Extended.',
     settings: () => forager({ lattice: L384(), flowStrength: 2 }, 2),
     // The start layout 'food' places strain A on the first food and strain B on the second, at opposite sides.
     env: [
@@ -1203,7 +1231,7 @@ SCENES.push(
     about:
       'The map of the scene Tokyo rail network, with two strains that flee each other’s trail. Each strain is a slime mold of its own and has its own flow, so each keeps the tubes that carry its own flow between cities. The experiment of Tero and colleagues had one slime mold. This scene is this app’s question of what two rivals build.',
     strainRoles: ['Starts at Tokyo station', 'The same settings as A, starts at Utsunomiya'],
-    why: 'The settings of the scene Tokyo rail network, twice: Jones’ foraging agent with growth and shrinkage, and Flow in the tubes with a strength of 2.8 for each strain. A weight of −1 on the other strain’s trail keeps the tubes apart. The start layout puts strain A on Tokyo and strain B on Utsunomiya. The map has 512 × 512 cells. Stations: Wikidata. Coast: © OpenStreetMap contributors.',
+    why: 'The settings of Tokyo rail network on Extended, twice: Jones’ foraging agent with growth and shrinkage, and Flow in the tubes with a strength of 2.8 for each strain. A weight of −1 on the other strain’s trail keeps the tubes apart. The start layout puts strain A on Tokyo and strain B on Utsunomiya. The map has 512 × 512 cells. Stations: Wikidata. Coast: © OpenStreetMap contributors.',
     settings: () => forager({ lattice: [512, 512], flowStrength: 2.8 }, 2),
     // The start layout 'food' places strain A on the first food and strain B on the second.
     env: tokyoShapes(['Tokyo', 'Utsunomiya']),
@@ -1215,14 +1243,14 @@ SCENES.push(
     name: 'Y-maze with slime',
     group: 'signals',
     source: 'Reid et al. 2012',
-    summary: 'Slime on one arm of a Y-maze: like the slime mold, the colony takes the other arm.',
+    summary: 'Slime on one arm of a Y-maze: the colony reaches the food on the other arm first.',
     watch:
-      'The colony starts on the base, without food, and pushes its ground open into both arms. Its front takes 40 times less flux on the slime, so the plasm streams into the blank arm. It reaches the food there after about 3,400 steps, close to 2 hours, and the food on the slime about 1,700 steps later.',
+      'The colony starts on the base, without food, and grows into both arms. The slime repels it, so it is faster in the blank arm. It reaches the food there after about 1,430 steps, 48 minutes, and the food on the slime about 150 steps later. So it does not leave out the arm with slime.',
     about:
-      'Reid and colleagues set a slime mold on the base of a Y-maze with food at the end of each arm. With slime on one arm, 39 of 40 chose the arm without slime. The growth front of this app takes less flux where only slime lies around it, so the colony grows into the blank arm: in 40 of 40 runs it reached that food first.',
-    strainRoles: ['Jones’ foraging agent, starts on the base without food'],
-    why: 'Jones’ foraging agent with growth and shrinkage, Flow in the tubes with a strength of 8, and the rules of the growth front with a drift of 1.5. The maze has the paper’s sizes at 0.54 mm per cell, on 129 × 90 cells: a base of 1 cm² and arms of 4 cm. Their width of 1 cm and their angle of 45° are this app’s. The slime is new at the start; the paper’s was 8 to 12 hours old.',
-    settings: yMazeSettings,
+      'Reid and colleagues set a slime mold on the base of a Y-maze with food at the end of each arm. With slime on one arm, 39 of 40 chose the arm without slime. Here the colony reached the food of that arm first in 40 of 40 runs. But it is too fast: at 1 to 3 cm per hour, the speed of a real front, the way takes 1.3 to 4 hours.',
+    strainRoles: ['Starts on the base without food, flees slime'],
+    why: 'The model Slime mold, with the settings of Living dish. With Slime repels at 0.08 a repellent spreads from the slime, an invention of this app. The maze has the paper’s sizes at 13 cells per mm, on 903 × 630 cells: a base of 1 cm² and arms of 4 cm. Their width of 1 cm and their angle of 45° are this app’s. The slime is new at the start; the paper’s was 8 to 12 hours old.',
+    ...moved('extended', [903, 630], yMazeSettings),
     // The start layout 'food' places the colony on the start spot: the middle of the base. The foods follow, the left
     // one first, then the walls, the slime of the left arm and its film.
     env: [Y.startShape, ...Y.shapes(['left']), ...Y.film(['left'])],
@@ -1232,14 +1260,14 @@ SCENES.push(
     name: 'Y-maze, both slimed',
     group: 'signals',
     source: 'Reid et al. 2012',
-    summary: 'Slime on both arms of a Y-maze: the colony takes either arm, and a little later.',
+    summary: 'Slime on both arms of a Y-maze: no arm is the better choice.',
     watch:
-      'As in the Y-maze with slime, but both arms have slime, and only the base is fresh. The front takes as little flux in each arm, so neither arm wins. The colony reaches the first food after about 3,600 steps, 6 % later than without slime, and the other food soon after.',
+      'As in the Y-maze with slime, but both arms have slime, and only the base is fresh. The colony grows into both arms. The slime repels it in the same way in each arm, so either food can be the first one.',
     about:
-      'Reid and colleagues also put slime on both arms of the Y-maze: their slime molds then showed no preference. The front of this app takes as little flux in each arm, so in 40 runs the colony reached the left food first 20 times and the right one 20 times.',
-    strainRoles: ['Jones’ foraging agent, starts on the base without food'],
-    why: 'The settings of the Y-maze with slime: Jones’ foraging agent with growth and shrinkage, Flow in the tubes with a strength of 8, and the rules of the growth front with a drift of 1.5, on 129 × 90 cells at 0.54 mm per cell. Slime lies on the own part of each arm, beyond the cells that the two arms share. It is new at the start.',
-    settings: yMazeSettings,
+      'Reid and colleagues also put slime on both arms of the Y-maze: their slime molds then showed no preference. Here the colony reached the left food first in 23 of 40 runs and the right one in 17. That can be chance.',
+    strainRoles: ['Starts on the base without food, flees slime'],
+    why: 'The settings of the Y-maze with slime, on the same 903 × 630 cells at 13 cells per mm. Slime lies on the own part of each arm, beyond the cells that the two arms share. It is new at the start. Every cell with slime gives off the same amount of repellent.',
+    ...moved('extended', [903, 630], yMazeSettings),
     // As the Y-maze with slime on one arm, with the slime and the film on both arms.
     env: [Y.startShape, ...Y.shapes(['left', 'right']), ...Y.film(['left', 'right'])],
   },
@@ -1250,12 +1278,12 @@ SCENES.push(
     source: 'Reid et al. 2012',
     summary: 'A Y-maze without slime: the control, in which the colony has no cue for an arm.',
     watch:
-      'The colony starts on the base, without food, and grows into both arms at once. It reaches the first food after about 3,400 steps, close to 2 hours, and the other food about 170 steps later.',
+      'The colony starts on the base, without food, and grows into both arms. Both arms are equally long and both are blank, so either food can be the first one.',
     about:
-      'The control of Reid and colleagues: the same Y-maze without slime. Here the colony has nothing to choose by: in 140 runs it reached the left food first 66 times and the right one 74 times, which a binomial test does not tell from chance (p 0.55).',
-    strainRoles: ['Jones’ foraging agent, starts on the base without food'],
-    why: 'The settings of the Y-maze with slime, on the same 129 × 90 cells at 0.54 mm per cell: Jones’ foraging agent with growth and shrinkage, Flow in the tubes with a strength of 8, and the rules of the growth front with a drift of 1.5. No cell has slime.',
-    settings: yMazeSettings,
+      'The control of Reid and colleagues: the same Y-maze without slime. Here the colony has nothing to choose by. It reached the left food first in 23 of 40 runs and the right one in 17. That can be chance.',
+    strainRoles: ['Starts on the base without food'],
+    why: 'The settings of the Y-maze with slime, on the same 903 × 630 cells at 13 cells per mm. No cell has slime at the start. The colony itself leaves slime where it was.',
+    ...moved('extended', [903, 630], yMazeSettings),
     // As the Y-maze with slime on one arm, without slime.
     env: [Y.startShape, ...Y.shapes([])],
   },
@@ -1264,14 +1292,14 @@ SCENES.push(
     name: 'Slime everywhere',
     group: 'signals',
     source: 'Reid et al. 2012',
-    summary: 'A dish coated with slime: the colony grows to the glucose as fast as on blank agar.',
+    summary: 'A dish coated with slime: the colony still grows across it to the glucose.',
     watch:
-      'The colony starts at the top of the dish, on slime like all of its ground, and pushes its ground open on all sides. Every part of its front lies on slime, so each takes the share of the flux that it takes on blank agar. It reaches the glucose after about 11,500 steps, 6.4 hours, as without slime.',
+      'The colony starts at the top of the dish, on slime like all of its ground. It spreads as a net with thick heads at its front. After about 3,700 steps, 2 hours, the first arm reaches the glucose. By then the net fills more than half of the dish.',
     about:
-      'Reid and colleagues coated the agar of a dish with slime and let a slime mold find a well of glucose. Without a trap the slime changed neither the time to the glucose, nor the way, nor the speed. The growth front of this app takes less flux on slime only where other parts of it lie near fresh ground, so the dish full of slime grows as a blank one: in 10 runs the colony took as long to the glucose as without slime.',
-    strainRoles: ['Jones’ foraging agent, starts at the top, drawn to food'],
-    why: 'Jones’ foraging agent with growth and shrinkage, Flow in the tubes with a strength of 8, and the rules of the growth front with a drift of 1.5. The dish is 8.6 cm wide at 0.54 mm per cell, on 169 × 169 cells, and its food is a well of glucose 5 mm wide. The start and the well lie 1 cm inside the rim, at the top and at the bottom: this app’s choice. The slime covers the dish and is new at the start.',
-    settings: () => forager({ lattice: [SLIME_DISH.side, SLIME_DISH.side], territory: true }),
+      'Reid and colleagues coated the agar of a dish with slime and let a slime mold find a well of glucose. Without a trap the slime changed neither the time to the glucose, nor the way, nor the speed. Here the colony reached the glucose in 3 of 3 runs, at about 3 cm per hour; a real front makes 1 to 3. On a blank dish it was 14 % faster, so here the slime costs some time.',
+    strainRoles: ['Starts at the top, drawn to food'],
+    why: 'The model Slime mold, with the settings of Living dish. Slime repels the plasm, but where all ground has slime the repellent is even and turns no agent. The dish is 8.6 cm wide at 13 cells per mm, on 1183 × 1183 cells, and its food is a well of glucose 5 mm wide. The start and the well lie 1 cm inside the rim: this app’s choice. The slime is new at the start.',
+    ...moved('extended', [1183, 1183], () => forager({ lattice: [SLIME_DISH.side, SLIME_DISH.side], territory: true })),
     // The start layout 'food' places the colony on the start spot at the top, not on the glucose.
     env: slimeDishShapes(),
   },
@@ -1467,7 +1495,7 @@ SCENES.push(
     watch:
       'Thick heads push out of the drop. By step 1,250 one net joins all nine foods, and by step 1,500 it fills the dish. From about step 10,000 on, tubes without flow close one by one. By step 24,000 curved veins join the foods. Add a food beside the net: an arm grows to it.',
     about:
-      'This scene joins the two worlds of the app: agents share cells as in Closed rim, and the colony grows, has flow and avoids its own slime. As in the real slime mold, a tube without flow empties toward the food and closes, and the part of the net nearest to new food grows to it. The smell of new food, growth on its own trail, the way of starved plasm and the time until a tube closes are inventions of this app.',
+      'The model Slime mold in an open dish: agents share cells as in Closed rim, and the colony grows, has flow and avoids its own slime. As in the real slime mold, a tube without flow empties toward the food and closes, and the part of the net nearest to new food grows to it. The smell of new food, growth on its own trail, the way of starved plasm and the time until a tube closes are inventions of this app.',
     strainRoles: ['Runs in thick tubes, starves without flow'],
     why: 'The strain and the look of Closed rim. A Growth on the trail of 0.01 fills the dish, and the maze still loses its dead ends. With a Slime repels of 0.08, 40 of 40 colonies in a Y-maze took the arm without slime first; of the real ones 39 of 40 did. A Supply reach of 2,200 cells is longer than every way in the dish. Capacity 1.68, Flow strength 24 and the grid are those of the runs that chose the rules.',
     settings: () =>
@@ -1754,12 +1782,19 @@ function mapScene(group: 'cities' | 'countries', t: MapText): Preset {
     group,
     source: 'After Tero et al. 2010',
     summary: `Food at ${String(places)} places around ${t.area}: a colony grows from there and joins them.`,
-    watch: `The colony grows out from ${hubName} until it covers the map. Then the tubes without flow between places starve, and a network remains. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`,
+    watch:
+      group === 'cities'
+        ? `The colony grows out from ${hubName} until it covers the map. Then tubes without flow close. At step 46,800, 26 hours, a net with many loops is left. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`
+        : `The colony grows out from ${hubName} until it covers the map. Then the tubes without flow between places starve, and a network remains. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`,
     about: `In 2010, Atsushi Tero and colleagues fed a slime mold where the cities around Tokyo lie, and it built a network much like the railway. This scene asks the same of ${t.of ?? t.name}: food at ${t.places}. ${t.hub}`,
-    strainRoles: ['Jones’ foraging agent, drawn to food'],
-    why: `The settings of the scene Tokyo rail network: Jones’ agents with growth and shrinkage, and Flow in the tubes with a strength of 2.8. The map is ${km(across)} km across on ${String(map.grid)} × ${String(map.grid)} cells, ${km(cell)} km per cell. The places are the largest by population, each at its main station where it has one, at least ${km(map.spacing * map.kmPerUnit)} km apart. ${t.sources}`,
+    strainRoles: [
+      group === 'cities' ? 'Runs in thick tubes, starves without flow' : 'Jones’ foraging agent, drawn to food',
+    ],
+    why: `${group === 'cities' ? 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ.' : 'The settings of Tokyo rail network on Extended: Jones’ agents with growth and shrinkage, and Flow in the tubes with a strength of 2.8.'} The map is ${km(across)} km across on ${String(map.grid)} × ${String(map.grid)} cells, ${km(cell)} km per cell. The places are the largest by population, each at its main station where it has one, at least ${km(map.spacing * map.kmPerUnit)} km apart. ${t.sources}`,
     // A grid of 1024 cells keeps the tubes thin beside the map (owner, 2026-12-20).
-    settings: () => tokyo({ lattice: [map.grid, map.grid] }),
+    ...(group === 'cities'
+      ? moved('extended', [map.grid, map.grid], () => tokyo({ lattice: [map.grid, map.grid] }))
+      : { settings: () => tokyo({ lattice: [map.grid, map.grid] }) }),
     // The start layout 'food' places the colony on the first food: the hub.
     env: mapShapes(map),
     rails: map.id,
@@ -1965,10 +2000,13 @@ export const gridText = (s: Pick<Settings, 'lattice' | 'resolution'>) =>
 /**
  * Whether the lattice of a scene is the lattice of a figure of Jones 2010 (ADR 0026). Every other scene with a lattice
  * has a grid of its own: this app's choice, or the lattice of another paper. The texts about the grid name Jones and
- * his figure only for a scene of the first kind (ADR 0064).
+ * his figure only for a scene of the first kind (ADR 0064). A scene that moved from Jones has his lattice in its version
+ * on Jones (ADR 0147).
  */
 export const figureLattice = (p: Preset | undefined): boolean =>
-  p !== undefined && !p.derived && sourceKind(p) === 'jones';
+  p !== undefined &&
+  !p.derived &&
+  (sourceKind(p) === 'jones' || (p.earlier?.jones !== undefined && ruleSet(p.settings()) === 'jones'));
 
 /** What the grid choice writes behind the lattice of the scene: `figure` as figureLattice() gives it. */
 export const latticeOrigin = (figure: boolean) => (figure ? ', as in the paper' : ', the scene’s grid');
@@ -1997,7 +2035,7 @@ export function latticeLostNotice(
 }
 
 export type SourceKind =
-  'jones' | 'fogleman' | 'nakagaki' | 'tero' | 'later' | 'coarsening' | 'tsuda' | 'voronoi' | 'reid' | 'gates' | 'app';
+  'jones' | 'fogleman' | 'nakagaki' | 'tero' | 'coarsening' | 'tsuda' | 'voronoi' | 'reid' | 'gates' | 'app';
 
 /** What the link to the figure of a scene leads to: the slime gate takes the idea of its paper, not the plan (ADR 0121). */
 export const figureLead = (p: Preset): string =>
@@ -2009,7 +2047,6 @@ export function sourceKind(p: Preset): SourceKind {
   if (p.source.startsWith('Fogleman 2020')) return 'fogleman';
   if (p.source.startsWith('Nakagaki')) return 'nakagaki';
   if (p.source.startsWith('Tero')) return 'tero';
-  if (p.source.startsWith('After Jones')) return 'later';
   if (p.source.startsWith('Baumgarten')) return 'coarsening';
   if (p.source.startsWith('Tsuda')) return 'tsuda';
   if (p.source.startsWith('Reid')) return 'reid';
@@ -2029,15 +2066,17 @@ export function sourceText(p: Preset): string {
     case 'fogleman':
       return 'Fogleman 2020 is Michael Fogleman’s version of the model, written in Go, with several species that follow or flee each other’s trails. This scene uses one of the settings he saved in his code (MIT license).';
     case 'nakagaki':
+      if (p.source === 'Nakagaki et al. 2007')
+        return 'Nakagaki and colleagues, Physical Review Letters 99: 068104 (2007): a starved slime mold gathers on two foods and keeps a tube between them. This scene stages that idea with the two foods of Fig. 18 of Jones 2010. Its settings are those of this app’s own model. The flow in the tubes is built from the model of Tero, Kobayashi and Nakagaki (2007).';
+      if (p.source === 'Nakagaki et al. 2004')
+        return `Nakagaki and colleagues, Proceedings of the Royal Society B 271: 2305 (2004): the net of a real slime mold between several foods thins over 6 to 13 hours. This scene stages that idea with the foods of ${p.id === 'steiner' ? 'Fig. 19' : 'Fig. 21'} of Jones 2010. Its settings are those of this app’s own model.`;
       return 'Nakagaki, Yamada and Tóth, Nature 407: 470 (2000): a real slime mold left the dead ends of a maze and kept tubes on short ways between two foods. This scene stages that idea; its settings were chosen for this app. The flow in the tubes is built from the model of Tero, Kobayashi and Nakagaki (2007), on the cells of the grid.';
     case 'tero': {
       // "Fig. 1": the runs without light; "Fig. 2B": the runs with light on the mountains and the lakes.
       const figure = p.source.slice('Tero et al. 2010, '.length);
       const runs = figure === 'Fig. 1' ? `the experiment of ${figure}` : `the runs with light of ${figure}`;
-      return `Tero and colleagues, Science 327: 439 (2010): a real slime mold, fed where 36 cities around Tokyo lie, built a network much like the rail system. This scene rebuilds ${runs}. The flow in the tubes is built from the model of the paper, on the grid’s cells; the agents and their growth are Jones’. The paper gives no positions: the cities are fitted to its figures.`;
+      return `Tero and colleagues, Science 327: 439 (2010): a real slime mold, fed where 36 cities around Tokyo lie, built a network much like the rail system. This scene rebuilds ${runs}. The flow in the tubes is built from the model of the paper, on the grid’s cells; the agents and their growth are this app’s. The paper gives no positions: the cities are fitted to its figures.`;
     }
-    case 'later':
-      return 'Jones’ later papers (Natural Computing 2011; Jones, Mayne and Adamatzky 2017) let the population grow and shrink, and they forage with a sensor angle of 22.5°. This scene uses their rule and values in this app’s maze. The maze, its foods and the other values were chosen for this app.';
     case 'coarsening':
       return 'Baumgarten, Jones and Hauser, Acta Physica Polonica B 46: 1201 (2015), watched the vein network of a real slime mold coarsen and ran Jones’ model, with growth and shrinkage, for a comparison. This scene uses the settings of the model of the paper, on its lattice of 400\u00a0×\u00a0400 cells on every screen.';
     case 'tsuda':
@@ -2050,7 +2089,7 @@ export function sourceText(p: Preset): string {
         'y-maze-both': 'their Y-maze with slime on both arms',
         'y-maze-blank': 'their Y-maze without slime',
       };
-      return `Reid, Latty, Dussutour and Beekman, PNAS 109: 17490 (2012): a real slime mold avoids ground with its own slime, and it uses the slime as a memory to find its way out of a trap. This scene rebuilds ${what[p.id] ?? 'their dish without the trap'}, at 0.54 mm per cell. The agents, their growth, the flow in the tubes and the rules of the growth front are this app’s: its front takes less flux on slime.`;
+      return `Reid, Latty, Dussutour and Beekman, PNAS 109: 17490 (2012): a real slime mold avoids ground with its own slime, and it uses the slime as a memory to find its way out of a trap. This scene rebuilds ${what[p.id] ?? 'their dish without the trap'}, at 0.077 mm per cell. The rules of the model are this app’s: a repellent spreads from the slime, and the agents flee it.`;
     }
     case 'gates':
       return 'Jones and Adamatzky, BioSystems 101: 51 (2010, arXiv:1005.2303), let the agents of Jones’ model grow through channels to food and read AND and OR from the foods that they reach. This scene takes the idea and the two outputs. The plan, the settings and the two strains are our own: with the plan of the paper the row with both inputs was right less often.';
