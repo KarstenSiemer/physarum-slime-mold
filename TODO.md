@@ -667,8 +667,12 @@ mold" above).
    - Repair: the contest of veins of point 1 weighs resistance, so length counts in it. Then a run over 20 seeds.
 6. [ ] **New arms in Shortest path are too thick.**
    - Measured: 0.73 to 0.88 mm at half height, the old limbs 0.61 to 0.73 (organism 0.3 to 0.7; 8 runs). The edge of the arm is still a little rough 10,000 steps after the food. In the dish the arms are right: 0.35 to 0.65 mm.
-   - Cause: no plasm gets lost, and the foods hold little of it, so it stays in the few tubes that are left. Our foods are 1.6 mm wide, real ones 4 to 10 mm.
-   - Repair: a food stores plasm by its area, and foods have their real size. Measure first how much plasm lies on a food in the organism.
+   - Cause: too much plasm in the tube. No plasm gets lost, and the foods hold little of it, so it stays in the few tubes that are left. Tested on 2027-01-01 with less plasm (Density and Capacity 1.2 and
+     1.68 as today, then both 0.6, 0.3 and 0.12; seeds 122 to 125, a new food at step 40,000): at step 50,000 the new arm is 0.86, 0.70, 0.64 and 0.43 mm wide, with about 35, 14, 8 and 3 agents per tube cell.
+   - The organism keeps almost all of its plasm on the foods, and the amount goes with their area and strength (Nakagaki et al. 2007, two papers; the one with the area we know only from its abstract). No source
+     that we found gives a share in percent. Our foods are 1.6 mm wide. Foods of 4 mm with a layer of 0.2 to 0.3 mm would hold about 7 % of the plasm, and foods of 10 mm about 45 %.
+   - Repair: a food stores plasm by its area and strength, in every scene. Shortest path and Steiner tree get foods of the real size at the rim of the dish, as in Nakagaki et al. 2004. Less plasm in these scenes
+     alone would hide the fault. Checks: two large foods leave fewer ways than two small ones, and a sheet empties into a food within 6 to 15 h (Akita et al. 2017).
 7. [ ] **A net without food does not get coarser** (Coarsening network, Slime everywhere). The app had this fault before.
    - Measured: 386 thousand tube cells at step 6,000, 386 thousand at step 24,000 and 383 thousand at step 50,000 (one seed). The number should fall.
    - Cause: without two foods no flux runs, so no tube wins and none starves.
