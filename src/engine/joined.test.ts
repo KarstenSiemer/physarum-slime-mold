@@ -216,7 +216,7 @@ describe('the joined rules (ADR 0133)', () => {
     expect(new Set(off.map(({ id }) => id.split(',')[0])).size).toBeGreaterThan(50);
     // Every other scene is of Slime mold, and has the rules.
     const moved = PRESETS.filter((p) => p.settings().trailGrowth > 0);
-    expect(moved).toHaveLength(23);
+    expect(moved).toHaveLength(25);
     for (const p of moved)
       expect(agentRules(p.settings()), p.id).toEqual(expect.arrayContaining(['SUPPLY', 'TRAIL', 'BACK']));
   });

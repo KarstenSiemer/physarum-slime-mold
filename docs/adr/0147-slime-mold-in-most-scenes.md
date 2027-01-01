@@ -4,6 +4,7 @@
   the default in every scene where it works. An agent chose the scenes, their grids and the rule for the reach, under
   the owner's delegation of 2026-11-12.
 - Date: 2027-01-01
+- Extended by [ADR 0149](0149-germany-and-the-usa-on-slime-mold.md) (2027-01-01): Germany and the USA run on Slime mold.
 - Extended by [ADR 0148](0148-the-app-opens-with-living-dish.md) (2027-01-01): Living dish is the start scene.
 - Extends [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (a scene that moves keeps its version of
   before), [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (the rules, and the first runs),

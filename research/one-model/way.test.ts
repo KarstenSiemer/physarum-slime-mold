@@ -20,7 +20,7 @@ function longestWay({ env = [], settings }: Preset) {
 }
 
 describe('a scene on Slime mold', () => {
-  it('is one of the 23 that ADR 0147 names', () => {
+  it('is one of the 25 that ADR 0147 and ADR 0149 name', () => {
     expect(scenes.map((p) => p.id).sort()).toMatchInlineSnapshot(`
       [
         "city-beijing",
@@ -32,6 +32,8 @@ describe('a scene on Slime mold', () => {
         "city-rome",
         "city-seoul",
         "corn-maze",
+        "country-germany",
+        "country-usa",
         "food-ring",
         "foraging-maze",
         "light",

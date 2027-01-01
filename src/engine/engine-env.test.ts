@@ -1999,7 +1999,7 @@ describe('the memory fit of a lattice with the joined rules', () => {
 
   it('has the lattice of every scene of Slime mold in its list', () => {
     const scenes = PRESETS.map((p) => p.settings()).filter((s) => ruleSet(s) === 'joined');
-    expect(scenes).toHaveLength(23);
+    expect(scenes).toHaveLength(25);
     for (const s of scenes) expect(lattices).toContainEqual(s.lattice);
   });
 

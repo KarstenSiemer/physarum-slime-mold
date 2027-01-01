@@ -12357,6 +12357,14 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'src/model/presets.test.ts',
   ],
   [
+    'VM31 presets.ts: Japan runs on Slime mold too, where its land is too narrow for the tubes',
+    'src/model/presets.ts',
+    'const joined = map !== JAPAN;',
+    'const joined = true;',
+    '',
+    'src/model/presets.test.ts',
+  ],
+  [
     'LF8 state.svelte.ts: the way back is the lattice that did not hold either',
     'src/ui/state.svelte.ts',
     'if (!bases.some(([b]) => b === base))',

@@ -158,7 +158,7 @@
         tubes with little flow fade. In experiments it kept tubes on short ways through a maze (Nakagaki 2000) and built
         a network like the Tokyo rail system (Tero 2010). Jones’ model has no flow. The models Slime mold and Extended
         can have one: with Flow in the tubes, a tube that carries flow between foods stays, and the others starve. All
-        scenes on Slime mold use it, and so do Tokyo with light, the Crown of veins and the maps of countries. In Rival
+        scenes on Slime mold use it, and so do Tokyo with light, the Crown of veins and the map of Japan. In Rival
         networks and Tokyo, two networks, two strains each have a flow of their own.
       </p>
       <p>
@@ -242,12 +242,12 @@
         detour, between many foods it keeps too many tubes, and the nets of two strains lie on each other.
         <strong>Extended</strong> has every other rule as a switch, to try things: Jones’ rules and the additions of
         this app. <strong>Jones</strong> has only the rules that Jeff Jones published. Most scenes that ask what the organism
-        does start with Slime mold. The scenes with several strains, Tokyo with light, the Crown of veins, the countries,
-        the circuits and the looks start with Extended. The patterns of Jones, the Coarsening network, the Voronoi diagram
-        and Electrotaxis start with Jones. You can change the model in every scene. All settings then change with it, so that
-        the scene runs on the model. A scene that moved to Slime mold has its settings of before for one of the other models.
-        For the rest the app makes them from those of the scene. Such a version can show less than the scene was made for,
-        and the card of the scene says so.
+        does start with Slime mold. The scenes with several strains, Tokyo with light, the Crown of veins, Japan, the circuits
+        and the looks start with Extended. The patterns of Jones, the Coarsening network, the Voronoi diagram and Electrotaxis
+        start with Jones. You can change the model in every scene. All settings then change with it, so that the scene runs
+        on the model. A scene that moved to Slime mold has its settings of before for one of the other models. For the rest
+        the app makes them from those of the scene. Such a version can show less than the scene was made for, and the card
+        of the scene says so.
       </p>
       <p>
         In the Jones model, one strain follows its own trail, or flees it as in Jones’ Turing patterns. One agent fits

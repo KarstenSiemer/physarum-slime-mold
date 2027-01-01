@@ -14,7 +14,7 @@ here too (ADR 0030). The rules of the model are in
 
 This file keeps the two apart. Most of the app's measurements answer question 1. Few answer question 2.
 
-**Which model a number is of.** Since [ADR 0147](adr/0147-slime-mold-in-most-scenes.md) 23 of the 53 scenes start on
+**Which model a number is of.** Since [ADR 0147](adr/0147-slime-mold-in-most-scenes.md) and ADR 0149 25 of the 53 scenes start on
 Slime mold. A line that starts with "On Slime mold" has the numbers of these scenes as they are today, and so have the
 lines that name ADR 0133, ADR 0134 or ADR 0143. Every other number of the Maze, the Foraging maze, the Corn maze, Tokyo,
 Food ring, Fleeing light, the Y-maze and Slime everywhere is of their version on Extended, and every other number of

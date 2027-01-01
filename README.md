@@ -26,7 +26,7 @@ the Gel style, Show slime, and the tubes drawn by their flow._
   the scene ([ADR 0118](docs/adr/0118-presets-of-single-strains.md)).
 - Choose one of **three models** in every scene. **Slime mold** is this app's own model of the
   organism: agents share cells, the colony grows on its trail (an invention of this app), the flow
-  chooses its tubes, and it turns away from its own slime. 23 of the 53 scenes start with it, such as
+  chooses its tubes, and it turns away from its own slime. 25 of the 53 scenes start with it, such as
   the Maze, Tokyo and the cities. Scenes with several strains do not: their nets would lie on each
   other. **Extended** has every other rule as a switch. **Jones** has only the rules that Jeff Jones
   published ([ADR 0138](docs/adr/0138-one-default-model-and-versions-of-a-scene.md)).

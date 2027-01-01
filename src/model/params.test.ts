@@ -806,7 +806,7 @@ describe('the rules of shared cells', () => {
     const rim = (p: Preset) => ['closed-rim', 'siege'].includes(p.id) || ruleSet(p.settings()) === 'joined';
     const ids = (of: (p: Preset) => boolean) => PRESETS.filter(of).map((p) => p.id);
     expect(ids((p) => thickOn(p.settings()) && crowdOn(p.settings()))).toEqual(ids(rim));
-    expect(ids(rim)).toHaveLength(25);
+    expect(ids(rim)).toHaveLength(27);
     for (const p of SCENES.filter((x) => !rim(x)))
       for (const s of [p.settings(), sanitize(p.settings())]) {
         expect([thickOn(s), crowdOn(s)], p.id).toEqual([false, false]);

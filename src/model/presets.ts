@@ -1776,23 +1776,22 @@ function mapScene(group: 'cities' | 'countries', t: MapText): Preset {
   const cell = map.kmPerUnit / map.grid;
   const places = map.places.length - 1;
   const hubName = map.places[0]?.[0] ?? '';
+  // The land of Japan is too narrow for the tubes of Slime mold on this grid (ADR 0149).
+  const joined = map !== JAPAN;
   return {
     id: map.id,
     name: t.name,
     group,
     source: 'After Tero et al. 2010',
     summary: `Food at ${String(places)} places around ${t.area}: a colony grows from there and joins them.`,
-    watch:
-      group === 'cities'
-        ? `The colony grows out from ${hubName} until it covers the map. Then tubes without flow close. At step 46,800, 26 hours, a net with many loops is left. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`
-        : `The colony grows out from ${hubName} until it covers the map. Then the tubes without flow between places starve, and a network remains. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`,
+    watch: joined
+      ? `The colony grows out from ${hubName} until it covers the map. Then tubes without flow close. At step 46,800, 26 hours, a net with many loops is left. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`
+      : `The colony grows out from ${hubName} until it covers the map. Then the tubes without flow between places starve, and a network remains. Turn on Show the real rail network under Scene to compare it with ${t.rails}.`,
     about: `In 2010, Atsushi Tero and colleagues fed a slime mold where the cities around Tokyo lie, and it built a network much like the railway. This scene asks the same of ${t.of ?? t.name}: food at ${t.places}. ${t.hub}`,
-    strainRoles: [
-      group === 'cities' ? 'Runs in thick tubes, starves without flow' : 'Jones’ foraging agent, drawn to food',
-    ],
-    why: `${group === 'cities' ? 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ.' : 'The settings of Tokyo rail network on Extended: Jones’ agents with growth and shrinkage, and Flow in the tubes with a strength of 2.8.'} The map is ${km(across)} km across on ${String(map.grid)} × ${String(map.grid)} cells, ${km(cell)} km per cell. The places are the largest by population, each at its main station where it has one, at least ${km(map.spacing * map.kmPerUnit)} km apart. ${t.sources}`,
+    strainRoles: [joined ? 'Runs in thick tubes, starves without flow' : 'Jones’ foraging agent, drawn to food'],
+    why: `${joined ? 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ.' : 'The settings of Tokyo rail network on Extended: Jones’ agents with growth and shrinkage, and Flow in the tubes with a strength of 2.8.'} The map is ${km(across)} km across on ${String(map.grid)} × ${String(map.grid)} cells, ${km(cell)} km per cell. The places are the largest by population, each at its main station where it has one, at least ${km(map.spacing * map.kmPerUnit)} km apart. ${t.sources}`,
     // A grid of 1024 cells keeps the tubes thin beside the map (owner, 2026-12-20).
-    ...(group === 'cities'
+    ...(joined
       ? moved('extended', [map.grid, map.grid], () => tokyo({ lattice: [map.grid, map.grid] }))
       : { settings: () => tokyo({ lattice: [map.grid, map.grid] }) }),
     // The start layout 'food' places the colony on the first food: the hub.

@@ -12,6 +12,7 @@
 - Extended by [ADR 0125](0125-a-choice-of-scenes-with-pictures.md) (2026-12-25): a picture of Paris in the app.
 - Extended by [ADR 0147](0147-slime-mold-in-most-scenes.md) (2027-01-01): the eight cities run on Slime mold, the
   three countries stay.
+- Extended by [ADR 0149](0149-germany-and-the-usa-on-slime-mold.md) (2027-01-01): Germany and the USA run on Slime mold.
 - In short: [`research/maps/README.md`](../../research/maps/README.md) tells the story, and
   [`research/maps/SPEC.md`](../../research/maps/SPEC.md) holds every number.
 
