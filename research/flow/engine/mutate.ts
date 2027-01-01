@@ -12349,6 +12349,14 @@ const MUTATIONS: [name: string, file: string, right: string, wrong: string, test
     'src/ui/scene-card.test.ts',
   ],
   [
+    'VM30 presets.ts: the app opens with a scene on another model than Slime mold',
+    'src/model/presets.ts',
+    "START = 'living-dish'",
+    "START = 'three-networks'",
+    '',
+    'src/model/presets.test.ts',
+  ],
+  [
     'LF8 state.svelte.ts: the way back is the lattice that did not hold either',
     'src/ui/state.svelte.ts',
     'if (!bases.some(([b]) => b === base))',

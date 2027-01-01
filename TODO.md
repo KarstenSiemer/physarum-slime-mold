@@ -159,7 +159,7 @@ Plan: [docs/design.md](docs/design.md). Decisions: [docs/adr/](docs/adr/). Sourc
 - [ ] Wound healing keeps a less regular spot pattern than Fig. 22: spacing variation 9.3 % at step 2,650 (20 seeds, WebGPU; 8.8 % on WebGL2) against about 3 to 5 % in the figure, a JPEG of the paper (ADR 0027). Open: cause not found
 - [x] Each scene runs the order of a step of its paper (owner decision 2026-11-12, "Ja, je Paper"): the eight scenes of Jones 2010 move first (p. 133); the Foraging maze, the scenes of Fogleman 2020, the app's own scenes and the default settings sense first, as Jones 2011 (p. 1350), his later papers and Fogleman do. The setting Step order shows it in both models; a link without it gets its scene's order. Dunes and Dot grid have their dots again: the scenes on a periodic grid without walls give the bytes of main on both backends (ADR 0027, decisions 24 to 30)
 - [x] The extended model's emission factor is now d / 0.1, so the plateau of a large food stays the same at every scent decay in Jones' order (ADR 0022 decision 13); the scent outside a food is then (1 − d) / 0.9 of before at decay d. Kept: the coordinator's decision of 2026-11-12. If a scene runs the order that senses first, its factor is the one of before, which keeps that order's plateau (ADR 0027, decision 5)
-- [ ] On a desktop window a scene of Jones lies partly below the settings panel, as the dish did before (ADR 0026). Fit the lattice into the space beside the panel, or keep it centred in the window (owner decision)
+- [x] On a desktop window a lattice lay partly below the settings panel (ADR 0026). It stands beside the open panel now (ADR 0148, 2027-01-01)
 - [ ] The copies around a periodic lattice show at 0.15 of their light (ADR 0026). Keep, show them brighter or darker, or show none and let tools act only on the lattice (owner decision)
 - [ ] On a square window of 800 × 800 the toolbar wraps onto two rows, and its Brush slider lies on the bottom-right food of the Maze: a press there moves the slider and places no agent. The scene label covers the top-left food, and the stats line overlaps Pause, Step and Reset. At 1000 × 1000 both foods are free (app review of the growth branch, 2026-11-11; the layout is older than growth)
 - [x] The reach of the food scent as a setting of the panel (the owner, 2026-11-14): Scent reach, in the extended model, sets Scent decay in cells: the distance over which the scent beside a long food falls to a tenth, ln(10) / κ, measured on both backends. It is no setting of its own, so scenes and links keep their bytes. Its help says that food still steers agents only up to about 12 to 14 cells, and names Trail saturation (ADR 0036 and its amendment; `research/scent/`)
@@ -583,8 +583,10 @@ Also open for the owner:
     5 % of the tube cells hold two strains, and each strain joins its foods.
   - Crown of veins: an even net without a trunk (1 seed). Seeds 111 to 113 to 12,000: more than half of the tips hang on one trunk.
   - Coarsening network: the net does not get coarser (point 7). Seeds 111 to 113 to 50,000 with `window.ts`: veins and junctions fall as in the paper.
-  - Voronoi diagram: seeds 111 to 113 to 12,000, with the measure of `research/voronoi/measure.ts`.
-  - Electrotaxis: seeds 111 to 113 to 12,000, with `fields-measure.ts`: the colony goes to the cathode.
+  - Voronoi diagram: the net ignores the edges. 0.12 of it lies on them at step 12,000 (seed 111), the value of chance; on Jones 0.87. Each of the 7 dots
+    stays free. First the strength of the repellent against the smell of the ring, then seeds 111 to 113.
+  - Electrotaxis: the field moves nothing. The start fills the whole box, and at step 12,000 48.5 % of the agents stand on the side of the cathode (seed 111). First the
+    start: a drop between the poles in place of a full box. If the colony still ignores the field, its effect on the agents is missing in the joined rules. Then seeds 111 to 113.
   - Japan, Germany and USA: 131 to 151 foods against 64 sites of the flow. Germany on 1,024 × 1,024 to 46,800: 95 % of the places on one net.
   - Stair light and the three other lamps: `research/light-circuits/final.ts` on twice the grid: no lamp wrong for good, 90 % right 600 steps after a switch.
   - Slime gate: its rule needs Covered food, which Slime mold turns off. No run decides.
@@ -806,8 +808,8 @@ mold" above).
 
 - [x] The dialog Scenes with twelve pictures, Back to the last scene with its drawing, keys after a click, Style and Speed
       at the top of the panel, a line of help (2026-12-25).
-- [ ] The first two seconds of the start scene are three small dots, longer on a slow computer. A close camera did not
-      help (ADR 0125). Try more agents per colony at the start: it changes the scene, so the owner decides.
+- [x] The first two seconds of the start scene were three small dots (ADR 0125). Living dish is the start scene now, and it
+      shows a colony after two seconds (ADR 0148, 2027-01-01).
 - [ ] Agents of the tool Inoculate do not come back with Back: a notice says so (ADR 0125).
 - [ ] The pictures of the dialog go stale when the look changes: run `research/look/scene-pictures.mjs` again.
 - [ ] Back returns a new run, not the old one. The state of the agents would take up to 1 GB for each scene.

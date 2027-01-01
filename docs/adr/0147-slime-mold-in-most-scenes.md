@@ -4,6 +4,7 @@
   the default in every scene where it works. An agent chose the scenes, their grids and the rule for the reach, under
   the owner's delegation of 2026-11-12.
 - Date: 2027-01-01
+- Extended by [ADR 0148](0148-the-app-opens-with-living-dish.md) (2027-01-01): Living dish is the start scene.
 - Extends [ADR 0138](0138-one-default-model-and-versions-of-a-scene.md) (a scene that moves keeps its version of
   before), [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (the rules, and the first runs),
   [ADR 0144](0144-every-scene-in-every-model.md) (every scene in every model) and [ADR
@@ -98,8 +99,8 @@ way but one, no joined food was lost. In the Snail maze seed 115 had its two foo
 | Three strains, Two strains, Rival networks, Tokyo, two networks                    | Extended | The nets lie on each other: 9.9 % of the tube cells of Two strains hold both (1 seed)           |
 | Crown of veins                                                                     | Extended | An even net over the whole ground and no trunk (1 seed)                                         |
 | Coarsening network                                                                 | Jones    | Does not get coarser: 386 thousand cells with a tube at step 6,000, 383 at step 50,000 (1 seed) |
-| Voronoi diagram                                                                    | Jones    | Not measured: one run of 6,000 steps shows that the colony lives, and no more                   |
-| Electrotaxis                                                                       | Jones    | Not measured. In the version that the app makes the start fills the whole box (ADR 0144)        |
+| Voronoi diagram                                                                    | Jones    | The net ignores the edges: 12 % of it lies on them, as by chance; on Jones 87 % (1 seed)        |
+| Electrotaxis                                                                       | Jones    | The colony starts in the whole box and stays: 48.5 % on the side of the cathode (1 seed)        |
 | Japan, Germany, USA                                                                | Extended | Not measured enough: up to 151 foods, and the flow knows 64                                     |
 | Slime gate                                                                         | Extended | Needs Covered food, which the model turns off                                                   |
 | Stair light, Two votes of three, One plus one, Adds 0 to 3                         | Extended | Not measured enough: the lamps were not checked                                                 |

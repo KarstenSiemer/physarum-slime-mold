@@ -2,6 +2,8 @@
 
 - Status: accepted
 - Date: 2026-11-11
+- Extended by [ADR 0148](0148-the-app-opens-with-living-dish.md) (2027-01-01): a lattice stands beside the
+  open panel.
 - Extended by ADR 0045 (2026-11-15): the scene Coarsening network.
 - Extended by ADR 0048 (2026-11-15): the scene Voronoi diagram.
 - Extended by ADR 0060 (2026-11-18): a copy dims the light that the screen shows.

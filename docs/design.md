@@ -306,8 +306,9 @@ result, a link to that figure, ADR 0037): the list is `PRESETS` in
 
 The scene Slime gate has more on its card (`src/ui/GateCard.svelte`, ADR 0121): two switches for its inputs, its two
 outputs with a verdict from step 8,000 on, and a truth table with the runs of this visit. The picture shows the same
-values and the state of the run (`src/ui/GateLabels.svelte`), also while the panel is closed. In this scene the picture
-takes the part of the canvas that the open panel leaves free (`Engine.covered`). On a phone the panel covers it.
+values and the state of the run (`src/ui/GateLabels.svelte`), also while the panel is closed. As in every scene with a
+lattice, the picture takes the part of the canvas that the open panel leaves free (`Engine.covered`, ADR 0148). On a phone
+the panel covers it.
 
 The four circuits with light as the switch (ADR 0122) come as nodes and wires (`src/model/circuits.ts`), which give the
 shapes, the switches and the tables. `src/model/wire.ts` holds the flood fill, the steady rule and the phases, and
