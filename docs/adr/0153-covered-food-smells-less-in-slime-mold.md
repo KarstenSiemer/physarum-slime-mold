@@ -9,12 +9,13 @@
 
 ## Context
 
-Our foods are small: in Shortest path they are 1.6 mm wide in a dish of 30 mm. The foods of Nakagaki et al. 2004 are about 20 mm wide there. So we
-ran Shortest path with large foods. The net broke. With two round foods of 10 mm only 1 of 3 runs had the foods joined at step 40,000, and with foods
+Our foods are small: in Shortest path they are 1.6 mm wide in a dish of 30 mm. Those of Nakagaki et al. 2004 are much
+larger. The paper names no size. In the photos of its Figs. 2 and 3 a block is 10 to 12 mm wide or more, since the edge of the photo cuts it, and only a corner or
+a side of it lies in the dish. So we ran Shortest path with large foods. The net broke. With two round foods of 10 mm only 1 of 3 runs had the foods joined at step 40,000, and with foods
 of 13 mm none of 3. More than nine tenths of the plasm sat on the foods at step 6,000, and many tubes ended just before the edge of a food.
 
-The real slime mold also splits when it has very much food (Nakagaki et al. 2004, Introduction). But ours split at foods that cover 0.22 of the dish, and by
-our reading of the paper the real one still keeps a tube there.
+The real slime mold also splits when it has very much food (Nakagaki et al. 2004, Introduction). But ours split at two foods with 0.22 of the
+area of the dish. In the photos the visible parts of the three blocks have about that area, and the real one keeps its tubes.
 
 These were not the cause: the store of plasm on a food (0 of 6 joined with a rule for it) and the exactness of the flux (0 of 6 with 48 iterations).
 
@@ -67,7 +68,7 @@ shortest tree between its foods, and "way" that through the tubes over the short
 
 - **Every food of every run is on the net.** In the Snail maze one of 5 seeds never reached its second food before. Now all 5 do, at step 24,000 to 46,000. The late one was still a sheet at step 50,000.
 - **Large foods work now.** Two foods of 10 mm leave one tube, 1.04 to 1.06 times the straight line, and two of 20 mm on the rim 1.01 to 1.04 (3 seeds each).
-  So the next step can give Shortest path and Steiner tree foods of the real size.
+  So the next step can give Shortest path and Steiner tree larger foods, at the rim as in the photos.
 - **Tokyo lies in the middle of the organism's spread**, no longer at its lower edge.
 - **Nets with many foods keep a few more tubes**: a food pulls less plasm out of them. Germany and the USA get longer, and Shrinking plasmodium perhaps too. Few seeds.
 - **Plasm that lays no trail does not cover a food.** That is an agent that a wall stops, and now and then one on a starved tube. Without the joined rules each agent that moves lays trail.

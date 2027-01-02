@@ -405,8 +405,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   tube in 5 of 5 seeds at step 55,000, 30.6 h, and it is 1.04 to 1.20 times as long as the straight line. At
   step 40,000 one of the five still has a second way. Steiner tree joins its 4 foods in 4 of 4 seeds, but it is no tree: at step 54,000 it has 2
   loops and is 1.56 to 1.79 times as long as the Steiner tree. The version on Jones shows the tree.
-- **With foods of the real size** (ADR 0153; no scene, `research/one-model/layouts.ts`): the foods of Nakagaki et al. 2004 are about 20 mm wide in a
-  dish of 30 mm, ours 1.6 mm. Two round foods of 10 mm stay joined at every count to step 40,000 in 3 of 3 seeds. One tube is left, 1.04 to 1.06 times
+- **With large foods** (ADR 0153; no scene, `research/one-model/layouts.ts`): our foods are 1.6 mm wide in a dish of 30 mm. Nakagaki et al. 2004 name no
+  size. In the photos of their Figs. 2 and 3 a block is 10 to 12 mm wide or more (the photo cuts it), and only a corner or a side of it lies in the dish. Two round foods of 10 mm stay joined at every count to step 40,000 in 3 of 3 seeds. One tube is left, 1.04 to 1.06 times
   the straight line. Two foods of 20 mm on the rim give 1.01 to 1.04, also 3 of 3. Before ADR 0153 the net between the foods of 10 mm broke in 2 of 3 seeds. Four foods of 5
   mm end with one loop in 3 of 3 seeds and 1.53 to 1.63 times the Steiner tree.
 

@@ -681,8 +681,8 @@ mold" above).
      that we found gives a share in percent. Our foods are 1.6 mm wide. Foods of 4 mm with a layer of 0.2 to 0.3 mm would hold about 7 % of the plasm, and foods of 10 mm about 45 %.
    - The size of the foods is the likely cause. With foods of 20 mm on the rim the one tube is 0.35 mm wide in 3 of 3 runs, and a new arm too (only 1 of 3 arms was long enough to measure; before ADR 0153). But the net between round foods of 10 and 13 mm broke. Since ADR 0153 it holds. Measure the arm again.
    - Tried without a gain: a rule that stores plasm in a food by its area. The arm is as wide as without it and comes at half the speed, and the net breaks as before.
-   - Repair: Shortest path and Steiner tree get foods of the real size, as in Nakagaki et al. 2004. The layouts `two-foods-10`, `rim-foods` and `four-foods-5` in `research/one-model/layouts.ts` have run. Find the size of the foods in an
-     experiment with four foods first. Checks: two large foods leave fewer ways than two small ones, and a sheet empties into a food within 6 to 15 h (Akita et al. 2017).
+   - Repair: Shortest path and Steiner tree get larger foods at the rim of the dish, as in the photos of Nakagaki et al. 2004: blocks 10 to 12 mm wide or more, of which a corner or a side lies in the dish. With four foods (Fig. 7) they lie
+     at the corners of a rectangle. The layouts `two-foods-10`, `rim-foods` and `four-foods-5` in `research/one-model/layouts.ts` have run, but none of them has that shape. Checks: two large foods leave fewer ways than two small ones, and a sheet empties into a food within 6 to 15 h (Akita et al. 2017).
    - Open beside it: new food on the empty side of the dish was never found in 36,000 steps (4 foods). Ask first what the organism does.
 7. [ ] **A net without food does not get coarser** (Coarsening network, Slime everywhere). The app had this fault before.
    - Measured: 386 thousand tube cells at step 6,000, 386 thousand at step 24,000 and 383 thousand at step 50,000 (one seed). The number should fall.

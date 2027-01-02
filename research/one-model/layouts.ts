@@ -48,7 +48,8 @@ export const EXTRA: Record<string, Layout> = {
   'corn-exit': { base: 'corn-maze', env: [exit, entrance, ...corn] },
   // The dish of the scene Steiner tree, its foods as far from the middle as there, and as large.
   'three-foods': { base: 'steiner', env: triangle(0.2121, 0.0135) },
-  // Shortest path with foods as large as in the dish of Nakagaki et al. 2004: 20 mm wide, their middles on the rim.
+  // Shortest path with very large foods: 20 mm wide, their middles on the rim. The blocks in the photos of Nakagaki et al.
+  // 2004 are smaller, 10 to 12 mm or more, and only a corner or a side of them lies in the dish.
   'rim-foods': {
     base: 'shortest-path',
     env: [-0.472, 0.472].map((x) => ({ kind: 'food', at: [x, 0], r: 0.313 })),
