@@ -19,7 +19,8 @@ import {
 } from './joined-reference';
 import { FLOW, packFlow } from './flow';
 import { flowStart, flowStep, type FlowGrid } from './flow-reference';
-import { AgentToolKind } from './pack';
+import { AgentToolKind, sourceScale } from './pack';
+import { meanGrid, meanStep } from './diffuse-reference';
 import { flowSites, type FoodStroke } from './sites';
 import { smellOf, supplyLoss } from './supply';
 import { plasmLevels } from './slime';
@@ -241,6 +242,44 @@ describe.each(Object.entries(BACKENDS))('the joined rules on %s (ADR 0133)', (ki
     // 5 % of the steps out of a thick tube.
     expect(left).toBeGreaterThan(8);
   }, 240_000);
+
+  it('lets a food give off a thousandth of its scent where an agent laid trail beside it, also with its switch off', async () => {
+    // ADR 0153. An agent on a starving tube lays trail only now and then, and without it the food there is open. Each of the four
+    // strains covers a food. The unit test of coveredFactor() has the switch on.
+    const strains = [0, 1, 2, 3];
+    const s = scene({ strains: strains.map((k) => defaultStrain(k, 4)), coveredFood: false, coveredFoodFactor: 0.5 });
+    const sim = await make(s, 500);
+    const rnd = random(8);
+    const env = Uint8Array.from({ length: CELLS * 4 }, (_, i) => (i % 4 === 1 && rnd() < 0.5 ? 255 : 0));
+    sim.writeEnv(env);
+    for (const k of strains)
+      sim.writeFlow(
+        memoryOf((c) => [c % W < 32 ? 0.0005 : 0.3, 1, -1]),
+        k,
+      );
+    const before = Float64Array.from(await sim.readScent()).filter((_, i) => i % 2 === 0);
+    sim.run(1);
+    const [after, counts, agents] = [await sim.readScent(), await sim.readCounts(), await sim.readAgents()];
+    const held = new Uint8Array(CELLS);
+    for (const a of agents) if (alive(a)) held[Math.floor(a.y) * W + Math.floor(a.x)] = 1;
+    const near = (c: number, test: (q: number) => boolean) =>
+      [-1, 0, 1].some((dy) =>
+        [-1, 0, 1].some((dx) => test(((Math.floor(c / W) + dy + H) % H) * W + (((c % W) + dx + W) % W))),
+      );
+    const seen = { covered: 0, open: 0, silent: 0 };
+    const source = (c: number) => {
+      if (!env[c * 4 + 1]) return 0;
+      const covered = near(c, (q) => strains.some((k) => (counts[q * 4 + k] ?? 0) > 0));
+      if (covered) seen.covered++;
+      else if (near(c, (q) => held[q] === 1)) seen.silent++;
+      else seen.open++;
+      return 255 * s.foodStrength * sourceScale(s) * (covered ? 0.001 : 1);
+    };
+    const want = meanStep(before, meanGrid(env, W, H, 'wrap', true), 3, 1 - s.scentDecay, source, s.stepOrder);
+    for (let c = 0; c < CELLS; c++)
+      expect(Math.abs((after[c * 2] ?? 0) - (want[c] ?? 0)), `cell ${String(c)}`).toBeLessThan(1e-4);
+    expect(Math.min(...Object.values(seen)), JSON.stringify(seen)).toBeGreaterThan(50);
+  });
 
   // Living dish has agents that turn first, and that step farther on thick trail. The tube that counts is the one where the
   // step ends.

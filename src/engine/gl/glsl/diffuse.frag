@@ -6,7 +6,7 @@ uniform sampler2D trailIn;
 uniform sampler2D scentIn;
 uniform sampler2D counts;
 uniform sampler2D env;
-uniform sampler2D occ; // agents per cell after this step's moves (COVERED)
+uniform sampler2D occ; // agents per cell after this step's moves, with one agent per cell (COVERED)
 uniform bool first;
 uniform bool last;
 uniform bool blur;
@@ -15,7 +15,7 @@ layout(location = 0) out vec4 outTrail;
 layout(location = 1) out vec4 outScent;
 
 // Covered food (COVERED in diffuse.wgsl, ADR 0022): programs.ts compiles the pass with it, and gl/sim.ts uses that one
-// only while the option is on.
+// only while the rule runs (coversFood() in joined.ts).
 #ifndef COVERED
 #define COVERED 0
 #endif
@@ -44,12 +44,13 @@ uniform bool columns;
 #endif
 
 #if COVERED
-// True if the 3 × 3 window around cell q holds an agent; cells outside a closed arena hold none.
+// True if plasm covers the cell q (covered in diffuse.wgsl, ADR 0153); cells outside a closed arena hold none.
 bool covered(ivec2 q) {
   for (int dy = -1; dy <= 1; dy++) {
     for (int dx = -1; dx <= 1; dx++) {
       ivec2 c = cellXY(q + ivec2(dx, dy));
-      if (c.x >= 0 && texelFetch(occ, c, 0).r > 0.5) return true;
+      if (c.x < 0) continue;
+      if (P.cfg.w == 1u ? texelFetch(occ, c, 0).r > 0.5 : any(greaterThan(texelFetch(counts, c, 0), vec4(0.5)))) return true;
     }
   }
   return false;

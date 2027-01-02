@@ -1,5 +1,5 @@
 // The joined rules of the body (ADR 0133): agents share cells as in the scene Closed rim, and the colony grows and has
-// flow in its tubes. The setting Growth on the trail (`trailGrowth`) turns on five rules together, because they were
+// flow in its tubes. The setting Growth on the trail (`trailGrowth`) turns on nine rules together, because they were
 // measured as one set. They run only with a Supply reach. This file holds when they run and their numbers; agent-rules.ts
 // names their lines in the shaders.
 //
@@ -21,6 +21,8 @@
 // 8. New food smells (ADR 0143; `smells` in flow.wgsl): a food that the strain does not hold smells through the open ground, and
 //    the tubes pass the news on. Where plasm smells it best it is a front, which takes flux. So a new arm grows there. The
 //    sensors read the smell, closed tubes let plasm in toward the food, and the arm has a wall from its first step on.
+// 9. Covered food gives off less scent (ADR 0153; `COVERED` in diffuse.wgsl and diffuse.frag): a food cell with plasm beside it gives
+//    off `covered` of its scent. So a food that the colony holds pulls in no more plasm.
 //
 // flow.ts reads this file, so it imports nothing of the engine.
 import { sharesCells, type Settings } from '../model/params';
@@ -61,6 +63,8 @@ import { sharesCells, type Settings } from '../model/params';
  * - `frontTakes`: a front takes this part of the flux of a food. That plasm streams to a front is known, the amount is an invention.
  * - `armTrail`, `armShare`: the wall of a new arm holds an agent on more trail than `armTrail` before a cell of the arm with less than
  *   `armShare` of it, with the chance `leave` to pass. It ends when the wall is old. An invention: it keeps the arm narrow.
+ * - `covered`: a food cell with plasm in its 3 × 3 window gives off this part of its scent. The rule and the number are those of
+ *   Adamatzky and Jones 2010.
  */
 export const JOINED = {
   death: 0.01,
@@ -93,6 +97,7 @@ export const JOINED = {
   frontTakes: 0.3,
   armTrail: 9.5,
   armShare: 0.5,
+  covered: 0.001,
 } as const;
 
 type Grows = Pick<Settings, 'trailGrowth' | 'flow' | 'model' | 'collisions'>;
@@ -105,6 +110,15 @@ export const growsOnTrail = (s: Grows) => s.flow && sharesCells(s) && s.trailGro
 
 /** Whether the joined rules run. All of them need the supply from the foods (supply.ts supplyOn(), ADR 0143). */
 export const joinedOn = (s: Grows & Pick<Settings, 'supplyReach'>) => growsOnTrail(s) && s.supplyReach >= 1;
+
+type Covers = Parameters<typeof joinedOn>[0] & Pick<Settings, 'coveredFood'>;
+
+/** Whether covered food gives off less scent: always with the joined rules, else by the setting (ADR 0153). */
+export const coversFood = (s: Covers) => joinedOn(s) || s.coveredFood;
+
+/** The part of its scent that a covered food cell gives off. */
+export const coveredFactor = (s: Covers & Pick<Settings, 'coveredFoodFactor'>) =>
+  joinedOn(s) ? JOINED.covered : s.coveredFood ? s.coveredFoodFactor : 1;
 
 /**
  * With the joined rules the lane y of the flow memory holds the tube body and the age of the wall: body + 2 · ticks (ADR 0143).

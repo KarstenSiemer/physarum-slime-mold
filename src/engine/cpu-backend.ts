@@ -285,7 +285,6 @@ export class CpuBackend implements Backend<CpuSim> {
   readonly maxGridSide = 8192;
   bytesPerCell = BYTES_PER_CELL; // as the WebGPU backend
   bytesPerAgent = BYTES_PER_AGENT;
-  coveredBytesPerCell = 0;
   tubeMapBytesPerCell = 0; // as the WebGPU backend
   sinkBytesPerCell = SINK_BYTES_PER_CELL; // as the WebGPU backend
   driftBytesPerCell = 0; // as the WebGPU backend

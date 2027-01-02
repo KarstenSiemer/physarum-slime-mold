@@ -284,7 +284,7 @@ export const globalSpec = {
   },
   coveredFoodFactor: {
     label: 'Covered food factor',
-    help: 'The share of its scent that a food cell releases while an agent covers it, if Covered food releases less is on. Adamatzky and Jones 2010 use 0.001 for food areas. Jones and Adamatzky 2014 use 0.01 for food at a point.',
+    help: 'The share of its scent that a food cell releases while an agent covers it, if Covered food releases less is on. In Slime mold this share is always 0.001. Adamatzky and Jones 2010 use 0.001 for food areas. Jones and Adamatzky 2014 use 0.01 for food at a point.',
     min: 0.0001,
     max: 1,
     step: 0.0001,
@@ -646,7 +646,7 @@ export const lightShutsHelp = {
 /** Help for the switch "Covered food releases less"; Learn → Controls lists it with the sliders. */
 export const coveredFoodHelp = {
   label: 'Covered food releases less',
-  help: 'A food cell releases less scent while an agent is on it or on one of its 8 neighbour cells. It then releases only the Covered food factor of its scent. With one agent per cell, covered food then pulls in almost no more agents, and food without agents pulls with full strength. Jones uses this rule in later papers with Adamatzky. The Jones model always has one agent per cell. In the extended model without that rule, agents stack on a food and hold each other there with their own trail. Then more agents can gather on covered food than without this option. Without the rule the option also costs time: up to 38 % of the steps per second on WebGL2, and up to 24 % on WebGPU.',
+  help: 'Slime mold always has this rule, and Extended and Jones have a switch for it. A food cell releases less scent while an agent is on it or on one of its 8 neighbour cells. Where agents share cells, an agent counts only if it laid trail in this step. The food cell then releases only the Covered food factor of its scent, and in Slime mold always 0.001 of it. So food that the colony holds pulls in almost no more agents, and food without agents pulls with full strength. Jones uses this rule in later papers with Adamatzky. On Slime mold it keeps the tube between two large foods: without it the foods pull in nearly all plasm, and the tube breaks.',
   ref: 'Adamatzky and Jones 2010; Jones and Adamatzky 2014, Sec. 7.2',
 } as const;
 
@@ -948,7 +948,8 @@ export function reachOn(reach: number, from: number, to: number): number {
 /**
  * The names of the rules that Slime mold fixes and that these settings hold in another way. A link from before the three
  * choices can hold them, and it keeps them (ADR 0136). The panel names them, as it shows no control for them. The
- * neighbours and the base conductance of the flow are not here: Slime mold has its own and reads no setting (ADR 0143).
+ * neighbours and the base conductance of the flow and the covered food are not here: Slime mold has its own and reads no setting
+ * (ADR 0143, ADR 0153).
  */
 export function offJoined(s: Settings): string[] {
   const { fixed } = JOINED_MODEL;
@@ -957,7 +958,6 @@ export function offJoined(s: Settings): string[] {
     [s.diffusion !== fixed.diffusion, globalSpec.diffusion.label],
     [s.trailSaturation !== fixed.trailSaturation, globalSpec.trailSaturation.label],
     [s.shrink !== fixed.shrink, globalSpec.shrink.label],
-    [s.coveredFood !== fixed.coveredFood, coveredFoodHelp.label],
     [s.flowFull !== fixed.flowFull, globalSpec.flowFull.label],
   ] as const;
   return ruleSet(s) === 'joined' ? names.flatMap(([off, name]) => (off ? [name] : [])) : [];

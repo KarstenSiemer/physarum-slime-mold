@@ -17,6 +17,7 @@
 - Extended by [ADR 0150](0150-webgl2-writes-the-flux-every-second-iteration.md) (2027-01-01): the same bits in less time on WebGL2.
 - Extended by [ADR 0151](0151-twelve-iterations-with-another-inertia.md) (2027-01-01): 12 iterations with another inertia.
 - Extended by [ADR 0152](0152-the-wall-reads-a-settled-flux.md) (2027-01-02): the wall reads only the lanes whose flux has settled, and the flow knows 256 foods.
+- Extended by [ADR 0153](0153-covered-food-smells-less-in-slime-mold.md) (2027-01-02): covered food smells less.
 - The equations: [model.md](../model.md), section 8.9. Against the organism: [fidelity.md](../fidelity.md), rows 2, 4 and 14.
 
 ## Context

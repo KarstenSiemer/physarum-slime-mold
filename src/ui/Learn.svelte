@@ -259,7 +259,7 @@
         255 into the map in every step and an anode takes 255 away, so agents move to the cathode, as the real slime
         mold grows toward it. Walls mark where agents cannot go, and the trail spreads through them as through any cell.
         Agents can die off, as in Shrinking plasmodium on Jones. In later papers Jones lets food release almost no scent
-        while agents cover it: the switch Covered food releases less.
+        while agents cover it: the switch Covered food releases less. Slime mold always does this.
       </p>
       <p>
         From 2011 on, Jones also lets the population grow and shrink (Nat. Comput. 10: 1345). Every few steps, an agent

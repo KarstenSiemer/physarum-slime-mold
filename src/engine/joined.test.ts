@@ -5,7 +5,7 @@ import { agentRules } from './agent-rules';
 import { FLOW, FLOW_HOLD, flowRoles, packFlow, settledLanes, STEPS_PER_MINUTE } from './flow';
 import flowFrag from './gl/glsl/flow.frag?raw';
 import toolsGlsl from './gl/glsl/tools.glsl?raw';
-import { bodyOf, JOINED, joinedOn, wallAge } from './joined';
+import { bodyOf, coversFood, JOINED, joinedOn, wallAge } from './joined';
 import { closedTo, laysTrail, starves, stopped, wallAt, type JoinedGround } from './joined-reference';
 import { packParams } from './pack';
 import { shearOf, wallOf } from './flow-reference';
@@ -85,6 +85,17 @@ describe('the joined rules (ADR 0133)', () => {
     for (const off of [{ trailGrowth: 0 }, { collisions: true }] as Partial<Settings>[])
       expect([chance({ ...on, ...off }), death({ ...on, ...off })]).toEqual([0, Math.fround(FLOW.death)]);
     expect(JOINED.death).toBe(FLOW.death / 2);
+  });
+
+  it('give covered food a thousandth of its scent, whatever its setting says, and leave the setting to the others (ADR 0153)', () => {
+    const factor = (s: Settings) => new Float32Array(packParams(s, rt))[20 * 4 + 1];
+    for (const set of [{}, { coveredFood: true, coveredFoodFactor: 0.5 }])
+      expect([factor({ ...on, ...set }), coversFood({ ...on, ...set })]).toEqual([Math.fround(0.001), true]);
+    for (const off of [{ trailGrowth: 0 }, { collisions: true }, { model: 'jones' }] as Partial<Settings>[]) {
+      expect([factor({ ...on, ...off }), coversFood({ ...on, ...off })]).toEqual([1, false]);
+      const set = { ...on, ...off, coveredFood: true, coveredFoodFactor: 0.5 };
+      expect([factor(set), coversFood(set)]).toEqual([0.5, true]);
+    }
   });
 
   it('let the flow memory follow the flux slowly, so that an unused tube closes after 4.2 h (ADR 0143)', () => {

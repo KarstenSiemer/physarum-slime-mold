@@ -19,7 +19,6 @@ import {
   BYTES_PER_AGENT_GL,
   BYTES_PER_CELL,
   BYTES_PER_CELL_HALF_FLOAT,
-  COVERED_BYTES_PER_CELL_HALF_FLOAT,
   DRIFT_BYTES_PER_CELL_GL,
   equilibrium,
   SINK_BYTES_PER_CELL_GL,
@@ -75,7 +74,6 @@ export class WebGl2Backend implements Backend<GlSim> {
   readonly maxGridSide: number;
   readonly bytesPerCell: number;
   readonly bytesPerAgent = BYTES_PER_AGENT_GL;
-  readonly coveredBytesPerCell: number;
   /** The map of the tiles of the picture of the tubes and its rows (gl/sim.ts `tubes`), while the flow is on. */
   readonly tubeMapBytesPerCell = TUBE_MAP_BYTES_PER_CELL_GL;
   /** The sink rates in two targets and the pyramid of the sums (gl/sim.ts `sinks`), per strain. */
@@ -162,7 +160,6 @@ export class WebGl2Backend implements Backend<GlSim> {
     );
     this.maxGridSide = Math.min(maxTex - 2, floatBlend ? maxTex : Math.floor(side / 2));
     this.bytesPerCell = floatBlend ? BYTES_PER_CELL : BYTES_PER_CELL_HALF_FLOAT;
-    this.coveredBytesPerCell = floatBlend ? 0 : COVERED_BYTES_PER_CELL_HALF_FLOAT;
     this.maxBufferBytes = maxTex * maxTex * 16;
     this.description = `WebGL2 · ${String(gl.getParameter(gl.RENDERER))}`;
     this.lost = new Promise((resolve) => {

@@ -6,7 +6,7 @@ import { at } from '../at';
 import { outlineRects, paintSegments, PendingOutlines, scissorRects, unionRects, type Rect } from '../brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from '../flow';
 import { FLUX_WORDS, packedCells, unpackedCells } from '../flux';
-import { JOINED, joinedOn } from '../joined';
+import { coversFood, JOINED, joinedOn } from '../joined';
 import { NO_CELL, NO_SITES, SITE_BLOCK, type FlowSites } from '../sites';
 import { agentRules } from '../agent-rules';
 import { repelsOn } from '../repel';
@@ -485,11 +485,6 @@ export class GlSim implements Sim {
    * was last empty (`stamped` in ../sim.ts). Only then does an erase or a wall clear stamps (brushSlime()).
    */
   private stamped = false;
-  /**
-   * Without float blending (no collision targets): 1 where a cell holds an agent after the moves, for covered food
-   * (diffuse.frag COVERED). Allocated at its first use.
-   */
-  private presence: Target | undefined;
   /** A food or a light may lie in `env` since the last clear (sim.ts `sources`). */
   private sources = false;
   /**
@@ -975,12 +970,7 @@ export class GlSim implements Sim {
       this.viewOut = undefined;
     }
     if (switchedOn) this.rebuildOccupancy();
-    // The memory fit counts `presence` only while covered food is on (sizing.ts), and growth's targets only while it
-    // is on.
-    if (!settings.coveredFood && this.presence) {
-      destroyTarget(this.gl, this.presence);
-      this.presence = undefined;
-    }
+    // The memory fit counts growth's targets only while it is on.
     if (!growthOn(settings) && this.growth) {
       for (const t of this.growthTargets()) destroyTarget(this.gl, t);
       this.growth = undefined;
@@ -2041,7 +2031,6 @@ export class GlSim implements Sim {
     all.push(this.noScent, ...this.order, ...this.orderLevels);
     all.push(this.walled, this.clearance);
     if (this.panels) all.push(this.panels);
-    if (this.presence) all.push(this.presence);
     if (this.collision) all.push(...this.collision.occ, this.collision.claims);
     all.push(...this.growthTargets());
     if (this.poles) all.push(this.poles);
@@ -2172,27 +2161,6 @@ export class GlSim implements Sim {
   }
 
   /**
-   * The agents per cell after this step's moves, for covered food (diffuse.frag COVERED): collision mode counts them
-   * anyway. Without it they are counted here, into the collision target that is not current (additive, which needs
-   * float blending), or else into `presence` (1 per cell with an agent, in 8 bits).
-   */
-  private occupancyAfterMoves(): WebGLTexture {
-    const gl = this.gl;
-    if (this.settings.collisions) return this.ensureCollision().occ[this.q].texture;
-    if (this.floatBlend && this.collision) {
-      const next = this.collision.occ[flip(this.q)];
-      clear(gl, next);
-      this.points(2, next, gl.FUNC_ADD);
-      this.q = flip(this.q);
-      return next.texture;
-    }
-    this.presence ??= target(gl, this.width, this.height, gl.R8);
-    clear(gl, this.presence);
-    this.points(2, this.presence, gl.FUNC_ADD);
-    return this.presence.texture;
-  }
-
-  /**
    * Starts, without blocking, the programs that the next steps run under the current settings and that a frame of them
    * draws from the state, and resolves when the driver has built them (ADR 0105). With KHR_parallel_shader_compile the
    * driver builds them in parallel beside the frames, and the frames ask without waiting. A step before that compiles
@@ -2228,7 +2196,7 @@ export class GlSim implements Sim {
     if (territory) sets.push(later.territory, later.sinks);
     if (growthOn(s)) sets.push(later.growth);
     if (growthOn(s) && flow && !territory && doors.length === 0) sets.push(later.growthFlowing);
-    const covered = s.coveredFood;
+    const covered = coversFood(s);
     const senseFirst = s.stepOrder === 'sense-first';
     for (const v of diffusePlanOf(s)) {
       const withCovered = covered && (senseFirst ? v.first : v.last);
@@ -2351,9 +2319,10 @@ export class GlSim implements Sim {
     if (col && (tests.grow || tests.shrink)) this.encodeGrowth(tests.grow, held, sinks);
     // The owners after the moves and the births of the step (owners.vert).
     if (territory) this.encodeOwners(territory);
-    const covered = this.settings.coveredFood;
+    const covered = coversFood(this.settings);
     // The unused sampler `occ` gets a texture that is no target of the diffusion pass.
-    const occ = covered ? this.occupancyAfterMoves() : this.env.texture;
+    const counted = covered && this.settings.collisions;
+    const occ = counted ? this.ensureCollision().occ[this.q].texture : this.env.texture;
     const senseFirst = this.settings.stepOrder === 'sense-first';
     // A mean window above 3 × 3 runs two draws per pass (ADR 0046): the map then ends in the pair it came from.
     for (const v of diffusePlanOf(this.settings)) {

@@ -4,6 +4,7 @@
   the default in every scene where it works. An agent chose the scenes, their grids and the rule for the reach, under
   the owner's delegation of 2026-11-12.
 - Date: 2027-01-01
+- Extended by [ADR 0153](0153-covered-food-smells-less-in-slime-mold.md) (2027-01-02): Slime mold has covered food now, so that reason against the Slime gate is gone.
 - Extended by [ADR 0151](0151-twelve-iterations-with-another-inertia.md) (2027-01-01): most nets are shorter than in the table below.
 - Extended by [ADR 0149](0149-germany-and-the-usa-on-slime-mold.md) (2027-01-01): Germany and the USA run on Slime mold.
 - Extended by [ADR 0148](0148-the-app-opens-with-living-dish.md) (2027-01-01): Living dish is the start scene.

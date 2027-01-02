@@ -118,12 +118,6 @@ export const diffusePlanOf = (s: Pick<Settings, 'diffusion' | 'model' | 'meanWin
 export const BYTES_PER_CELL = 102;
 export const BYTES_PER_CELL_HALF_FLOAT = 122;
 /**
- * More bytes per cell while covered food is on (ADR 0022): WebGL2 without float blending marks the cells with an agent
- * in a target of 1 B (gl/sim.ts `presence`). Elsewhere covered food counts into the collision buffers, which
- * BYTES_PER_CELL holds already.
- */
-export const COVERED_BYTES_PER_CELL_HALF_FLOAT = 1;
-/**
  * More bytes while growth is on (ADR 0025): per cell the row sums and window counts (8 B each), the claims (4 B), the
  * births (8 B) and the pyramid over them (16 B per node, a third of a node per cell); per agent its dead flag and the
  * pyramid over them (4 B per node). Both backends hold the same.

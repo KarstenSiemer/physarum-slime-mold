@@ -43,9 +43,9 @@ Plan: [docs/design.md](docs/design.md). Decisions: [docs/adr/](docs/adr/). Sourc
 - [x] Review of the strict model's settings and panel (ADR 0022, decisions 24 to 31): an old link opens as Jones only if Jones runs it as it was made (the Maze and Fleeing light opened as Jones); the tool follows the model after a preset or a link; Scent decay has the range of the strain's Decay; Jones sets the share to 1; the switch notice names every changed value; the panel says that drawn light has no effect in Jones; a held agent tool acts only while it is selected
 - [x] A repellent source in the Jones model (ADR 0044, 2026-11-15): Jones' papers project a repellent as a source below 0 onto the lattice of the trail (Jones and Adamatzky 2015, Sec. 4.1; Tsuda et al. 2012, p. 10), so the Jones model reads drawn light as such a source and names it Repellent; a Jones link from before with drawn light opens with a repellent strength of 0 and runs as it was made; the papers' facts are in `docs/knowledge-base/jones-later-papers.md`
 - [ ] The repellent and the food of the Jones model spread with a 3 × 3 mean and a strength of at most 0.5 (a source of 127.5). Jones' papers with repellents use a 5 × 5 mean and node weights up to 0.7 (Jones and Adamatzky 2015, p. 7 and Fig. 14) and a 15 × 15 mean with sources of ±255 (Tsuda et al. 2012, p. 10). The mean window is a setting since ADR 0046. The scene Electrotaxis has Tsuda's window and sources (ADR 0047), and the scene Voronoi diagram has the 5 × 5 mean of the paper of 2015 with a strength of 0.5 (ADR 0048). Jones' light rule of 2012 (weaker sensors on a lit agent) and his consumption rule of 2012 are not built (`docs/fidelity.md`, rows 13 and 18)
-- [x] Covered food: a food cell releases the covered-food factor while the 3 × 3 window around it holds an agent, in both models, off in every scene; the factor is a setting per scene, 0.001 by default (Adamatzky and Jones 2010; Jones and Adamatzky 2014 use 0.01 for food at a point; ADR 0022, ADR 0024)
+- [x] Covered food: a food cell releases the covered-food factor while the 3 × 3 window around it holds an agent, in both models; the factor is a setting per scene, 0.001 by default; always on in Slime mold since ADR 0153 (Adamatzky and Jones 2010; Jones and Adamatzky 2014 use 0.01 for food at a point; ADR 0022, ADR 0024)
 - [ ] Default settings and start scene: stay at scent decay 0.1 with K off on the extended model, as now, or set K or a lower scent decay (owner decision, ADR 0022). Measured (ADR 0022, 10 seeds, a UI dab 20 cells from the network): the default settings reach it in 3 of 10 seeds today, in 10 of 10 with the extended model, K 30 and decay 0.003, but then each dab takes 5 to 8 % of all agents; K 100 at decay 0.1 holds 2 % per dab and reaches it in 8 of 10. Pictures in the pull request
-- [ ] Covered food costs 0.6 to 2.2 ms per step on WebGPU and 5 to 23 ms on WebGL2 without the rule of one agent per cell (1.5 to 4.4 million agents, M3 Pro), for the occupancy pass; with the rule nothing measurable (ADR 0022). Keep it exact, or count only the agents that moved (cheaper, misses agents blocked at walls)
+- [x] Covered food cost 0.6 to 2.2 ms per step on WebGPU and 5 to 23 ms on WebGL2 without the rule of one agent per cell (1.5 to 4.4 million agents, M3 Pro), for a count of all agents (ADR 0022). Where agents share cells it now reads the deposits of the step, which the step counts anyway (ADR 0153). An agent that a wall stops leaves no deposit, so it covers nothing
 - [ ] The extended model normalises to a large food, so a dab gets weaker at a low decay: on the 1536 grid at decay 0.001 the scent on a UI dab is 46 against 115 at 0.1, at its edge 28 against 62, while 9 cells out it is 14 against 0.36 (ADR 0022). Keep this, or normalise to another size (owner decision)
 - [ ] With K and food, most straight paths out of a food run along the grid axes (axis rank 0.86 at K 30 against 0.57 at K 0, 10 seeds), because Jones' sensors read the cell their point falls in (ADR 0022, decision 17). Keep, or give K a random sensor offset per step (an extended rule, not measured for food reach; owner decision)
 - [ ] Old links with a scent decay other than 0.1 open in Extended, whose g(d) makes their scent weaker than when they were made (ADR 0022, decision 24). Keep, or add a way to open them as made (owner decision)
@@ -563,14 +563,14 @@ Also open for the owner:
     0.36 at 13 h and still 0.31 at 26 h (Nakagaki 2004, Fig. 2, 3 foods in another arena). First ask if this is a fault: in the
     same paper about 50 colonies end between 1.0 and 3.4 times the shortest tree, and the colony of the figure is among the longest.
     A more exact solver thins the dish faster: tube cells at step 33,000 are 101.6 thousand with 16 iterations, 92.8 with 12 and 68.5 with 48 (1 seed, ADR 0151).
-    The repair of point 1 below made this fault greater: at step 24,000 the dish has 71.7 thousand visible tube cells, before 85.5 (6 seeds, ADR 0152). The length of vein at 16.7 h is older than that.
+    The repair of point 1 below made this fault greater: at step 24,000 the dish has 71.7 thousand visible tube cells, before 85.5 (6 seeds, ADR 0152). Covered food (ADR 0153) gives some back: 72.5 to 81.9 thousand (3 seeds). The length of vein at 16.7 h is older than that.
   - A slower wall is no repair (study). With the rate 0.0003 the same course only takes longer, and the Maze keeps 6 to 12 loops. The organism needs a
     mechanism that holds the net from about 13 h on. Ideas: a flow that changes its direction and pattern, old walls that break down slower.
   - New food is joined within 0.1 to 1.2 h. The organism needs about 10 h for food that is far away. The pace of the smell (0.25 per step) is an
     invention, so do not tune it to hide the gap.
 - [ ] Few seeds behind the scenes on Slime mold (ADR 0147). One seed each: seven cities. Two: Berlin. Three: Tokyo
-      with light, Slime everywhere, Corn maze. With the settled flux of ADR 0152: one seed for Shrinking plasmodium and the USA, two for Tokyo, Berlin, Food ring, Steiner tree
-      and Germany, three for Fleeing light. The other cities, the Snail maze, the Corn maze and the Y-maze did not run again.
+      with light, Slime everywhere, Corn maze. With covered food (ADR 0153): one seed for Berlin,
+      Germany and the USA, three for Tokyo, Food ring, Fleeing light, Shrinking plasmodium and the Corn maze, five for the Snail maze. The other cities did not run again.
 - [ ] Not tried with the joined rules in the app: a Flow strength that fits every grid. The U-shaped trap of
       Reid et al. 2012 fails: before ADR 0143, 6 of 6 colonies came to the food over their slime (the organism 8 of 24).
 - [x] WebGL2 moves the agents that share cells, and gel too thin to show costs no light (ADR 0142, 2026-12-30).
@@ -579,6 +579,8 @@ Also open for the owner:
       `thick.gpu.test.ts` read an agent that had not moved, in 1 of 3 runs of the whole suite. About 780 repeats of it alone, in 4 browsers at once, passed. On WebGPU one run
       stopped after a second with "Agent ids are not a permutation (slot 1, id 0)", and the next one passed. The cause is open.
       On 2027-01-01 the browser closed in 2 of 24 research runs, without a message (Shrinking plasmodium and a Y-maze). Both passed when they ran again.
+- [ ] The part `webgpu-rest-1` of the GPU tests took 20 of its 30 minutes on 2027-01-02, and it hit the limit once on a slow runner before two tests got cheaper (#260). The joined rules take about 58 ms per
+      step on WebGPU with software graphics, whatever the size of the grid, and 3.5 ms on WebGL2. Find out why. A further split of the parts changes `ci.yml`, so it needs the owner's review.
 - [ ] A sort every 16 steps on WebGL2 saves about 4 % more of a step of Living dish. It was measured only with two other
       changes that are not in the app (ADR 0142).
 - [x] The choice of three models in the panel: Slime mold, Extended, Jones (ADR 0138, 2026-12-27).
@@ -597,7 +599,8 @@ Also open for the owner:
   - Japan: on 1,024 × 1,024 cells its land is too narrow. The tubes cover 80 % of it and melt into a sheet (ADR 0149). Seeds 111 to 113 on 1,536 × 1,536 to
     70,200: the tubes cover less than half of the land, and 95 % of the places are on one net. The larger grid needs 2.25 times the memory.
   - Stair light and the three other lamps: `research/light-circuits/final.ts` on twice the grid: no lamp wrong for good, 90 % right 600 steps after a switch.
-  - Slime gate: its rule needs Covered food, which Slime mold turns off. No run decides.
+  - Slime gate: nobody ran it on Slime mold. Slime mold has covered food now (ADR 0153), with 0.001 in place of the 0.0001 of the scene, but it also has the
+    flow and the slime, which the scene runs without. Count the right answers over its truth table, 10 seeds each.
   - Transport network, Minimizing network, Turing spots, Turing stripes, Wound healing and the looks stay by the word of the owner.
 - [x] Every scene has a full set of settings for every model, so Living dish on Jones is a net and not small grains (ADR 0144,
       2027-01-01).
@@ -648,16 +651,16 @@ mold" above).
 
 1. [x] **Tokyo and other nets between many foods kept too many tubes, because the solver is not exact** (ADR 0152, 2027-01-02).
    - Cause: after a change of the roles of the foods the flux is wrong for about 150 steps, and the wall of a tube read it. The wall now skips it.
-   - Measured, as times the shortest tree: Tokyo 1.45 and 1.52, before 2.10 and 2.10 (organism 1.75 ± 0.30, Tero 2010), with a mean distance of 0.84 and 0.84 (0.85 ± 0.04) and a fault tolerance of 0.82 and 0.78
-     (0.80 ± 0.13). Berlin 2.01 and 2.04, Food ring 1.42 and 1.71, Shrinking plasmodium 1.82, Steiner tree 1.6 and 1.9 times the Steiner tree, and Fleeing light 3.7 to 4.2 at step 24,000.
+   - Measured after ADR 0153, as times the shortest tree: Tokyo 1.83, 1.66 and 1.59, before ADR 0152 2.10 and 2.10 (organism 1.75 ± 0.30, Tero 2010), with a mean distance of 0.83 to 0.85 (0.85 ± 0.04) and a fault
+     tolerance of 0.79 to 0.87 (0.80 ± 0.13). Berlin 2.03, Food ring 1.45 to 1.87, Steiner tree 1.6 to 1.8 times the Steiner tree, and Fleeing light 3.5 to 4.5 at step 24,000.
    - Open: the land of Tokyo has 0.29 of the true width, and nobody measured what that adds. The tubes of Food ring bend more than before; compare them with the organism.
 2. [ ] **Foraging maze: the way is too long.**
-   - Measured at step 30,000: 1.07 to 1.44 times the shortest way, 1.32 in the mean, 1 of 8 seeds within 1.10. Dead ends hold 0 to 0.27, 3 of 8 within 0.10.
+   - Measured at step 30,000: 1.08 to 1.28 times the shortest way, 1.16 in the mean, 2 of 6 seeds within 1.10 (ADR 0153; before 1.32 in the mean, 8 seeds). Dead ends hold 0 to 0.20, 2 of 6 within 0.10.
    - Cause (guess): the search ends as soon as one arm has the food, and this arm need not be on the short way. Then no other way competes.
    - Repair: measure when each way reaches the food, and the flux in each. If the guess holds, let the other fronts go on until the signal of
      the joined food has run through the tubes to them.
 3. [ ] **The Maze keeps loops.**
-   - Measured at 13 h: 3 to 6 loops, length 1.80 to 2.17 times the shortest way, no dead ends (4 seeds, ADR 0151). About 6 of 19 real mazes kept a double way too.
+   - Measured at 13 h: 2 to 5 loops, length 1.32 to 2.18 times the shortest way, no dead ends (4 seeds, ADR 0153). About 6 of 19 real mazes kept a double way too.
    - Cause: the main way is thick, and thin side ways beside it carry just enough flux to live.
    - The settled flux of point 1 changes nothing here, because two foods never change their roles.
    - Repair: build the contest of veins: a vein lasts only if its resistance is below that of the net around it (Marbach 2023), so loops go one by one. Then count the share of runs with a second way over 20 seeds, and not only the dead ends.
@@ -667,25 +670,28 @@ mold" above).
    - Repair: the prototype `apart` (a tube body of another strain is closed ground) brought the overlap of the trails to 0 and that of the
      bodies to 10 to 13 %. Build it, then test two drops: strangers turn away in 38 of 40 runs, one strain fuses in 38 of 40. Until then the scenes with several strains stay on their model.
 5. [ ] **Shortest path keeps a curve that is a little too long.**
-   - Measured: one tube in 5 of 5 runs at step 55,000, length 1.07 to 1.27 (ADR 0151). One of the five is above the limit of 1.20. With 16 iterations they had 1.09 to 1.13. The exact flux does not repair it: 1.01, 1.18 and 1.25 with 48.
-   - Cause: two ways compete, and the longer one can win when it is thicker at the start. No second way was left at step 40,000.
-   - Repair: the contest of veins of point 3 weighs resistance, so length counts in it. Then a run over 20 seeds.
+   - Measured: one tube in 5 of 5 runs at step 55,000, length 1.04 to 1.20 (ADR 0153; before 1.07 to 1.27). One of the five lies at the limit of 1.20. The exact flux does not repair it: 1.01, 1.18 and 1.25 with 48 iterations.
+   - Cause: two ways compete, and the longer one can win when it is thicker at the start. One of five runs had a second way at step 40,000.
+   - Repair: foods of the real size first (point 6): with foods of 10 mm the tube is 1.04 to 1.06 times the straight line in 3 of 3 runs. Then the contest of veins of point 3, which weighs resistance, so length counts in it. Then a run over 20 seeds.
 6. [ ] **New arms in Shortest path are too thick.**
    - Measured: 0.73 to 0.88 mm at half height, the old limbs 0.61 to 0.73 (organism 0.3 to 0.7; 8 runs). The edge of the arm is still a little rough 10,000 steps after the food. In the dish the arms are right: 0.35 to 0.65 mm.
    - Cause: too much plasm in the tube. No plasm gets lost, and the foods hold little of it, so it stays in the few tubes that are left. Tested on 2027-01-01 with less plasm (Density and Capacity 1.2 and
      1.68 as today, then both 0.6, 0.3 and 0.12; seeds 122 to 125, a new food at step 40,000): at step 50,000 the new arm is 0.86, 0.70, 0.64 and 0.43 mm wide, with about 35, 14, 8 and 3 agents per tube cell.
    - The organism keeps almost all of its plasm on the foods, and the amount goes with their area and strength (Nakagaki et al. 2007, two papers; the one with the area we know only from its abstract). No source
      that we found gives a share in percent. Our foods are 1.6 mm wide. Foods of 4 mm with a layer of 0.2 to 0.3 mm would hold about 7 % of the plasm, and foods of 10 mm about 45 %.
-   - Repair: a food stores plasm by its area and strength, in every scene. Shortest path and Steiner tree get foods of the real size at the rim of the dish, as in Nakagaki et al. 2004. Less plasm in these scenes
-     alone would hide the fault. Checks: two large foods leave fewer ways than two small ones, and a sheet empties into a food within 6 to 15 h (Akita et al. 2017).
+   - The size of the foods is the likely cause. With foods of 20 mm on the rim the one tube is 0.35 mm wide in 3 of 3 runs, and a new arm too (only 1 of 3 arms was long enough to measure; before ADR 0153). But the net between round foods of 10 and 13 mm broke. Since ADR 0153 it holds. Measure the arm again.
+   - Tried without a gain: a rule that stores plasm in a food by its area. The arm is as wide as without it and comes at half the speed, and the net breaks as before.
+   - Repair: Shortest path and Steiner tree get larger foods at the rim of the dish, as in the photos of Nakagaki et al. 2004: blocks 10 to 12 mm wide or more, of which a corner or a side lies in the dish. With four foods (Fig. 7) they lie
+     at the corners of a rectangle. The layouts `two-foods-10`, `rim-foods` and `four-foods-5` in `research/one-model/layouts.ts` have run, but none of them has that shape. Checks: two large foods leave fewer ways than two small ones, and a sheet empties into a food within 6 to 15 h (Akita et al. 2017).
+   - Open beside it: new food on the empty side of the dish was never found in 36,000 steps (4 foods). Ask first what the organism does.
 7. [ ] **A net without food does not get coarser** (Coarsening network, Slime everywhere). The app had this fault before.
    - Measured: 386 thousand tube cells at step 6,000, 386 thousand at step 24,000 and 383 thousand at step 50,000 (one seed). The number should fall.
    - Cause: without two foods no flux runs, so no tube wins and none starves.
    - Repair: the plasm streams by pressure from the contracting tubes, also without food. This stream feeds thick tubes and empties thin ones. It is also needed
      for Crown of veins, Electrotaxis, Voronoi diagram and the U-shaped trap of Reid 2012.
 8. [ ] **Dead arms and lumps stand too long.**
-   - Measured at the last step, tube cells with almost no flow that lie more than 6 cells from a tube with flow, over all tube cells: Living dish 0.30 to 0.44 at step 24,000 (6 seeds, before ADR 0152 0.41 to 0.53), Steiner tree 0.10 and 0.19 (before 0.33 and 0.53), Food ring 0.05 and 0.13,
-     Shortest path, which has no arm, 0.01 to 0.04. "Almost no flow" is a flow memory below 0.05. Steiner tree and Food ring have no arm left that ends without a food; what counts there is a link of a loop. Three foods: 0.21 and 0.26 in the runs of ADR 0147, by a count of its own. Judge a repair by this number: all cells with almost no flow are 0.76 to 0.87, but most of them are the closed skin of a living tube. In Three foods thick arms without a food stood after 30 hours; not measured since ADR 0152. New food that
+   - Measured at the last step, tube cells with almost no flow that lie more than 6 cells from a tube with flow, over all tube cells: Living dish 0.42 to 0.43 at step 24,000 (3 seeds, ADR 0153; 0.30 to 0.44 in 6 seeds of ADR 0152, before that 0.41 to 0.53), Steiner tree 0.05 to 0.22 (before ADR 0152 0.33 and 0.53), Food ring 0.04 to 0.20,
+     Shortest path, which has no arm, 0.01 to 0.07. "Almost no flow" is a flow memory below 0.05. Steiner tree and Food ring have no arm left that ends without a food; what counts there is a link of a loop. Three foods: 0.21 and 0.26 in the runs of ADR 0147, by a count of its own. Judge a repair by this number: all cells with almost no flow are 0.76 to 0.87, but most of them are the closed skin of a living tube. In Three foods thick arms without a food stood after 30 hours; not measured since ADR 0152. New food that
      is taken away after 20 minutes left a lump in 3 of 6 cases; the two that we followed were gone after 16,000 and 24,000 steps more.
    - Cause: a tube without flow starves by a clock of 4 hours that is the same for a thin and a thick tube, and its plasm then goes home slowly.
    - Repair: the plasm streams by pressure (point 7), so a contracting arm pushes its plasm out.
