@@ -25,6 +25,7 @@
 
 // The uniform block of the flow (flow.wgsl; flow.ts packFlow()): the constants of stage 4 come after the sites
 // (territory.ts packTerritory(); ADR 0067, decision 9).
+const SITES = 256; // FLOW_SITES in flow.ts
 struct FlowRule {
   a: vec4f,
   b: vec4f,
@@ -33,7 +34,7 @@ struct FlowRule {
   e: vec4f,
   f: vec4f,
   g: vec4f,
-  sites: array<vec4f, 64>,
+  sites: array<vec4f, SITES>,
   push: array<vec4f, 2>, // the chance that n agents push a cell in, for n = 1 to 8 (territory.ts PUSH_CHANCES)
 }
 @group(0) @binding(6) var<uniform> F: FlowRule;

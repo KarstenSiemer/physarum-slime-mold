@@ -251,8 +251,8 @@ describe('the cells of a food site', () => {
   });
 
   it('spread evenly over the strokes when there are more than FLOW_SITES, the first one among them', () => {
-    const many = Array.from({ length: 200 }, (_, i): FoodStroke => [food([i + 0.5, 0.5], [i + 0.5, 0.5], 0.5)]);
-    const sites = flowSites(many, 256, 4, 'box');
+    const many = Array.from({ length: 800 }, (_, i): FoodStroke => [food([i + 0.5, 0.5], [i + 0.5, 0.5], 0.5)]);
+    const sites = flowSites(many, 1024, 4, 'box');
     expect(sites.list.length).toBe(FLOW_SITES);
     expect(sites.list[0]?.stroke).toBe(0);
     const xs = sites.list.map((s) => s.x);
@@ -264,25 +264,25 @@ describe('the cells of a food site', () => {
   });
 
   it('give out the shared cells among all strokes first, then take FLOW_SITES of those that keep a cell', () => {
-    // 70 dabs, the second a smaller twin at the centre of the first: every cell of it is as near the centre of the
-    // first, which is earlier, so the twin keeps no cell. Of the 69 strokes that keep one, 64 take part, the first one
+    // 262 dabs, the second a smaller twin at the centre of the first: every cell of it is as near the centre of the
+    // first, which is earlier, so the twin keeps no cell. Of the 261 strokes that keep one, 256 take part, the first one
     // always, and the twin is none of them. Picked before the cells were given out, the twin would take a place and
-    // leave it empty: 63 sites.
+    // leave it empty: 255 sites.
     const twin = [food([4.5, 4.5], [4.5, 4.5], 3), food([4.5, 4.5], [4.5, 4.5], 1.5)];
-    const rest = Array.from({ length: 68 }, (_, i) => food([12.5 + 8 * (i % 30), 12.5 + 8 * Math.floor(i / 30)]));
+    const rest = Array.from({ length: 260 }, (_, i) => food([12.5 + 8 * (i % 30), 12.5 + 8 * Math.floor(i / 30)]));
     const strokes = [...twin, ...rest].map((s): FoodStroke => [s]);
-    const sites = flowSites(strokes, 256, 40, 'box');
+    const sites = flowSites(strokes, 256, 88, 'box');
     expect(sites.list.length).toBe(FLOW_SITES);
     expect(sites.list[0]?.stroke).toBe(0);
     expect(sites.list.map((s) => s.stroke)).not.toContain(1);
-    // Spread evenly over the 69 strokes with a cell (0, 2, 3, ... 69): stroke k of them is the stroke k + 1 but for the
+    // Spread evenly over the 261 strokes with a cell (0, 2, 3, ... 261): stroke k of them is the stroke k + 1 but for the
     // first.
-    const keep = [0, ...Array.from({ length: 68 }, (_, i) => i + 2)];
+    const keep = [0, ...Array.from({ length: 260 }, (_, i) => i + 2)];
     expect(sites.list.map((s) => s.stroke)).toEqual(
       Array.from({ length: FLOW_SITES }, (_, i) => keep[Math.floor((i * keep.length) / FLOW_SITES)]),
     );
     // The dab of the twin keeps every cell that it paints.
-    expect(sites.list[0]?.count).toBe(painted([twin[0] ?? food([0, 0])], 256, 40, 'box').length);
+    expect(sites.list[0]?.count).toBe(painted([twin[0] ?? food([0, 0])], 256, 88, 'box').length);
   });
 
   it('give the same sites from cells kept between calls as from a fresh start', () => {

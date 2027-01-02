@@ -29,6 +29,7 @@
   its tube where agents share cells, at half the chance to starve.
 - Extended by [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (2026-12-31): the joined model has a solver of its own, and there a tube follows
   its flux at 0.0004 per step.
+- Extended by [ADR 0152](0152-the-wall-reads-a-settled-flux.md) (2027-01-02): up to 256 sites take part in the flow, before 64.
 
 ## Context
 

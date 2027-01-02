@@ -802,9 +802,9 @@ SCENES.push(
     source: 'Nakagaki et al. 2004',
     summary: 'Four foods in a dish: a net with loops joins them. It does not become a short tree.',
     watch:
-      'The dish starts full of plasm. At step 24,000 a net with 5 to 11 loops joins the four foods. It thins slowly: at step 54,000, 30 hours, 3 and 4 loops were left in two runs. Some arms without a food still stand. On the model Jones, the same foods end in a tree.',
+      'The dish starts full of plasm. At step 24,000 a net with 3 to 8 loops joins the four foods. It thins slowly: at step 54,000, 30 hours, 2 and 3 loops were left in two runs. On the model Jones, the same foods end in a tree.',
     about:
-      'Four foods lie at the corners of a square, as in Fig. 19 of Jones 2010. A Steiner tree is the shortest network that connects a set of points, with extra junctions where three paths meet. This net is 2.0 and 2.2 times as long, in two runs. The real slime mold builds more than a tree too, and one run differs from the next.',
+      'Four foods lie at the corners of a square, as in Fig. 19 of Jones 2010. A Steiner tree is the shortest network that connects a set of points, with extra junctions where three paths meet. This net is 1.6 and 1.9 times as long, in two runs. The real slime mold builds more than a tree too, and one run differs from the next.',
     strainRoles: ['Runs in thick tubes, starves without flow'],
     why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. The grid has 416 × 416 cells, 13 cells to the millimetre. The net keeps too many tubes between its foods: this is an open fault of the model.',
     ...moved('jones', [416, 416], () =>
@@ -829,9 +829,9 @@ SCENES.push(
     source: 'Nakagaki et al. 2004',
     summary: 'A dish full of plasm: the sheet becomes a net, and the net draws back to the 19 foods.',
     watch:
-      'The dish starts full of plasm. At step 12,000 a net still reaches its rim. By step 24,000 most of it has drawn back to the foods. At step 48,000, about 27 hours, 19 loops were left in one run. A few arms without a food still stand.',
+      'The dish starts full of plasm. At step 12,000 a net still reaches its rim. By step 24,000 most of it has drawn back to the foods. At step 48,000, about 27 hours, 13 loops were left in one run.',
     about:
-      'After a slime mold has covered a dish, it shrinks to veins between the foods (Jones 2010, p. 147). The 19 foods lie as in his Fig. 21. Jones let agents die at random; here the plasm stays, and the tubes without flow close. The net joins all 19 foods, but it is 2.1 times as long as the shortest tree between them.',
+      'After a slime mold has covered a dish, it shrinks to veins between the foods (Jones 2010, p. 147). The 19 foods lie as in his Fig. 21. Jones let agents die at random; here the plasm stays, and the tubes without flow close. The net joins all 19 foods, and it is 1.8 times as long as the shortest tree between them.',
     strainRoles: ['Runs in thick tubes, starves without flow'],
     why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. No experiment gives a size, so the grid of 600 × 600 cells is this app’s choice: twice as many on a side as Jones had. The food radius of 5 cells is this app’s choice too.',
     ...moved('jones', [600, 600], () =>
@@ -1136,9 +1136,9 @@ SCENES.push(
     source: 'Tero et al. 2010, Fig. 1',
     summary: 'Food at 36 cities around Tokyo: a colony grows from Tokyo and joins them with tubes.',
     watch:
-      'The colony grows from Tokyo and reaches all 36 cities by step 2,000, about an hour. The real one took 11 to 16 hours, on a plate about 3.5 times as wide. At step 12,000 a fine net still covers the land. Then tubes without flow close. At step 46,800, 26 hours, a net with 21 or 22 loops was left.',
+      'The colony grows from Tokyo and reaches all 36 cities by step 2,000, about an hour. The real one took 11 to 16 hours, on a plate about 3.5 times as wide. At step 12,000 a fine net still covers the land. Then tubes without flow close. At step 46,800, 26 hours, a net with 7 or 9 loops was left.',
     about:
-      'In 2010, Atsushi Tero and colleagues put oat flakes on a plate where the cities around Tokyo lie, with the coast as its edge. A slime mold grew out from Tokyo and joined all flakes within 26 hours. Its network was about as short, as fast and as robust as the real railway. The net of this scene is too long: 2.4 to 2.5 times the shortest tree between the cities, where the organism has 1.75.',
+      'In 2010, Atsushi Tero and colleagues put oat flakes on a plate where the cities around Tokyo lie, with the coast as its edge. A slime mold grew out from Tokyo and joined all flakes within 26 hours. Its network was about as short, as fast and as robust as the real railway. The net of this scene is 1.5 times as long as the shortest tree between the cities, and that of the organism 1.75 times, give or take 0.30.',
     strainRoles: ['Runs in thick tubes, starves without flow'],
     why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. Tokyo is seven foods, as in the model of the paper. The map has 1024 × 1024 cells on every screen, so north stays up. At 13 cells to the millimetre that is 0.29 of the width of the real plate. Stations: Wikidata. Coast: © OpenStreetMap contributors.',
     figure: {
@@ -1184,9 +1184,9 @@ SCENES.push(
     source: 'Made for this app',
     summary: 'Food in the middle and on a ring: a colony grows out and joins all nine with tubes.',
     watch:
-      'The colony grows out from the middle food and covers all nine foods by step 2,000. At step 12,000 a fine net still fills the dish. By step 24,000 it has left the rim, with 40 and 52 loops in two runs. Then it thins slowly: at step 54,000, 30 hours, 6 and 9 loops were left.',
+      'The colony grows out from the middle food and covers all nine foods by step 2,000. At step 12,000 a fine net still fills the dish. By step 24,000 it has left the rim, with 40 and 36 loops in two runs. Then it thins slowly: at step 54,000, 30 hours, 3 and 6 loops were left.',
     about:
-      'Nine food sources: one in the middle and eight on a ring around it. A small colony starts on the middle food and grows on its own trail. The flow runs from food to food: tubes with flow stay, and the others close. The net that is left joins all nine foods, but it is 1.7 and 1.8 times as long as the shortest tree between them.',
+      'Nine food sources: one in the middle and eight on a ring around it. A small colony starts on the middle food and grows on its own trail. The flow runs from food to food: tubes with flow stay, and the others close. The net that is left joins all nine foods, and it is 1.4 and 1.7 times as long as the shortest tree between them.',
     strainRoles: ['Runs in thick tubes, starves without flow'],
     why: 'The model Slime mold, with the settings of Living dish. Only the grid, the start, the Supply reach and the speed differ. No experiment gives a size, so the grid of 768 × 768 cells is this app’s choice. So are the middle food and the ring: they show which links the flow keeps.',
     ...moved('extended', [768, 768], () => forager({ lattice: L384(), flowStrength: 2 })),

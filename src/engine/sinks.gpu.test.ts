@@ -346,10 +346,15 @@ describe.each(Object.entries(BACKENDS))('the sinks on %s (ADR 0069)', (_kind, cr
     120_000,
   );
 
-  it.each(['wrap', 'box', 'dish'] as const)(
-    'takes no sink on a patch of tube without a port inside the square of its paths, as the CPU copy (%s, ADR 0072)',
-    async (boundary: Boundary) => {
-      const [w, h] = [46, 40];
+  // The last case has more than 64 foods, as the countries have (ADR 0152).
+  it.each([
+    ['wrap', 4, 46, 40],
+    ['box', 1, 46, 40],
+    ['dish', 1, 46, 40],
+    ['box', 90, 100, 90],
+  ] as const)(
+    'takes no sink on a patch of tube without a port inside the square of its paths, as the CPU copy (%s, %i foods, ADR 0072)',
+    async (boundary, count, w, h) => {
       const n = w * h;
       // The agents stay in their cells (a step size of 0): the owners are the cells that the test fills, on every GPU,
       // so the counts below do not hang on how a GPU rounds a move.
@@ -358,7 +363,10 @@ describe.each(Object.entries(BACKENDS))('the sinks on %s (ADR 0069)', (_kind, cr
       // Food dabs, each in a patch of tube of strain 0 that no other tube joins: its port lets the patch keep its
       // sinks. On the periodic grid the patches lie across the seam, and each port lies at x = 0: a sink at x = 44 or
       // 45 finds it only across the seam.
-      const dabs: [number, number][] = boundary === 'wrap' ? [6, 16, 26, 36].map((y) => [0, y]) : [[12, 20]];
+      const dabs = Array.from({ length: count }, (_, i): [number, number] => {
+        if (count > 4) return [5 + 10 * (i % 10), 5 + 10 * Math.floor(i / 10)];
+        return boundary === 'wrap' ? [0, 6 + 10 * i] : [12, 20];
+      });
       const food: FoodStroke[] = dabs.map(([x, y]) => [{ kind: 'food', from: [x, y], to: [x, y], radius: 1.5 }]);
       sim.paint(food.flat());
       const sites = flowSites(food, w, h, boundary);

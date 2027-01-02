@@ -585,15 +585,15 @@ describe.each(Object.entries(BACKENDS))('the flow in the tubes on %s', (kind, cr
     }
   }, 240_000);
 
-  it('follows the CPU copy with 64 sites of 65 strokes, every one of them covered', async () => {
-    // 65 dabs of one cell and a tube on every cell: 64 sites take part, spread over the 65 strokes, and all 64 give
-    // or take, 32 and 32 in each lane. A pass that leaves out the last site, or a 65th, does not give these roles.
-    const [w, h] = [48, 40];
-    const foods = Array.from({ length: 65 }, (_, i) => dab([2.5 + 5 * (i % 9), 2.5 + 4 * Math.floor(i / 9)], 0.75));
+  it('follows the CPU copy with 256 sites of 257 strokes, every one of them covered', async () => {
+    // 257 dabs of one cell and a tube on every cell: 256 sites take part, spread over the 257 strokes, and all 256 give
+    // or take, 128 and 128 in each lane. A pass that leaves out the last site, or a 257th, does not give these roles.
+    const [w, h] = [88, 68];
+    const foods = Array.from({ length: 257 }, (_, i) => dab([2.5 + 5 * (i % 17), 2.5 + 4 * Math.floor(i / 17)], 0.75));
     const all = new Set(Array.from({ length: w * h }, (_, c) => c));
     const { settings, sim, sites, grid, fields } = await painted(w, h, foods, [all]);
-    expect(sites.list.length).toBe(64);
-    expect(sites.list.map((site) => site.stroke)).toEqual(Array.from({ length: 64 }, (_, i) => i));
+    expect(sites.list.length).toBe(256);
+    expect(sites.list.map((site) => site.stroke)).toEqual(Array.from({ length: 256 }, (_, i) => i));
     let f = at(fields, 0);
     for (let step = 0; step < 3; step++) {
       sim.run(1);
@@ -602,14 +602,14 @@ describe.each(Object.entries(BACKENDS))('the flow in the tubes on %s', (kind, cr
       const off = await offReference(sim, 0, f);
       expect(off.memory, `memory at step ${String(step)}`).toBeLessThan(1e-4);
       expect(off.pressure, `pressure at step ${String(step)}`).toBeLessThan(1e-3);
-      expect(off.roles.length, `roles at step ${String(step)}`).toBe(64);
+      expect(off.roles.length, `roles at step ${String(step)}`).toBe(256);
       expect(off.roles).toEqual(roleCells(f.memory));
     }
-    // Every lane has 32 sites that give and 32 that take.
+    // Every lane has 128 sites that give and 128 that take.
     const signs = sites.list.map((site) => roleSigns(f.memory[(site.y * w + site.x) * 4 + 3] ?? 0));
     for (let k = 0; k < 4; k++) {
-      expect(signs.filter((sg) => sg[k] === 1).length).toBe(32);
-      expect(signs.filter((sg) => sg[k] === -1).length).toBe(32);
+      expect(signs.filter((sg) => sg[k] === 1).length).toBe(128);
+      expect(signs.filter((sg) => sg[k] === -1).length).toBe(128);
     }
   }, 240_000);
 

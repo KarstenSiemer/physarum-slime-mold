@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { constrain, defaultSettings, defaultStrain, type Settings } from '../model/params';
 import { PRESETS } from '../model/presets';
 import { agentRules } from './agent-rules';
-import { FLOW, packFlow, STEPS_PER_MINUTE } from './flow';
+import { FLOW, FLOW_HOLD, flowRoles, packFlow, settledLanes, STEPS_PER_MINUTE } from './flow';
 import flowFrag from './gl/glsl/flow.frag?raw';
 import toolsGlsl from './gl/glsl/tools.glsl?raw';
 import { bodyOf, JOINED, joinedOn, wallAge } from './joined';
@@ -158,13 +158,36 @@ describe('the joined rules (ADR 0133)', () => {
   it('let a tube come to rest where its flow memory goes with the flux to the power 4/3, up to 10 (ADR 0143)', () => {
     const rest = (q: number) => {
       let d: number = FLOW.fresh;
-      for (let i = 0; i < 60_000; i++) d += JOINED.rate * (shearOf([q, -q, q, q], Math.max(d, FLOW.floor)) - d);
+      for (let i = 0; i < 60_000; i++) d += JOINED.rate * (shearOf([q, -q, q, q], Math.max(d, FLOW.floor), i) - d);
       return d;
     };
     for (const q of [0.5, 2, 6]) expect(rest(q)).toBeCloseTo((q / JOINED.shear) ** (4 / 3), 4);
     expect(rest(24)).toBeCloseTo(JOINED.shearMost, 3);
-    // The mean over the lanes: a lane without flux counts.
-    expect(shearOf([4, 0, 0, 0], 1)).toBe(1);
+    // The mean over the two lanes that it reads: one without flux counts.
+    const [one = 0] = [0, 1, 2, 3].filter((k) => settledLanes(1)[k]);
+    expect(shearOf([0, 0, 0, 0].with(one, 4), 1, 1)).toBe(2);
+  });
+
+  it('let the wall read a lane only when its roles are 150 steps old (ADR 0152)', () => {
+    const covered = [true, true, true, true, true, true];
+    const digit = (codes: number[], k: number) => codes.map((c) => Math.floor(c / 3 ** k) % 3).join('');
+    const changed = [0, 0, 0, 0];
+    let before = flowRoles(covered, 0, 7);
+    for (let step = 1; step < 5 * FLOW_HOLD; step++) {
+      // `update` of this step reads the flux that the roles of the step before made, and then it draws new roles.
+      const settled = settledLanes(step);
+      expect(settled.filter(Boolean).length, `lanes at step ${String(step)}`).toBe(2);
+      for (let k = 0; k < 4; k++)
+        if (settled[k] && step > FLOW_HOLD) expect(step - (changed[k] ?? 0)).toBeGreaterThan(FLOW_HOLD / 2);
+      const now = flowRoles(covered, step, 7);
+      for (let k = 0; k < 4; k++) if (digit(now, k) !== digit(before, k)) changed[k] = step;
+      before = now;
+    }
+    // Every lane counts for half of the time, and it counts up to the last step of its roles.
+    const turns = Array.from({ length: FLOW_HOLD }, (_, step) => settledLanes(step));
+    for (let k = 0; k < 4; k++) expect(turns.filter((t) => t[k]).length).toBe(FLOW_HOLD / 2);
+    expect(settledLanes(FLOW_HOLD)[0]).toBe(true);
+    expect(settledLanes(FLOW_HOLD + 1)[0]).toBe(false);
   });
 
   it('make the wall of a tube old after 1,500 steps, and its thickness follow its plasm slowly (ADR 0143)', () => {

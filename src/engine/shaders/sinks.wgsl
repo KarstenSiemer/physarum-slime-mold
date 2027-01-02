@@ -30,6 +30,7 @@
 
 // The uniform block of the flow (flow.wgsl; flow.ts packFlow()): the constants of stage 4 come after the sites
 // (territory.ts packTerritory(); ADR 0067, decision 9).
+const SITES = 256; // FLOW_SITES in flow.ts
 struct FlowRule {
   a: vec4f,
   b: vec4f,
@@ -38,7 +39,7 @@ struct FlowRule {
   e: vec4f,
   f: vec4f, // z: the strain of the pass
   g: vec4f,
-  sites: array<vec4f, 64>,
+  sites: array<vec4f, SITES>,
   push: array<vec4f, 2>,
   // the steps of a path to ground without slime, of a path to the edge, of the mean, and the weight on slime in
   // steps of 2^-24 (sinks.ts packSinks())
@@ -169,7 +170,7 @@ fn tubeOut(q: vec2i, s: u32) -> bool {
   }
   let size = vec2i(i32(W()), i32(H()));
   for (var i = 0u; i < u32(F.d.w); i++) {
-    let c = ports[s * 64u + i].x;
+    let c = ports[s * u32(SITES) + i].x;
     if (c < 0) { continue; }
     let d = vec2i(offsetOf(c % size.x - q.x, size.x), offsetOf(c / size.x - q.y, size.y));
     if (abs(d.x) <= MID && abs(d.y) <= MID) { portRows[d.y + MID] |= 1u << u32(d.x + MID); }
@@ -289,8 +290,8 @@ fn state() {
   let tubes = atomicLoad(&sums[s * 4u + 2u]);
   let count = atomicLoad(&sums[s * 4u + 3u]);
   var covered = 0u;
-  for (var i = 0u; i < 64u; i++) {
-    if (ports[s * 64u + i].x >= 0) { covered++; }
+  for (var i = 0u; i < u32(SITES); i++) {
+    if (ports[s * u32(SITES) + i].x >= 0) { covered++; }
   }
   // R in the unit of the rate, high · 2^16 + low / 2^16: each part is exact in a float, and each addition rounds once,
   // so every GPU gives the same float.

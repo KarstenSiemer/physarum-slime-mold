@@ -23,6 +23,7 @@ uniform sampler2D env;
 uniform highp usampler2D owners; // the strains of the agent of each cell, as bits (PASS 2)
 // The uniform block of the flow (flow.frag; flow.ts packFlow()): the constants of stage 4 come after the sites
 // (territory.ts packTerritory(); ADR 0067, decision 9).
+const int SITES = 256; // FLOW_SITES in flow.ts
 layout(std140) uniform Flow {
   vec4 a;
   vec4 b;
@@ -31,7 +32,7 @@ layout(std140) uniform Flow {
   vec4 e;
   vec4 f;
   vec4 g;
-  vec4 sites[64];
+  vec4 sites[SITES];
   vec4 push[2]; // the chance that n agents push a cell in, for n = 1 to 8 (territory.ts PUSH_CHANCES)
 } U;
 

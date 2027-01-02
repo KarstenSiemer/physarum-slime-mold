@@ -44,7 +44,7 @@ project read.
 
 | #   | Behaviour of the organism                        | Status                                  | Scenes                                |
 | --- | ------------------------------------------------ | --------------------------------------- | ------------------------------------- |
-| 1   | Tokyo network: length, distance, fault tolerance | Partly: all joined, 1.4 times too long  | Tokyo rail network                    |
+| 1   | Tokyo network: length, distance, fault tolerance | Matches in numbers (2 seeds)            | Tokyo rail network                    |
 | 2   | Dead ends lose their tube                        | Partly                                  | the mazes, Living dish                |
 | 3   | Tubes with much flow get thicker                 | Partly                                  | Maze, Tokyo rail network              |
 | 4   | Time scales of a tube                            | Fitted                                  | every scene with the flow             |
@@ -84,16 +84,15 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   network: TL about 1.8, MD 0.85, FT 0.96. TL and MD are over the values of the minimum spanning tree; FT is
   1 − the share of single cuts that separate a part. The paper labels FT as normalised by the MST (p. 440), but its
   numbers are the plain FT: a tree has FT 0 (Fig. S1).
-- **On Slime mold** (ADR 0147, ADR 0151; the Tokyo rail network on 1,024 × 1,024 cells, WebGPU, 2 seeds, 2027-01-01): at
-  step 46,800, the 26 h of the experiment, all 33 foods are on one net. TL is 2.10 and 2.10, MD 0.77 and 0.80 and FT
-  0.95, with 21 and 22 loops. So the net is 1.2 times as long as that of the organism, just outside its spread. MD is a
-  little below it, and FT above it. Here TL counts the tube body of the engine, and in the older numbers below the trail
+- **On Slime mold** (ADR 0147, ADR 0152; the Tokyo rail network on 1,024 × 1,024 cells, WebGPU, 2 seeds, 2027-01-02): at
+  step 46,800, the 26 h of the experiment, all 33 foods are on one net. TL is 1.45 and 1.52, MD 0.84 and 0.84 and FT
+  0.82 and 0.78, with 9 and 7 loops. All three lie in the spread of the organism without light, the first TL at its edge (1.75 ± 0.30, 0.85 ± 0.04 and
+  0.80 ± 0.13). Here TL counts the tube body of the engine, and in the older numbers below the trail
   above 1.5. The land is 0.29 times as wide as in the experiment, since the true size needs 3,584 cells.
-- **The rules alone come closer** (ADR 0151, 1 seed): with 48 iterations of the solver per step in place of 12, the flux is
-  almost exact, and the same scene has a TL of 1.60, an MD of 0.85 and an FT of 0.83, with 9 loops. All three lie in or
-  at the spread of the organism. So the rest of the length comes from the numerics. With 16 iterations TL was 2.42 to 2.48
-  (3 seeds). The eight cities had all their foods on one net with a TL of 2.99 (Rome) to 3.68 then. Berlin now has 2.86
-  and 2.94, and 2.18 with 48 iterations. We have no TL of the organism for these cities.
+- **The length of before came from the numerics** (ADR 0151, ADR 0152): when the foods change their roles, the flux is wrong
+  for about 150 steps, and the wall of a tube read it. TL was 2.42 to 2.48 then (3 seeds), and 2.10 with the 12 iterations of
+  ADR 0151 (2 seeds). With 48 iterations the flux is almost exact, and the scene has a TL of 1.60, an MD of 0.85 and an FT of
+  0.83 (1 seed). The wall that skips the wrong flux gives about the same for the price of 12 iterations. Berlin has 2.01 and 2.04 (2 seeds), before 2.94 and 2.86, with all 61 foods on the net.
 - **Model**: extended model, growth (Jones 2011) and the flow with a strength of 2.8 (1.4 before ADR 0054); 36 foods,
   measured on the 33 of Fig. 2.
 - **Measured** (ADR 0054, with its mark of starved ground and the strength of 2.8; WebGPU, 10 seeds): at step 48,000
@@ -191,8 +190,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   In the two foods of Shortest path one tube is left, 1.07 to 1.27 times the shortest way (step 55,000, 5 seeds, ADR
   0151). These scenes start with these rules since ADR 0147. In the Snail maze (from the food, with a Supply reach of 4,450) 4 of 5
   seeds joined the two foods by step 50,000, and the way through the tubes is then 1.04 to 1.13 times the shortest.
-- **Limits of that**: few seeds. Between three and more foods the net stays longer than that of the organism (ADR 0143, "What the built rules do"), and arms
-  without a food can stand for more than a day. Tokyo is in row 1.
+- **Limits of that**: few seeds. Between four and more foods the net is 1.4 to 2.0 times as long as the shortest tree (ADR 0152), and nobody has compared that with the
+  organism. In Living dish arms with almost no flow still stand at step 24,000. Tokyo is in row 1.
 
 ### 3. Tubes with much flow get thicker
 
@@ -402,8 +401,8 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   tree into the minimum spanning tree).
 - **On Slime mold** (ADR 0147; WebGPU, both scenes on 416 × 416 cells, a dish of 30 mm): Shortest path ends with one
   tube in 5 of 5 seeds at step 55,000, 30.6 h, and it is 1.07 to 1.27 times as long as the straight line (ADR 0151). At
-  step 40,000 no loop is left. Steiner tree joins its 4 foods in 2 of 2 seeds, but it is no tree: at step 54,000 it has 3
-  and 4 loops and is 1.96 and 2.16 times as long as the Steiner tree, and thick arms without a food stand. The
+  step 40,000 no loop is left. Steiner tree joins its 4 foods in 2 of 2 seeds, but it is no tree: at step 54,000 it has 2
+  and 3 loops and is 1.6 and 1.9 times as long as the Steiner tree. No arm without a food is left (ADR 0152). The
   version on Jones shows the tree.
 
 ### 10. The sheet shrinks onto the food
@@ -414,9 +413,9 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   In the extended model the flow lets agents starve where no flux passes.
 - **Measured against Jones** (ADR 0027): the sheet tears in 0 of 31 runs by step 2,800, and the network is nearly the
   same in each run (IoU 0.84 to 0.85 at step 10,000).
-- **On Slime mold** (ADR 0147, ADR 0151; WebGPU, 600 × 600 cells, 1 seed) the flow does it, and no agent dies by chance:
-  the sheet thins to a net that joins 19 of 19 foods at every count. It covers 0.24 of the dish at step 24,000 and 0.18 at
-  step 48,000. It keeps 19 loops and is 2.05 times as long as the shortest tree.
+- **On Slime mold** (ADR 0147, ADR 0152; WebGPU, 600 × 600 cells, 1 seed) the flow does it, and no agent dies by chance:
+  the sheet thins to a net that joins 19 of 19 foods at every count. It covers 0.17 of the dish at step 24,000 and 0.13 at
+  step 48,000. It keeps 13 loops and is 1.82 times as long as the shortest tree.
 
 ### 11. Wound healing
 
@@ -472,10 +471,10 @@ of attraction (Fogleman 2020) are an extension for the look, not biology; row 20
   growth at 1 (ADR 0050, 10 seeds, on the first map with 53 lit cells) the network holds 3.3 % of its cells on lit
   ground at step 2,000 (2.7 to 4.4) and 1.3 % from step 16,000 on (0.9 to 1.9). At 0.5 it holds 13.0 % at step 2,000 (3
   seeds).
-- **On Slime mold** (ADR 0147; Fleeing light on 768 × 768 cells, WebGPU, 3 seeds, 2027-01-01): all six foods are on one
-  net from step 4,000 on. At the steps 12,000 and 24,000 less than 0.1 % of the tubes and of the agents are on ground
-  that is lit at half brightness or more. A ring of tubes stands around the lamp. The net is dense: at step 24,000 it
-  has 33 to 46 loops and is 4.6 to 5.4 times as long as the shortest tree.
+- **On Slime mold** (ADR 0147, ADR 0152; Fleeing light on 768 × 768 cells, WebGPU, 3 seeds, 2027-01-02): all six foods are
+  on one net. At the steps 12,000 and 24,000 no tube and no agent is on ground that is lit at half brightness or more. A
+  ring of tubes stands around the lamp. The net is still dense at step 24,000: it has 24 to 28 loops and is 3.7 to 4.2
+  times as long as the shortest tree.
 - **Tokyo with light on Slime mold** does not avoid the light in a clear way (seeds 111 to 113, 1,024 × 1,024 cells): at
   step 46,800 5.1, 3.5 and 5.3 % of the tube cells lie on ground that is lit at half brightness or more, and 7.1, 5.3
   and 4.2 % lie on the same ground in the runs without light. So the scene stays on Extended (ADR 0147), which has about

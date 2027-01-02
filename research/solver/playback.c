@@ -196,6 +196,7 @@ static double headOf(void) { d4 l = 0; double m = 0; for (int i = 0; i < nrole; 
 // The same by V-cycles: each level has half the cells per side, a cell of it is 2 x 2 of the level before (sums of the edges between them).
 typedef struct { int w, h; double (*g)[4]; double *d; d4 *x, *b, *r; } Lev;
 static Lev lv[8]; static int nlev = 0, vcyc = 0, nu = 2; static double deep = 1, nth = 1;
+static int oldest = 0; // `age`: the wall reads a lane only when its roles are this many steps old (settledLanes() in flow.ts)
 static void levMul(Lev *l, d4 *out) { int o[4] = {1, l->w, l->w + 1, l->w - 1}, n = l->w * l->h; for (int b = 0; b < n; b++) out[b] = 0;
   for (int b = 0; b < n; b++) for (int k = 0; k < 4; k++) if (l->g[b][k] > 0) { d4 f = l->g[b][k] * (l->x[b] - l->x[b + o[k]]); out[b] += f; out[b + o[k]] -= f; } }
 static void smooth(Lev *l, int n) { for (int i = 0; i < n; i++) { levMul(l, l->r); for (int b = 0; b < l->w * l->h; b++) if (l->d[b] > 0) l->x[b] += 0.7 / l->d[b] * (l->b[b] - l->r[b]); } }
@@ -271,7 +272,7 @@ int main(int n, char **v) {
   if (n < 6) return 1;
   int exact = !strcmp(v[1], "exact"); strcpy(dir, v[2]); const char *cut = v[3]; int frames = atoi(v[4]), every = atoi(v[5]);
   char p[700]; snprintf(p, 700, "%s/meta.json", dir); FILE *f = fopen(p, "r"); char js[600] = {0}; fread(js, 1, 599, f); fclose(f);
-  sscanf(strstr(js, "\"w\":"), "\"w\":%d,\"h\":%d", &W, &H); int dish = strstr(js, "\"dish\"") != 0; N = W * H; bx = (W + 7) / 8; by = (H + 7) / 8;
+  sscanf(strstr(js, "\"w\":"), "\"w\":%d,\"h\":%d", &W, &H); int first = 0; sscanf(strstr(js, "\"step\":"), "\"step\":%d", &first); int dish = strstr(js, "\"dish\"") != 0; N = W * H; bx = (W + 7) / 8; by = (H + 7) / 8;
   if (strcmp(cut, "none")) sscanf(cut, "%f,%f,%f,%d", &cutX, &cutY, &cutR, &cutStep);
   int o[4] = {1, W, W + 1, W - 1}; memcpy(OFF, o, sizeof o);
   float *u = load("uniform.f32", 28 * 4); I0 = u[0]; LIMIT = u[25]; SCALE = u[26];
@@ -302,7 +303,7 @@ int main(int n, char **v) {
   }
   for (int i = 7; i < n; i++) { char *e = strchr(v[i], '='); float x = atof(e + 1);
 #define KEY(s, var) if (!strncmp(v[i], s "=", sizeof s)) var = x; else
-    KEY("its", its) KEY("c", cc) KEY("th", th) KEY("m", mm) KEY("pw", pw) KEY("its1", its1) KEY("for", its1for) KEY("pack", packed) KEY("coarse", coarse) KEY("over", over) KEY("skip", skip) KEY("mix", mix) KEY("v", vcyc) KEY("nu", nu) KEY("deep", deep) KEY("every", nth) { fprintf(stderr, "what is %s\n", v[i]); return 1; } }
+    KEY("its", its) KEY("c", cc) KEY("th", th) KEY("m", mm) KEY("pw", pw) KEY("its1", its1) KEY("for", its1for) KEY("pack", packed) KEY("coarse", coarse) KEY("over", over) KEY("skip", skip) KEY("mix", mix) KEY("v", vcyc) KEY("nu", nu) KEY("deep", deep) KEY("every", nth) KEY("age", oldest) { fprintf(stderr, "what is %s\n", v[i]); return 1; } }
   if (coarse) { int m = bx * by; NEW(cx, m); NEW(cb, m); NEW(cr, m); NEW(cd2, m); NEW(ca, m); NEW(cz, m); NEW(cg4, m); NEW(cdg, m); }
   FILE *in = fopen(ex, "rb"); f4 *S; NEW(S, N);
   double *m1, *m2; NEW(m1, N); NEW(m2, N); int *cnt; NEW(cnt, N); int samples = 0; double inst = 0, kirch = 0, kmax = 0, drop = 0, worst = 0, qmax = 0; int lastRole[4] = {0}; uint32_t hash[4] = {0}; long itsum = 0;
@@ -324,8 +325,10 @@ int main(int n, char **v) {
     if (sv) fwrite(T, 16, N, sv);
     if (vs && fread(S, 16, N, vs) == (size_t)N) { double x = 0, y = 0; for (int c = 0; c < N; c++) for (int k = 0; k < 4; k++) { double was = S[c][k], off = T[c][k] - was; x += off * off; y += was * was; m3[c] += was * was / 4; } vsnow += sqrt(x / y); }
     double e2 = 0, s2 = 0, k2 = 0, dr = 0, de = 0;
+    double reads[4], lanes = 0; for (int k = 0; k < 4; k++) lanes += reads[k] = (first + t - 1 + 75 * k) % 300 >= oldest;
+    if (lanes == 0) { fprintf(stderr, "no lane is that old\n"); return 1; }
     for (int j = 0; j < nact; j++) { int c = act[j]; f4 d = offAt(Q, c); f4 de4 = offAt(qe, c);
-      for (int k = 0; k < 4; k++) { double a = T[c][k], b = Te[c][k]; e2 += (a - b) * (a - b); s2 += b * b; m1[c] += a * a / 4; m2[c] += b * b / 4; double off = (d[k] - de4[k]) / I0; k2 += off * off; if (fabs(off) > kmax) kmax = fabs(off);
+      for (int k = 0; k < 4; k++) { double a = T[c][k], b = Te[c][k]; e2 += (a - b) * (a - b); s2 += b * b; m1[c] += a * a * reads[k] / lanes; m2[c] += b * b * reads[k] / lanes; double off = (d[k] - de4[k]) / I0; k2 += off * off; if (fabs(off) > kmax) kmax = fabs(off);
         for (int e = 0; e < 4; e++) { dr += G[c] > 0 && G[c + OFF[e]] > 0 ? fabs((double)gg[c][e] * WT[e] * (P[c][k] - P[c + OFF[e]][k])) : 0; de += G[c] > 0 && G[c + OFF[e]] > 0 ? fabs(qe[c * 4 + e][k]) : 0; }
         if (T[c][k] > qmax) qmax = T[c][k]; }
       cnt[c]++; }

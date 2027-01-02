@@ -17,6 +17,7 @@
 
 // The uniform block of the flow (flow.frag; flow.ts packFlow()): the constants of stage 4 come after the sites
 // (territory.ts packTerritory(); ADR 0067, decision 9).
+const int SITES = 256; // FLOW_SITES in flow.ts
 layout(std140) uniform Flow {
   vec4 a;
   vec4 b;
@@ -25,7 +26,7 @@ layout(std140) uniform Flow {
   vec4 e;
   vec4 f; // z: the strain of the pass
   vec4 g;
-  vec4 sites[64];
+  vec4 sites[SITES];
   vec4 push[2];
   // the steps of a path to ground without slime, of a path to the edge, of the mean, and the weight on slime in steps
   // of 2^-24 (sinks.ts packSinks())
@@ -134,7 +135,7 @@ bool tubeOut(ivec2 q, uint s) {
     }
   }
   int n = int(U.d.w);
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < SITES; i++) {
     if (i >= n) break;
     int c = int(texelFetch(ports, ivec2(i, int(s)), 0).x);
     if (c < 0) continue;
@@ -284,7 +285,7 @@ void main() {
   uint s = uint(U.f.z);
   uvec4 v = texelFetch(sums, ivec2(0), 0);
   uint covered = 0u;
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < SITES; i++) {
     if (texelFetch(ports, ivec2(i, int(s)), 0).x >= 0.0) covered++;
   }
   if (q.x == 0) {

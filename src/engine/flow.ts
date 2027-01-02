@@ -96,7 +96,7 @@ export const FLOW_HOLD = 300;
  * The most food sites that give or take, and the ports of a strain (flow.wgsl `ports`). With more food strokes, strokes
  * spread evenly over the list take part (sites.ts SiteCells).
  */
-export const FLOW_SITES = 64;
+export const FLOW_SITES = 256;
 
 /**
  * Slots of 16 bytes in the uniform block `Flow` (flow.wgsl, flow.frag): seven of constants, then the sites, then the
@@ -155,6 +155,18 @@ export function flowRoles(covered: readonly boolean[], step: number, seed: numbe
     }
   }
   return codes;
+}
+
+/**
+ * The lanes whose flux the wall of a tube reads at a step (ADR 0152; `update` in flow.wgsl). A change of the roles sends a wave
+ * through the net, and for about 150 steps the flux of its lane is wrong. So a lane counts from half of FLOW_HOLD on. The lanes
+ * change at different steps, so two of them count at every step. `update` reads the flux that the step before left.
+ */
+export function settledLanes(step: number): boolean[] {
+  return Array.from({ length: FLOW_LANES }, (_, k) => {
+    const age = (step + FLOW_HOLD - 1 + Math.floor((k * FLOW_HOLD) / FLOW_LANES)) % FLOW_HOLD;
+    return age >= FLOW_HOLD / 2;
+  });
 }
 
 /** Jones' decay of the trail (2010, Table 1): the levels of a tube are in deposits at this decay. */

@@ -1,5 +1,5 @@
-// The time of a step and of a whole frame (one step and its picture) of Living dish, in turns on one net. Run it on a quiet machine.
-//   VITE_KIND=webgl2 VITE_AT=6000,18000 npx vitest run --config research/solver/vitest.config.ts research/solver/frame.gpu.test.ts
+// The time of a step and of a whole frame (one step and its picture) of a scene, in turns on one net. Run it on a quiet machine.
+//   VITE_KIND=webgl2 VITE_SCENE=living-dish VITE_AT=6000,18000 npx vitest run --config research/solver/vitest.config.ts research/solver/frame.gpu.test.ts
 import { it } from 'vitest';
 import { commands } from 'vitest/browser';
 import { Engine } from '../../src/engine/engine';
@@ -10,7 +10,7 @@ const { append } = commands as unknown as { append: (p: string, t: string, fresh
 const env = (import.meta as unknown as { env: Record<string, string | undefined> }).env;
 it('frame', async () => {
   const kind = env.VITE_KIND ?? 'webgl2';
-  const preset = presetById('living-dish');
+  const preset = presetById(env.VITE_SCENE ?? 'living-dish');
   if (!preset) throw new Error('no scene');
   const settings = { ...preset.settings(), seed: 111 };
   const canvas = document.createElement('canvas');
@@ -24,7 +24,7 @@ it('frame', async () => {
   await engine.load(settings, preset.env ?? []);
   const { sim } = engine;
   const mid = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
-  const text = [`${kind} grid ${String(sim.width)} x ${String(sim.height)}`];
+  const text = [`${preset.id} ${kind} grid ${String(sim.width)} x ${String(sim.height)}`];
   for (const at of (env.VITE_AT ?? '6000').split(',').map(Number)) {
     while (sim.step < at) {
       sim.run(Math.min(20, at - sim.step));
@@ -63,7 +63,7 @@ it('frame', async () => {
             )
             .join(', '),
       );
-      await append(`research/solver/out/frame-${kind}.txt`, btoa(`${text.join('\n')}\n`), true);
+      await append(`research/solver/out/frame-${preset.id}-${kind}.txt`, btoa(`${text.join('\n')}\n`), true);
     }
   }
 }, 1_500_000);
