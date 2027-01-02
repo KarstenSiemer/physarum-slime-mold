@@ -438,15 +438,14 @@ export class Engine {
   /** What this device can hold, and the bytes per cell and per agent of these settings. */
   private limits(s: Settings, fullPower = this.fullPower): Limits {
     const memory = (navigator as { deviceMemory?: number }).deviceMemory;
-    const { maxAgents, maxBufferBytes, maxGridSide, coveredBytesPerCell, tubeMapBytesPerCell } = this.backend;
+    const { maxAgents, maxBufferBytes, maxGridSide, tubeMapBytesPerCell } = this.backend;
     const run = this.runsAs(s);
-    // Covered food needs more memory only on some backends, and only while it is on; growth only while it is on.
+    // Growth needs more memory only while it is on.
     const growth = growthOn(run);
     // The view of a step that moves first needs a third trail texture from two diffusion passes on (ADR 0027), and
     // with a mean window above 3 × 3 (ADR 0046).
     const bytesPerCell =
       this.backend.bytesPerCell +
-      (run.coveredFood ? coveredBytesPerCell : 0) +
       (growth ? GROWTH_BYTES_PER_CELL : 0) +
       flowBytesPerCell(run) +
       tubesBytesPerCell(run, tubeMapBytesPerCell) +

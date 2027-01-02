@@ -2,12 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BOUNDARIES, defaultSettings, defaultStrain, STYLES, type Settings } from '../../model/params';
 import { AgentToolKind } from '../pack';
-import {
-  BYTES_PER_AGENT_GL,
-  BYTES_PER_CELL,
-  BYTES_PER_CELL_HALF_FLOAT,
-  COVERED_BYTES_PER_CELL_HALF_FLOAT,
-} from '../sizing';
+import { BYTES_PER_AGENT_GL, BYTES_PER_CELL, BYTES_PER_CELL_HALF_FLOAT } from '../sizing';
 import { OutOfMemoryError } from '../gpu';
 import type { AgentState } from '../types';
 import { WebGl2Backend } from './backend';
@@ -403,8 +398,6 @@ describe.each(PATHS)('backend, float blending %s', (floatBlend) => {
     expect(backend.bytesPerCell).toBe(floatBlend ? BYTES_PER_CELL : BYTES_PER_CELL_HALF_FLOAT);
     // The order of the sort, which also holds the ids of the agents (ADR 0028, ADR 0142).
     expect(backend.bytesPerAgent).toBe(BYTES_PER_AGENT_GL);
-    // Covered food needs the 8-bit `presence` target only without float blending (ADR 0022).
-    expect(backend.coveredBytesPerCell).toBe(floatBlend ? 0 : COVERED_BYTES_PER_CELL_HALF_FLOAT);
   });
 
   // The gel height field has a one-cell border, so it is two texels larger than the grid (backend.ts).

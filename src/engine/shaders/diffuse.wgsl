@@ -14,10 +14,10 @@
 override FIRST: bool = true;
 override LAST: bool = true;
 override BLUR: bool = true;
-// Covered food (Adamatzky and Jones 2010; ADR 0022): a food cell releases P.model.y of its scent while the
-// 3 × 3 window around it holds an agent. sim.ts builds the pass that adds the sources with it only while the option is
-// on (LAST moving first, FIRST sensing first), so the
-// passes without it keep the trail and scent of the code before it, bit for bit (sim.gpu.test.ts).
+// Covered food (Adamatzky and Jones 2010; ADR 0022, ADR 0153): a food cell releases P.model.y of its scent while plasm covers it
+// (covered() below). sim.ts builds the pass that adds the sources with it only while the rule runs: always in Slime mold, else with its
+// switch (coversFood() in joined.ts; LAST moving first, FIRST sensing first). So the passes without it keep the trail and scent of
+// the code before it, bit for bit (sim.gpu.test.ts).
 override COVERED: bool = false;
 // The order of a step (ADR 0027): sim.ts builds every pass for each order, from Settings.stepOrder as P.model.w is.
 // A constant, not P.model.w: inside a branch on a uniform, Metal's compiler folds the mean and the decay of sensing
@@ -40,7 +40,7 @@ override COLUMNS: bool = false;
 @group(0) @binding(4) var scentOut: texture_storage_2d<rg32float, write>;
 @group(0) @binding(5) var<storage, read> env: array<u32>;
 @group(0) @binding(6) var<storage, read> counts: array<vec4u>;
-@group(0) @binding(7) var<storage, read> occ: array<u32>; // agents per cell after this step's moves (COVERED)
+@group(0) @binding(7) var<storage, read> occ: array<u32>; // agents per cell after this step's moves, with one agent per cell (COVERED)
 
 const T = 16u;
 const SIDE = 18u; // tile plus a one-cell halo
@@ -56,12 +56,14 @@ var<workgroup> tileTrail: array<vec4f, N>;
 var<workgroup> tileScent: array<vec2f, N>;
 var<workgroup> tileKind: array<u32, N>;
 
-// True if the 3 × 3 window around cell q holds an agent. Cells outside a closed arena hold none.
+// True if plasm covers the cell q: its 3 × 3 window holds an agent, with one agent per cell, or an agent left a deposit there in this step,
+// where agents share cells (ADR 0153). The deposits are counted anyway, so the second form costs no pass. Cells outside a closed arena
+// hold none.
 fn covered(q: vec2i) -> bool {
   for (var dy = -1; dy <= 1; dy++) {
     for (var dx = -1; dx <= 1; dx++) {
       let c = cellAt(q + vec2i(dx, dy));
-      if (c >= 0 && occ[c] > 0u) { return true; }
+      if (c >= 0 && select(any(counts[c] > vec4u(0u)), occ[c] > 0u, P.cfg.w == 1u)) { return true; }
     }
   }
   return false;

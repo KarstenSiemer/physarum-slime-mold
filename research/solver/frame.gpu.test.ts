@@ -5,6 +5,7 @@ import { commands } from 'vitest/browser';
 import { Engine } from '../../src/engine/engine';
 import { WebGl2Backend } from '../../src/engine/gl/backend';
 import { WebGpuBackend } from '../../src/engine/webgpu';
+import type { Settings } from '../../src/model/params';
 import { presetById } from '../../src/model/presets';
 const { append } = commands as unknown as { append: (p: string, t: string, fresh: boolean) => Promise<void> };
 const env = (import.meta as unknown as { env: Record<string, string | undefined> }).env;
@@ -12,7 +13,9 @@ it('frame', async () => {
   const kind = env.VITE_KIND ?? 'webgl2';
   const preset = presetById(env.VITE_SCENE ?? 'living-dish');
   if (!preset) throw new Error('no scene');
-  const settings = { ...preset.settings(), seed: 111 };
+  // VITE_PATCH: settings as JSON that the scene gets in place of its own.
+  const patch = JSON.parse(env.VITE_PATCH ?? '{}') as Partial<Settings>;
+  const settings = { ...preset.settings(), seed: 111, ...patch };
   const canvas = document.createElement('canvas');
   const sizes: [number, number][] = [
     [1920, 1080],

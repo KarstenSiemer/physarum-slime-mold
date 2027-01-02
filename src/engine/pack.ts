@@ -10,7 +10,7 @@ import {
   type Settings,
   type Strain,
 } from '../model/params';
-import { joinedOn } from './joined';
+import { coveredFactor, joinedOn } from './joined';
 import { repelGrains } from './repel';
 import { plasmLevels, slimeSteps } from './slime';
 import { supplyLoss } from './supply';
@@ -306,7 +306,7 @@ export function packParams(s: Settings, rt: Runtime, buf = new ArrayBuffer(PARAM
   // sinks; and there a cut scatters its agents over the grid, and in the extended model they go back into their colony
   // (ADR 0131). model.w: 1 if a step senses first, in either model (ADR 0027).
   const senseFirst = s.stepOrder === 'sense-first' ? 1 : 0;
-  f.set([trailSaturation(s), s.coveredFood ? s.coveredFoodFactor : 1, jones ? 1 : 0, senseFirst], slot('model'));
+  f.set([trailSaturation(s), coveredFactor(s), jones ? 1 : 0, senseFirst], slot('model'));
   // Growth and shrinkage (ADR 0025): an interval of 0 turns a test off, and both are off without the rule.
   const on = growthOn(s);
   u.set([on ? s.growthEvery : 0, s.growthWindow, s.growthMin, s.growthMax], slot('growth'));

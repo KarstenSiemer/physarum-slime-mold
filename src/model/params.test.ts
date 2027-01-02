@@ -934,13 +934,22 @@ describe('the rules of shared cells', () => {
   it('name what differs from the rules that the joined model fixes, and only there', () => {
     const joined = toJoined(base);
     const other: Partial<Settings> = { stepOrder: 'sense-first', diffusion: 2, trailSaturation: 30, shrink: 0.001 };
-    expect(offJoined({ ...joined, ...other, coveredFood: true, flowEdges: 4, flowBase: 0.002, flowFull: 0.5 })).toEqual(
-      [
-        ...['Step order', 'Diffusion passes', 'Trail saturation', 'Random shrinkage', 'Covered food releases less'],
-        // Not the neighbours and the base conductance of the flow: the joined rules have their own (ADR 0143).
-        'Trail of a full tube',
-      ],
-    );
+    expect(
+      offJoined({
+        ...joined,
+        ...other,
+        coveredFood: true,
+        coveredFoodFactor: 0.5,
+        flowEdges: 4,
+        flowBase: 0.002,
+        flowFull: 0.5,
+      }),
+    ).toEqual([
+      ...['Step order', 'Diffusion passes', 'Trail saturation', 'Random shrinkage'],
+      // Not the neighbours and the base conductance of the flow, and not the covered food: the joined rules have their own (ADR 0143,
+      // ADR 0153).
+      'Trail of a full tube',
+    ]);
     // The values with a slider are free.
     expect(offJoined({ ...joined, density: 0.5, flowStrength: 90, supplyReach: 50, slimeRepels: 0 })).toEqual([]);
     expect(offJoined({ ...joined, ...other, trailGrowth: 0 })).toEqual([]);

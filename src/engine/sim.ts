@@ -6,7 +6,7 @@ import { at } from './at';
 import { outlineBox, ownHeldEverywhere, paintBox, paintSegments, type Rect } from './brush';
 import { FLOW, FLOW_BYTES, FLOW_ITERATIONS, FLOW_SITES, flowEight, flowOn, flowStrains, packFlow } from './flow';
 import { FLUX_WORDS, packedCells, unpackedCells } from './flux';
-import { JOINED, joinedOn } from './joined';
+import { coversFood, JOINED, joinedOn } from './joined';
 import {
   CLEAR_TILE,
   growthOn,
@@ -773,8 +773,8 @@ export class Simulation implements Sim {
   }
 
   /**
-   * Agents per cell after the last step. Kept up to date only in collision mode, where the renderer reads it, and
-   * while covered food is on (diffuse.wgsl COVERED).
+   * Agents per cell after the last step. Kept up to date only in collision mode, where the renderer and covered food
+   * (diffuse.wgsl COVERED) read it.
    */
   get occupancy(): GPUBuffer {
     return this.ensureCollision().occ[this.occParity];
@@ -1936,7 +1936,7 @@ export class Simulation implements Sim {
     const sets: PipelineSet<unknown>[] = [];
     if (this.sortInterval > 0) sets.push(k.sortSet());
     const col = s.collisions;
-    const covered = s.coveredFood;
+    const covered = coversFood(s);
     const territory = col && territoryOn(s);
     const senseWalls = this.walls && s.model === 'extended';
     const saturate = trailSaturation(s) > 0;
@@ -1949,7 +1949,6 @@ export class Simulation implements Sim {
     else if (flow) sets.push(k.flowingSet(senseWalls, saturate, territory));
     else sets.push(saturate ? k.saturatedSet(senseWalls) : senseWalls ? k.walledSet() : k.steeringSet());
     if (col && !flow && rules.length === 0) sets.push(k.settleSet());
-    if (!col && covered) sets.push(k.occupySet());
     if (growthOn(s)) sets.push(k.growthSet(flow, territory, doorRules(s)));
     if (territory) sets.push(k.territorySet(), k.sinkSet());
     if (territory && flow) sets.push(k.flowUpdateSet(true, false));
@@ -1982,14 +1981,13 @@ export class Simulation implements Sim {
     enc.clearBuffer(this.counts);
     enc.clearBuffer(this.stats);
     const col = this.settings.collisions ? this.ensureCollision() : undefined;
-    // Covered food reads the agents per cell after the moves (diffuse.wgsl COVERED): collision mode counts them
-    // anyway, and without it `occupy` counts them into the same buffers.
-    const covered = this.settings.coveredFood;
+    // Covered food reads the agents per cell after the moves, or without collisions the deposits (diffuse.wgsl COVERED).
+    const covered = coversFood(this.settings);
     const q = this.occParity;
     // The occupancy at the start of the step: the rule reads it (agents.wgsl openCell); `advance` binds it unread.
     const occ = this.ensureCollision().occ[q];
     if (col) enc.clearBuffer(col.claims);
-    if (col || covered) enc.clearBuffer(this.ensureCollision().occ[flip(q)]);
+    if (col) enc.clearBuffer(this.ensureCollision().occ[flip(q)]);
     // Growth and shrinkage only with the rule, on the steps that test them (ADR 0025).
     const tests = growthTests(this.settings, this.step);
     const growth = col && (tests.grow || tests.shrink) ? this.ensureGrowth() : undefined;
@@ -2089,14 +2087,6 @@ export class Simulation implements Sim {
         ]),
       );
       pass.dispatchWorkgroups(...this.groups);
-      if (covered) {
-        const next = this.ensureCollision().occ[flip(q)];
-        pass.setPipeline(k.occupy);
-        const resources = [this.params, this.agentBuffer, null, null, null, null, null, null, null, next];
-        pass.setBindGroup(0, this.bind(`occupy${a}${q}`, k.occupy, resources));
-        pass.dispatchWorkgroups(...this.groups);
-        this.occParity = flip(q);
-      }
     } else {
       const next = col.occ[flip(q)];
       const claim = agentPasses().claim;
@@ -3237,7 +3227,7 @@ class Kernels {
     return this.settleSet().get().pipeline;
   }
 
-  /** The count of the agents per cell after the moves without collisions, for covered food (agents.wgsl `occupy`). */
+  /** The count of the agents per cell at a start and when collisions go on (agents.wgsl `occupy`). */
   occupySet(): PipelineSet<One> {
     return this.set<One>('occupy', () => ({ pipeline: this.auto(this.agents, 'occupy') }));
   }

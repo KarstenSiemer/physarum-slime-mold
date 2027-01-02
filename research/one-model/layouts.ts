@@ -48,6 +48,27 @@ export const EXTRA: Record<string, Layout> = {
   'corn-exit': { base: 'corn-maze', env: [exit, entrance, ...corn] },
   // The dish of the scene Steiner tree, its foods as far from the middle as there, and as large.
   'three-foods': { base: 'steiner', env: triangle(0.2121, 0.0135) },
+  // Shortest path with foods as large as in the dish of Nakagaki et al. 2004: 20 mm wide, their middles on the rim.
+  'rim-foods': {
+    base: 'shortest-path',
+    env: [-0.472, 0.472].map((x) => ({ kind: 'food', at: [x, 0], r: 0.313 })),
+  },
+  // The same with round foods that lie inside the dish and touch its rim: 10 mm and 13 mm wide.
+  'two-foods-10': {
+    base: 'shortest-path',
+    env: [-0.315, 0.315].map((x) => ({ kind: 'food', at: [x, 0], r: 0.157 })),
+  },
+  'two-foods-13': {
+    base: 'shortest-path',
+    env: [-0.272, 0.272].map((x) => ({ kind: 'food', at: [x, 0], r: 0.2 })),
+  },
+  // Steiner tree with foods about 5 mm wide, a third of the way apart as in the scene.
+  'four-foods-5': {
+    base: 'steiner',
+    env: [-0.15, 0.15].flatMap((x) =>
+      [-0.15, 0.15].map((y) => ({ kind: 'food' as const, at: [x, y] as const, r: 0.08 })),
+    ),
+  },
   // Baumgarten 2015: a piece of plasm at one side of plain agar, no food. It grows into the field of view of the camera.
   'coarsening-side': {
     base: 'coarsening',

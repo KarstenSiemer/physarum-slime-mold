@@ -33,8 +33,8 @@ The panel offers three (ADR 0138): Slime mold, Extended and Jones. A setting sto
 it out from the settings. The table `JOINED_MODEL` there holds what it fixes, and `toJoined()` sets it:
 
 - fixed: agents share cells, the flow over 8 neighbours with the base conductance 0.005 (8.9) and the full level 1, move
-  first, one diffusion pass; no growth by windows, no rules of stage 4, no trail saturation, no random shrinkage, and
-  covered food releases as much as other food.
+  first, one diffusion pass, covered food that releases 0.001 of its scent (6.5); no growth by windows, no rules of stage 4, no
+  trail saturation, and no random shrinkage.
 - free, with these values at the start: 1.2 agents per cell, Capacity 1.68, food strength 0.03, scent decay 0.1, Flow
   strength 24, Supply reach 2,200 cells on a grid of 896 (8.8), Growth on the trail 0.01, Slime life time 144 h, Slime
   repels 0.08, and the agent of the scene Closed rim.
@@ -266,10 +266,15 @@ and walls of the extended model take mass away.
 
 ### 6.5 Covered food
 
-Adamatzky and Jones 2010. While the setting is on, a food cell releases φ times its scent while any cell of its 3 × 3
-block holds an agent after the moves (on a growth step: after its deaths and births): κ(x) = φ if f(x) > 0 and occ(y) >
-0 for some y ∈ N(x) ∩ Ω, else κ(x) = 1. φ is the setting Covered food factor (default 0.001). Light and electrodes are
-never reduced. The factor applies in the pass that adds the sources. The rule is off in every scene.
+Adamatzky and Jones 2010. A food cell releases φ times its scent while plasm covers it: κ(x) = φ if f(x) > 0 and a cell y ∈ N(x) ∩ Ω
+of its 3 × 3 block holds plasm, else κ(x) = 1. Light and electrodes are never reduced. The factor applies in the pass that adds the
+sources.
+
+- With one agent per cell, y holds plasm if an agent is in it after the moves (on a growth step: after its deaths and births).
+- Where agents share cells, y holds plasm if an agent of any strain left a deposit there in this step (ADR 0153). The step counts the
+  deposits anyway. Without the joined rules each living agent leaves one when it moves. With them an agent on a starved tube leaves one only now and then (8.9).
+- Slime mold always has the rule, with φ = 0.001 (`JOINED.covered`), and reads no setting. In the other models it is a switch, with φ the
+  setting Covered food factor (default 0.001). Of their scenes only the Slime gate has it on.
 
 ### 6.6 The cut in the fields
 
@@ -973,7 +978,7 @@ get the first term alone, since nothing there knows the way.
 ### 8.9 The joined rules of the body
 
 ADR 0133, ADR 0143. The setting `trailGrowth` b_T, with the flow, with a Supply reach (8.8) and without one agent per cell, 0 = off by
-default. It turns on nine rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
+default. It turns on ten rules together, since they were measured as one set. Code: `//#if TRAIL` and `//#if BACK` in `agents.wgsl`, `TRAIL`
 and `BACK` in `agents.frag` and `tools.glsl`, `update` in `flow.wgsl` and `flow.frag`, the numbers in `src/engine/joined.ts`,
 CPU copies in `src/engine/joined-reference.ts`, `flow-reference.ts` and `thick-reference.ts`. s is the strain of the agent, and D, B and R are
 those of s.
@@ -1083,6 +1088,8 @@ those of s.
 
    The organism sends one front to a new food, from its nearest part, and the news goes through its tubes (Schenz 2018; Adamatzky and Jones 2009). Over old slime it
    goes when food lies ahead (Reid et al. 2012). The other parts are inventions: that ground carries a smell 300 cells far, that a food knows whether it is joined, and all numbers.
+
+10. **Covered food smells less** (ADR 0153): it gives off 0.001 of its scent while plasm covers it (6.5).
 
 - Supply rises toward the nearest covered food. So plasm of a dead end streams through its tube to the body, and the dead
   end empties from its tip.

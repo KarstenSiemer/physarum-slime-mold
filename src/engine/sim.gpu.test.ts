@@ -3538,7 +3538,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
       120_000,
     );
 
-    // WebGL2 without float blending marks the cells with an agent in a target of its own (gl/sim.ts `presence`).
+    // WebGL2 without float blending counts the deposits that cover a food in another way (gl/sim.ts).
     it.runIf(kind === 'webgl2')(
       'release the covered-food factor of the scent where an agent covers it without float blending',
       async () => {
@@ -8787,7 +8787,7 @@ describe.each(Object.entries(BACKENDS))('%s', (kind, create) => {
         return sim;
       }
 
-      // Covered food counts the agents per cell after the moves with a point pass (diffuse.frag COVERED).
+      // Covered food reads the agents per cell after the moves, a point pass, or the deposits where agents share cells (diffuse.frag COVERED).
       async function covered(collisions: boolean, sortInterval: number) {
         const patch = { seed: 13, collisions, coveredFood: true, density: collisions ? 0.5 : 2, strains };
         const sim = instance(await make(patch, 150, 130, collisions ? 9_751 : 39_000), GlSim);

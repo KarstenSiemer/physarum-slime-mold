@@ -13,7 +13,6 @@ import {
   BYTES_PER_AGENT_GL,
   BYTES_PER_CELL,
   BYTES_PER_CELL_HALF_FLOAT,
-  COVERED_BYTES_PER_CELL_HALF_FLOAT,
   TUBE_MAP_BYTES_PER_CELL_GL,
 } from '../../src/engine/sizing.ts';
 import { defaultSettings, type Settings } from '../../src/model/params.ts';
@@ -27,7 +26,6 @@ interface Limits {
   name: string;
   bytesPerCell: number;
   bytesPerAgent: number;
-  coveredBytesPerCell: number;
   tubeMapBytesPerCell: number;
   supportsCollisions: boolean;
   maxAgents: number;
@@ -39,7 +37,6 @@ export const BACKENDS: Limits[] = [
     name: 'WebGPU',
     bytesPerCell: BYTES_PER_CELL,
     bytesPerAgent: BYTES_PER_AGENT,
-    coveredBytesPerCell: 0,
     tubeMapBytesPerCell: 0,
     supportsCollisions: true,
     maxAgents: 2 ** 24,
@@ -48,7 +45,6 @@ export const BACKENDS: Limits[] = [
     name: 'WebGL2',
     bytesPerCell: BYTES_PER_CELL,
     bytesPerAgent: BYTES_PER_AGENT_GL,
-    coveredBytesPerCell: 0,
     tubeMapBytesPerCell: TUBE_MAP_BYTES_PER_CELL_GL,
     supportsCollisions: true,
     maxAgents: 2 ** 22,
@@ -57,7 +53,6 @@ export const BACKENDS: Limits[] = [
     name: 'WebGL2 without float blending',
     bytesPerCell: BYTES_PER_CELL_HALF_FLOAT,
     bytesPerAgent: BYTES_PER_AGENT_GL,
-    coveredBytesPerCell: COVERED_BYTES_PER_CELL_HALF_FLOAT,
     tubeMapBytesPerCell: TUBE_MAP_BYTES_PER_CELL_GL,
     supportsCollisions: false,
     maxAgents: 2 ** 22,
