@@ -137,7 +137,7 @@ async function run(j: Job, seed: number) {
     return save(`${OUT}runs/${name}.jsonl`, `${log.join('\n')}\n`, false);
   };
 
-  // The foods as the engine sees them (at most 64), and where the colony starts.
+  // The foods as the engine sees them (at most 256), and where the colony starts.
   const sites = () => (sim as unknown as { sites: FlowSites }).sites;
   const cellsOf = (i: number) => {
     const s = sites().list[i];

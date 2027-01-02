@@ -39,6 +39,7 @@
 #if JOINED
 precision highp usampler2D;
 #endif
+const int SITES = 256; // FLOW_SITES in flow.ts
 layout(std140) uniform Flow {
   vec4 a; // I0, gamma, rate, recover
   vec4 b; // base, food conductivity, ghost conductivity, omega
@@ -47,7 +48,7 @@ layout(std140) uniform Flow {
   vec4 e; // death, half², birth, birth from (tools.glsl, agents.frag)
   vec4 f; // reference cell x, y, the strain of the pass, blocks of `cells`
   vec4 g; // steps that a lane keeps its roles, pressure limit of a site, 1 / (the part of it where the flux falls)
-  vec4 sites[64]; // its first cell x, y; its cells in `cells`: from z, w of them (sites.ts FlowSites)
+  vec4 sites[SITES]; // its first cell x, y; its cells in `cells`: from z, w of them (sites.ts FlowSites)
 #if TERRITORY
   // The constants of the rules of stage 4 after the sites (territory.ts packTerritory()): the chances of the push, the
   // constants of the sinks (sinks.frag), and in x of `take` what the sinks of a strain take together, in units of I0.
@@ -63,8 +64,10 @@ uniform sampler2D memory; // x flow memory, y tube body, z conductivity, w above
 #if JOINED
 uniform usampler2DArray fluxIn; // the flux that the solver keeps (flux.glsl)
 uniform sampler2D smellIn; // the smell of new food and its signal after the step before (smells in flow.wgsl)
-#endif
+uniform sampler2D smelling; // PASS 12
+#else
 uniform sampler2D pressureIn;
+#endif
 uniform sampler2D trail;
 #elif PASS == 1
 uniform sampler2D pressureIn;
@@ -73,6 +76,8 @@ uniform sampler2D pressureBefore;
 uniform int recentre;
 #elif PASS == 5
 // The pressure of the strain as the flow of the step before left it.
+uniform sampler2D pressureIn;
+#elif PASS == 12
 uniform sampler2D pressureIn;
 #elif PASS == 7
 uniform usampler2D quarters; // PASS 6
@@ -117,7 +122,7 @@ uniform sampler2D lanes;
 // The ports of the step before (`ports` in flow.wgsl): texel (site, strain), x the port, y the port before it.
 uniform sampler2D portsIn;
 #endif
-#if PASS < 2 || PASS == 9
+#if PASS < 2 || PASS == 9 || PASS == 12
 // The ports of this step: texel (site, strain), x the port of the site, y its port in the step before; −1 for none.
 uniform sampler2D ports;
 #endif
@@ -150,7 +155,7 @@ layout(location = 1) out vec4 smellOut;
 out vec4 result;
 #endif
 
-#if PASS < 2 || PASS == 9
+#if PASS < 2 || PASS == 9 || PASS == 12
 // The port of site i for the strain of the pass in this step, or −1 (port in flow.wgsl).
 int port(int i) { return int(texelFetch(ports, ivec2(i, int(U.f.z)), 0).x); }
 #endif
@@ -190,7 +195,7 @@ const uint GIVES = 0x8000u;
 #if PASS == 10 || PASS == 11
 const float FRONT_TAKES = 0.3; // the part of the flux of a food that a front takes (ADR 0143)
 #endif
-#if PASS == 9 || PASS == 10 || PASS == 11 || (PASS == 0 && JOINED)
+#if PASS >= 9 || (PASS == 0 && JOINED)
 
 // The value v as it is: no compiler joins or reorders what stands on its two sides (exact in flow.wgsl, with the reason).
 vec4 exact(vec4 v) { return uintBitsToFloat(floatBitsToUint(v) ^ P.slime.w); }
@@ -235,7 +240,7 @@ vec4 roleSigns(float code) {
 // takes, else the cell of the uniform block (referenceCell in flow.wgsl).
 ivec2 referenceCell() {
   int n = int(U.d.w);
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < SITES; i++) {
     if (i >= n) break;
     int c = port(i);
     if (c < 0) continue;
@@ -313,12 +318,12 @@ bool covered(int i) { return port(i) >= 0; }
 // gives, 2 takes, 0 neither (roleCode in flow.wgsl; flowRoles() in ../../flow.ts has the rule and the reasons).
 float roleCode(ivec2 p) {
   int n = int(U.d.w);
-  bool cover[64];
+  bool cover[SITES];
   int count = 0;
   int first = -1;
   int mine = -1;
   int c = p.y * int(W()) + p.x;
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < SITES; i++) {
     cover[i] = i < n && covered(i);
     if (cover[i]) {
       count++;
@@ -340,7 +345,7 @@ float roleCode(ivec2 p) {
       uint salt = pcg(epoch ^ pcg((k + 1u) ^ pcg(P.cfg.x ^ 0x1abu)));
       uint h = pcg(uint(mine) ^ salt);
       int rank = 0;
-      for (int j = 0; j < 64; j++) {
+      for (int j = 0; j < SITES; j++) {
         if (!cover[j] || j == mine) continue;
         uint other = pcg(uint(j) ^ salt);
         if (other < h || (other == h && j < mine)) rank++;
@@ -362,7 +367,7 @@ bool fed() {
   if (texelFetch(state, ivec2(1, int(U.f.z)), 0).x != 0.0) return true;
 #endif
   int found = 0;
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < SITES; i++) {
     int c = int(texelFetch(ports, ivec2(i, int(U.f.z)), 0).y);
     if (c >= 0 && texelFetch(memory, cellCoord(c), 0).w > 0.0) {
       found++;
@@ -393,12 +398,16 @@ ivec2 passXY(ivec2 c) {
 float supply(ivec2 p, float t, bool fed) {
   if (fed) return 1.0;
   if (t < NO_PLASM * U.d.y || passXY(p).x < 0) return 0.0;
+#if JOINED
+  bool covers = texelFetch(smelling, ivec2(0), 0).y > 0.0;
+#else
   bool covers = false;
   int n = int(U.d.w);
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < SITES; i++) {
     if (i >= n || covers) break;
     covers = covered(i);
   }
+#endif
   if (!covers) return 1.0;
   float left = 0.0;
   for (int k = 0; k < 9; k++) {
@@ -425,9 +434,6 @@ float supply(ivec2 p, float t, bool fed) {
 // Whether the cell q holds a tube before the step.
 bool tubeOn(ivec2 q) { return q.x >= 0 && texelFetch(memory, q, 0).y >= U.c.z; }
 
-// Where the food of site i smells, or −1 (sourceOf in flow.wgsl): the last row of the ports.
-int sourceOf(int i) { return int(texelFetch(ports, ivec2(i, textureSize(ports, 0).y - 1), 0).x); }
-
 // Whether the open cell p is a source of the smell of the food at c (startsAt in flow.wgsl).
 bool startsAt(ivec2 p, ivec2 c) {
   ivec2 o = p - c;
@@ -445,32 +451,15 @@ bool startsAt(ivec2 p, ivec2 c) {
 // The smell of new food and its signal at the open cell p after this step, below 0 at a front (smells in flow.wgsl, where the rule
 // is described, ADR 0143).
 vec2 smells(ivec2 p, vec4 m, bool food) {
-  int sites = int(U.d.w);
-  vec4 level = vec4(0.0);
-  float held = 0.0;
-  for (int i = 0; i < 64; i++) {
-    if (i >= sites) break;
-    if (covered(i)) {
-      level = exact(level + texelFetch(pressureIn, cellCoord(port(i)), 0));
-      held += 1.0;
-    }
-  }
-  level = exact(level / max(1.0, held));
-  bool any = false;
+  vec2 list = texelFetch(smelling, ivec2(0), 0).xy;
+  if (list.x < 0.0) return vec2(0.0);
+  float held = list.y;
   bool source = false;
-  for (int i = 0; i < 64; i++) {
-    if (i >= sites) break;
-    if (covered(i)) {
-      if (held < 2.0) continue;
-      vec4 off = abs(exact(texelFetch(pressureIn, cellCoord(port(i)), 0) - level));
-      if (max(max(off.x, off.y), max(off.z, off.w)) < U.g.y - 1.0 / U.g.z) continue;
-    }
-    int cell = sourceOf(i);
-    if (cell < 0) continue;
-    any = true;
-    source = source || startsAt(p, cellCoord(cell));
+  for (int i = 0; i < SITES; i++) {
+    int c = int(texelFetch(smelling, ivec2(i, 0), 0).x);
+    if (c < 0 || source) break;
+    source = startsAt(p, cellCoord(c));
   }
-  if (!any) return vec2(0.0);
   bool tube = tubeOn(p);
   float ns = 0.0;
   float ew = 0.0;
@@ -556,10 +545,14 @@ void main() {
 #endif
   flux *= 0.5;
 #if JOINED
-  // What D goes to: the mean of Q² over the lanes, over SHEAR² √D (update in flow.wgsl, ADR 0143).
-  vec4 power = exact(flux * flux);
+  // What D goes to: the mean of Q² over the two lanes with the older roles, over SHEAR² √D (update in flow.wgsl, ADR 0143,
+  // ADR 0152).
+  uint hold = uint(U.g.x);
+  uvec4 age = (uvec4(P.grid.w + hold - 1u) + uvec4(0u, 1u, 2u, 3u) * hold / 4u) % hold;
+  vec4 settled = vec4(greaterThanEqual(age, uvec4(hold / 2u)));
+  vec4 power = exact(flux * flux) * settled;
   float root = exactly(sqrt(max(m.x, U.d.x)));
-  float most = exactly(sumOf(power.xxxx, power.yyyy, power.zzzz, power.wwww).x * (0.25 / (SHEAR * SHEAR)));
+  float most = exactly(sumOf(power.xxxx, power.yyyy, power.zzzz, power.wwww).x * (0.5 / (SHEAR * SHEAR)));
   float mean = min(SHEAR_MOST, exactly(most * exactly(1.0 / root)));
 #else
   // f(Q) per lane and its mean. pow(0, gamma) is 0 by hand: GLSL leaves it undefined.
@@ -657,7 +650,7 @@ vec4 headroom(vec4 pc, vec4 signs) {
   int n = int(U.d.w);
   vec4 level = vec4(0.0);
   float count = 0.0;
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < SITES; i++) {
     if (i >= n) break;
     int c = port(i);
     if (c < 0) continue;
@@ -689,7 +682,7 @@ float sinksAndSources(ivec2 p, float g) {
   // Only a cell with food is the port of a site.
   if (sums.w > 0.0 && texelFetch(env, p, 0).g > 0.0) {
     int n = int(U.d.w);
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < SITES; i++) {
       if (i >= n) break;
       if (port(i) == c) q += total / sums.w;
     }
@@ -877,7 +870,7 @@ void main() {
   vec4 level = vec4(0.0);
   float count = 0.0;
   int n = int(U.d.w);
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < SITES; i++) {
     if (i >= n) break;
     int c = port(i);
     if (c < 0) continue;
@@ -888,6 +881,45 @@ void main() {
     }
   }
   result = level / max(1.0, count);
+}
+#elif PASS == 12
+// Where the food of site i smells, or −1 (sourceOf in flow.wgsl): the last row of the ports.
+int sourceOf(int i) { return int(texelFetch(ports, ivec2(i, textureSize(ports, 0).y - 1), 0).x); }
+
+bool covered(int i) { return port(i) >= 0; }
+
+// The foods that smell for the strain of the pass in this step, once for all cells (smelling in flow.wgsl). Texel i: x the cell of
+// the food number i that smells, −1 behind the last one; y how many foods the strain covers.
+void main() {
+  int sites = int(U.d.w);
+  vec4 level = vec4(0.0);
+  float held = 0.0;
+  for (int i = 0; i < SITES; i++) {
+    if (i >= sites) break;
+    if (covered(i)) {
+      level = exact(level + texelFetch(pressureIn, cellCoord(port(i)), 0));
+      held += 1.0;
+    }
+  }
+  level = exact(level / max(1.0, held));
+  int before = int(gl_FragCoord.x);
+  float found = -1.0;
+  for (int i = 0; i < SITES; i++) {
+    if (i >= sites) break;
+    if (covered(i)) {
+      if (held < 2.0) continue;
+      vec4 off = abs(exact(texelFetch(pressureIn, cellCoord(port(i)), 0) - level));
+      if (max(max(off.x, off.y), max(off.z, off.w)) < U.g.y - 1.0 / U.g.z) continue;
+    }
+    int cell = sourceOf(i);
+    if (cell < 0) continue;
+    if (before == 0) {
+      found = float(cell);
+      break;
+    }
+    before--;
+  }
+  result = vec4(found, held, 0.0, 0.0);
 }
 #elif PASS == 10 || PASS == 11
 const vec4 WEIGHTS = vec4(AXIS, AXIS, DIAG, DIAG);

@@ -37,6 +37,7 @@
 // in every lane, a site gives or takes nothing against a pressure beyond its limit, and only cells that conduct take
 // the momentum of the iteration.
 
+const SITES = 256; // FLOW_SITES in flow.ts
 struct Flow {
   a: vec4f, // I0, gamma, rate, recover
   b: vec4f, // base, food conductivity, ghost conductivity, omega
@@ -45,7 +46,7 @@ struct Flow {
   e: vec4f, // death, half², birth, birth from (agents.wgsl)
   f: vec4f, // the first cell of the first site x, y (referenceCell()), the strain of the pass, blocks of `siteCells`
   g: vec4f, // steps that a lane keeps its roles, pressure limit of a site, 1 / (the part of it where the flux falls)
-  sites: array<vec4f, 64>, // its first cell x, y; its cells in `siteCells`: from z, w of them (sites.ts FlowSites)
+  sites: array<vec4f, SITES>, // its first cell x, y; its cells in `siteCells`: from z, w of them (sites.ts FlowSites)
 //#if TERRITORY
   // The constants of the rules of stage 4 after the sites (territory.ts packTerritory()): the chances of the push, the
   // constants of the sinks (sinks.wgsl), and in x of `take` what the sinks of a strain take together, in units of I0
@@ -75,9 +76,9 @@ override RECENTRE: u32 = 0u;
 // at a multiple of SITE_BLOCK and ends with NO_CELL up to the next one, so no block of SITE_BLOCK entries holds the
 // cells of two sites (sites.ts FlowSites).
 @group(0) @binding(9) var<storage, read> siteCells: array<u32>;
-// Per strain and site (64 per strain): x the port of the site in this step, y its port in the step before; −1 for
-// none. `sites` writes them; `update` and `pressure` read them. With the joined rules 64 more follow after the strains: x where
-// each food smells (sourceOf()).
+// Per strain and site (SITES per strain): x the port of the site in this step, y its port in the step before; −1 for
+// none. `sites` writes them; `update` and `pressure` read them. With the joined rules more rows of SITES follow after the strains:
+// one with x where each food smells (sourceOf()), then one with the foods that smell for the strain of the pass (`smelling`).
 @group(0) @binding(10) var<storage, read_write> ports: array<vec2i>;
 // Every layer of the memory before the step, for `blocks`.
 @group(0) @binding(11) var memories: texture_2d_array<f32>;
@@ -225,7 +226,7 @@ fn carried(p: vec2i, g: f32, qe: vec2i, qw: vec2i, qs: vec2i, qn: vec2i) -> vec4
 // The port of site i for the strain of the pass in this step, or −1: the first cell of its list that held food and a
 // tube of the strain in the step before (`sites`).
 fn port(i: i32) -> i32 {
-  return ports[i32(U.f.z) * 64 + i].x;
+  return ports[i32(U.f.z) * SITES + i].x;
 }
 
 // Whether a flux runs between foods: at least two food sites gave or took in the step before (their roles are in the
@@ -239,8 +240,8 @@ fn fed() -> bool {
   if (states[u32(U.f.z) * 2u + 1u].x != 0.0) { return true; }
 //#endif
   var found = 0;
-  for (var i = 0; i < 64; i++) {
-    let c = ports[i32(U.f.z) * 64 + i].y;
+  for (var i = 0; i < SITES; i++) {
+    let c = ports[i32(U.f.z) * SITES + i].y;
     if (c >= 0 && textureLoad(memory, cellCoord(u32(c)), 0).w > 0.0) {
       found++;
       if (found == 2) { return true; }
@@ -269,7 +270,7 @@ fn covered(i: i32) -> bool {
 // count the last one does neither.
 fn roleCode(p: vec2i) -> f32 {
   let n = i32(U.d.w);
-  var cover: array<bool, 64>;
+  var cover: array<bool, SITES>;
   var count = 0;
   var first = -1;
   var mine = -1;
@@ -442,7 +443,7 @@ fn sites(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) lane
   }
   workgroupBarrier();
   if (lane == 0u) {
-    let k = wg.y * 64u + i;
+    let k = wg.y * u32(SITES) + i;
     let j = atomicLoad(&least);
     var found = -1;
     if (j != NO_CELL) { found = i32(siteCells[j]); }
@@ -476,8 +477,12 @@ fn passXY(c: vec2i) -> vec2i {
 fn supply(p: vec2i, t: f32, fed: bool) -> f32 {
   if (fed) { return 1.0; }
   if (t < NO_PLASM * U.d.y || passXY(p).x < 0) { return 0.0; }
+//#if JOINED
+  let covers = ports[smellOfFood(0)].y > 0;
+//#else
   var covers = false;
   for (var i = 0; i < i32(U.d.w) && !covers; i++) { covers = covered(i); }
+//#endif
   if (!covers) { return 1.0; }
   var left = 0.0;
   for (var k = 0; k < 9; k++) {
@@ -506,7 +511,11 @@ fn tubeOn(q: vec2i) -> bool { return q.x >= 0 && textureLoad(memory, q, 0).y >= 
 
 // Where the food of site i smells: its open cell with food nearest the centre of the stroke, with a tube or without one, or −1. So
 // a food that lost its middle, or has a wall over it, smells from what is left of it.
-fn sourceOf(i: i32) -> i32 { return ports[i32(arrayLength(&ports)) - 64 + i].x; }
+fn sourceOf(i: i32) -> i32 { return ports[i32(arrayLength(&ports)) - 2 * SITES + i].x; }
+
+// Where entry i of the list of the foods that smell lies (`smelling`): x the cell of the food number i that smells, −1 behind the last one.
+// y of entry 0: how many foods the strain covers.
+fn smellOfFood(i: i32) -> i32 { return i32(arrayLength(&ports)) - SITES + i; }
 
 // Whether the open cell p is a source of the smell of the food whose cell sourceOf() is at c. The hops of the smell are 3 cells long, so
 // the 3 x 3 cells around c start it, and the hops reach every cell. Where a wall or the border closes one of them, the cells at a
@@ -532,31 +541,14 @@ fn startsAt(p: vec2i, c: vec2i) -> bool {
 // Plasm that smells it passes the news on through its tubes: the signal falls with the loss of the supply. Where living plasm smells
 // the food stronger than all news around it, it is a front: it takes flux (`pushed`), so a new arm grows there and nowhere else.
 fn smells(p: vec2i, m: vec4f, food: bool) -> vec2f {
-  let sites = i32(U.d.w);
-  var level = vec4f(0.0);
-  var held = 0.0;
-  for (var i = 0; i < sites; i++) {
-    if (covered(i)) {
-      level = exact(level + presIn[port(i)]);
-      held += 1.0;
-    }
-  }
-  level = exact(level / max(1.0, held));
-  var any = false;
+  if (ports[smellOfFood(0)].x < 0) { return vec2f(0.0); }
+  let held = ports[smellOfFood(0)].y;
   var source = false;
-  for (var i = 0; i < sites; i++) {
-    if (covered(i)) {
-      if (held < 2.0) { continue; }
-      let off = abs(exact(presIn[port(i)] - level));
-      if (max(max(off.x, off.y), max(off.z, off.w)) < U.g.y - 1.0 / U.g.z) { continue; }
-    }
-    // A food of which no open cell is left has no smell.
-    let cell = sourceOf(i);
-    if (cell < 0) { continue; }
-    any = true;
-    source = source || startsAt(p, cellCoord(u32(cell)));
+  for (var i = 0; i < SITES && !source; i++) {
+    let c = ports[smellOfFood(i)].x;
+    if (c < 0) { break; }
+    source = startsAt(p, cellCoord(u32(c)));
   }
-  if (!any) { return vec2f(0.0); }
   let tube = tubeOn(p);
   var ns = 0.0;
   var ew = 0.0;
@@ -594,8 +586,38 @@ fn smells(p: vec2i, m: vec4f, food: bool) -> vec2f {
   var signal = max(0.0, exactly(near - exactly(SMELL * P.electrode.z)));
   let lives = tube && m.x >= CLOSED_BELOW;
   if (lives) { signal = max(signal, s); }
-  let front = lives && !food && held >= 2.0 && was > near && signal > 0.0;
+  let front = lives && !food && held >= 2 && was > near && signal > 0.0;
   return vec2f(s, select(signal, -signal, front));
+}
+
+// `smelling`: the foods that smell for the strain of the pass in this step, once for all cells, since each cell needs them (ADR 0152).
+// The strains run one after the other, so one list serves them all.
+@compute @workgroup_size(1)
+fn smelling() {
+  let sites = i32(U.d.w);
+  var level = vec4f(0.0);
+  var held = 0.0;
+  for (var i = 0; i < sites; i++) {
+    if (covered(i)) {
+      level = exact(level + presIn[port(i)]);
+      held += 1.0;
+    }
+  }
+  level = exact(level / max(1.0, held));
+  var n = 0;
+  for (var i = 0; i < sites; i++) {
+    if (covered(i)) {
+      if (held < 2.0) { continue; }
+      let off = abs(exact(presIn[port(i)] - level));
+      if (max(max(off.x, off.y), max(off.z, off.w)) < U.g.y - 1.0 / U.g.z) { continue; }
+    }
+    // A food of which no open cell is left has no smell.
+    let cell = sourceOf(i);
+    if (cell < 0) { continue; }
+    ports[smellOfFood(n)] = vec2i(cell, i32(held));
+    n++;
+  }
+  if (n < SITES) { ports[smellOfFood(n)] = vec2i(-1, i32(held)); }
 }
 //#endif
 
@@ -647,11 +669,16 @@ fn update(@builtin(global_invocation_id) gid: vec3u) {
 //#endif
   flux *= 0.5;
 //#if JOINED
-  // The wall grows with the square of the shear of the flow: what D goes to is the mean of Q² over the lanes, over SHEAR² √D
-  // (ADR 0143). exact() marks each step, for the bits of WebGL2.
-  let power = exact(flux * flux);
+  // The wall grows with the square of the shear of the flow: what D goes to is the mean of Q² over two lanes, over SHEAR² √D
+  // (ADR 0143). exact() marks each step, for the bits of WebGL2. When the roles of a lane change, a wave runs through the net
+  // for about 150 steps, and its flux is wrong. So the wall reads the two lanes whose roles are older (ADR 0152; settledLanes()
+  // in ../flow.ts). This is the flux of the step before: hence the one step less.
+  let hold = u32(U.g.x);
+  let age = (vec4u(P.grid.w + hold - 1u) + vec4u(0u, 1u, 2u, 3u) * hold / 4u) % hold;
+  let settled = select(vec4f(0.0), vec4f(1.0), age >= vec4u(hold / 2u));
+  let power = exact(flux * flux) * settled;
   let root = exactly(sqrt(max(m.x, U.d.x)));
-  let most = exactly(sumOf(power.xxxx, power.yyyy, power.zzzz, power.wwww).x * (0.25 / (SHEAR * SHEAR)));
+  let most = exactly(sumOf(power.xxxx, power.yyyy, power.zzzz, power.wwww).x * (0.5 / (SHEAR * SHEAR)));
   let mean = min(SHEAR_MOST, exactly(most * exactly(1.0 / root)));
 //#else
   // f(Q) per lane and its mean. pow(0, gamma) is 0 by hand: not every GPU gives it.

@@ -44,7 +44,7 @@ import { sharesCells, type Settings } from '../model/params';
  *   lets the flux of a thick tube stop swinging soon (ADR 0151). `relax`: the pressure of a cell moves by the flux that is missing in
  *   it, over relax · carry · the sum of r + damp · r² over its edges. `iterations`: so many in a step, a multiple of 4, since a pass
  *   makes two and the first of the two copies holds the state after the step. All four are numerics.
- * - `shear`, `shearMost`: the flow memory D of a tube goes to Q² / (shear² √D), Q² the mean over the lanes, `shearMost` at
+ * - `shear`, `shearMost`: the flow memory D of a tube goes to Q² / (shear² √D), Q² the mean over two lanes (flow.ts settledLanes()), `shearMost` at
  *   most. A wall that grows with the square of the shear gives this form (Marbach et al. 2023, Eq. 1), and at rest D goes with
  *   Q^(4/3). The level `shear` was fitted. The limit is numerics: it keeps D in the range of the solver.
  * - `thickTrail`, `thickLeast`, `thickLag`: a tube conducts in proportion to its thickness h. h goes at `thickLag` per step to

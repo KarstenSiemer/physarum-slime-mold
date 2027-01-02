@@ -342,8 +342,8 @@ describe('packFlow', () => {
 
   it('writes at most FLOW_SITES sites, and clears a buffer that it gets', () => {
     const many: FlowSites = {
-      list: Array.from({ length: 80 }, (_, i) => ({ x: i, y: 1, offset: i, count: 1, stroke: i })),
-      cells: new Uint32Array(80),
+      list: Array.from({ length: FLOW_SITES + 16 }, (_, i) => ({ x: i, y: 1, offset: i, count: 1, stroke: i })),
+      cells: new Uint32Array(FLOW_SITES + 16),
     };
     const buf = new ArrayBuffer(FLOW_BYTES);
     new Float32Array(buf).fill(9);

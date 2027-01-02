@@ -125,7 +125,10 @@ interface FlowState {
   pressureViews: GPUTextureView[][];
   /** Per strain: the uniform block of its passes (flow.ts packFlow()). */
   uniforms: GPUBuffer[];
-  /** The lists of ports: one per strain, and with the joined rules one of the sources of the smell (flow.wgsl sourceOf()). */
+  /**
+   * The lists that `sites` writes: one per strain, and with the joined rules one of the sources of the smell (flow.wgsl sourceOf()).
+   * With the joined rules `ports` holds one more, of the foods that smell (flow.wgsl `smelling`).
+   */
   lists: number;
   /** Per list and site (FLOW_SITES per list): the port of this step and of the step before (flow.wgsl `ports`). */
   ports: GPUBuffer;
@@ -1125,7 +1128,7 @@ export class Simulation implements Sim {
           this.device.createBuffer({ size: FLOW_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
         ),
         ports: this.device.createBuffer({
-          size: FLOW_SITES * lists * 8,
+          size: FLOW_SITES * (lists + (joined ? 1 : 0)) * 8,
           usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         }),
         cells: this.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }),
@@ -2659,7 +2662,9 @@ export class Simulation implements Sim {
     const groups = [Math.ceil(this.width / FLOW_GROUP), Math.ceil(this.height / FLOW_GROUP)] as const;
     const trailView = this.trailViews[trail];
     const block = { 0: this.params, 1: uniform };
-    const from = { 2: trailView, 3: this.env, 4: memory[m], 5: now, 10: flow.ports, 16: pressure[0], 18: flux[0] };
+    const from = { 2: trailView, 3: this.env, 4: memory[m], 5: now, 10: flow.ports, 18: flux[0] };
+    set('Smelling', k.smelling, { ...block, 10: flow.ports, 16: pressure[0] });
+    pass.dispatchWorkgroups(1);
     set(`Update${trail}`, k.update, { ...block, ...from, 23: smell[m], 24: smell[next] });
     pass.dispatchWorkgroups(...groups);
     set('Reset', k.reset, { 22: order });
@@ -3123,7 +3128,10 @@ interface Starts {
 type Sorting = Record<'countTiles' | 'scanTiles' | 'scatter', GPUComputePipeline>;
 
 /** The passes of the flow with the joined rules (flow.wgsl `//#if JOINED`); `solveFirst` has RECENTRE = 1. */
-type JoinedFlow = Record<'update' | 'reset' | 'find' | 'gather' | 'links' | 'solveFirst' | 'solve', GPUComputePipeline>;
+type JoinedFlow = Record<
+  'smelling' | 'update' | 'reset' | 'find' | 'gather' | 'links' | 'solveFirst' | 'solve',
+  GPUComputePipeline
+>;
 
 /**
  * The update and the pressure iteration by RECENTRE (0, 1, 2) of a variant of the flow (flow.wgsl), and `takes` with the
@@ -3386,7 +3394,14 @@ class Kernels {
       const module = this.module(`flow ${names.join(' ')}`, () => fluxWgsl + variant(flowWgsl, names));
       const d = (entryPoint: string) => this.auto(module, entryPoint);
       return {
-        ...{ update: d('update'), reset: d('reset'), find: d('find'), gather: d('gather'), links: d('links') },
+        ...{
+          smelling: d('smelling'),
+          update: d('update'),
+          reset: d('reset'),
+          find: d('find'),
+          gather: d('gather'),
+          links: d('links'),
+        },
         ...{ solveFirst: this.auto(module, 'solve', { RECENTRE: 1 }), solve: d('solve') },
       };
     });

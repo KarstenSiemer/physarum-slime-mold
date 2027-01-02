@@ -5,6 +5,7 @@
 - Date: 2027-01-01
 - Extends [ADR 0147](0147-slime-mold-in-most-scenes.md) (the scenes that run on Slime mold) and
   [ADR 0104](0104-maps-of-cities-and-countries-and-the-real-rail-network.md) (the maps).
+- Extended by [ADR 0152](0152-the-wall-reads-a-settled-flux.md) (2027-01-02): the flow knows all 151 foods of both countries, before 64.
 
 ## Context
 

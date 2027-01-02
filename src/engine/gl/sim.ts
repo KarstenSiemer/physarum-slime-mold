@@ -154,6 +154,7 @@ interface GlSolver {
   blocks: Pair<Target>[];
   quarters: Target;
   levels: Target;
+  smelling: Target;
 }
 
 /**
@@ -1118,6 +1119,7 @@ export class GlSim implements Sim {
           blocks: each(() => pair(() => target(gl, across, down, gl.R8UI))),
           quarters: keep(target(gl, across, down, gl.R8UI)),
           levels: keep(target(gl, 2, 1, gl.RGBA32F)),
+          smelling: keep(target(gl, FLOW_SITES, 1, gl.RGBA32F)),
         };
       });
     } catch (err) {
@@ -1138,8 +1140,8 @@ export class GlSim implements Sim {
     }
     for (const t of this.flow.pressure.flat()) clear(gl, t);
     if (this.flow.solver) {
-      const { strains, roots, blocks, quarters, levels } = this.flow.solver;
-      for (const t of [...strains.flatMap((s) => [...s.pressure, ...s.smell]), levels]) clear(gl, t);
+      const { strains, roots, blocks, quarters, levels, smelling } = this.flow.solver;
+      for (const t of [...strains.flatMap((s) => [...s.pressure, ...s.smell]), levels, smelling]) clear(gl, t);
       for (const t of [...strains.flatMap((s) => s.flux), ...roots, ...blocks.flat(), quarters]) clearUint(gl, t);
     }
     // No site has a port yet, nor had one in a step before.
@@ -1248,13 +1250,14 @@ export class GlSim implements Sim {
     for (const t of [...memory.flat(), ...pressure.flat(), ...ports, lanes, cells, hits])
       if (t) destroyTarget(this.gl, t);
     if (this.flow.solver) {
-      const { strains, roots, blocks, quarters, levels } = this.flow.solver;
+      const { strains, roots, blocks, quarters, levels, smelling } = this.flow.solver;
       for (const t of [
         ...strains.flatMap((s) => [...s.pressure, ...s.flux, ...s.smell]),
         ...roots,
         ...blocks.flat(),
         quarters,
         levels,
+        smelling,
       ])
         destroyTarget(this.gl, t);
       for (const { fbo } of strains.flatMap((s) => [...s.joint, ...s.written])) this.gl.deleteFramebuffer(fbo);
@@ -2900,15 +2903,23 @@ export class GlSim implements Sim {
     const env = this.env.texture;
     const [m, next] = [this.flowM, flip(this.flowM)];
     const { pressure, flux, joint, smell, written } = at(solver.strains, strain);
-    const { quarters, levels } = solver;
+    const { quarters, levels, smelling } = solver;
     const roots = at(solver.roots, strain);
     const [before, now] = [at(solver.blocks, strain)[m], at(solver.blocks, strain)[next]];
     const memory = memories[next].texture;
     const trail = this.trail[this.p].texture;
-    const from = { memory: memories[m].texture, pressureIn: pressure[0].texture, smellIn: smell[m].texture };
-    this.pass(k.update, written[next], { env, trail, ports: ports.texture, ...from }, {}, undefined, {
-      fluxIn: flux[0].texture,
-    });
+    const from = { memory: memories[m].texture, smellIn: smell[m].texture };
+    this.pass(k.smelling, smelling, { ports: ports.texture, pressureIn: pressure[0].texture }, {});
+    this.pass(
+      k.update,
+      written[next],
+      { env, trail, ports: ports.texture, smelling: smelling.texture, ...from },
+      {},
+      undefined,
+      {
+        fluxIn: flux[0].texture,
+      },
+    );
     this.pass(k.quarters, quarters, { memory }, {});
     this.pass(k.blocks, now, { quarters: quarters.texture, blocksBefore: before.texture }, {});
     const blocks = now.texture;

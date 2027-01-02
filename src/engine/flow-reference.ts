@@ -8,7 +8,15 @@
 // joined rules (ADR 0143; `//#if JOINED`) flowCarry() takes the place of flowPressure(), and the update reads its flux.
 import type { Boundary } from '../model/params';
 import { dishRadius } from './brush';
-import { FLOW_CONSTANT_SLOTS, FLOW_EIGHT, FLOW_ITERATIONS, FLOW_SITES, FLOW_TAKE_SLOT, flowRoles } from './flow';
+import {
+  FLOW_CONSTANT_SLOTS,
+  FLOW_EIGHT,
+  FLOW_ITERATIONS,
+  FLOW_SITES,
+  FLOW_TAKE_SLOT,
+  flowRoles,
+  settledLanes,
+} from './flow';
 import { roundFlux } from './flux';
 import { bodyOf, JOINED } from './joined';
 import { RATE_ONE, SINK_STATE_LANES, SUM_ONE } from './sinks';
@@ -232,7 +240,7 @@ export function flowUpdate(
         continue;
       }
       let d = fields.memory[i] ?? 0;
-      let mean = joined ? shearOf(flux.subarray(i, i + 4), Math.max(d, floor)) : 0;
+      let mean = joined ? shearOf(flux.subarray(i, i + 4), Math.max(d, floor), step) : 0;
       for (let k = 0; k < 4 && !joined; k++) {
         const q = flux[i + k] ?? 0;
         const qg = q <= 0 ? 0 : Math.pow(q, gamma);
@@ -275,12 +283,14 @@ export function flowUpdate(
 
 /**
  * With the joined rules what the flow memory D of a tube goes to (ADR 0143, `update` in flow.wgsl): the mean of the square of
- * the flux over the lanes, over shear² √D, shearMost at most. In float32, as wallOf().
+ * the flux over the two lanes that have settled at `step` (settledLanes(), ADR 0152), over shear² √D, shearMost at most. In
+ * float32, as wallOf().
  */
-export function shearOf(flux: ArrayLike<number>, d: number): number {
+export function shearOf(flux: ArrayLike<number>, d: number, step: number): number {
   const f = Math.fround;
-  const sum = Array.from(flux).reduce((all, q) => f(all + f(f(q) * f(q))), 0);
-  const most = f(sum * (0.25 / JOINED.shear ** 2));
+  const settled = settledLanes(step);
+  const sum = Array.from(flux).reduce((all, q, k) => (settled[k] ? f(all + f(f(q) * f(q))) : all), 0);
+  const most = f(sum * (0.5 / JOINED.shear ** 2));
   return Math.min(JOINED.shearMost, f(most * f(1 / f(Math.sqrt(f(d))))));
 }
 

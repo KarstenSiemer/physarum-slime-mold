@@ -780,8 +780,8 @@ bytes that it had with the flow of ADR 0029 (18 runs checked, ADR 0031).
 - The **cells** of a site are the cells that its segments paint with food, by the rule of the paint passes; its
   **centre** is the start of its first segment, for a dab its centre. A cell that two strokes paint belongs to the one
   whose centre is nearer, on a tie to the one earlier in the list, among all strokes of the list; so two strokes that
-  touch stay two sites, and no cell is in two sites. A stroke left without a cell is no site. With more than 64
-  strokes that keep a cell, 64 of them spread evenly over those take part, the first one always (`SiteCells`).
+  touch stay two sites, and no cell is in two sites. A stroke left without a cell is no site. With more than 256
+  strokes that keep a cell, 256 of them, spread evenly over those, take part, the first one always (`SiteCells`).
 - A site is **covered** by the strain while one of its cells is open and holds food and a tube of the strain (B ≥ 0.05
   in the last step). Its **port** is the covered cell nearest its centre, on a tie the one with the lower index
   y · W + x; on a periodic grid the distance is to the nearest copy of the centre. The flux of the strain enters and
@@ -1033,10 +1033,14 @@ those of s.
    and the first pass of a step takes the pressure of the zero point off every cell.
 
 7. **The wall of a tube** (ADR 0143). It has four parts. The first three are in the update (8.4), the last one is in 7.8.
-   - **Shear.** On a tube with roles D ← max(1e-4, D + 0.0004 · (F − D)) with F = min(10, mean of Q² over the 4 lanes / (2² · √max(D, 1e-4))) in
+   - **Shear.** On a tube with roles D ← max(1e-4, D + 0.0004 · (F − D)) with F = min(10, mean of Q² over two lanes / (2² · √max(D, 1e-4))) in
      place of f(Q). With D as the fourth power of the radius a, the shear at the wall goes with Q / a³, so F = D · (shear / 2)²: the wall grows where the
      shear is above its level and shrinks where it is below (Marbach et al. 2023). At rest D = (Q / 2)^(4/3), and that is Murray's law. The
      level 2 was fitted. The limit of 10 is numerics.
+   - **Which lanes the wall reads** (ADR 0152). A lane keeps its roles for 300 steps (8.2). A change of the roles sends a wave through the net, and for about 150 steps the flux of the lane is
+     wrong. So the wall reads lane k only where (t + 299 + 75 k) mod 300 ≥ 150, t the step: the flux that it reads is that of the step before. Two lanes count at every step, and each
+     lane for half of the time. With two covered foods all lanes are the same. This is numerics: the organism has no roles that change at a stroke. When a food gets covered or lost, all
+     lanes may change at once, and the wall reads that wave.
    - **Thickness.** G = B · (0.005 + D) · h on a tube and still 4 B on a tube on food. The thickness h follows the plasm in the tube: h ← h + 0.002 · (H − h), with
      H = max(0.02, min(1, T_s / 30)²) and T_s the trail after this step's diffusion. A new tube starts with h = H. No field holds h: the update reads it
      back from G, B and D of the step before. A tube on food has no h, so where a food is erased h starts from the 4 B of the food, 1 at most. A tube with more plasm conducts more, as Poiseuille's law says; the numbers 30, 0.02, 0.002 and the
@@ -1055,7 +1059,7 @@ those of s.
    thick. The code compares products and no quotients, since a graphics card does not round a quotient as the other does. The rule and its three numbers are an invention;
    that a tube has a wall is not.
 
-9. **New food smells, and the nearest tube grows an arm to it** (ADR 0143). Code: `smells` in `flow.wgsl` and `flow.frag`, `smellAt`, `leads` and `armHolds` in the agent pass.
+9. **New food smells, and the nearest tube grows an arm to it** (ADR 0143). Code: `smelling` and `smells` in `flow.wgsl` and `flow.frag` (the first lists the foods that smell, once in a step), `smellAt`, `leads` and `armHolds` in the agent pass.
    Each strain has a smell E of 0 to 1,000 on all open ground, also on ground without a tube.
    - **Which food smells.** One that no tube of s covers. And, while s covers two or more, a covered one whose pressure lies at its limit against the mean of
      them: its tube does not join it to the others. A food of which no open cell is left has no smell. The held foods of a net are silent.
@@ -1493,7 +1497,7 @@ backends: a dragged line, held in a link of before, is one site with its port at
 strain covers a site from any of its cells, and its port moves to the covered cell nearest the centre; two strains on
 the same strokes each carry I0 through cells of their own; two dabs that touch stay two sites; the CPU copy while a port
 moves, with food under a wall and at the edge of a tube; a large site in lanes before and after its port, also with two
-strains; a change of the sites during a run, also when the list gets shorter; 64 sites of 65 strokes; an erased cell
+strains; a change of the sites during a run, also when the list gets shorter; 256 sites of 257 strokes; an erased cell
 holds no port. `engine-env.test.ts` holds the engine to the rule: a drag of the brush is one site, a link gives the
 sites of its list, and the start layout Food puts each strain on a stroke of its own.
 

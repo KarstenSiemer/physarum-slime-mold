@@ -563,13 +563,14 @@ Also open for the owner:
     0.36 at 13 h and still 0.31 at 26 h (Nakagaki 2004, Fig. 2, 3 foods in another arena). First ask if this is a fault: in the
     same paper about 50 colonies end between 1.0 and 3.4 times the shortest tree, and the colony of the figure is among the longest.
     A more exact solver thins the dish faster: tube cells at step 33,000 are 101.6 thousand with 16 iterations, 92.8 with 12 and 68.5 with 48 (1 seed, ADR 0151).
-    So this fault grows when point 1 below gets its repair.
+    The repair of point 1 below made this fault greater: at step 24,000 the dish has 71.7 thousand visible tube cells, before 85.5 (6 seeds, ADR 0152). The length of vein at 16.7 h is older than that.
   - A slower wall is no repair (study). With the rate 0.0003 the same course only takes longer, and the Maze keeps 6 to 12 loops. The organism needs a
     mechanism that holds the net from about 13 h on. Ideas: a flow that changes its direction and pattern, old walls that break down slower.
   - New food is joined within 0.1 to 1.2 h. The organism needs about 10 h for food that is far away. The pace of the smell (0.25 per step) is an
     invention, so do not tune it to hide the gap.
-- [ ] Few seeds behind the scenes on Slime mold (ADR 0147). One seed each: the eight cities. Two: Food ring, Shrinking plasmodium. Three: Tokyo, Tokyo
-      with light, Fleeing light, Slime everywhere, Corn maze.
+- [ ] Few seeds behind the scenes on Slime mold (ADR 0147). One seed each: seven cities. Two: Berlin. Three: Tokyo
+      with light, Slime everywhere, Corn maze. With the settled flux of ADR 0152: one seed for Shrinking plasmodium and the USA, two for Tokyo, Berlin, Food ring, Steiner tree
+      and Germany, three for Fleeing light. The other cities, the Snail maze, the Corn maze and the Y-maze did not run again.
 - [ ] Not tried with the joined rules in the app: a Flow strength that fits every grid. The U-shaped trap of
       Reid et al. 2012 fails: before ADR 0143, 6 of 6 colonies came to the food over their slime (the organism 8 of 24).
 - [x] WebGL2 moves the agents that share cells, and gel too thin to show costs no light (ADR 0142, 2026-12-30).
@@ -645,13 +646,11 @@ The owner decided on 2026-12-30: the new rules are close enough, so they go into
 **The owner's order**: first the performance (points 9 and 10), then the width of new arms (point 6), then the other points. The pace comes last (see "The pace of the slime
 mold" above).
 
-1. [ ] **Tokyo and other nets between many foods keep too many tubes, because the solver is not exact.**
-   - Measured with the 12 iterations of ADR 0151, as times the shortest tree: Tokyo 2.10 and 2.10, with 21 and 22 loops (organism 1.75 ± 0.30, Tero 2010), Berlin 2.86 and 2.94, Food ring 1.69 and 1.80
-     (limit 2.05), Shrinking plasmodium 2.05, Steiner tree 1.96 and 2.16 times the Steiner tree, and Fleeing light 3.9 to 5.1 at step 24,000. With 16 iterations all of them were longer (ADR 0147). What the small map adds is not measured.
-   - Cause: the numerics. With 48 iterations the flux is almost exact, and the same rules give Tokyo 1.60, Berlin 2.18 and Food ring 1.49 (1 seed each). Tokyo then meets the organism in its
-     length, its mean distance and its fault tolerance. So nothing in Tokyo speaks against the rates of the wall or for a new rule. One seed is little: run two more.
-   - Repair: a solver that comes closer to the exact flux in the same time. Ideas: a coarse grid that carries the pressure over long ways (a first form was very exact, but its flux grew without end in three settings, ADR 0151), a better start from the steps before, or more iterations only
-     in the blocks where the flux still changes. Test each with `research/solver/playback.c` first, then Tokyo against the run with 48 iterations.
+1. [x] **Tokyo and other nets between many foods kept too many tubes, because the solver is not exact** (ADR 0152, 2027-01-02).
+   - Cause: after a change of the roles of the foods the flux is wrong for about 150 steps, and the wall of a tube read it. The wall now skips it.
+   - Measured, as times the shortest tree: Tokyo 1.45 and 1.52, before 2.10 and 2.10 (organism 1.75 ± 0.30, Tero 2010), with a mean distance of 0.84 and 0.84 (0.85 ± 0.04) and a fault tolerance of 0.82 and 0.78
+     (0.80 ± 0.13). Berlin 2.01 and 2.04, Food ring 1.42 and 1.71, Shrinking plasmodium 1.82, Steiner tree 1.6 and 1.9 times the Steiner tree, and Fleeing light 3.7 to 4.2 at step 24,000.
+   - Open: the land of Tokyo has 0.29 of the true width, and nobody measured what that adds. The tubes of Food ring bend more than before; compare them with the organism.
 2. [ ] **Foraging maze: the way is too long.**
    - Measured at step 30,000: 1.07 to 1.44 times the shortest way, 1.32 in the mean, 1 of 8 seeds within 1.10. Dead ends hold 0 to 0.27, 3 of 8 within 0.10.
    - Cause (guess): the search ends as soon as one arm has the food, and this arm need not be on the short way. Then no other way competes.
@@ -660,7 +659,8 @@ mold" above).
 3. [ ] **The Maze keeps loops.**
    - Measured at 13 h: 3 to 6 loops, length 1.80 to 2.17 times the shortest way, no dead ends (4 seeds, ADR 0151). About 6 of 19 real mazes kept a double way too.
    - Cause: the main way is thick, and thin side ways beside it carry just enough flux to live.
-   - Repair: first the solver of point 1. If the loops stay, build the contest of veins: a vein lasts only if its resistance is below that of the net around it (Marbach 2023), so loops go one by one. Then count the share of runs with a second way over 20 seeds, and not only the dead ends.
+   - The settled flux of point 1 changes nothing here, because two foods never change their roles.
+   - Repair: build the contest of veins: a vein lasts only if its resistance is below that of the net around it (Marbach 2023), so loops go one by one. Then count the share of runs with a second way over 20 seeds, and not only the dead ends.
 4. [ ] **Nets of several strains lie on top of each other.**
    - Measured: in Two networks 9.9 % of the tube cells hold both strains at step 24,000 (1 seed; limit 5 %), and a thick clump stays at one rim. Study: three strains share about half at step 12,000.
    - Cause: the tube of one strain is no obstacle for another one. Real plasmodia that do not fuse turn away when they touch, and often before.
@@ -684,8 +684,8 @@ mold" above).
    - Repair: the plasm streams by pressure from the contracting tubes, also without food. This stream feeds thick tubes and empties thin ones. It is also needed
      for Crown of veins, Electrotaxis, Voronoi diagram and the U-shaped trap of Reid 2012.
 8. [ ] **Dead arms and lumps stand too long.**
-   - Measured at the last step, tube cells with almost no flow that lie more than 6 cells from a tube with flow, over all tube cells: Living dish 0.20 to 0.26, Steiner tree 0.11 and 0.25, Three foods 0.21 and 0.26,
-     Shortest path, which has no arm, 0 to 0.02. Judge a repair by this number: all cells with almost no flow are 0.53 to 0.82, but most of them are the closed skin of a living tube. In Three foods and Steiner tree thick arms without a food still stand after 30 hours. New food that
+   - Measured at the last step, tube cells with almost no flow that lie more than 6 cells from a tube with flow, over all tube cells: Living dish 0.30 to 0.44 at step 24,000 (6 seeds, before ADR 0152 0.41 to 0.53), Steiner tree 0.10 and 0.19 (before 0.33 and 0.53), Food ring 0.05 and 0.13,
+     Shortest path, which has no arm, 0.01 to 0.04. "Almost no flow" is a flow memory below 0.05. Steiner tree and Food ring have no arm left that ends without a food; what counts there is a link of a loop. Three foods: 0.21 and 0.26 in the runs of ADR 0147, by a count of its own. Judge a repair by this number: all cells with almost no flow are 0.76 to 0.87, but most of them are the closed skin of a living tube. In Three foods thick arms without a food stood after 30 hours; not measured since ADR 0152. New food that
      is taken away after 20 minutes left a lump in 3 of 6 cases; the two that we followed were gone after 16,000 and 24,000 steps more.
    - Cause: a tube without flow starves by a clock of 4 hours that is the same for a thin and a thick tube, and its plasm then goes home slowly.
    - Repair: the plasm streams by pressure (point 7), so a contracting arm pushes its plasm out.

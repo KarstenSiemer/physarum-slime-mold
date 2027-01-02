@@ -5,6 +5,7 @@
 - Date: 2027-01-01
 - Extends [ADR 0143](0143-tubes-with-walls-and-the-smell-of-new-food.md) (the solver of the joined rules) and
   [ADR 0150](0150-webgl2-writes-the-flux-every-second-iteration.md) (the first part of the same work).
+- Extended by [ADR 0152](0152-the-wall-reads-a-settled-flux.md) (2027-01-02): the wall skips the wrong flux after a change of roles, so the surplus tubes are gone at the same price.
 
 ## Context
 

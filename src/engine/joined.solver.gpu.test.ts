@@ -270,6 +270,24 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     expect(Math.max(most.pressure, most.flux)).toBeLessThan(3e-4);
   }, 240_000);
 
+  it('follows the CPU copy with 90 foods on one net and 10 open ones behind them in the list', async () => {
+    // Germany has 151 foods (ADR 0152). A loop that stops at 64 of them misses a part of the mean pressure of the foods, and
+    // every open food.
+    const foods = Array.from({ length: 100 }, (_, i) => [6 + 9 * (i % 10), 6 + 9 * Math.floor(i / 10)] as const);
+    const comb = (x: number, y: number) => y >= 6 && y <= 78 && x >= 6 && x <= 87 && ((y - 6) % 9 === 0 || x === 6);
+    const { most, nets, sites } = await follow({ boundary: 'box', size: [96, 96], radius: 1, foods, tube: comb }, 6);
+    expect(sites.list.length).toBe(100);
+    for (const { now } of nets) {
+      expect(top(fluxOf(now))).toBeGreaterThan(1);
+      const held = sites.list.filter((_, i) => (now.ports[i * 2] ?? -1) >= 0).length;
+      expect(held, 'foods with a tube').toBe(90);
+      expect(top(smellOn(now)), 'the smell of the open foods').toBeGreaterThan(900);
+    }
+    expect(most.memory).toBeLessThan(MEMORY);
+    expect(Math.max(most.pressure, most.flux)).toBeLessThan(3e-4);
+    expect(most.smell).toBeLessThan(1e-3);
+  }, 240_000);
+
   /** Three foods whose tubes do not meet, so they come to their limit. */
   const apart = [
     [8, 10],
@@ -379,7 +397,16 @@ describe.each(Object.entries(BACKENDS))('the solver of the joined rules on %s (A
     const [low, base] = [FLOW.bodyLow, JOINED.base];
     const u = new Float32Array(packFlow(d.s, d.sites));
     const seen = { marked: 0, rounded: 0, fresh: 0, food: 0, capped: 0, thinned: 0, thickened: 0, older: 0, old: 0 };
-    for (let round = 0; round < 6; round++) {
+    for (let round = 0; round < 7; round++) {
+      // The steps 1, 75, 76, 150, 151, 225 and 226: so each of the four pairs of lanes that the wall reads runs, and both sides
+      // of each change but the one at step 301 (ADR 0152).
+      // Without trail the tubes go, and with them the ports of the foods. So they come back before the round.
+      if (round % 2) {
+        d.sim.run(72);
+        d.sim.writeFlow(start);
+        d.sim.writeTrail(new Float32Array(w * h * 4).fill(60));
+        d.sim.run(1);
+      }
       // Tubes of every kind, each with the conductivity of its thickness, and any flux. The foods keep their ports: a cell
       // of a food with a tube keeps one, and with it its role.
       const memory = start.slice();
